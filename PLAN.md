@@ -234,7 +234,7 @@ Feed Path's collector and review moved here and its repo was archived. What ship
 
 Workout Path becomes a **Training** section of the hub, the way Feed Path became the Feed. Everything it does comes along: the catalog, the builder, routines, Today, history and progress, the player, Garmin Connect and the Forerunner watch app. Once it's in daily use, the workout-path repo is archived.
 
-**Decided 2026-11-28**: Training is its own section (a sidebar group, a Home card), not a page behind a habit. The workout habit becomes a way in and logs itself. Workout data stays structured JSON in `.hub/`, not Markdown. **My exercise notes become vault notes.** **The watch keeps reading the gist**, so the watch app and its saved address don't change.
+**Decided 2026-11-28**: Training is its own section (a sidebar group, a Home card), not a page behind a habit. **No link to the workout habit**: I tick it myself, since I mostly run workouts on the Garmin and the app doesn't see them. Workout data stays structured JSON in `.hub/`, not Markdown. **My exercise notes become vault notes.** **The watch keeps reading the gist**, so the watch app and its saved address don't change.
 
 ### Where things live
 - **`.hub/workout/library.json`**: workouts, routines, custom exercises, settings (beeps, equipment, week start), `following`, `workoutsOrderedAt` / `routinesOrderedAt`. One item a line, like `.hub/feed/marks.json`, so a change is a one-line diff in the vault's history.
@@ -246,35 +246,33 @@ Workout Path becomes a **Training** section of the hub, the way Feed Path became
 
 ### Tokens
 The hub's vault token is fine-grained for the vault repo and can't reach the gist; Workout Path uses a classic token with the `gist` scope. So:
-- First, check whether giving the vault token the account permission **Gists: Read and write** is enough to find and write the gist. If it is, there's one token per device and nothing else to paste.
-- If not: Training settings → Watch gets a **gist token** field, per device (localStorage `knowledgePath.watchGist`; never in the vault or the code). I paste Workout Path's token on the devices I edit workouts on. A device without it just doesn't update the watch files; the next device that has it notices they're out of date and writes them.
-- Fallback if per-device pasting gets annoying: a vault Action writes the watch files with a repo secret (no token on the devices, about a minute's delay, and a workflow change, which needs the `workflow` scope to push).
+- **Decided 2026-11-28**: Training settings → Watch gets a **gist token** field, per device (localStorage `knowledgePath.watchGist`; never in the vault or the code). I paste Workout Path's token on the devices I edit workouts on. A device without it just doesn't update the watch files; the next device that has it notices they're out of date and writes them.
+- Maybe later: give the vault token the account permission **Gists: Read and write**, if that's enough to find and write the gist (one token per device). Or a vault Action writes the watch files with a repo secret (no token on the devices, about a minute's delay, and a workflow change, which needs the `workflow` scope to push).
 - Convenience: the hub and Workout Path share an origin (itzik-a.github.io), so in the same browser (not a Home Screen app, which has its own storage) the hub can offer "Use the token Workout Path saved here".
 
 ### Screens
 - **Routes** under `#train`: `#train` (Today), `#train/workouts`, `#train/workouts/<id>` (builder), `#train/routines`, `#train/routines/<id>`, `#train/exercises`, `#train/exercises/<id>`, `#train/history`, `#train/history/<session id>`, `#train/history/exercise/<id>`, `#train/play/<workout id>` (full screen, no sidebar or tab bar).
 - **Sidebar** from 768 px: a Training group (Today, Workouts, Routines, Exercises, History), shown, hidden and ordered like the tools group.
-- **iPhone**: the four tabs stay. Training opens from the sidebar sheet and the Home card, and has its own sub-navigation row under the top bar (Today · Workouts · Routines · Exercises · History).
+- **iPhone**: the four tabs stay. There's no sidebar there, so (like Habits and Recipes) Training opens from its Home card ("All" → `#train`); hiding the card hides it there, as with the others (decided 2026-11-28). Inside it, a sub-navigation row under the top bar (Today · Workouts · Routines · Exercises · History).
 - **Home card "Today's workout"** (`workout` in `HOME_CARDS`): one row per followed routine with today's or the next workout and Start, a check when done today. Hidden and dragged like the other cards.
 - **Resume bar** on every page while a workout is in progress.
-- **The workout habit**: a habit can have `workout: any` (any saved workout with at least one set done) or `workout: <routine id>` (picked from a list in the habit editor; shown as the routine's name). Saving a workout logs it for that day, with the minutes when the habit's unit is `min`. Deleting the workout takes the log line back, unless I'd changed it by hand. The habit's page shows today's plan and **Open Training**.
 
 ### How the code comes in
 - `src/workout/` (views, components, lib, data, state from Workout Path), a **lazy chunk** so the catalog and the Garmin codes don't slow the hub's start. The service worker **precaches it** after the first load, so Training and the player work offline in the gym even if Training wasn't opened online on that device.
 - The store becomes a thin layer over the vault files (`useWorkoutState`, `updateWorkout(fn)`, the same actions as now), so `actions.ts`, `routine.ts`, `player.ts`, `history.ts`, `progress.ts`, `garmin*.ts` and `watch.ts` move over almost unchanged.
-- The hub's own parts are used where they exist: sheets and `backdropClose`, toasts with Undo, the wake lock, the theme and accent tokens (Training takes the hub's accent; `--chart` and the movement animation colours `--mv-*` come along). Workout Path's CSS moves in scoped under `.train` so class names don't collide.
-- Tests in Vitest: the merge hook (two devices editing different workouts, a reorder against an edit, a delete against an edit, Undo after a sync), the habit link, import, notes → files, watch files unchanged from Workout Path's for the same state.
+- The hub's own parts are used where they exist: sheets and `backdropClose`, toasts with Undo, the wake lock, the theme and accent tokens (decided 2026-11-28: Training follows the hub's accent, Graphite now; Workout Path's orange stays only for the progress charts (`--chart`) and the movement drawings (`--mv-*`)). Workout Path's CSS moves in scoped under `.train` so class names don't collide.
+- Tests in Vitest: the merge hook (two devices editing different workouts, a reorder against an edit, a delete against an edit, Undo after a sync), import, notes → files, watch files unchanged from Workout Path's for the same state.
 - The Monkey C watch app (`watch/`) and its build notes move into this repo, so nothing needs the archived one.
 
 ### Milestones (34–38; 30–33 are feed follow-ups)
 34. **Training in the hub**: `src/workout/`, the lazy chunk and precache, the `#train` routes, the sidebar group and the iPhone sub-nav, the `.hub/workout/` files with the merge hook and its tests. Catalog, builder, routines, Today and history all working on an empty library.
 35. **Import**: "Import from Workout Path" in Training settings, from the gist (Workout Path's token, or the same-browser shortcut) or a backup file. It writes `library.json` and the sessions by year, and turns `exerciseNotes` into `Training/Exercises/` notes (note → body, links → `## Links`). **Import again** replaces the hub's training data from the gist, until I switch over (37), so I can try it without committing. The exercise page shows the note through the hub's renderer and editor.
-36. **Player, Home card, habit**: the full-screen player (sounds with the ambient audio session, timestamps, wake lock, Mac keys), the Resume bar, the Home card, the habit link and the habit page's plan.
-37. **Watch, Garmin, switch over**: the gist token (or the vault token's Gists permission) and the watch files, Copy watch address; the Garmin sheet with the same runner and bookmark (workout ids don't change, so the `(wp:<id>)` tags still find the Connect workouts and update them in place). **Switch over** in Training settings: the hub starts writing the watch files, Import again goes away. A last Workout Path release, in the same push: a "Moved to Knowledge Hub" screen with a link, read-only, and it no longer writes the watch files, so the two never fight over them.
+36. **Player and Home card**: the full-screen player (sounds with the ambient audio session, timestamps, wake lock, Mac keys), the Resume bar, the Home card.
+37. **Watch, Garmin, switch over**: the gist token field and the watch files, Copy watch address; the Garmin sheet with the same runner and bookmark (workout ids don't change, so the `(wp:<id>)` tags still find the Connect workouts and update them in place). **Switch over** in Training settings: the hub starts writing the watch files, Import again goes away. A last Workout Path release, in the same push: a "Moved to Knowledge Hub" screen with a link, read-only, and it no longer writes the watch files, so the two never fight over them.
 38. **Retire Workout Path**: after a week or so of real workouts (the player on the iPhone, a watch workout, a Garmin send): archive the repo and take down its Pages, like Feed Path. Workout Path's CLAUDE.md sections go into this CLAUDE.md, this section becomes "what shipped".
 
 ### Follow-ups
-- A line in the day's journal entry for each saved workout ("Leg Flexibility A · 22 min"), behind a switch.
+- A line in the day's journal entry for each saved workout ("Leg Flexibility A · 22 min"), behind a switch (not now, 2026-11-28).
 - Workouts and exercises in ⌘K search.
 - Links between a workout and notes (a `[[Knee resilience]]` note explaining a template).
 
