@@ -1707,3 +1707,23 @@ button.recipe-card { position: relative; width: 100%; padding: 0; border: 0; fon
 .mini-btn::after { content: ""; position: absolute; inset: -9px -2px; } /* 44px tap target */
 .chip.removable { display: inline-flex; align-items: center; gap: 4px; padding-inline-end: 4px; }
 .chip.removable button { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); }
+.person-chip { padding-inline-start: 4px; text-decoration: none; }
+.person-chip .person-avatar { width: 26px; height: 26px; font-size: .62rem; }
+/* the timeline of lives (#people → Timeline) */
+.timeline-card { overflow: hidden; }
+.lives-axis { position: relative; height: 24px; margin: 0 0 6px; border-bottom: 1px solid var(--line); }
+.lives-axis span { position: absolute; top: 0; transform: translateX(-50%); font-size: .72rem; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.lives-axis span.start { transform: none; }
+.lives-axis span.end { transform: translateX(-100%); }
+.lives-list { display: grid; }
+.life { position: relative; display: block; height: 54px; border-radius: 8px; color: var(--ink); text-decoration: none; }
+.life:hover, .life:focus-visible { background: var(--surface-2); }
+.life-grid { position: absolute; inset: 0; pointer-events: none; }
+.life-grid i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.life-bar { position: absolute; bottom: 9px; height: 10px; min-width: 6px; border-radius: 5px; background: var(--accent); }
+.life-bar.open { background: linear-gradient(to right, var(--accent) 75%, color-mix(in srgb, var(--accent) 15%, transparent)); }
+.life-bar.guess { background: linear-gradient(to left, var(--accent) 75%, color-mix(in srgb, var(--accent) 15%, transparent)); }
+.life-label { position: absolute; top: 5px; left: max(0px, min(var(--at), calc(100% - 15rem))); max-width: 100%; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.life-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.lives-axis .axis-break { position: absolute; top: 0; transform: translateX(-50%); font-size: .8rem; color: var(--muted); }
+.life-grid i.gap { width: 0; border-left: 1px dashed var(--line); background: none; }

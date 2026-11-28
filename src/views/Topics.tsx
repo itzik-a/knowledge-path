@@ -1,20 +1,21 @@
 /* #topics: every topic. #topics/<id>: one topic: its overview, subtopics, and everything in it. */
 import { useMemo, useState } from "react";
-import { itemsIn, type Doc, type Index, type Topic } from "../../shared/index.ts";
+import { itemsIn, subtree, type Doc, type Index, type Topic } from "../../shared/index.ts";
+import { peopleIn } from "../../shared/people.ts";
 import type { Status } from "../../shared/vault.ts";
-import { Breadcrumb, DocRow, STATUS_LABEL, topicColor } from "../components/bits";
+import { Breadcrumb, DocRow, PersonRow, STATUS_LABEL, topicColor } from "../components/bits";
 import { Explore } from "../components/Explore";
-import { IconEdit, IconMore, IconPath, IconPlus } from "../components/Icons";
+import { IconEdit, IconMore, IconPath, IconPeople, IconPlus } from "../components/Icons";
 import { NoteBody } from "../components/NoteBody";
 import { Menu, Switch, useSessionState } from "../components/ui";
 import { docHref, go, graphHref, topicHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
-import { createNote, createPath } from "../state/actions";
+import { createNote, createPath, createPerson } from "../state/actions";
 import { useIndex } from "../state/store";
 
 const count = (docs: Doc[]) => ({
   resources: docs.filter((d) => d.kind === "resource").length,
-  notes: docs.filter((d) => d.kind !== "resource").length,
+  notes: docs.filter((d) => d.kind !== "resource" && d.kind !== "person").length,
 });
 
 export function Topics({ sub }: { sub?: string }) {
@@ -31,6 +32,7 @@ export function Topics({ sub }: { sub?: string }) {
         <div><h1 className="display">Topics</h1><p className="muted">{ix.topics.size} topics</p></div>
         <div className="head-actions">
           <a className="btn ghost sm" href="#paths"><IconPath /> Study paths</a>
+          <a className="btn ghost sm" href="#people"><IconPeople /> People</a>
           <button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "topic" })}><IconPlus /> Topic</button>
         </div>
       </div>
@@ -73,7 +75,7 @@ function NoTopic({ id }: { id: string }) {
   );
 }
 
-type Section = "resources" | "notes" | "journal" | "paths" | "habits" | "recipes";
+type Section = "resources" | "notes" | "journal" | "paths" | "people" | "habits" | "recipes";
 type Filter = "all" | Status;
 
 function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
@@ -83,6 +85,8 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
   const [editing, setEditing] = useState(false);
   const overview = ix.docs.get(t.path);
   const items = useMemo(() => itemsIn(ix, t.id, deep), [ix, t.id, deep]);
+  // people who list this topic, or have a work in it
+  const people = useMemo(() => peopleIn(ix, deep ? subtree(ix, t.id) : [t.id]), [ix, t.id, deep]);
 
   const groups: Record<Section, Doc[]> = useMemo(() => {
     const byRecent = (a: Doc, b: Doc) => (b.resource?.added ?? "").localeCompare(a.resource?.added ?? "") || b.mtime - a.mtime || a.title.localeCompare(b.title);
@@ -93,13 +97,15 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
       paths: items.filter((d) => d.kind === "path"),
       habits: items.filter((d) => d.kind === "habit").sort((a, b) => a.title.localeCompare(b.title)),
       recipes: items.filter((d) => d.kind === "recipe").sort((a, b) => a.title.localeCompare(b.title)),
+      people: people.map((x) => x.d),
     };
-  }, [items]);
-  const section: Section = (chosen === "habits" || chosen === "recipes") && !groups[chosen].length ? "resources" : chosen;
+  }, [items, people]);
+  const section: Section = (chosen === "habits" || chosen === "recipes" || chosen === "people") && !groups[chosen].length ? "resources" : chosen;
   const resources = filter === "all" ? groups.resources : groups.resources.filter((d) => d.resource!.status === filter);
   const list = section === "resources" ? resources : groups[section];
   const tabs: { id: Section; label: string }[] = [
     { id: "resources", label: "Resources" }, { id: "notes", label: "Notes" }, { id: "journal", label: "Journal" }, { id: "paths", label: "Paths" },
+    ...(groups.people.length ? [{ id: "people" as Section, label: "People" }] : []),
     ...(groups.habits.length ? [{ id: "habits" as Section, label: "Habits" }] : []),
     ...(groups.recipes.length ? [{ id: "recipes" as Section, label: "Recipes" }] : []),
   ];
@@ -110,6 +116,7 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
     else if (section === "paths") go(docHref(createPath(`${t.name} path`, [t.id])));
     else if (section === "habits") openSheet({ kind: "habit", topics: [t.id] });
     else if (section === "recipes") openSheet({ kind: "capture", init: { topics: [t.id], mode: "recipe" } });
+    else if (section === "people") go(docHref(createPerson("New person", { topics: [t.id] })));
   }
 
   return (
@@ -172,12 +179,14 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
           )}
         </div>
         {list.length ? (
-          <ul className="item-list">{list.map((d) => <DocRow key={d.path} d={d} ix={ix} showTopics={deep && t.children.length > 0} />)}</ul>
+          <ul className="item-list">{section === "people"
+            ? people.map(({ d, viaWorks }) => <PersonRow key={d.path} d={d} ix={ix} viaWorks={viaWorks} showTopics={deep && t.children.length > 0} />)
+            : list.map((d) => <DocRow key={d.path} d={d} ix={ix} showTopics={deep && t.children.length > 0} />)}</ul>
         ) : (
           <p className="muted small">{EMPTY[section]}</p>
         )}
         {section !== "journal" && (
-          <button type="button" className="btn ghost sm" onClick={add}><IconPlus /> {section === "resources" ? "Add a resource" : section === "notes" ? "New note" : section === "habits" ? "New habit" : section === "recipes" ? "New recipe" : "New study path"}</button>
+          <button type="button" className="btn ghost sm" onClick={add}><IconPlus /> {section === "resources" ? "Add a resource" : section === "notes" ? "New note" : section === "habits" ? "New habit" : section === "recipes" ? "New recipe" : section === "people" ? "New person" : "New study path"}</button>
         )}
       </section>
     </>
@@ -191,6 +200,7 @@ const EMPTY: Record<Section, string> = {
   paths: "A study path is an ordered list of things to read, watch and do.",
   habits: "Habits that list this topic show up here.",
   recipes: "Recipes that list this topic show up here.",
+  people: "People who list this topic, or whose works are in it, show up here.",
 };
 
 const rank = (d: Doc) => ({ "in-progress": 0, next: 1, saved: 2, done: 3 })[d.resource!.status];

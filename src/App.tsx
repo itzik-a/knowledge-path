@@ -13,7 +13,7 @@ import { TimerStartSheet } from "./components/TimerStartSheet";
 import { AskSheet } from "./components/AskSheet";
 import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { PersonSheet } from "./components/PersonSheet";
-import { IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconTopics } from "./components/Icons";
+import { IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconTopics } from "./components/Icons";
 import { SearchDialog } from "./components/SearchDialog";
 import { Toast } from "./components/Toast";
 
@@ -124,6 +124,7 @@ export function App() {
   const graphOpen = route.view === "notes" && route.sub === "graph";
   const recipesOpen = route.view === "recipes" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "recipe");
   const pathsOpen = route.view === "paths" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "path");
+  const peopleOpen = route.view === "people" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "person");
   const toBuy = ready ? shoppingLeft(ix.docs.get(SHOPPING_PATH)?.body) : 0;
   const feedWaiting = useWaiting().length;
   const waiting = (ready ? inbox(ix).length : 0) + feedWaiting;
@@ -155,9 +156,10 @@ export function App() {
         <div className="side-scroll">
           <nav className="side-nav" aria-label="Sections">
             {TABS.map(({ id, label, Icon }) => (
-              <a key={id} href={`#${id}`} aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && !habitsOpen && !recipesOpen && !pathsOpen && !graphOpen && route.view !== "review" ? "page" : undefined}><Icon /><span>{label}</span></a>
+              <a key={id} href={`#${id}`} aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && !habitsOpen && !recipesOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" ? "page" : undefined}><Icon /><span>{label}</span></a>
             ))}
             <a href="#paths" aria-current={pathsOpen ? "page" : undefined}><IconPath /><span>Study paths</span></a>
+            <a href="#people" aria-current={peopleOpen ? "page" : undefined}><IconPeople /><span>People</span></a>
             <a href="#inbox" aria-current={route.view === "inbox" ? "page" : undefined}><IconInbox /><span>Inbox</span>{waiting > 0 && <span className="badge">{waiting}</span>}</a>
           </nav>
           <SideSection id="more" title="More" className="side-nav" fold={sideFold} closedFirst

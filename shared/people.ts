@@ -210,3 +210,56 @@ export function sourcesOf(body: string): SourceItem[] {
   });
   return out;
 }
+
+// ── the timeline's axis ─────────────────────────────────────
+
+/** A step for the axis that gives about 4–8 ticks. */
+function tickStep(span: number): number {
+  for (const s of [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000]) if (span / s <= 6) return s;
+  return 2000;
+}
+
+const GAP = 6; // % of the axis a compressed empty stretch takes
+const JOIN = 120; // years: lives closer than this share one stretch of axis
+
+interface Stretch { lo: number; hi: number; from: number; to: number }
+
+/** The axis: stretches of years where someone lived, each linear, with long empty gaps between them squeezed to a
+    small break, so Plato and Steiner fit on one screen without everyone modern being a dot. */
+export function axisOf(spans: { start: number; end: number }[]) {
+  const sorted = [...spans].sort((a, b) => a.start - b.start);
+  const groups: { lo: number; hi: number }[] = [];
+  for (const r of sorted) {
+    const g = groups[groups.length - 1];
+    if (g && r.start - g.hi <= JOIN) g.hi = Math.max(g.hi, r.end);
+    else groups.push({ lo: r.start, hi: r.end });
+  }
+  // a little air at both ends of each stretch
+  for (const g of groups) { const pad = Math.max(5, (g.hi - g.lo) * 0.04); g.lo -= pad; g.hi += pad; }
+  const total = groups.reduce((n, g) => n + (g.hi - g.lo), 0);
+  const room = 100 - GAP * (groups.length - 1);
+  const stretches: Stretch[] = [];
+  let at = 0;
+  for (const g of groups) {
+    const w = ((g.hi - g.lo) / total) * room;
+    stretches.push({ ...g, from: at, to: at + w });
+    at += w + GAP;
+  }
+  const pos = (y: number) => {
+    const s = stretches.find((x) => y <= x.hi) ?? stretches[stretches.length - 1];
+    const c = Math.min(Math.max(y, s.lo), s.hi);
+    return s.from + ((c - s.lo) / (s.hi - s.lo || 1)) * (s.to - s.from);
+  };
+  // ticks: round years inside each stretch, dropped when they'd crowd the one before
+  const ticks: { year: number; at: number }[] = [];
+  for (const s of stretches) {
+    const step = tickStep(s.hi - s.lo);
+    for (let y = Math.ceil(s.lo / step) * step; y <= s.hi; y += step) {
+      const p = pos(y);
+      if (!ticks.length || p - ticks[ticks.length - 1].at >= 16) ticks.push({ year: y, at: p });
+    }
+  }
+  const breaks = stretches.slice(1).map((s) => s.from - GAP / 2);
+  return { pos, ticks, breaks };
+}
+

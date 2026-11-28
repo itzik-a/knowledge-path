@@ -29,6 +29,9 @@ export const IconJournal = (p: P) => (
 export const IconPath = (p: P) => (
   <svg {...base({ width: 18, height: 18, ...p })}><circle cx="6" cy="18" r="2" /><circle cx="18" cy="6" r="2" /><path d="M8 18h6.5a3.5 3.5 0 0 0 0-7h-5a3.5 3.5 0 0 1 0-7H16" /></svg>
 );
+export const IconPeople = (p: P) => (
+  <svg {...base({ width: 18, height: 18, ...p })}><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19.5c.6-3.3 2.8-5.2 5.5-5.2s4.9 1.9 5.5 5.2" /><path d="M15.5 5.2a3 3 0 0 1 0 5.6M17.5 14.6c1.6.7 2.6 2.4 3 4.9" /></svg>
+);
 export const IconSearch = (p: P) => (
   <svg {...base({ width: 18, height: 18, ...p })}><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
 );

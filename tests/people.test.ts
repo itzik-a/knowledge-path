@@ -130,3 +130,26 @@ describe("people", () => {
     ]);
   });
 });
+
+describe("the timeline's axis", () => {
+  it("is linear for lives close together", async () => {
+    const { axisOf } = await import("../shared/people.ts");
+    const a = axisOf([{ start: 1844, end: 1900 }, { start: 1861, end: 1925 }]);
+    expect(a.breaks).toEqual([]);
+    expect(a.pos(1844)).toBeGreaterThan(0);
+    expect(a.pos(1925)).toBeLessThan(100);
+    expect(a.pos(1900) - a.pos(1880)).toBeCloseTo(a.pos(1880) - a.pos(1860), 5);
+    expect(a.ticks.every((t, i) => i === 0 || t.at - a.ticks[i - 1].at >= 16)).toBe(true);
+  });
+  it("squeezes a long empty stretch into a break", async () => {
+    const { axisOf } = await import("../shared/people.ts");
+    const a = axisOf([{ start: -427, end: -347 }, { start: 1831, end: 1891 }, { start: 1944, end: 2026 }]);
+    expect(a.breaks.length).toBe(1);
+    // Plato gets real width, not a dot
+    expect(a.pos(-347) - a.pos(-427)).toBeGreaterThan(15);
+    expect(a.pos(1891) - a.pos(1831)).toBeGreaterThan(15);
+    expect(a.pos(-347)).toBeLessThan(a.breaks[0]);
+    expect(a.pos(1831)).toBeGreaterThan(a.breaks[0]);
+    expect(a.ticks.at(-1)!.year).toBeLessThanOrEqual(2030);
+  });
+});
