@@ -209,3 +209,47 @@ describe("Workout Path's gist", () => {
     expect(store.has("knowledgePath.watchGist")).toBe(false);
   });
 });
+
+describe("the watch's files after the switch-over", () => {
+  it("switching over marks the gist for Workout Path, writes the watch files, then only what changed", async () => {
+    const ls = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => { ls.set(k, v); }, removeItem: (k: string) => { ls.delete(k); } });
+    vi.stubGlobal("navigator", { onLine: true });
+    const wpState = { updatedAt: 9, following: [], workouts: [{ id: "wk", name: "Core", updatedAt: 1, blocks: [{ id: "b", kind: "straight", rounds: 1, restBetween: 60, items: [{ id: "i", exerciseId: "plank", sets: 2, seconds: 30, rest: 30 }] }] }], sessions: [] };
+    const gist: Record<string, string> = { "workout-path.json": JSON.stringify(wpState), "wpw-index.txt": "old\n", "wpw-gone.txt": "old\n" };
+    const patches: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      const json = (b: unknown) => new Response(JSON.stringify(b));
+      if (url.includes("/gists?")) return json([{ id: "g1", owner: { login: "me" }, files: { "workout-path.json": {} } }]);
+      if (init?.method === "PATCH") {
+        const files = (JSON.parse(String(init.body)) as { files: Record<string, { content: string } | null> }).files;
+        patches.push(files);
+        for (const [n, f] of Object.entries(files)) { if (f) gist[n] = f.content; else delete gist[n]; }
+        return json({ id: "g1" });
+      }
+      return json({ id: "g1", owner: { login: "me" }, files: Object.fromEntries(Object.entries(gist).map(([n, c]) => [n, { content: c }])) });
+    });
+    const g = await import("../src/workout/state/gist.ts");
+    const ws = await import("../src/workout/state/watchSync.ts");
+    await g.connectGist("tok");
+    await ws.switchOver();
+    expect(w.getState().switchedAt).toBeGreaterThan(0);
+    expect(w.getState().workouts.map((x) => x.name)).toEqual(["Core"]); // brought in on the way
+    expect(JSON.parse(gist["workout-path-moved.json"]).to).toMatch(/knowledge-path\/#train$/);
+    expect(gist["wpw-wk.txt"]).toMatch(/^WP1\twk\n/);
+    expect(gist["wpw-index.txt"]).toMatch(/\nW\twk\tCore\t/);
+    expect("wpw-gone.txt" in gist).toBe(false);
+    // nothing changed: nothing sent
+    patches.length = 0;
+    await ws.sendWatchNow();
+    expect(patches).toEqual([]);
+    // a rename changes the index only (the workout's own steps are the same)
+    a.renameWorkout("wk", "Core A");
+    await ws.sendWatchNow();
+    expect(patches.map((p) => Object.keys(p))).toEqual([["wpw-index.txt"]]);
+    // undo: Workout Path is told, Training stops
+    await ws.undoSwitchOver();
+    expect("workout-path-moved.json" in gist).toBe(false);
+    expect(w.getState().switchedAt).toBeUndefined();
+  });
+});

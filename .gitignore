@@ -4,3 +4,7 @@ dist
 *.local
 enricher/out
 feed/out
+
+# Training's watch app (watch/, from Workout Path): build output and the gist URL
+watch/bin
+watch/source/Secrets.mc

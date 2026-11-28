@@ -17,7 +17,11 @@ import { startExternalLinks } from "./lib/externalLinks";
 
 trackHistory();
 startExternalLinks();
-void init().then(async () => { startAppearance(); startAsks(); try { await migrateLocked(); } catch (e) { console.error(e); } startSync(); startPdfs(); void startFeed(); });
+void init().then(async () => {
+  startAppearance(); startAsks(); try { await migrateLocked(); } catch (e) { console.error(e); } startSync(); startPdfs(); void startFeed();
+  // the Garmin watch's files, on a device with Workout Path's gist token (src/workout/state/watchSync.ts)
+  if (localStorage.getItem("knowledgePath.watchGist")) void import("./workout/state/watchSync").then((m) => m.startWatchSync()).catch(() => { /* offline: next launch */ });
+});
 // Fetch the editor's, cook mode's, the session timer's, the drawing sheet's and Training's code once the app is idle, so they
 // work offline from the first launch and still open in an app left running across a deploy (src/lib/lazy.ts).
 // The PDF reader (pdf.js, large) loads when it's needed.

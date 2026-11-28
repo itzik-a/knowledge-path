@@ -3,7 +3,8 @@
 import { useRef, useState, type FormEvent } from "react";
 import { exportBackup, importBackup, readBackup } from "../lib/backup";
 import { getState, importWorkoutPath, useAppState, type AppState } from "../state/store";
-import { connectGist, forgetGist, GistError, readWorkoutPath, TOKEN_URL, useGist, workoutPathToken } from "../state/gist";
+import { connectGist, forgetGist, GistError, readWorkoutPath, TOKEN_URL, useGist, watchAddress, workoutPathToken } from "../state/gist";
+import { sendWatchNow, startWatchSync, switchOver, undoSwitchOver, useWatchStatus } from "../state/watchSync";
 import { confirmAsk } from "../../lib/confirm";
 import { IconExternal } from "../components/Icons";
 
@@ -24,7 +25,7 @@ function TokenForm() {
   const theirs = workoutPathToken();
   const connect = async (t: string) => {
     setBusy(true); setErr("");
-    try { await connectGist(t); setToken(""); } catch (x) { setErr(x instanceof GistError ? x.message : String(x)); } finally { setBusy(false); }
+    try { await connectGist(t); setToken(""); startWatchSync(); } catch (x) { setErr(x instanceof GistError ? x.message : String(x)); } finally { setBusy(false); }
   };
   const submit = (e: FormEvent) => { e.preventDefault(); if (token.trim()) void connect(token); };
   return (
@@ -78,12 +79,24 @@ function WorkoutPathCard() {
       setNote(x instanceof GistError ? x.message : String(x));
     } finally { setBusy(false); }
   };
+  const doSwitch = async () => {
+    const ok = await confirmAsk({
+      title: "Switch over to Training?",
+      body: "Workout Path's latest is brought in once more. Then Workout Path shows \"Moved to Knowledge Hub\" and stops changing anything, "
+        + "and Training writes the Garmin watch's files from now on (the watch keeps its address). You can undo this here.",
+      ok: "Switch over",
+    });
+    if (!ok) return;
+    setBusy(true); setNote("");
+    try { await switchOver(); setNote("Switched over. Training is where workouts live now."); }
+    catch (x) { setNote(x instanceof GistError ? x.message : String(x)); }
+    finally { setBusy(false); }
+  };
+  if (s.switchedAt) return null;
   return (
     <section className="card">
       <h2>Workout Path</h2>
-      {s.switchedAt ? (
-        <p className="muted small">Moved over on {when(s.switchedAt)}: Training is where workouts live now.</p>
-      ) : !gist?.gistId ? <TokenForm /> : (
+      {!gist?.gistId ? <TokenForm /> : (
         <>
           <p className="muted small">
             {s.importedAt ? <>Last brought in {when(s.importedAt)}. </> : null}
@@ -95,6 +108,16 @@ function WorkoutPathCard() {
               {busy ? "Reading the gist…" : s.importedAt ? "Bring in changes again" : "Bring in Workout Path"}
             </button>
           </div>
+          {s.importedAt && (
+            <>
+              <h3 className="train-sub">Switch over</h3>
+              <p className="muted small">
+                When Training has everything you need: Workout Path stops (it shows where things moved and changes nothing more) and
+                Training keeps the Garmin watch up to date instead.
+              </p>
+              <div className="row-btns"><button type="button" className="btn" disabled={busy} onClick={() => void doSwitch()}>Switch over to Training</button></div>
+            </>
+          )}
         </>
       )}
       {gist?.gistId && (
@@ -154,6 +177,55 @@ function BackupCard() {
   );
 }
 
+/** After the switch-over: the Garmin watch's files, written from devices with the gist token. */
+function WatchCard() {
+  const s = useAppState();
+  const gist = useGist();
+  const st = useWatchStatus();
+  const [copied, setCopied] = useState(false);
+  const [note, setNote] = useState("");
+  if (!s.switchedAt) return null;
+  const url = watchAddress(gist);
+  const copy = async () => { if (!url) return; try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* select it by hand */ } };
+  const undo = async () => {
+    const ok = await confirmAsk({ title: "Undo the switch-over?", body: "Workout Path works again and writes the watch's files itself; Training stops writing them. What's in Training stays.", ok: "Undo the switch-over", danger: true });
+    if (!ok) return;
+    try { await undoSwitchOver(); setNote("Workout Path is back in charge of the watch."); } catch (x) { setNote(x instanceof GistError ? x.message : String(x)); }
+  };
+  return (
+    <section className="card">
+      <h2>Garmin watch</h2>
+      <p className="muted small">Moved over from Workout Path on {when(s.switchedAt)}. The watch app downloads your workouts and routines from the gist; Training updates them there a moment after a change, from devices with the gist token.</p>
+      {!gist?.gistId ? <TokenForm /> : (
+        <>
+          <p className="small" role="status">
+            {st.kind === "busy" ? "Updating the watch's files…"
+              : st.kind === "waiting" ? st.text ?? "Changes waiting to go to the watch's files…"
+              : st.kind === "error" ? st.text
+              : st.at ? `Watch files up to date (${when(st.at)}).` : "Watch files up to date."}
+          </p>
+          <div className="row-btns">
+            <button type="button" className="btn" disabled={st.kind === "busy"} onClick={() => void sendWatchNow(true)}>Update the watch now</button>
+          </div>
+          {url && (
+            <div className="watch-address">
+              <span className="muted small">Watch app address (already in the watch's settings: Connect IQ app on the phone → Workout Path → Settings):</span>
+              <code className="small">{url}</code>
+              <button type="button" className="btn ghost" onClick={() => void copy()}>{copied ? "Copied" : "Copy"}</button>
+            </div>
+          )}
+          <p className="muted small">
+            Gist token on this device{gist.owner ? <> ({gist.owner})</> : null}.{" "}
+            <button type="button" className="text-btn" onClick={() => { void confirmAsk({ title: "Forget the gist token on this device?", body: "This device stops updating the watch's files; others with the token still do.", ok: "Forget", danger: true }).then((ok) => { if (ok) forgetGist(); }); }}>Forget it</button>
+            {" · "}<button type="button" className="text-btn" onClick={() => void undo()}>Undo the switch-over</button>
+          </p>
+        </>
+      )}
+      {note && <p className="small" role="status">{note}</p>}
+    </section>
+  );
+}
+
 export function TrainSettings() {
   return (
     <div className="today">
@@ -162,6 +234,7 @@ export function TrainSettings() {
         <h1 className="display">Settings</h1>
       </header>
       <WorkoutPathCard />
+      <WatchCard />
       <BackupCard />
     </div>
   );
