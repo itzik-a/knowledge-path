@@ -14,6 +14,7 @@ import { deviceKey, useSyncStatus } from "../state/sync";
 import type { Currency } from "../types";
 import { IconLock } from "../components/Icons";
 import { ChangePin } from "../components/PinPad";
+import { SyncSection } from "../components/SyncSection";
 import { Seg, Stepper, Switch } from "../components/ui";
 
 export function FinSettings() {
@@ -24,6 +25,7 @@ export function FinSettings() {
       <header className="page-head"><h1 className="display">Finance settings</h1></header>
       <div className="card fin-settings">
         <PinSection />
+        <SyncSection />
         <SettingsSection />
         <BackupSection />
       </div>

@@ -395,3 +395,17 @@ export async function deviceKey(): Promise<{ key: CryptoKey; salt: string; iter:
 
 export const hasToken = () => !!cfg;
 export const hasGist = () => !!cfg?.gistId;
+
+/** Use a connection Finance Path already has in this browser: with its key no passphrase is asked; with only the
+    token it's like pasting it (the passphrase comes next). */
+export async function adopt(c: Cfg) {
+  if (!c.key || !c.gistId || !c.salt) { await probe(c.token); return; }
+  if (!cryptoReady()) throw new Error("Encryption isn't available on this page. Open the app from its https address (not the local network one).");
+  gen++;
+  cfg = { ...c };
+  key = null;
+  lastRead = null;
+  saveCfg();
+  setStatus({ kind: "busy", text: "Connecting…", detail: undefined });
+  await syncNow(true);
+}
