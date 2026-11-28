@@ -19,6 +19,7 @@ import { allRecords, exists, getIndex, readFile, removeFiles, renameFile, taken,
 import { moveCard } from "./cards";
 import { removePdf } from "./pdfs";
 import { pdfOf } from "../../shared/pdfs.ts";
+import { nameKey } from "../../shared/people.ts";
 
 /** How an item links to a topic in its `topics:` property: by name, or by path when two topics share a name. */
 export function topicLink(id: string): string {
@@ -139,6 +140,26 @@ export function createNote(o: { title: string; body?: string; topics?: string[];
   const text = setFrontmatter("", { ...tpl, topics, created: todayISO(), private: o.private || undefined }) + (o.body ?? "");
   writeFile(path, o.private && title !== "Untitled" ? withTitle(text, title) : text);
   return path;
+}
+
+/** A person (People/<name>.md), from a name or an author field's name ("Bentov, Itzhak" becomes "Itzhak Bentov",
+    the name as written kept as an alias so the author still matches). One that exists already is returned instead. */
+export function createPerson(name: string, o: { topics?: string[] } = {}): string {
+  const ix = getIndex();
+  const text = name.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+  const known = ix.people.byKey.get(nameKey(text));
+  if (known) return known;
+  const parts = text.split(/\s*,\s*/);
+  const title = parts.length === 2 && parts.every((x) => x && x.split(" ").length <= 3) ? `${parts[1]} ${parts[0]}` : text;
+  const path = uniquePath(FOLDER.people, title || "Someone", taken);
+  writeFile(path, setFrontmatter("", { aliases: title !== text ? [text] : undefined, topics: (o.topics ?? []).map(topicLink), created: todayISO() }));
+  return path;
+}
+
+/** Who a saved link is about (`people:`), as [[links]]. */
+export function setAboutPeople(path: string, people: string[]) {
+  const ix = getIndex();
+  patch(path, { people: people.map((p) => `[[${ix.docs.get(p)?.name ?? p}]]`) });
 }
 
 /** A study path. */

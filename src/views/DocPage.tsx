@@ -34,6 +34,7 @@ import { EpubButton, EpubStatus } from "../components/Epub";
 import { useHeldSelection } from "../lib/selection";
 import { ageOf, lifeText, workTopics } from "../../shared/people.ts";
 import { SelectBar, SelectButton, useSelection } from "../components/Select";
+import { AboutLine, AuthorLine } from "../components/people";
 
 
 export function DocPage({ path }: { path: string }) {
@@ -193,7 +194,8 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
           <div className="res-title">
             <span className="eyebrow">{TYPE_LABEL[r.type]}{r.site ? ` · ${r.site}` : ""}</span>
             <h1 className="display" dir="auto">{d.title}</h1>
-            {(r.author || r.year) && <p className="muted" dir="auto">{[r.author, r.year].filter(Boolean).join(" · ")}</p>}
+            <AuthorLine ix={ix} d={d} extra={r.year} />
+            <AboutLine ix={ix} d={d} />
             <DocDates d={d} />
           </div>
           <Menu label="More" icon={<IconMore />} items={[

@@ -5,6 +5,7 @@ import { docHref, go } from "../lib/route";
 import { patchResource, retitle } from "../state/actions";
 import { useIndex } from "../state/store";
 import { TYPE_LABEL } from "./bits";
+import { AboutPicker, PeopleNames } from "./people";
 import { Field, Select, Sheet, closeSheet } from "./ui";
 
 export function ResourceSheet({ path, onClose }: { path: string; onClose: () => void }) {
@@ -44,7 +45,9 @@ export function ResourceSheet({ path, onClose }: { path: string; onClose: () => 
           <Field label="Type"><Select<ResourceType> value={type} onChange={setType} label="Type" options={RESOURCE_TYPES.map((t) => ({ id: t, label: TYPE_LABEL[t] }))} /></Field>
           <Field label="Year"><input className="text-input" inputMode="numeric" value={year} onChange={(e) => setYear(e.target.value)} placeholder="e.g. 1942" /></Field>
         </div>
-        <Field label="By"><input className="text-input" dir="auto" value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Author, speaker, channel" /></Field>
+        <Field label="By"><input className="text-input" dir="auto" list="kp-people" value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Author, speaker, channel" /></Field>
+        <PeopleNames ix={ix} />
+        <Field label="About" hint="People this is about (a biography, a lecture on them): it shows on their page."><AboutPicker ix={ix} d={d} /></Field>
         <Field label="Published in"><input className="text-input" dir="auto" value={site} onChange={(e) => setSite(e.target.value)} placeholder="Site, publisher, podcast" /></Field>
         {err && <p className="form-error" role="alert">{err}</p>}
         <button className="btn primary" type="submit">Save</button>

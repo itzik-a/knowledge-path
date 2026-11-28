@@ -2,11 +2,12 @@
    its next run); YouTube titles come right away from YouTube's own oEmbed (only the video URL is sent).
    Without a topic, it lands in the Inbox. Opened by the + button, ⌘N, or #capture?url=…&title=…&text=…
    (the iOS Shortcut and the bookmarklet). */
+import { PeopleNames } from "./people";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { guessType, isHttpUrl, RESOURCE_TYPES, titleFromUrl, todayISO, type ResourceType, type Status } from "../../shared/vault.ts";
 import { fillTemplate } from "../../shared/templates.ts";
 import { templateText, templatesOf } from "../state/templates";
-import { useIndex } from "../state/store";
+import { getIndex, useIndex } from "../state/store";
 import { parseRecipeText, recipeBody } from "../../shared/recipes.ts";
 import { getPassphrase } from "../lib/passphrase";
 import { docHref, go } from "../lib/route";
@@ -147,7 +148,8 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
                 <Select<ResourceType> value={type} onChange={(v) => { setType(v); setTypeTouched(true); }} label="Type" options={RESOURCE_TYPES.map((t) => ({ id: t, label: TYPE_LABEL[t] }))} />
               </Field>
               <Field label="By">
-                <input className="text-input" dir="auto" placeholder="Author" value={author} onChange={(e) => setAuthor(e.target.value)} />
+                <input className="text-input" dir="auto" list="kp-people" placeholder="Author" value={author} onChange={(e) => setAuthor(e.target.value)} />
+                <PeopleNames ix={getIndex()} />
               </Field>
             </div>
             <div className="field">

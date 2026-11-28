@@ -1,6 +1,6 @@
 /* #library: every resource, filtered by status, type and topic, sorted by when it was added, title or author. */
 import { useMemo, useState } from "react";
-import { byRecentlyUpdated, subtree } from "../../shared/index.ts";
+import { byRecentlyUpdated, subtree, type Doc } from "../../shared/index.ts";
 import { RESOURCE_TYPES, STATUSES, type ResourceType, type Status } from "../../shared/vault.ts";
 import { ResourceRow, STATUS_LABEL, TYPE_EMOJI, TYPE_LABEL } from "../components/bits";
 import { IconClose, IconInbox, IconPlus, IconSearch } from "../components/Icons";
@@ -9,7 +9,7 @@ import { Select, useSessionState } from "../components/ui";
 import { openSheet } from "../lib/sheets";
 import { inbox } from "../../shared/index.ts";
 import { useWaiting } from "../state/feed";
-import { useIndex } from "../state/store";
+import { getIndex, useIndex } from "../state/store";
 import { linkPdf, unlinkedPdfs } from "../state/pdfs";
 import { docHref, go } from "../lib/route";
 
@@ -35,6 +35,14 @@ function UnlinkedPdfs() {
   );
 }
 
+/** What "By author" sorts on: the person's name when the author has a page (so "Steiner" and "Rudolf Steiner" sit
+    together), else the author as written; no author last. */
+function authorKey(d: Doc): string {
+  const ix = getIndex();
+  const p = ix.people.authors.get(d.path)?.[0];
+  return (p ? ix.docs.get(p)?.title : undefined) ?? d.resource?.author ?? "~";
+}
+
 export function Library() {
   const ix = useIndex();
   const [status, setStatus] = useSessionState<Status | "all">("kp.lib.status", "all");
@@ -55,7 +63,7 @@ export function Library() {
       .sort((a, b) =>
         sort === "updated" ? byRecentlyUpdated(a, b)
         : sort === "title" ? a.title.localeCompare(b.title)
-        : sort === "author" ? (a.resource!.author ?? "~").localeCompare(b.resource!.author ?? "~") || a.title.localeCompare(b.title)
+        : sort === "author" ? authorKey(a).localeCompare(authorKey(b)) || a.title.localeCompare(b.title)
         : (b.resource!.added ?? "").localeCompare(a.resource!.added ?? "") || b.mtime - a.mtime || a.title.localeCompare(b.title));
   }, [all, status, type, inTopic, ix, q, sort]);
 
