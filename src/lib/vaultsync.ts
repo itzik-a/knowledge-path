@@ -29,6 +29,7 @@
 import { diff3Merge } from "node-diff3";
 import { isCardsPath, mergeCards } from "../../shared/cards.ts";
 import { isFeedMarksPath, isFeedSettingsPath, mergeFeedMarks, mergeFeedSettings } from "../../shared/feed.ts";
+import { isWorkoutPath, mergeWorkoutFile } from "../workout/lib/files";
 import { mergeLogLines } from "../../shared/habits.ts";
 import { isSketchPath, mergeSketch } from "../../shared/sketch.ts";
 import { basename, dirname, isSynced, kindOf, setFrontmatter, splitUpdated, todayISO } from "../../shared/vault.ts";
@@ -182,6 +183,7 @@ async function run(remote: Remote, local: LocalStore, prev: SyncState, opts: Opt
       : isCardsPath(path) ? mergeCards(r.base ?? "", r.content, theirs)
       : isFeedSettingsPath(path) ? mergeFeedSettings(r.base ?? "", r.content, theirs)
       : isFeedMarksPath(path) ? mergeFeedMarks(r.base ?? "", r.content, theirs)
+      : isWorkoutPath(path) ? mergeWorkoutFile(path, r.base ?? "", r.content, theirs)
       : null)
       ?? merge3(r.base ?? "", r.content, theirs, { logs: kindOf(path) === "habit" || kindOf(path) === "recipe" });
     if (merged != null) {

@@ -23,6 +23,7 @@ const SketchSheet = lazyPart(() => import("./components/SketchSheet").then((m) =
 const CookMode = lazyPart(() => import("./components/CookMode").then((m) => ({ default: m.CookMode })));
 const TimerDock = lazyPart(() => import("./components/CookMode").then((m) => ({ default: m.TimerDock })));
 const SitMode = lazyPart(() => import("./components/SitMode").then((m) => ({ default: m.SitMode })));
+const Training = lazyPart(() => import("./workout/Training"));
 const PdfReader = lazyPart(() => import("./components/PdfReader").then((m) => ({ default: m.PdfReader })));
 const SitDock = lazyPart(() => import("./components/SitMode").then((m) => ({ default: m.SitDock })));
 import { TopicSheet } from "./components/TopicSheet";
@@ -51,6 +52,8 @@ import { Notes, TagPage } from "./views/Notes";
 import { Review, useDueCount } from "./views/Review";
 import { Topics } from "./views/Topics";
 import { useWaiting } from "./state/feed";
+import { TRAIN_SECTIONS, TrainSettingsIcon, trainHref, trainRoute } from "./workout/nav";
+import { useRun } from "./workout/state/run";
 
 type Tab = "home" | "topics" | "library" | "notes";
 const TABS: { id: Tab; label: string; Icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
@@ -69,7 +72,7 @@ function tabOf(r: Route): Tab {
   if (r.view === "tag") return "notes";
   if (r.view === "inbox") return "library";
   if (r.view === "paths" || r.view === "people") return "topics";
-  return r.view === "capture" || r.view === "habits" || r.view === "recipes" || r.view === "shopping" || r.view === "review" ? "home" : (r.view as Tab);
+  return r.view === "capture" || r.view === "train" || r.view === "habits" || r.view === "recipes" || r.view === "shopping" || r.view === "review" ? "home" : (r.view as Tab);
 }
 
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -112,7 +115,7 @@ export function App() {
       if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
       if (e.key === "n") { e.preventDefault(); openSheet({ kind: "capture", init: {} }); }
       else if (e.key === "?") { e.preventDefault(); openSheet({ kind: "shortcuts" }); }
-      else if (e.key === "/") { e.preventDefault(); openSheet({ kind: "search" }); }
+      else if (e.key === "/" && !location.hash.startsWith("#train/exercises")) { e.preventDefault(); openSheet({ kind: "search" }); }
     };
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
@@ -124,6 +127,8 @@ export function App() {
   const graphOpen = route.view === "notes" && route.sub === "graph";
   const recipesOpen = route.view === "recipes" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "recipe");
   const pathsOpen = route.view === "paths" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "path");
+  const train = route.view === "train" ? trainRoute(route.sub) : null;
+  const run = useRun();
   const peopleOpen = route.view === "people" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "person");
   const toBuy = ready ? shoppingLeft(ix.docs.get(SHOPPING_PATH)?.body) : 0;
   const feedWaiting = useWaiting().length;
@@ -141,6 +146,16 @@ export function App() {
     if (window.name === "kp" && window.opener) void syncNow().finally(() => window.close());
   };
 
+  if (train?.view === "play") {
+    return (
+      <>
+        <Boundary><Suspense fallback={null}><Training sub={route.sub} /></Suspense></Boundary>
+        <Toast />
+        <ConfirmDialog />
+      </>
+    );
+  }
+
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -156,7 +171,7 @@ export function App() {
         <div className="side-scroll">
           <nav className="side-nav" aria-label="Sections">
             {TABS.map(({ id, label, Icon }) => (
-              <a key={id} href={`#${id}`} aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && !habitsOpen && !recipesOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" ? "page" : undefined}><Icon /><span>{label}</span></a>
+              <a key={id} href={`#${id}`} aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && !habitsOpen && !recipesOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" && !train ? "page" : undefined}><Icon /><span>{label}</span></a>
             ))}
             <a href="#paths" aria-current={pathsOpen ? "page" : undefined}><IconPath /><span>Study paths</span></a>
             <a href="#people" aria-current={peopleOpen ? "page" : undefined}><IconPeople /><span>People</span></a>
@@ -169,6 +184,14 @@ export function App() {
               { key: "habits", on: habitsOpen, link: <a href="#habits" aria-current={habitsOpen ? "page" : undefined}><IconHabit /><span>Habits</span></a> },
               { key: "recipes", on: recipesOpen, link: <a href="#recipes" aria-current={recipesOpen ? "page" : undefined}><IconRecipe /><span>Recipes</span></a> },
               { key: "shopping", on: route.view === "shopping", link: <a href="#shopping" aria-current={route.view === "shopping" ? "page" : undefined}><IconCart /><span>Shopping list</span>{toBuy > 0 && <span className="badge">{toBuy}</span>}</a> },
+            ]} />
+          <SideSection id="training" title="Training" className="side-nav" fold={sideFold}
+            items={[
+              ...TRAIN_SECTIONS.map(({ id, label, Icon }) => {
+                const on = !!train && train.view === id;
+                return { key: id || "today", on, link: <a href={trainHref(id)} aria-current={on ? "page" : undefined}><Icon /><span>{label}</span></a> };
+              }),
+              { key: "settings", on: train?.view === "settings", link: <a href={trainHref("settings")} aria-current={train?.view === "settings" ? "page" : undefined}><TrainSettingsIcon /><span>Training settings</span></a> },
             ]} />
           {(pinned.length > 0 || pinnedTags.length > 0) && (
             <SideSection id="pinned" title="Pinned" count={pinned.length + pinnedTags.length} fold={sideFold}>
@@ -208,8 +231,17 @@ export function App() {
         </div>
       </header>
 
-      <main className={`main view-${route.view}`} key={`${route.view}/${route.sub ?? ""}`}>
+      <main className={`main view-${route.view}${train ? ` tv-${train.view === "exercises" ? "catalog" : train.view || "today"}${train.rest ? " t-sub" : ""}` : ""}`}
+        key={train ? `train/${train.view}` : `${route.view}/${route.sub ?? ""}`}>
+        {run && (
+          <a className="resume-bar" href={trainHref("play", run.workoutId)}>
+            <span className="resume-dot" />
+            <span><b>{run.workoutName || "Workout"}</b> {run.done ? "is waiting to be saved" : "in progress"}</span>
+            <span className="resume-go">{run.done ? "Review" : "Resume"}</span>
+          </a>
+        )}
         {!ready ? null
+          : train ? <Boundary><Suspense fallback={null}><Training sub={route.sub} /></Suspense></Boundary>
           : route.view === "topics" ? <Topics sub={route.sub} />
           : route.view === "library" ? <Library />
           : route.view === "notes" ? <Notes sub={route.sub} />

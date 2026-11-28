@@ -47,6 +47,12 @@
   /* sketches: the highlighter ink, and the page behind an SVG drawn elsewhere (it may expect white) */
   --hl-ink: #FFD60A;
   --paper: #FFFFFF;
+  /* Training (src/workout/): a dose's mode (reps / hold / time), the progress charts and the movement drawings */
+  --reps: #1D4ED8; --reps-soft: #E6EDFD;
+  --hold: #B4410C; --hold-soft: #FDECE1;
+  --time: #15803D; --time-soft: #E2F4E7;
+  --chart: #C2410C;
+  --mv-skin: #F1E9E1; --mv-line: #57534E; --mv-prop: #78716C; --mv-ground: #ECE7E1; --mv-ball: #CDDC39;
   color-scheme: light;
 }
 
@@ -81,6 +87,11 @@
   --s5: #d55181; --s6: #0ca30c; --s7: #9085e9; --s8: #e66767;
   --grid: #2A2724;
   --axis: #3A3733;
+  --reps: #93B4FF; --reps-soft: #18233D;
+  --hold: #FDBA74; --hold-soft: #3A2213;
+  --time: #6EE7A0; --time-soft: #0F2E1C;
+  --chart: #E8661C;
+  --mv-skin: #3A332D; --mv-line: #D6D3D1; --mv-prop: #A8A29E; --mv-ground: #26221F; --mv-ball: #A4B23A;
   color-scheme: dark;
 }
 
@@ -1735,3 +1746,18 @@ button.recipe-card { position: relative; width: 100%; padding: 0; border: 0; fon
 .profile-wait .btn-row, .card.notice .btn-row { margin-top: 10px; }
 .spin-slow { flex: none; color: var(--accent); animation: spin 3s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .spin-slow { animation: none; } }
+
+/* ---------- Training's Resume bar (App.tsx, on every page while a workout is in progress) ---------- */
+.resume-bar {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 48px; padding: 8px 16px; border-radius: 999px;
+  background: var(--toast-bg); color: var(--toast-ink); font-size: .92rem;
+}
+.resume-bar > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resume-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--toast-action); flex: none; animation: resume-pulse 1.4s ease-in-out infinite; }
+.resume-go { font-weight: 700; color: var(--toast-action); }
+@keyframes resume-pulse { 50% { opacity: .3; } }
+/* Training's two-pane pages (the builder, the exercises) fill the height: the bar floats over them */
+@media (min-width: 1024px) {
+  .main.t-sub .resume-bar, .main.tv-catalog .resume-bar { position: fixed; z-index: 15; top: 14px; left: calc(var(--sidebar-w) + 24px); max-width: 420px; box-shadow: var(--shadow-lg); }
+}

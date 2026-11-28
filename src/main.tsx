@@ -18,11 +18,11 @@ import { startExternalLinks } from "./lib/externalLinks";
 trackHistory();
 startExternalLinks();
 void init().then(async () => { startAppearance(); startAsks(); try { await migrateLocked(); } catch (e) { console.error(e); } startSync(); startPdfs(); void startFeed(); });
-// Fetch the editor's, cook mode's, the session timer's and the drawing sheet's code once the app is idle, so they
+// Fetch the editor's, cook mode's, the session timer's, the drawing sheet's and Training's code once the app is idle, so they
 // work offline from the first launch and still open in an app left running across a deploy (src/lib/lazy.ts).
 // The PDF reader (pdf.js, large) loads when it's needed.
 setTimeout(() => {
-  for (const load of [() => import("./components/Editor"), () => import("./components/CookMode"), () => import("./components/SitMode"), () => import("./components/SketchSheet")]) {
+  for (const load of [() => import("./components/Editor"), () => import("./components/CookMode"), () => import("./components/SitMode"), () => import("./components/SketchSheet"), () => import("./workout/Training")]) {
     void load().catch(() => { /* offline, or a newer version is out: loaded when opened */ });
   }
 }, 4000);

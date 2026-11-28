@@ -271,6 +271,8 @@ The hub's vault token is fine-grained for the vault repo and can't reach the gis
 37. **Watch, Garmin, switch over**: the gist token field and the watch files, Copy watch address; the Garmin sheet with the same runner and bookmark (workout ids don't change, so the `(wp:<id>)` tags still find the Connect workouts and update them in place). **Switch over** in Training settings: the hub starts writing the watch files, Import again goes away. A last Workout Path release, in the same push: a "Moved to Knowledge Hub" screen with a link, read-only, and it no longer writes the watch files, so the two never fight over them.
 38. **Retire Workout Path**: after a week or so of real workouts (the player on the iPhone, a watch workout, a Garmin send): archive the repo and take down its Pages, like Feed Path. Workout Path's CLAUDE.md sections go into this CLAUDE.md, this section becomes "what shipped".
 
+Status 2026-11-28: 34 built. Checked: 292 tests (the files, the notes, the store against the vault, two devices merging the library and a year's workouts); a backup of five template workouts, a routine and 20 saved workouts imported through #train/settings and every Training page looked at on the Mac and iPhone widths, light and dark, a workout started and the Resume bar on other pages. Run in progress is `knowledgePath.train.run`.
+
 ### Follow-ups
 - A line in the day's journal entry for each saved workout ("Leg Flexibility A · 22 min"), behind a switch (not now, 2026-11-28).
 - Workouts and exercises in ⌘K search.

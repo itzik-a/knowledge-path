@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SEED } from "../shared/seed.ts";
 import { parseCards, writeCards } from "../shared/cards.ts";
 import { parseFeedSettings, parseMarks, seedFeedSettings, serializeMarks, serializeSettings } from "../shared/feed.ts";
+import { LIBRARY_PATH, parseLibrary, parseYear, sessionsPath, writeLibrary, writeYear } from "../src/workout/lib/files.ts";
 import { merge3, Moved, syncOnce, type Codec, type Head, type LocalStore, type Remote, type SyncState } from "../src/lib/vaultsync.ts";
 
 const sha1 = (s: string) => createHash("sha1").update(s).digest("hex");
@@ -430,6 +431,34 @@ describe("sync", () => {
     expect(s.sources.find((t) => t.id === base.sources[0].id)!.enabled).toBe(false);
     expect(s.topics.some((t) => t.id === "ai")).toBe(true);
     expect(Object.keys(parseMarks(gh.files().get(mp))).sort()).toEqual(["e0", "e1", "e2"]);
+  });
+
+  it("two devices change Training before syncing: the library and the saved workouts merge item by item", async () => {
+    const w = (id: string, name: string, updatedAt: number) => ({ id, name, blocks: [], updatedAt });
+    const ses = (id: string, date: string, startedAt: number) => ({ id, workoutId: "a", date, startedAt, sets: [] });
+    const lib = (o: Record<string, unknown>) => writeLibrary({ v: 1, following: [], settings: { restDefault: 60, beeps: true, theme: "system", equipment: [] }, routines: [], customExercises: [], workouts: [], updatedAt: 1, ...o } as never);
+    const yp = sessionsPath("2026");
+    gh.push({ [LIBRARY_PATH]: lib({ workouts: [w("a", "Legs", 1), w("b", "Core", 1)] }), [yp]: writeYear({ year: "2026", sessions: [ses("s1", "2026-11-20", 1), ses("s2", "2026-11-21", 2)], deleted: [] }) });
+    const x = await device(); await x.sync(gh);
+    const y = await device(); await y.sync(gh);
+    // x renames Legs and reorders the list; y renames Core, adds a workout and follows a routine later
+    x.s.writeFile(LIBRARY_PATH, lib({ workouts: [w("b", "Core", 1), w("a", "Legs A", 5)], workoutsOrderedAt: 5, updatedAt: 5 }));
+    y.s.writeFile(LIBRARY_PATH, lib({ workouts: [w("a", "Legs", 1), w("b", "Core B", 6), w("c", "Pull", 6)], following: ["r1"], updatedAt: 6 }));
+    // x deletes s1, y saves s3 and edits s2
+    x.s.writeFile(yp, writeYear({ year: "2026", sessions: [ses("s2", "2026-11-21", 2)], deleted: [{ id: "s1", at: 7, date: "2026-11-20" }] }));
+    y.s.writeFile(yp, writeYear({ year: "2026", sessions: [ses("s1", "2026-11-20", 1), { ...ses("s2", "2026-11-21", 2), note: "Hard", updatedAt: 8 }, ses("s3", "2026-11-28", 9)], deleted: [] }));
+    await x.sync(gh);
+    const r = await y.sync(gh);
+    expect(r.conflicts).toEqual([]);
+    const l = parseLibrary(gh.files().get(LIBRARY_PATH))!;
+    expect(l.workouts!.map((v) => `${v.id}:${v.name}`)).toEqual(["b:Core B", "a:Legs A", "c:Pull"]); // x's order, each item's newer copy
+    expect(l.following).toEqual(["r1"]); // from the copy changed last
+    const yr = parseYear(gh.files().get(yp), "2026");
+    expect(yr.sessions.map((v) => v.id)).toEqual(["s2", "s3"]);
+    expect(yr.sessions[0].note).toBe("Hard");
+    expect(yr.deleted).toEqual([{ id: "s1", at: 7, date: "2026-11-20" }]);
+    await x.sync(gh);
+    expect(x.s.readFile(LIBRARY_PATH)).toBe(gh.files().get(LIBRARY_PATH));
   });
 
   it("an empty vault gets everything on this device", async () => {
