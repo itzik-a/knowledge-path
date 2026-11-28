@@ -256,7 +256,8 @@ export function axisOf(spans: { start: number; end: number }[]) {
     const step = tickStep(s.hi - s.lo);
     for (let y = Math.ceil(s.lo / step) * step; y <= s.hi; y += step) {
       const p = pos(y);
-      if (!ticks.length || p - ticks[ticks.length - 1].at >= 16) ticks.push({ year: y, at: p });
+      const clearOfBreaks = stretches.every((x, i) => i === 0 || Math.abs(p - (x.from - GAP / 2)) >= 9);
+      if (clearOfBreaks && (!ticks.length || p - ticks[ticks.length - 1].at >= 22)) ticks.push({ year: y, at: p });
     }
   }
   const breaks = stretches.slice(1).map((s) => s.from - GAP / 2);

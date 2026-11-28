@@ -139,7 +139,7 @@ describe("the timeline's axis", () => {
     expect(a.pos(1844)).toBeGreaterThan(0);
     expect(a.pos(1925)).toBeLessThan(100);
     expect(a.pos(1900) - a.pos(1880)).toBeCloseTo(a.pos(1880) - a.pos(1860), 5);
-    expect(a.ticks.every((t, i) => i === 0 || t.at - a.ticks[i - 1].at >= 16)).toBe(true);
+    expect(a.ticks.every((t, i) => i === 0 || t.at - a.ticks[i - 1].at >= 22)).toBe(true);
   });
   it("squeezes a long empty stretch into a break", async () => {
     const { axisOf } = await import("../shared/people.ts");
