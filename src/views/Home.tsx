@@ -24,10 +24,14 @@ import { useWaiting } from "../state/feed";
 import { lazyPart } from "../lib/lazy";
 import { Boundary } from "../components/Boundary";
 import { trainHref } from "../workout/nav";
+import { finHref } from "../finance/nav";
+import { IconWallet } from "../finance/components/Icons";
 import { IconWorkouts } from "../workout/components/Icons";
 
 // Training's card is loaded with Training's code (src/workout/HomeCard.tsx)
 const TrainHomeCard = lazyPart(() => import("../workout/HomeCard"));
+// Finance's card too (src/finance/HomeCard.tsx): its amounts stay hidden until tapped
+const FinanceHomeCard = lazyPart(() => import("../finance/HomeCard"));
 
 /** The same highlight all day, a different one tomorrow. */
 function dailyPick<T>(list: T[], day: string): T | undefined {
@@ -151,6 +155,12 @@ export function Home() {
       <HomeCard id="train" fold={fold} title={<span className="habit-card-title"><IconWorkouts width={18} height={18} /> Training</span>}
         link={<a className="link" href={trainHref("")}>All</a>}>
         <Boundary quiet><Suspense fallback={null}><TrainHomeCard /></Suspense></Boundary>
+      </HomeCard>
+    ),
+    finance: (
+      <HomeCard id="finance" fold={fold} title={<span className="habit-card-title"><IconWallet width={18} height={18} /> Finance</span>}
+        link={<a className="link" href={finHref("")}>Open</a>}>
+        <Boundary quiet><Suspense fallback={null}><FinanceHomeCard /></Suspense></Boundary>
       </HomeCard>
     ),
     habits: habits.length > 0 ? (

@@ -54,6 +54,7 @@ export const HOME_CARDS: HomeCardInfo[] = [
   { id: "feed", name: "Feed to review" },
   { id: "habits", name: "Habits" },
   { id: "train", name: "Training" },
+  { id: "finance", name: "Finance" },
   { id: "recipes", name: "Recipes" },
   { id: "journal", name: "Today's journal entry" },
   { id: "now", name: "In progress" },

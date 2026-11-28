@@ -292,3 +292,19 @@
 
 /* Theme picker in settings (components/ThemePicker.tsx) */
 .fin .theme-seg { justify-self: start; }
+
+/* Home's Finance card (HomeCard.tsx) */
+.fin-home { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.fin-home > div { display: grid; gap: 2px; align-content: start; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); min-width: 0; }
+.fin-home dt { font-size: .74rem; font-weight: 600; color: var(--muted); }
+.fin-home dt a { color: inherit; }
+.fin-home dd { margin: 0; font-size: 1.12rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.fin-home dd.pos { color: var(--pos); }
+.fin-home dd.neg { color: var(--neg); }
+.fin-home .small { font-size: .74rem; }
+.fin-home-pin { display: grid; gap: 6px; justify-items: start; }
+.fin-home-pin .pin-input { width: min(100%, 200px); min-height: 46px; font-size: 1.25rem; }
+@media (max-width: 480px) {
+  .fin-home { grid-template-columns: 1fr 1fr; }
+  .fin-home > div:first-child { grid-column: 1 / -1; }
+}

@@ -330,7 +330,7 @@ People/Rudolf Steiner.md             frontmatter: born, died, aliases, role, top
 - Relations between people ("teacher of", "influenced by") as a `## Connections` list of `[[links]]` with a label, drawn as labelled edges in the graph.
 - Quotes: highlights from a person's works gathered on their page.
 
-## 13. Finance (Finance Path moving in; planned 2026-11-28)
+## 13. Finance (Finance Path moving in; planned and built 2026-11-28)
 
 Finance Path becomes a **Finance** section of the hub, like Training: overview and net worth, cash flow, investments and loans, the projection, all of it. Unlike Training, **its data doesn't move**: it stays in its own encrypted gist, in the same file and format, and never goes into the vault (it's plain Markdown that Obsidian reads and the enricher sends to Claude). The hub becomes one more device on that gist.
 
@@ -371,3 +371,6 @@ Finance Path becomes a **Finance** section of the hub, like Training: overview a
 45. **Sync and settings**: the gist from Finance settings (token shortcuts, passphrase, change, disconnect), the backup, Finance Path's data from the same browser; checked against a stubbed gist, then the real one with both apps open.
 46. **Home card**: amounts hidden until tapped, the PIN from the card.
 47. **Retire Finance Path**, after a while of real use: a last release with "Moved to Knowledge Hub" that stops writing (so an old Home Screen copy can't keep syncing), then archive the repo and take down its Pages; its CLAUDE.md sections come here.
+
+Status 2026-11-28: 44–46 built. Checked: 309 tests (the math from Finance Path's scripts, the PIN, the sealed copy, a fake gist with the hub and Finance Path on one file, a lock in the middle of a sync, the takeover from Finance Path's connection); every Finance page, the setup and PIN screens, Finance settings and the Home card looked at on the iPhone and Mac widths, light and dark. Not yet: the real gist, a real iPhone (the PIN keyboard, auto-lock after 5 minutes away). 47 waits for a while of real use.
+
