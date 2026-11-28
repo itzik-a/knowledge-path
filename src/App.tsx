@@ -113,6 +113,7 @@ export function App() {
     const on = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openSheet({ kind: "search" }); return; }
       if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
+      if (location.hash.startsWith("#train/play")) return; // the player's own keys (Space, ← →)
       if (e.key === "n") { e.preventDefault(); openSheet({ kind: "capture", init: {} }); }
       else if (e.key === "?") { e.preventDefault(); openSheet({ kind: "shortcuts" }); }
       else if (e.key === "/" && !location.hash.startsWith("#train/exercises")) { e.preventDefault(); openSheet({ kind: "search" }); }

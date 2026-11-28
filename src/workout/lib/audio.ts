@@ -46,3 +46,10 @@ export const sound = {
   /** a timed set is over */
   done: () => { tone(988, 0.14); tone(1319, 0.32, 0.15); },
 };
+
+/** Leaving the player: give the page back the default audio session, so the hub's own sounds (cook timers, the
+    session bell) behave as they do elsewhere. */
+export function releaseAudio() {
+  const s = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  try { if (s && s.type === "ambient") s.type = "auto"; } catch { /* not supported */ }
+}

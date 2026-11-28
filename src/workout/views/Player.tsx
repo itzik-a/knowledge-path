@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { isTimedWork, modeLabel, type Exercise } from "../data/catalog";
 import { IconClose, IconExternal, IconMinus, IconMute, IconPlus, IconPrev, IconSkip, IconSound } from "../components/Icons";
 import { Ring } from "../components/ui";
-import { sound, unlockAudio } from "../lib/audio";
+import { releaseAudio, sound, unlockAudio } from "../lib/audio";
 import { formatSeconds } from "../lib/format";
 import {
   addRest, back, buildSteps, catchUp, clock, current, finishSet, loggedSets, newRun, pause, phaseOf,
@@ -45,7 +45,7 @@ export function Player({ workoutId }: { workoutId?: string }) {
 
   useEffect(() => {
     document.documentElement.classList.add("playing");
-    return () => { document.documentElement.classList.remove("playing"); void keepAwake(false); };
+    return () => { document.documentElement.classList.remove("playing"); void keepAwake(false); releaseAudio(); };
   }, []);
 
   if (active) return active.done ? <Summary run={active} custom={s.customExercises} /> : <Live run={active} custom={s.customExercises} beeps={s.settings.beeps} />;
