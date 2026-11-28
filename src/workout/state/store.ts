@@ -11,6 +11,7 @@ import { LIBRARY_PATH, parseLibrary, parseYear, sessionsPath, sessionsYear, writ
 import { exerciseNoteBody, NOTES_FOLDER, parseExerciseNote } from "../lib/notes";
 import { getExercise } from "../lib/workout";
 import { topicLink } from "../../state/actions";
+import { merge } from "../lib/merge";
 
 export interface Item {
   id: string;
@@ -139,6 +140,10 @@ export interface AppState {
   workoutsOrderedAt?: number;
   /** same for the routines list */
   routinesOrderedAt?: number;
+  /** when Workout Path's data was last brought in (#train/settings), on any device */
+  importedAt?: number;
+  /** when the hub took over from Workout Path (it writes the watch's files from then on) */
+  switchedAt?: number;
   updatedAt: number;
 }
 
@@ -177,6 +182,8 @@ export function normalize(s: unknown): AppState {
     settings: { ...d.settings, ...(x.settings || {}) },
     ...(typeof x.workoutsOrderedAt === "number" ? { workoutsOrderedAt: x.workoutsOrderedAt } : {}),
     ...(typeof x.routinesOrderedAt === "number" ? { routinesOrderedAt: x.routinesOrderedAt } : {}),
+    ...(typeof x.importedAt === "number" ? { importedAt: x.importedAt } : {}),
+    ...(typeof x.switchedAt === "number" ? { switchedAt: x.switchedAt } : {}),
     updatedAt: x.updatedAt || 0,
   };
 }
@@ -264,6 +271,48 @@ function newNotePath(name: string): string {
   }
 }
 
+function newNoteFile(id: string, s: AppState, body: string) {
+  const name = getExercise(id, s.customExercises)?.name ?? id;
+  const topic = exerciseTopic();
+  const fm = setFrontmatter("", { exercise: id, topics: topic ? [topicLink(topic)] : undefined, inbox: topic ? undefined : false, created: todayISO() });
+  return { path: newNotePath(name), content: fm + body };
+}
+
+/** Where an exercise's note is, if it has one. */
+export function exerciseNotePath(id: string): string | undefined {
+  getState();
+  return cache?.notePaths.get(id);
+}
+
+/** The exercise's note, made (empty, under the Exercise topic) if it has none yet. */
+export function ensureExerciseNote(id: string): string {
+  const have = exerciseNotePath(id);
+  if (have) return have;
+  const f = newNoteFile(id, getState(), "");
+  writeFiles([f]);
+  return f.path;
+}
+
+/** Bring in Workout Path's data (its gist, read in #train/settings): merged with what's here by Workout Path's own
+    rules, so it can be done again to catch up until the switch-over; nothing here is lost. The routines followed are
+    both sides' together; the first time, the settings are Workout Path's. Deletion records are kept only for
+    workouts either side has. */
+export function importWorkoutPath(wp: AppState): AppState {
+  const before = getState();
+  const next = merge(before, wp);
+  // whatever changed last, the routines followed on either side stay followed, and the first import takes
+  // Workout Path's settings (what's here is new, or only tried out)
+  const live = new Set(next.routines.filter((r) => !r.deletedAt).map((r) => r.id));
+  next.following = [...new Set([...wp.following, ...before.following])].filter((id) => live.has(id));
+  if (!before.importedAt) next.settings = structuredClone(wp.settings);
+  const ids = new Set([...before.sessions, ...wp.sessions].map((x) => x.id));
+  next.sessionsDeleted = next.sessionsDeleted.filter((t) => ids.has(t.id));
+  next.importedAt = Date.now();
+  write(before, next, false);
+  localListeners.forEach((l) => l());
+  return next;
+}
+
 /** Write what differs between two states; `stamp` sets the library's updatedAt when the library changed. */
 function write(before: AppState, next: AppState, stamp: boolean) {
   const changes: { path: string; content: string }[] = [];
@@ -299,10 +348,7 @@ function write(before: AppState, next: AppState, stamp: boolean) {
     const path = paths.get(id);
     if (path) { const cur = readFile(path); if (cur != null) changes.push({ path, content: setBody(cur, body) }); continue; }
     if (!body) continue;
-    const name = getExercise(id, next.customExercises)?.name ?? id;
-    const topic = exerciseTopic();
-    const fm = setFrontmatter("", { exercise: id, topics: topic ? [topicLink(topic)] : undefined, inbox: topic ? undefined : false, created: todayISO() });
-    changes.push({ path: newNotePath(name), content: fm + body });
+    changes.push(newNoteFile(id, next, body));
   }
   if (changes.length) writeFiles(changes);
 }

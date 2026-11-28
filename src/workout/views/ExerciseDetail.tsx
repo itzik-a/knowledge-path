@@ -7,7 +7,10 @@ import { isCustom } from "../lib/workout";
 import { ladderRows } from "../lib/progress";
 import { formatValue } from "../lib/history";
 import { READY_STREAK } from "../data/progressions";
-import { addExerciseLink, deleteCustomExercise, removeExerciseLink, restoreCustomExercise, setExerciseNote } from "../state/actions";
+import { addExerciseLink, deleteCustomExercise, removeExerciseLink, restoreCustomExercise } from "../state/actions";
+import { ensureExerciseNote, exerciseNotePath } from "../state/store";
+import { Markdown } from "../../components/Markdown";
+import { docHref } from "../../lib/route";
 import { formatDose, formatSeconds, variationDose } from "../lib/format";
 import { groupSets, setsLine } from "./Player";
 import { MoveAnim, movesOf } from "../components/MoveAnim";
@@ -142,11 +145,12 @@ const linkLabel = (l: { url: string; label?: string }) => {
   try { return new URL(l.url).hostname.replace(/^www\./, ""); } catch { return l.url; }
 };
 
-/** My note and links on this exercise (videos, tutorials); synced with everything else. */
+/** My note and links on this exercise (videos, tutorials): a note in the vault (Training/Exercises/, `exercise: <id>`),
+    shown here and written in the hub's editor; links are added and removed here (its Links section). */
 function MyNotes({ id }: { id: string }) {
   const { exerciseNotes } = useAppState();
   const n = exerciseNotes[id];
-  const [note, setNote] = useState<string | null>(null);
+  const path = exerciseNotePath(id);
   const [url, setUrl] = useState("");
   const [label, setLabel] = useState("");
   const [err, setErr] = useState("");
@@ -165,16 +169,11 @@ function MyNotes({ id }: { id: string }) {
   return (
     <section className="card" aria-labelledby="notes-title">
       <h2 id="notes-title">My notes &amp; links</h2>
-      <label className="note">
-        <span className="visually-hidden">My note</span>
-        <textarea
-          rows={2}
-          value={note ?? n?.note ?? ""}
-          placeholder="Anything to remember: setup, what to feel, next goal"
-          onChange={(e) => setNote(e.target.value)}
-          onBlur={() => { if (note !== null) { setExerciseNote(id, note); setNote(null); } }}
-        />
-      </label>
+      {n?.note && path ? <Markdown body={n.note} from={path} className="prose exercise-note" />
+        : <p className="muted small">Anything to remember: setup, what to feel, the next goal.</p>}
+      <a className="link-row" href={docHref(path ?? "")} onClick={(e) => { if (!path) { e.preventDefault(); location.hash = docHref(ensureExerciseNote(id)); } }}>
+        {n?.note ? "Edit the note" : "Write a note"} <IconChevronRight />
+      </a>
       {n?.links?.length ? (
         <ul className="links">
           {n.links.map((l, i) => (

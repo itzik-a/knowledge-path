@@ -123,6 +123,41 @@ describe("Training's store in the vault", () => {
     expect(s.allRecords().filter((r) => !r.deleted && r.path.startsWith("Training/")).map((r) => r.path)).toEqual(["Training/Exercises/Planks.md"]);
   });
 
+  it("brings in Workout Path: merged, notes become vault notes, and bringing it in again changes nothing", () => {
+    const here = a.createWorkout(); // made in the hub before the import
+    a.addSession(session("mine", "2026-11-27", 50));
+    const wp = w.normalize({
+      updatedAt: 40, following: ["r1"],
+      workouts: [{ id: "wk", name: "Core", updatedAt: 1, blocks: [] }],
+      routines: [{ id: "r1", name: "Week", kind: "weekly", days: ["wk", null, null, null, null, null, null], updatedAt: 1 }],
+      sessions: [session("s1", "2026-11-20", 1), session("s2", "2025-03-02", 2)],
+      sessionsDeleted: [{ id: "old", at: 3 }, ...Array.from({ length: 50 }, (_, i) => ({ id: "gone" + i, at: 4 }))],
+      exerciseNotes: { plank: { note: "Hips up", links: [{ url: "https://youtu.be/p" }], updatedAt: 1 } },
+    });
+    const next = w.importWorkoutPath(wp);
+    expect(next.importedAt).toBeGreaterThan(0);
+    const st = w.getState();
+    expect(st.workouts.map((x) => x.id).sort()).toEqual([here, "wk"].sort());
+    expect(st.sessions.map((x) => x.id)).toEqual(["s1", "s2", "mine"]) // by start time;
+    expect(st.sessionsDeleted).toEqual([]); // records of workouts neither side has aren't carried over
+    expect(st.following).toContain("r1");
+    expect(parseYear(s.readFile(sessionsPath("2025")), "2025").sessions.map((x) => x.id)).toEqual(["s2"]);
+    expect(w.exerciseNotePath("plank")).toBe("Training/Exercises/Plank.md");
+    expect(s.readFile("Training/Exercises/Plank.md")).toContain("Hips up\n\n## Links\n\n- [https://youtu.be/p](https://youtu.be/p)\n");
+    // again: nothing to write except the time it was brought in
+    const files = new Map(s.allRecords().map((r) => [r.path, r.content]));
+    w.importWorkoutPath(wp);
+    const changed = s.allRecords().filter((r) => files.get(r.path) !== r.content).map((r) => r.path);
+    expect(changed).toEqual([LIBRARY_PATH]);
+  });
+
+  it("an exercise note can be started empty, then found by its id", () => {
+    const p = w.ensureExerciseNote("push-up");
+    expect(p).toBe("Training/Exercises/Push up.md");
+    expect(splitFrontmatter(s.readFile(p)!).fm.exercise).toBe("push-up");
+    expect(w.ensureExerciseNote("push-up")).toBe(p);
+  });
+
   it("a backup merged in writes everything, and the same state gives the same watch files", async () => {
     const { watchFiles } = await import("../src/workout/lib/watch.ts");
     const { normalize } = w;
@@ -138,5 +173,39 @@ describe("Training's store in the vault", () => {
     expect(back.sessions).toEqual(st.sessions);
     expect(back.exerciseNotes.plank.note).toBe("Hips up");
     expect(watchFiles(back)).toEqual(watchFiles(st));
+  });
+});
+
+describe("Workout Path's gist", () => {
+  it("finds the gist by its file, reads it (a truncated file from its raw address) and explains a wrong token", async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } });
+    const state = { workouts: [{ id: "wk", name: "Core", blocks: [], updatedAt: 1 }], sessions: [], updatedAt: 5 };
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      calls.push(url);
+      const auth = (init?.headers as Record<string, string> | undefined)?.Authorization;
+      const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers });
+      if (auth === "Bearer bad") return json({ message: "Bad credentials" }, 401);
+      if (auth === "Bearer repo") return json({ message: "Not allowed" }, 403, { "x-oauth-scopes": "repo" });
+      if (url.includes("/gists?")) return json([{ id: "other", files: { "x.txt": {} } }, { id: "g1", owner: { login: "me" }, files: { "workout-path.json": {} } }]);
+      if (url.endsWith("/gists/g1")) return json({ id: "g1", owner: { login: "me" }, files: { "workout-path.json": { truncated: true, raw_url: "https://raw.example/wp.json" } } });
+      if (url === "https://raw.example/wp.json") return new Response(JSON.stringify(state));
+      return json({ message: "Not Found" }, 404);
+    });
+    vi.resetModules();
+    const g = await import("../src/workout/state/gist.ts");
+    await expect(g.connectGist("bad")).rejects.toThrow(/didn't accept the token/);
+    await expect(g.connectGist("repo")).rejects.toThrow(/can't use gists/);
+    expect(g.getGist()).toBeNull();
+    const c = await g.connectGist(" good ");
+    expect(c).toEqual({ token: "good", gistId: "g1", owner: "me" });
+    expect(JSON.parse(store.get("knowledgePath.watchGist")!)).toEqual(c);
+    expect(g.watchAddress()).toBe("https://gist.githubusercontent.com/me/g1/raw/");
+    const wp = await g.readWorkoutPath();
+    expect(wp.workouts.map((x) => x.name)).toEqual(["Core"]);
+    expect(calls).toContain("https://raw.example/wp.json");
+    g.forgetGist();
+    expect(store.has("knowledgePath.watchGist")).toBe(false);
   });
 });

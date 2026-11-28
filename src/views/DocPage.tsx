@@ -493,6 +493,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
             <span className="eyebrow">{folder || "Vault"}{d.private && <PrivateBadge />}</span>
             <TitleInput d={d} />
             <DocDates d={d} />
+            {typeof d.fm.exercise === "string" && <a className="link" href={`#train/exercises/${encodeURIComponent(d.fm.exercise)}`}>The exercise in Training</a>}
           </div>
           <div className="head-tools">
             {!d.sealed && <PrivateButton path={d.path} on={!!d.private} />}
