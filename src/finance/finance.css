@@ -3,6 +3,11 @@
    sheets, steppers, segments, the sync pill) are the hub's: they're the same system. Tokens come from src/styles.css,
    the accent is the hub's; chart series are --s1…--s8. Loaded with Finance's code. */
 .fin { display: contents; }
+/* Hub classes with the same name and another meaning: undo what the hub's own rule sets (first, so the rules
+   below still win). The hub's .inline-icon is an icon 1em square; Finance's is a line of text with an icon in it. */
+.fin .inline-icon { width: auto; height: auto; vertical-align: baseline; margin-inline: 0; color: inherit; }
+/* Chrome gives a month / date field a minimum width of its own, wider than half a sheet: let it shrink to its column */
+.fin input[type="month"].text-input, .fin input[type="date"].text-input { width: 100%; min-width: 0; max-width: 100%; }
 .fin .tag {
   display: inline-flex; align-items: center; gap: 4px; justify-self: start;
   font-size: .74rem; font-weight: 650; white-space: nowrap;
