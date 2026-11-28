@@ -3,7 +3,7 @@ import { lazyPart, reopenSheet } from "./lib/lazy";
 import { Boundary } from "./components/Boundary";
 import { inbox, pinnedDocs } from "../shared/index.ts";
 import { kindOf } from "../shared/vault.ts";
-import { docEmoji, docLabel, topicColor } from "./components/bits";
+import { docEmoji, docLabel } from "./components/bits";
 import { CaptureSheet } from "./components/CaptureSheet";
 import { ConfirmDialog } from "./components/Confirm";
 import { useLocalState } from "./components/ui";
@@ -28,7 +28,7 @@ const Finance = lazyPart(() => import("./finance/Finance"));
 const PdfReader = lazyPart(() => import("./components/PdfReader").then((m) => ({ default: m.PdfReader })));
 const SitDock = lazyPart(() => import("./components/SitMode").then((m) => ({ default: m.SitDock })));
 import { TopicSheet } from "./components/TopicSheet";
-import { docHref, readHash, tagHref, topicHref, type Route } from "./lib/route";
+import { docHref, readHash, tagHref, type Route } from "./lib/route";
 import { PrivateSheet } from "./components/PrivateNotes";
 import { closeSheetReq, openSheet, useSheet } from "./lib/sheets";
 import { useTimers } from "./lib/timers";
@@ -138,7 +138,6 @@ export function App() {
   const feedWaiting = useWaiting().length;
   const waiting = (ready ? inbox(ix).length : 0) + feedWaiting;
   const dueCards = useDueCount();
-  const top = ix.topicOrder.map((id) => ix.topics.get(id)!).filter((t) => !t.parent);
   const pinned = ready ? pinnedDocs(ix) : [];
   const pinnedTags = usePinnedTags();
   // the sections the user folded or unfolded, away from how each starts (More starts folded, the rest open)
@@ -220,13 +219,6 @@ export function App() {
               }),
               { key: "settings", on: fin?.view === "settings", link: <a href={finHref("settings")} aria-current={fin?.view === "settings" ? "page" : undefined}><FinSettingsIcon /><span>Finance settings</span></a> },
             ]} />
-          <SideSection id="topics" title="Topics" count={top.length} fold={sideFold}>
-            {top.map((t) => (
-              <a key={t.id} href={topicHref(t.id)} aria-current={route.view === "topics" && (route.sub === t.id || route.sub?.startsWith(t.id + "/")) ? "page" : undefined}>
-                <span className="swatch sm" style={{ background: topicColor(t) }} /><span dir="auto">{t.name}</span>
-              </a>
-            ))}
-          </SideSection>
         </div>
         <div className="side-foot"><DataPill onOpen={() => openSheet({ kind: "data" })} /></div>
       </aside>
@@ -312,7 +304,7 @@ export function App() {
 interface SideFold { flipped: string[]; toggle: (id: string) => void }
 interface SideItem { key: string; link: ReactNode; on?: boolean; count?: number }
 
-/** A sidebar section (More, Pinned, Topics) that folds away from its heading; which ones are folded is per device.
+/** A sidebar section (More, Pinned, Training, Finance) that folds away from its heading; which ones are folded is per device.
    Folded, it shows its count, or with `items` the ones that matter now: the page you're on and any with a count. */
 function SideSection({ id, title, count, fold, closedFirst, className = "side-topics", items, children }: {
   id: string; title: string; count?: number; fold: SideFold; closedFirst?: boolean; className?: string; items?: SideItem[]; children?: ReactNode;
