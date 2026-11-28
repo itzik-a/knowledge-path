@@ -374,3 +374,4 @@ Finance Path becomes a **Finance** section of the hub, like Training: overview a
 
 Status 2026-11-28: 44–46 built. Checked: 309 tests (the math from Finance Path's scripts, the PIN, the sealed copy, a fake gist with the hub and Finance Path on one file, a lock in the middle of a sync, the takeover from Finance Path's connection); every Finance page, the setup and PIN screens, Finance settings and the Home card looked at on the iPhone and Mac widths, light and dark. Not yet: the real gist, a real iPhone (the PIN keyboard, auto-lock after 5 minutes away). 47 waits for a while of real use.
 
+47 done 2026-11-28 (at my request): Finance Path's last release (finance-path 05d8733: "Moved to Knowledge Hub", sends a device's last changes to the gist once, then never writes; a backup for a device that never synced), then its Pages taken down and the repo archived. Its CLAUDE.md sections are in this CLAUDE.md ("Finance inside").
