@@ -189,6 +189,21 @@ export function App() {
               { key: "recipes", on: recipesOpen, link: <a href="#recipes" aria-current={recipesOpen ? "page" : undefined}><IconRecipe /><span>Recipes</span></a> },
               { key: "shopping", on: route.view === "shopping", link: <a href="#shopping" aria-current={route.view === "shopping" ? "page" : undefined}><IconCart /><span>Shopping list</span>{toBuy > 0 && <span className="badge">{toBuy}</span>}</a> },
             ]} />
+          {(pinned.length > 0 || pinnedTags.length > 0) && (
+            <SideSection id="pinned" title="Pinned" count={pinned.length + pinnedTags.length} fold={sideFold}>
+              {pinned.map((d) => (
+                <a key={d.path} href={docHref(d.path)} aria-current={route.view === "doc" && route.sub === d.path ? "page" : undefined}>
+                  <span className="side-emoji" aria-hidden="true">{docEmoji(d)}</span><span className="clamp1" dir="auto">{docLabel(d)}</span>
+                </a>
+              ))}
+              {pinnedTags.map((tag) => (
+                <a key={"#" + tag} href={tagHref(tag)} aria-current={route.view === "tag" && route.sub === tag ? "page" : undefined}>
+                  <span className="side-emoji muted" aria-hidden="true">#</span><span className="clamp1 grow" dir="auto">{tag}</span>
+                  <span className="side-count">{ix.tags.get(tag)?.length ?? 0}</span>
+                </a>
+              ))}
+            </SideSection>
+          )}
           <SideSection id="training" title="Training" className="side-nav" fold={sideFold}
             items={[
               ...TRAIN_SECTIONS.map(({ id, label, Icon }) => {
@@ -205,21 +220,6 @@ export function App() {
               }),
               { key: "settings", on: fin?.view === "settings", link: <a href={finHref("settings")} aria-current={fin?.view === "settings" ? "page" : undefined}><FinSettingsIcon /><span>Finance settings</span></a> },
             ]} />
-          {(pinned.length > 0 || pinnedTags.length > 0) && (
-            <SideSection id="pinned" title="Pinned" count={pinned.length + pinnedTags.length} fold={sideFold}>
-              {pinned.map((d) => (
-                <a key={d.path} href={docHref(d.path)} aria-current={route.view === "doc" && route.sub === d.path ? "page" : undefined}>
-                  <span className="side-emoji" aria-hidden="true">{docEmoji(d)}</span><span className="clamp1" dir="auto">{docLabel(d)}</span>
-                </a>
-              ))}
-              {pinnedTags.map((tag) => (
-                <a key={"#" + tag} href={tagHref(tag)} aria-current={route.view === "tag" && route.sub === tag ? "page" : undefined}>
-                  <span className="side-emoji muted" aria-hidden="true">#</span><span className="clamp1 grow" dir="auto">{tag}</span>
-                  <span className="side-count">{ix.tags.get(tag)?.length ?? 0}</span>
-                </a>
-              ))}
-            </SideSection>
-          )}
           <SideSection id="topics" title="Topics" count={top.length} fold={sideFold}>
             {top.map((t) => (
               <a key={t.id} href={topicHref(t.id)} aria-current={route.view === "topics" && (route.sub === t.id || route.sub?.startsWith(t.id + "/")) ? "page" : undefined}>
