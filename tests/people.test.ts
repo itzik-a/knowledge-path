@@ -153,3 +153,17 @@ describe("the timeline's axis", () => {
     expect(a.ticks.at(-1)!.year).toBeLessThanOrEqual(2030);
   });
 });
+
+describe("a profile from Claude", () => {
+  it("fills in only what the note doesn't have", async () => {
+    const { profilePatch, withProfile } = await import("../shared/people.ts");
+    const p = { born: "1861-02-27", died: "1925", aliases: ["Steiner", "rudolf steiner", "Dr. Steiner"], role: "philosopher", topics: ["Esotericism", "Nope"], body: "Text." };
+    const link = (id: string) => (id === "Esotericism" ? "[[Esotericism]]" : undefined);
+    expect(profilePatch({}, p, link)).toEqual({ born: "1861-02-27", died: 1925, aliases: ["Steiner", "rudolf steiner", "Dr. Steiner"], role: "philosopher", topics: ["[[Esotericism]]"] });
+    expect(profilePatch({ born: 1861, aliases: ["Steiner"], role: "mine", topics: ["[[Philosophy]]"] }, { ...p, aliases: ["steiner", "Dr. Steiner"] }, link))
+      .toEqual({ died: 1925, aliases: ["Steiner", "Dr. Steiner"] });
+    expect(profilePatch({}, { ...p, born: "427 BC", died: null }, link)).toMatchObject({ born: -427 });
+    expect(withProfile("", "## Who\n")).toBe("## Who\n");
+    expect(withProfile("My line.\n", "## Who")).toBe("My line.\n\n## Who\n");
+  });
+});

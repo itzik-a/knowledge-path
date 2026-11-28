@@ -263,3 +263,33 @@ export function axisOf(spans: { start: number; end: number }[]) {
   return { pos, ticks, breaks };
 }
 
+
+// ── a profile written by Claude, on request ───────────────────
+
+/* The app writes `.hub/requests/person-<id>.json` { kind: "person", note, name, at }; the vault's Action (the enricher)
+   has Claude Opus write a deep-dive profile into the note (its frontmatter filled where empty, its body added under
+   anything already written) and removes the request, or answers `error` in it. Never for a locked note. */
+export const PERSON_PREFIX = ".hub/requests/person-";
+export const personRequestPath = (id: string) => `${PERSON_PREFIX}${id}.json`;
+export interface PersonRequest { kind: "person"; note: string; name: string; at: string; error?: string }
+
+/** What Claude returns for a profile, put into the note. */
+export interface Profile { born: string | null; died: string | null; aliases: string[]; role: string; topics: string[]; body: string }
+
+/** The frontmatter a profile adds: only what the note doesn't have yet. Dates as `born:` wants them (a date as text,
+    a year as a number, BC negative); topics as [[links]] (`topicLink` gives each one's link). */
+export function profilePatch(fm: Record<string, unknown>, p: Profile, topicLink: (id: string) => string | undefined): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const date = (v: string | null) => { const l = v ? lifeDateOf(v) : undefined; return l ? (l.date ?? l.year) : undefined; };
+  if (fm.born == null && date(p.born) != null) out.born = date(p.born);
+  if (fm.died == null && date(p.died) != null) out.died = date(p.died);
+  const have = aliasesOf(fm);
+  const more = p.aliases.map((a) => a.trim()).filter((a) => a && !have.some((h) => nameKey(h) === nameKey(a)));
+  if (more.length) out.aliases = [...have, ...more];
+  if (!(typeof fm.role === "string" && fm.role.trim()) && p.role.trim()) out.role = p.role.trim();
+  if (!strList(fm.topics).length) { const links = p.topics.map(topicLink).filter((x): x is string => !!x); if (links.length) out.topics = [...new Set(links)]; }
+  return out;
+}
+
+/** The note's body with the profile added: under what I'd written, else on its own. */
+export const withProfile = (body: string, profile: string) => (body.trim() ? `${body.trimEnd()}\n\n${profile.trim()}\n` : `${profile.trim()}\n`);

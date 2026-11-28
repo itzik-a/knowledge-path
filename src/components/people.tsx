@@ -6,7 +6,8 @@ import { refTarget, strList } from "../../shared/vault.ts";
 import { resolve, type Doc, type Index } from "../../shared/index.ts";
 import { docHref, go } from "../lib/route";
 import { createPerson, setAboutPeople } from "../state/actions";
-import { IconClose, IconPlus } from "./Icons";
+import { IconClose, IconPlus, IconSpark } from "./Icons";
+import { profileForAuthor } from "../state/people";
 
 /** People's names and other names, for an author field's suggestions (`list="kp-people"`). */
 export function PeopleNames({ ix }: { ix: Index }) {
@@ -29,6 +30,11 @@ export function AuthorLine({ ix, d, extra }: { ix: Index; d: Doc; extra?: string
           {!a.person && (
             <button type="button" className="mini-btn" onClick={() => go(docHref(createPerson(a.text, { topics })))} title={`Make a page for ${a.text}`}>
               <IconPlus width={12} height={12} /> Person
+            </button>
+          )}
+          {!a.person && (
+            <button type="button" className="mini-btn" onClick={() => void profileForAuthor(a.text, topics)} title={`Make a page for ${a.text} and have Claude write a profile`}>
+              <IconSpark width={12} height={12} /> Profile
             </button>
           )}
         </span>

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { resolve, topicIdOf, type Doc, type Index } from "../../shared/index.ts";
 import { currentStage, journalDate, journalPath, kindOf, parseHighlights, parseStages, parseSteps, STATUSES, todayISO, type Highlight, type Status, type Step } from "../../shared/vault.ts";
 import { DocDates, DocRow, PersonAvatar, Progress, QuoteText, STATUS_LABEL, TYPE_EMOJI, TYPE_LABEL, TopicPicker } from "../components/bits";
-import { IconBook, IconCheck, IconSpark, IconRecipe, IconBack, IconEdit, IconExternal, IconLock, IconMore, IconPin, IconUnlock, IconNext, IconQuote, IconRead, IconSketch, IconGraph, IconCards } from "../components/Icons";
+import { IconBook, IconCheck, IconPlus, IconSpark, IconRecipe, IconBack, IconEdit, IconExternal, IconLock, IconMore, IconPin, IconUnlock, IconNext, IconQuote, IconRead, IconSketch, IconGraph, IconCards } from "../components/Icons";
 import { Markdown } from "../components/Markdown";
 import { NoteBody } from "../components/NoteBody";
 import { ReadingButton } from "../components/ReadingPanel";
@@ -14,7 +14,7 @@ import { Menu, Seg } from "../components/ui";
 import { addDays, longDate, medDate } from "../lib/dates";
 import { back, docHref, go, graphHref, tagHref, topicHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
-import { addChapterHighlight, addHighlight, deleteDocs, editHighlight, inboxItem, makeBook, makeRecipe, pinItem, requestEpub, requestSummary, patchResource, retitle, setPinned, setStatus, setTopics, toggleStep } from "../state/actions";
+import { addChapterHighlight, addHighlight, createResource, deleteDocs, editHighlight, inboxItem, makeBook, makeRecipe, pinItem, requestEpub, requestSummary, patchResource, retitle, setPinned, setStatus, setTopics, toggleStep } from "../state/actions";
 import { useSummariesAuto } from "../state/settings";
 import { videoOf } from "../../shared/video.ts";
 import { VideoCard } from "../components/VideoCard";
@@ -32,7 +32,9 @@ import { setPrivate } from "../state/privacy";
 import { bookOf, chaptersIn, isRsarchive, plainLinks, readingText, sectionsOf } from "../../shared/books.ts";
 import { EpubButton, EpubStatus } from "../components/Epub";
 import { useHeldSelection } from "../lib/selection";
-import { ageOf, lifeText, workTopics } from "../../shared/people.ts";
+import { ageOf, lifeText, nameKey, sourcesOf, workTopics } from "../../shared/people.ts";
+import { askProfile, cancelProfile, useProfileRequest } from "../state/people";
+import { showToast } from "../lib/toast";
 import { SelectBar, SelectButton, useSelection } from "../components/Select";
 import { AboutLine, AuthorLine } from "../components/people";
 
@@ -573,6 +575,8 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
         </div>
         <Tags d={d} />
       </section>
+      {!d.sealed && <ProfileCard d={d} />}
+      {!d.sealed && <SourcesCard d={d} ix={ix} />}
       {clash && (
         <div className="card notice warn" role="status">
           <p><strong>{clash.length === 1 ? "A name" : "Names"} shared with someone else:</strong> {clash.join(", ")}. Saved links by {clash.length === 1 ? "that name" : "those names"} aren't counted as either person's works. Give one of them a different name in Details.</p>
@@ -595,6 +599,59 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
       <LinkedFrom ix={ix} path={d.path} title="Mentioned in" skip={(x) => listed.has(x.path)} />
       <SelectBar sel={sel} />
     </>
+  );
+}
+
+/** Claude's profile: offered on an empty page; while it's being written, a note saying so; a failure, with Try again. */
+function ProfileCard({ d }: { d: Doc }) {
+  const req = useProfileRequest(d.path);
+  if (req?.error) return (
+    <div className="card notice warn" role="status">
+      <p><strong>Claude couldn't write the profile:</strong> {req.error}</p>
+      <div className="btn-row"><button type="button" className="btn sm" onClick={() => { cancelProfile(req.path); void askProfile(d.path); }}>Try again</button><button type="button" className="btn ghost sm" onClick={() => cancelProfile(req.path)}>Dismiss</button></div>
+    </div>
+  );
+  if (req) return (
+    <div className="card notice profile-wait" role="status">
+      <p><IconSpark className="spin-slow" /> Claude is writing a profile of {d.title}. It shows up here a minute or two after the vault syncs.</p>
+      <div className="btn-row"><button type="button" className="btn ghost sm" onClick={() => cancelProfile(req.path)}>Cancel</button></div>
+    </div>
+  );
+  if (d.body.trim()) return null;
+  return (
+    <section className="card profile-offer">
+      <h2><IconSpark /> Write a profile with Claude</h2>
+      <p className="muted">Who they were, their ideas and works, how they compare, for and against, and sources, linked to what's already in your library. One request, only when you ask.</p>
+      <button type="button" className="btn primary sm" onClick={() => void askProfile(d.path)}><IconSpark /> Write a profile</button>
+    </section>
+  );
+}
+
+/** Works the note's Sources list names that aren't in the library yet, each with Save (a saved link by that author). */
+function SourcesCard({ d, ix }: { d: Doc; ix: Index }) {
+  const items = useMemo(() => {
+    const have = new Set([...ix.docs.values()].filter((x) => x.kind === "resource").map((x) => nameKey(x.title)));
+    return sourcesOf(d.body).filter((s) => !have.has(nameKey(s.title)) && ![...have].some((h) => h.startsWith(nameKey(s.title) + " ")));
+  }, [ix, d.body]);
+  if (!items.length) return null;
+  const topics = ix.topicsOf.get(d.path) ?? [];
+  return (
+    <section className="card">
+      <div className="card-head"><h2>To read <span className="muted">· {items.length}</span></h2></div>
+      <p className="muted small">From the Sources on this page, not in your library yet.</p>
+      <ul className="item-list">
+        {items.map((s) => (
+          <li key={s.line} className="item-row static">
+            <span className="thumb emoji" aria-hidden="true">{s.url ? "🔗" : "📕"}</span>
+            <span className="item-main">
+              <span className="item-title" dir="auto">{s.title}</span>
+              {(s.author || s.year) && <span className="item-meta" dir="auto">{[s.author, s.year].filter(Boolean).join(" · ")}</span>}
+            </span>
+            <button type="button" className="btn sm" onClick={() => { createResource({ title: s.title, url: s.url, type: s.url ? "site" : "book", author: s.url ? undefined : s.author, topics, status: "saved" }); showToast(`Saved “${s.title}”`); }}><IconPlus width={14} height={14} /> Save</button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

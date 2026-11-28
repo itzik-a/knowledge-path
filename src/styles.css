@@ -1727,3 +1727,11 @@ button.recipe-card { position: relative; width: 100%; padding: 0; border: 0; fon
 .life-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .lives-axis .axis-break { position: absolute; top: 0; transform: translateX(-50%); font-size: .8rem; color: var(--muted); }
 .life-grid i.gap { width: 0; border-left: 1px dashed var(--line); background: none; }
+.item-row.static { cursor: default; }
+.item-row.static > .btn { align-self: center; flex: none; }
+.profile-offer h2 { display: flex; align-items: center; gap: 8px; color: var(--accent); }
+.profile-offer p { margin: 6px 0 12px; }
+.profile-wait p { display: flex; align-items: center; gap: 8px; }
+.profile-wait .btn-row, .card.notice .btn-row { margin-top: 10px; }
+.spin-slow { flex: none; color: var(--accent); animation: spin 3s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .spin-slow { animation: none; } }

@@ -278,7 +278,7 @@ The hub's vault token is fine-grained for the vault repo and can't reach the gis
 - Workouts and exercises in ⌘K search.
 - Links between a workout and notes (a `[[Knee resilience]]` note explaining a template).
 
-## 12. People (planned and building 2026-11-28)
+## 12. People (built 2026-11-28)
 
 People cut across topics (Steiner is in Philosophy and Esotericism, Nietzsche in Philosophy and Existentialism), and resources already name them in `author:`. So a person becomes their own kind, like a recipe or a habit, and the author field is what ties a person to their works. Six deep-dive notes exist already, in `Notes/`: Thomas Campbell, Itzhak Bentov, Rudolf Steiner, Aleister Crowley, Helena Blavatsky, Friedrich Nietzsche.
 
