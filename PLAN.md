@@ -329,3 +329,45 @@ People/Rudolf Steiner.md             frontmatter: born, died, aliases, role, top
 - People in the journal: a person mentioned in a day's entry shows on their page under Mentioned in (already true through backlinks), and an "On this day" line for birthdays of people in the vault.
 - Relations between people ("teacher of", "influenced by") as a `## Connections` list of `[[links]]` with a label, drawn as labelled edges in the graph.
 - Quotes: highlights from a person's works gathered on their page.
+
+## 13. Finance (Finance Path moving in; planned 2026-11-28)
+
+Finance Path becomes a **Finance** section of the hub, like Training: overview and net worth, cash flow, investments and loans, the projection, all of it. Unlike Training, **its data doesn't move**: it stays in its own encrypted gist, in the same file and format, and never goes into the vault (it's plain Markdown that Obsidian reads and the enricher sends to Claude). The hub becomes one more device on that gist.
+
+**Decided 2026-11-28**: its own encrypted gist with its own settings (token and passphrase pasted there); amounts on Home **hidden until tapped**; Finance asks for a **short PIN**; the name is Finance, at `#finance`.
+
+### The data
+- **The gist**: `finance-path.json`, the same `Envelope` (AES-256-GCM, PBKDF2-SHA256 600k) and the same merge (newer `updatedAt` per item), so Finance Path and the hub can run side by side on it while I try it. No import step, no switch-over of the data.
+- **Nothing in the vault**: no file, no search index, no `/ask`, graph or flashcards. The vault only learns that the Home card and the sidebar group exist (`.hub/settings.json`'s layout).
+- **On the device, encrypted** (Finance Path keeps a plain copy; the hub doesn't): the state in localStorage `knowledgePath.finance.data`, sealed with a random key of this device's. That key, the gist token and the sync key are kept together in `knowledgePath.finance.lock`, sealed with a key from the PIN (PBKDF2). After the PIN they're in memory only, until Finance locks.
+
+### The PIN
+- 4 to 8 digits, chosen when Finance is set up on a device (each device its own). It's asked when the app opens and after 5 minutes in the background; Lock in Finance's bar locks at once. While locked Finance doesn't sync (it can't read its own data), and the next unlock catches up.
+- 10 wrong PINs in a row and the device forgets Finance (the sealed data and keys); the gist and the passphrase bring it back. A device that never synced loses its data that way, so the PIN screen says how many tries are left.
+- What it protects: someone with the unlocked iPhone or Mac in hand, and the device copy is never readable as it lies in storage. What it doesn't: a short PIN can be tried offline by someone who copies the browser's storage (10,000 4-digit PINs × 600k rounds is hours, not years). The gist itself is still protected by the long passphrase.
+- Forgot the PIN: "Forget Finance on this device" and set it up again with the passphrase.
+
+### Finance settings (`#finance/settings`)
+- **PIN**: change it.
+- **Sync**: the gist token (classic, `gist` scope), per device, pasted, or "Use Training's gist token" (`knowledgePath.watchGist`), or "Use Finance Path's from this browser" (same origin: `financePath.gist` gives the token *and* the unlocked key, so no passphrase; Home Screen apps have their own storage, so on the iPhone it's paste and type). Then the passphrase: unlock, change, disconnect.
+- Display currency, the dollar rate (ECB, by itself), inflation and the range, prime history (on the loans), the encrypted backup (export, import merges), remove the examples.
+- Setting Finance up in a browser where Finance Path has data offers to bring that data in at once (it syncs anyway, this is just faster).
+
+### Screens
+- **Routes**: `#finance` (Overview), `#finance/cashflow`, `#finance/investments[/<source id> | /loan/<id>]`, `#finance/projection[/<source id>]`, `#finance/settings`.
+- **Sidebar** from 768 px: a Finance group (Overview, Cash flow, Investments, Projection, Finance settings), folding like Training's.
+- **iPhone**: through its Home card, like Training; a row of Finance links under the top bar.
+- **Finance's bar**: its own sync pill (the hub's pill is the vault's) and Lock.
+- **Home card "Finance"** (`finance` in `HOME_CARDS`): Net worth, this month's in and out, the next payment, as •••• until tapped (the PIN first if locked), hidden again on leaving Home or locking. Hidden and dragged like the other cards.
+- The hub's accent (Graphite now), Finance's green gone; chart series stay `--s1…--s8`, a source keeps its colour slot.
+
+### How the code comes in
+- `src/finance/` (Finance Path's views, components, lib, state), a lazy chunk prefetched by `main.tsx` so it opens offline. Its own `ui.tsx` and sheets; CSS scoped under `.fin`; the hub's toast. Finance Path's theme and style pickers go (the hub has its own).
+- `src/finance/state/lock.ts` (the PIN, the sealed keys, auto-lock), the store reading and writing the sealed copy, the sync taking its token and key from the lock instead of `financePath.gist`.
+- Tests in Vitest: the compound and loan checks (from Finance Path's `scripts/`), the merge, the lock (seal, wrong PIN, tries, change PIN, forget), the store's sealed copy.
+
+### Milestones (44–47)
+44. **Finance in the hub**: `src/finance/`, the routes, the sidebar group, the iPhone links, `.fin` styles; the PIN set up and asked, the sealed device copy; local only.
+45. **Sync and settings**: the gist from Finance settings (token shortcuts, passphrase, change, disconnect), the backup, Finance Path's data from the same browser; checked against a stubbed gist, then the real one with both apps open.
+46. **Home card**: amounts hidden until tapped, the PIN from the card.
+47. **Retire Finance Path**, after a while of real use: a last release with "Moved to Knowledge Hub" that stops writing (so an old Home Screen copy can't keep syncing), then archive the repo and take down its Pages; its CLAUDE.md sections come here.
