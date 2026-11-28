@@ -176,7 +176,8 @@ export async function deleteDocs(paths: string[], label?: string): Promise<boole
       [count((d) => d?.kind === "note" || d?.kind === "path"), "note"],
       [count((d) => d?.kind === "journal"), "journal entry"],
       [count((d) => d?.kind === "recipe"), "recipe"],
-    ] as [number, string][]).filter(([n]) => n).map(([n, w]) => `${n} ${n > 1 ? (w.endsWith("y") ? w.slice(0, -1) + "ies" : w + "s") : w}`);
+      [count((d) => d?.kind === "person"), "person"],
+    ] as [number, string][]).filter(([n]) => n).map(([n, w]) => `${n} ${n > 1 ? (w === "person" ? "people" : w.endsWith("y") ? w.slice(0, -1) + "ies" : w + "s") : w}`);
     name = parts.length ? parts.join(" and ") : `${paths.length} items`;
   }
   const ok = await confirmAsk({

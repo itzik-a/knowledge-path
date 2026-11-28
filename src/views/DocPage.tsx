@@ -1,9 +1,9 @@
 /* One file's page: a resource, a note, a journal entry, a study path, a habit, a recipe or a book's chapter (#doc/<path>). */
 import { confirmAsk } from "../lib/confirm";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { resolve, topicIdOf, type Doc, type Index } from "../../shared/index.ts";
 import { currentStage, journalDate, journalPath, kindOf, parseHighlights, parseStages, parseSteps, STATUSES, todayISO, type Highlight, type Status, type Step } from "../../shared/vault.ts";
-import { DocDates, DocRow, Progress, QuoteText, STATUS_LABEL, TYPE_EMOJI, TYPE_LABEL, TopicPicker } from "../components/bits";
+import { DocDates, DocRow, PersonAvatar, Progress, QuoteText, STATUS_LABEL, TYPE_EMOJI, TYPE_LABEL, TopicPicker } from "../components/bits";
 import { IconBook, IconCheck, IconSpark, IconRecipe, IconBack, IconEdit, IconExternal, IconLock, IconMore, IconPin, IconUnlock, IconNext, IconQuote, IconRead, IconSketch, IconGraph, IconCards } from "../components/Icons";
 import { Markdown } from "../components/Markdown";
 import { NoteBody } from "../components/NoteBody";
@@ -32,6 +32,8 @@ import { setPrivate } from "../state/privacy";
 import { bookOf, chaptersIn, isRsarchive, plainLinks, readingText, sectionsOf } from "../../shared/books.ts";
 import { EpubButton, EpubStatus } from "../components/Epub";
 import { useHeldSelection } from "../lib/selection";
+import { ageOf, lifeText, workTopics } from "../../shared/people.ts";
+import { SelectBar, SelectButton, useSelection } from "../components/Select";
 
 
 export function DocPage({ path }: { path: string }) {
@@ -46,6 +48,7 @@ export function DocPage({ path }: { path: string }) {
   if (d.kind === "habit") return <HabitPage d={d} ix={ix} />;
   if (d.kind === "recipe") return <RecipePage d={d} ix={ix} />;
   if (d.kind === "chapter") return <ChapterPage d={d} ix={ix} />;
+  if (d.kind === "person") return <PersonPage d={d} ix={ix} />;
   return <NotePage d={d} ix={ix} />;
 }
 
@@ -75,12 +78,12 @@ function Missing({ path }: { path: string }) {
   );
 }
 
-export function LinkedFrom({ ix, path, skip }: { ix: Index; path: string; skip?: (d: Doc) => boolean }) {
+export function LinkedFrom({ ix, path, skip, title = "Linked from" }: { ix: Index; path: string; skip?: (d: Doc) => boolean; title?: string }) {
   const from = (ix.backlinks.get(path) ?? []).map((p) => ix.docs.get(p)).filter((x): x is Doc => !!x && !skip?.(x));
   if (!from.length) return null;
   return (
     <section className="card">
-      <h2>Linked from</h2>
+      <h2>{title}</h2>
       <ul className="item-list">{from.map((x) => <DocRow key={x.path} d={x} ix={ix} />)}</ul>
     </section>
   );
@@ -510,6 +513,93 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
       <LinkedFrom ix={ix} path={d.path} />
     </>
   );
+}
+
+// ── person ────────────────────────────────────────────────────
+function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
+  const [editing, setEditing] = useEditing(false);
+  const p = d.person!;
+  const life = lifeText(p);
+  const age = ageOf(p);
+  const works = useMemo(() => byYear(ix, ix.people.works.get(d.path) ?? []), [ix, d.path]);
+  const about = useMemo(() => byYear(ix, ix.people.about.get(d.path) ?? []), [ix, d.path]);
+  const listed = new Set([...works, ...about].map((x) => x.path));
+  const clash = ix.people.clashes.get(d.path);
+  const through = workTopics(ix, d.path);
+  const sel = useSelection([...works, ...about].map((x) => x.path));
+  const details = () => openSheet({ kind: "person", path: d.path });
+  return (
+    <>
+      <Back fallback="#people" />
+      <section className="card note-card-main person-card">
+        <div className="note-head">
+          <button type="button" className="avatar-btn" onClick={details} aria-label="Edit details" title="Edit details"><PersonAvatar d={d} big /></button>
+          <div className="grow">
+            <span className="eyebrow"><a href="#people">People</a>{d.private && <PrivateBadge />}</span>
+            <TitleInput d={d} />
+            {(life || p.role) && (
+              <p className="person-life" dir="auto">
+                {life && <span>{life}</span>}
+                {age != null && <span className="muted"> · {p.died ? `died aged ${age}` : `aged ${age}`}</span>}
+                {p.role && <span className="muted"> · {p.role}</span>}
+              </p>
+            )}
+            {d.aliases.length > 0 && <p className="muted small" dir="auto">Also known as {d.aliases.join(", ")}</p>}
+            {!life && !p.role && <button type="button" className="link-btn small" onClick={details}>Add life dates, role and other names</button>}
+          </div>
+          <div className="head-tools">
+            {!d.sealed && <PrivateButton path={d.path} on={!!d.private} />}
+            <PinButton d={d} />
+            <GraphButton path={d.path} />
+            {!d.sealed && <OutlineButton path={d.path} body={d.body} editing={editing} />}
+            {!d.sealed && <ReadingButton />}
+            {!d.sealed && <EditToggle editing={editing} set={setEditing} write={!d.body.trim()} />}
+            <Menu label="More" icon={<IconMore />} items={[
+              { label: "Edit details", run: details },
+              { label: "Add a sketch", run: () => openSheet({ kind: "sketch", note: d.path }) },
+              { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#people"); } },
+            ]} />
+          </div>
+        </div>
+        <Topics ix={ix} d={d} />
+        {through.length > 0 && (
+          <p className="muted small through-works">Through their works: {through.map((id) => <a key={id} className="chip quiet" href={topicHref(id)} dir="auto">{ix.topics.get(id)?.name ?? id}</a>)}</p>
+        )}
+        <div className="body-wrap">
+          {d.sealed ? <LockedBody /> : <NoteBody path={d.path} body={d.body} editing={editing} autoFocus placeholder="Who they were, their ideas, what to read… [[ links a note, # adds a tag."
+            empty="No note about them yet." />}
+        </div>
+        <Tags d={d} />
+      </section>
+      {clash && (
+        <div className="card notice warn" role="status">
+          <p><strong>{clash.length === 1 ? "A name" : "Names"} shared with someone else:</strong> {clash.join(", ")}. Saved links by {clash.length === 1 ? "that name" : "those names"} aren't counted as either person's works. Give one of them a different name in Details.</p>
+        </div>
+      )}
+      {(works.length > 0 || about.length > 0) && (
+        <section className="card">
+          <div className="card-head"><h2>Works <span className="muted">· {works.length}</span></h2><SelectButton sel={sel} /></div>
+          {works.length > 0
+            ? <ul className="item-list">{works.map((x) => <DocRow key={x.path} d={x} ix={ix} showTopics sel={sel} />)}</ul>
+            : <p className="muted small">No saved links by them yet. Links whose author is {d.title}{d.aliases.length ? ` (or ${d.aliases.join(", ")})` : ""} show up here.</p>}
+          {about.length > 0 && (
+            <>
+              <h3 className="sub-head">About them <span className="muted">· {about.length}</span></h3>
+              <ul className="item-list">{about.map((x) => <DocRow key={x.path} d={x} ix={ix} showTopics sel={sel} />)}</ul>
+            </>
+          )}
+        </section>
+      )}
+      <LinkedFrom ix={ix} path={d.path} title="Mentioned in" skip={(x) => listed.has(x.path)} />
+      <SelectBar sel={sel} />
+    </>
+  );
+}
+
+/** Saved links by year (oldest first, no year last), then title. */
+function byYear(ix: Index, paths: string[]): Doc[] {
+  const year = (x: Doc) => { const m = /-?\d{1,4}/.exec(x.resource?.year ?? ""); return m ? Number(m[0]) : Infinity; };
+  return paths.map((p) => ix.docs.get(p)).filter((x): x is Doc => !!x).sort((a, b) => year(a) - year(b) || a.title.localeCompare(b.title));
 }
 
 // ── journal ───────────────────────────────────────────────────

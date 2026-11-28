@@ -6,6 +6,7 @@
    `value` may change from outside (a sync brought an edit): it's applied unless it's text this editor
    produced itself, so a slow round trip never undoes typing. */
 import { autocompletion, closeBrackets, type Completion, type CompletionContext } from "@codemirror/autocomplete";
+import { lifeText } from "../../shared/people.ts";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { search, searchKeymap } from "@codemirror/search";
@@ -75,8 +76,19 @@ function complete(ctx: CompletionContext) {
       if (d.kind === "hub") continue;
       const label = d.name;
       if (q && !label.toLowerCase().includes(q) && !d.title.toLowerCase().includes(q)) continue;
+      for (const a of d.aliases) {
+        if (!q || !a.toLowerCase().includes(q) || label.toLowerCase().includes(q)) continue;
+        options.push({
+          label: a, detail: `→ ${d.title}`, boost: d.kind === "person" ? 1 : 0,
+          apply: (view, _c, from, to) => {
+            const after = view.state.sliceDoc(to, to + 2);
+            const insert = `[[${label}|${a}${after === "]]" ? "" : "]]"}`;
+            view.dispatch({ changes: { from: from, to, insert }, selection: { anchor: from + insert.length + (after === "]]" ? 2 : 0) } });
+          },
+        });
+      }
       options.push({
-        label, detail: d.kind === "topic" ? "topic" : d.kind === "resource" ? d.resource?.type : d.kind === "journal" ? "journal" : d.kind === "path" ? "path" : d.kind === "habit" ? "habit" : d.kind === "recipe" ? "recipe" : undefined,
+        label, detail: d.kind === "topic" ? "topic" : d.kind === "resource" ? d.resource?.type : d.kind === "journal" ? "journal" : d.kind === "path" ? "path" : d.kind === "habit" ? "habit" : d.kind === "recipe" ? "recipe" : d.kind === "person" ? lifeText(d.person!) ?? "person" : undefined,
         boost: d.kind === "topic" ? 2 : d.kind === "resource" ? 1 : 0,
         apply: (view, _c, from, to) => {
           const after = view.state.sliceDoc(to, to + 2);

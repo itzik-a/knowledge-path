@@ -12,6 +12,7 @@ import { HabitSheet } from "./components/HabitSheet";
 import { TimerStartSheet } from "./components/TimerStartSheet";
 import { AskSheet } from "./components/AskSheet";
 import { ShortcutsSheet } from "./components/ShortcutsSheet";
+import { PersonSheet } from "./components/PersonSheet";
 import { IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconTopics } from "./components/Icons";
 import { SearchDialog } from "./components/SearchDialog";
 import { Toast } from "./components/Toast";
@@ -42,6 +43,7 @@ import { Inbox } from "./views/Inbox";
 import { Library } from "./views/Library";
 import { Recipes } from "./views/Recipes";
 import { Paths } from "./views/Paths";
+import { People } from "./views/People";
 import { Shopping, shoppingLeft } from "./views/Shopping";
 import { ShoppingSheet } from "./components/ShoppingSheet";
 import { SHOPPING_PATH } from "../shared/shopping.ts";
@@ -62,11 +64,11 @@ const TABS: { id: Tab; label: string; Icon: ComponentType<SVGProps<SVGSVGElement
 function tabOf(r: Route): Tab {
   if (r.view === "doc" && r.sub) {
     const k = kindOf(r.sub);
-    return k === "resource" || k === "chapter" ? "library" : k === "path" ? "topics" : k === "habit" || k === "recipe" ? "home" : "notes";
+    return k === "resource" || k === "chapter" ? "library" : k === "path" || k === "person" ? "topics" : k === "habit" || k === "recipe" ? "home" : "notes";
   }
   if (r.view === "tag") return "notes";
   if (r.view === "inbox") return "library";
-  if (r.view === "paths") return "topics";
+  if (r.view === "paths" || r.view === "people") return "topics";
   return r.view === "capture" || r.view === "habits" || r.view === "recipes" || r.view === "shopping" || r.view === "review" ? "home" : (r.view as Tab);
 }
 
@@ -213,6 +215,7 @@ export function App() {
           : route.view === "habits" ? <Habits />
           : route.view === "recipes" ? <Recipes />
           : route.view === "paths" ? <Paths />
+          : route.view === "people" ? <People />
           : route.view === "shopping" ? <Shopping />
           : route.view === "review" ? <Review />
           : route.view === "tag" && route.sub ? <TagPage tag={route.sub} />
@@ -234,6 +237,7 @@ export function App() {
       {sheet?.kind === "ask" && <AskSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "timer" && <TimerStartSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "shop" && <ShoppingSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
+      {sheet?.kind === "person" && <PersonSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       <Boundary quiet onClose={closeSheetReq} key={sheet ? `${sheet.kind}:${"path" in sheet ? sheet.path ?? "" : ""}` : "none"}>
         <Suspense fallback={null}>
           {sheet?.kind === "cook" && <CookMode key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}

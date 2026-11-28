@@ -11,6 +11,7 @@ import { isLockedName, sealedPayload } from "./private.ts";
 import { chapterOf, type ChapterInfo } from "./books.ts";
 import { SHOPPING_PATH } from "./shopping.ts";
 import { isTemplatePath } from "./templates.ts";
+import { aliasesOf, emptyPeople, linkPeople, personOf, type PeopleIndex, type Person } from "./people.ts";
 
 export interface Doc {
   path: string;
@@ -29,6 +30,10 @@ export interface Doc {
   recipe?: Recipe;
   /** a recipe's ingredient names, the days it was cooked (newest first) and its total time */
   cooking?: RecipeSummary;
+  /** a person's life dates, other names and role (People/…) */
+  person?: Person;
+  /** `aliases:` (Obsidian's other names for a note): a [[link]] to one opens this file */
+  aliases: string[];
   /** a book chapter's place in its book (Books/…) */
   chapter?: ChapterInfo;
   date?: string;
@@ -80,7 +85,10 @@ export interface Index {
   itemsOf: Map<string, string[]>;
   backlinks: Map<string, string[]>;
   tags: Map<string, string[]>;
+  /** file name (or an alias no file has as its name) → paths, lower case */
   byName: Map<string, string[]>;
+  /** people, their works and who wrote what (shared/people.ts) */
+  people: PeopleIndex;
 }
 
 export function parseDoc(path: string, content: string, mtime = 0): Doc {
@@ -108,6 +116,8 @@ export function parseDoc(path: string, content: string, mtime = 0): Doc {
     recipe: kind === "recipe" ? recipeOf(fm) : undefined,
     cooking: kind === "recipe" ? summarize(recipeOf(fm), body) : undefined,
     chapter: kind === "chapter" ? chapterOf(fm) : undefined,
+    person: kind === "person" ? personOf(fm) : undefined,
+    aliases: kind === "hub" ? [] : aliasesOf(fm),
     excerpt: kind === "hub" ? "" : excerpt(kind === "habit" ? body.replace(/^##\s+log\s*$[\s\S]*/im, "") : kind === "recipe" ? parseRecipe(body).intro : body),
   };
 }
@@ -143,6 +153,15 @@ export function buildIndex(docs: Map<string, Doc>): Index {
     if (arr) arr.push(p); else byName.set(k, [p]);
   }
   for (const arr of byName.values()) arr.sort((a, b) => a.length - b.length || a.localeCompare(b));
+  // aliases, as Obsidian has them: a [[link]] to an alias opens the file, unless a file has that name or two claim it
+  const aliasOwners = new Map<string, string[]>();
+  for (const d of docs.values()) for (const a of d.aliases) {
+    const k = a.toLowerCase();
+    if (byName.has(k)) continue;
+    const o = aliasOwners.get(k);
+    if (o) { if (!o.includes(d.path)) o.push(d.path); } else aliasOwners.set(k, [d.path]);
+  }
+  for (const [k, o] of aliasOwners) if (o.length === 1) byName.set(k, o);
 
   // topics
   const topics = new Map<string, Topic>();
@@ -201,7 +220,7 @@ export function buildIndex(docs: Map<string, Doc>): Index {
   }
   const findTopic = (ref: string) => topicKey.get(ref.toLowerCase()) ?? topicKey.get(basename(ref).toLowerCase());
 
-  const ix: Index = { docs, topics, topicOrder, topicsOf: new Map(), itemsOf: new Map(), backlinks: new Map(), tags: new Map(), byName };
+  const ix: Index = { docs, topics, topicOrder, topicsOf: new Map(), itemsOf: new Map(), backlinks: new Map(), tags: new Map(), byName, people: emptyPeople() };
   const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => { const a = m.get(k); if (a) { if (!a.includes(v)) a.push(v); } else m.set(k, [v]); };
 
   for (const d of docs.values()) {
@@ -224,6 +243,7 @@ export function buildIndex(docs: Map<string, Doc>): Index {
       for (const id of mine) push(ix.itemsOf, id, d.path);
     }
   }
+  ix.people = linkPeople(ix, (target, from) => resolve(ix, target, from));
   return ix;
 }
 

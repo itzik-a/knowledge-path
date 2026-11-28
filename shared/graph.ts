@@ -1,6 +1,7 @@
 /* The graph view's data (DOM- and Node-free): every file as a node, every [[link]] between two files as
    an edge, the way Obsidian's graph shows a vault. Links count from the body and from frontmatter
-   (`topics: ["[[Stoicism]]"]`, a chapter's `book: "[[…]]"`), a subtopic links to its parent topic, and
+   (`topics: ["[[Stoicism]]"]`, a chapter's `book: "[[…]]"`), a subtopic links to its parent topic, a person to their
+   works (shared/people.ts), and
    tags and links to notes that don't exist yet can be nodes too. Filters drop nodes with their edges;
    a local graph keeps only what is within `depth` links of one file. */
 import { ancestry, resolve, topicIdOf, type Index } from "./index.ts";
@@ -29,6 +30,8 @@ export interface Graph {
 export interface GraphShow {
   topics: boolean;
   resources: boolean;
+  /** people (People/), with a line to each of their works */
+  people: boolean;
   journal: boolean;
   chapters: boolean;
   /** habits, recipes and study paths */
@@ -40,7 +43,7 @@ export interface GraphShow {
   orphans: boolean;
 }
 
-export const DEFAULT_SHOW: GraphShow = { topics: true, resources: true, journal: true, chapters: false, other: true, tags: false, missing: false, orphans: true };
+export const DEFAULT_SHOW: GraphShow = { topics: true, resources: true, people: true, journal: true, chapters: false, other: true, tags: false, missing: false, orphans: true };
 
 export interface GraphQuery {
   show: GraphShow;
@@ -56,6 +59,7 @@ function shown(kind: NodeKind, s: GraphShow): boolean {
     case "note": return true;
     case "topic": return s.topics;
     case "resource": return s.resources;
+    case "person": return s.people !== false;
     case "journal": return s.journal;
     case "chapter": return s.chapters;
     case "habit": case "recipe": case "path": return s.other;
@@ -126,6 +130,8 @@ export function buildGraph(ix: Index, q: GraphQuery): Graph {
       const parent = ix.topics.get(topicIdOf(d.path))?.parent;
       if (parent) link(d.path, ix.topics.get(parent)!.path);
     }
+    // a person to each of their works (the author field), and to the links about them
+    if (d.kind === "person") for (const w of [...(ix.people.works.get(d.path) ?? []), ...(ix.people.about.get(d.path) ?? [])]) link(d.path, w);
   }
 
   // which nodes stay
@@ -171,4 +177,4 @@ export function buildGraph(ix: Index, q: GraphQuery): Graph {
   return { nodes: live, edges: edges.map(([a, b]) => [re.get(a)!, re.get(b)!]) };
 }
 
-export const KIND_ORDER: NodeKind[] = ["note", "topic", "resource", "journal", "chapter", "path", "habit", "recipe", "tag", "missing"];
+export const KIND_ORDER: NodeKind[] = ["note", "topic", "resource", "person", "journal", "chapter", "path", "habit", "recipe", "tag", "missing"];

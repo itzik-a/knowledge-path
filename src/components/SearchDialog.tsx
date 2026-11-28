@@ -1,4 +1,5 @@
 /* Search everything (⌘K, or the magnifier): topics by name, then every file by title, author, tags and text. */
+import { lifeText } from "../../shared/people.ts";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { search, snippet } from "../lib/search";
 import { docHref, go, topicHref } from "../lib/route";
@@ -34,8 +35,10 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
     const docs: Hit[] = search(ix, q, 30).filter((d) => d.kind !== "topic").map((d) => ({
       key: d.path, href: docHref(d.path),
       title: d.kind === "journal" && d.date ? `Journal · ${shortDate(d.date)}` : d.title,
-      sub: d.resource ? [d.resource.author, snippet(d.body, q, 90) || d.resource.summary].filter(Boolean).join(" · ") : snippet(d.body, q),
-      icon: <span aria-hidden="true">{d.resource ? TYPE_EMOJI[d.resource.type] : d.kind === "journal" ? "📓" : d.kind === "path" ? "🧭" : d.kind === "habit" ? d.habit?.icon ?? "🔁" : d.kind === "recipe" ? "🍲" : "📝"}</span>,
+      sub: d.resource ? [d.resource.author, snippet(d.body, q, 90) || d.resource.summary].filter(Boolean).join(" · ")
+        : d.person ? [lifeText(d.person), d.person.role, d.aliases.length ? `also ${d.aliases.join(", ")}` : undefined].filter(Boolean).join(" · ") || "Person"
+        : snippet(d.body, q),
+      icon: <span aria-hidden="true">{d.resource ? TYPE_EMOJI[d.resource.type] : d.kind === "journal" ? "📓" : d.kind === "path" ? "🧭" : d.kind === "habit" ? d.habit?.icon ?? "🔁" : d.kind === "recipe" ? "🍲" : d.kind === "person" ? "👤" : "📝"}</span>,
     }));
     return [...topics, ...docs];
   }, [ix, q]);

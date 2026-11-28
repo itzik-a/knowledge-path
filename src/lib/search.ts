@@ -2,6 +2,7 @@
    incrementally: only files whose text changed are re-indexed. */
 import MiniSearch from "minisearch";
 import type { Doc, Index } from "../../shared/index.ts";
+import { nameKey, namesOf } from "../../shared/people.ts";
 
 interface Row { id: string; title: string; body: string; tags: string; author: string; topics: string }
 
@@ -21,7 +22,7 @@ function make() {
 
 function row(d: Doc, ix: Index): Row {
   const topics = (ix.topicsOf.get(d.path) ?? []).map((id) => ix.topics.get(id)?.name ?? "").join(" ");
-  return { id: d.path, title: d.title, body: d.body, tags: d.tags.join(" "), author: d.resource?.author ?? "", topics };
+  return { id: d.path, title: [d.title, ...d.aliases].join(" "), body: d.body, tags: d.tags.join(" "), author: d.resource?.author ?? "", topics };
 }
 
 export function updateSearch(ix: Index) {
@@ -41,7 +42,11 @@ export function search(ix: Index, q: string, limit = 40): Doc[] {
   updateSearch(ix);
   let hits = ms!.search(q);
   if (!hits.length) hits = ms!.search(q, { combineWith: "OR" });
-  return hits.slice(0, limit).map((h) => ix.docs.get(h.id as string)).filter((d): d is Doc => !!d);
+  const docs = hits.slice(0, limit).map((h) => ix.docs.get(h.id as string)).filter((d): d is Doc => !!d);
+  // a person whose name or other name has the words typed comes first (then the rest in MiniSearch's order)
+  const key = nameKey(q);
+  const named = (d: Doc) => d.kind === "person" && namesOf(d).some((n) => n.includes(key));
+  return key ? [...docs.filter(named), ...docs.filter((d) => !named(d))] : docs;
 }
 
 /** A snippet of the body around the first match of any query word. */

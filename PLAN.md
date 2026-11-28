@@ -278,7 +278,7 @@ The hub's vault token is fine-grained for the vault repo and can't reach the gis
 - Workouts and exercises in ⌘K search.
 - Links between a workout and notes (a `[[Knee resilience]]` note explaining a template).
 
-## 12. People (planned 2026-11-28, not built)
+## 12. People (planned and building 2026-11-28)
 
 People cut across topics (Steiner is in Philosophy and Esotericism, Nietzsche in Philosophy and Existentialism), and resources already name them in `author:`. So a person becomes their own kind, like a recipe or a habit, and the author field is what ties a person to their works. Six deep-dive notes exist already, in `Notes/`: Thomas Campbell, Itzhak Bentov, Rudolf Steiner, Aleister Crowley, Helena Blavatsky, Friedrich Nietzsche.
 
@@ -315,6 +315,8 @@ People/Rudolf Steiner.md             frontmatter: born, died, aliases, role, top
 
 ### Migration
 - Move the six notes from `Notes/` to `People/`, adding `born`, `died`, `aliases` and `role` by hand. Links keep working (`[[Rudolf Steiner]]` resolves by name). Done in one vault commit, with my OK, once milestone 39 is deployed.
+
+**Decided 2026-11-28**: build all of it; the Claude profile is offered on empty person pages too, not only on authors without a page.
 
 ### Milestones (39–43)
 39. **The person kind**: `People/` and `person` in `kindOf`, `born`/`died`/`aliases`/`role` parsed, aliases resolving `[[links]]` (and in the link autocomplete), the person page header, the matcher from author names to people with tests (accents, multiple authors, ambiguous aliases), Works / About / Mentioned in on the person page. Then the six notes are moved in the vault.

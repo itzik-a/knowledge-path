@@ -43,9 +43,9 @@ function usePrefs() {
 }
 
 /** Colour by type: a fixed series colour per kind (the legend says which). */
-const KIND_COLOR: Partial<Record<NodeKind, number | "accent">> = { note: 1, topic: 2, resource: 3, journal: 4, path: 5, habit: 6, chapter: 7, recipe: 8, tag: "accent" };
+const KIND_COLOR: Partial<Record<NodeKind, number | "accent">> = { note: 1, topic: 2, resource: 3, journal: 4, path: 5, habit: 6, chapter: 7, recipe: 6, person: 8, tag: "accent" };
 const KIND_NAME: Record<NodeKind, string> = {
-  note: "Notes", topic: "Topics", resource: "Saved links", journal: "Journal", path: "Study paths", habit: "Habits", chapter: "Book chapters", recipe: "Recipes", tag: "Tags", missing: "Not written yet",
+  note: "Notes", topic: "Topics", resource: "Saved links", person: "People", journal: "Journal", path: "Study paths", habit: "Habits", chapter: "Book chapters", recipe: "Recipes", tag: "Tags", missing: "Not written yet",
 };
 
 export function GraphPage() {
@@ -108,7 +108,7 @@ function GraphSettings({ ix, prefs, set, reset, local, onClose }: { ix: Index; p
   const show = local ? prefs.localShow : prefs.show;
   const setShow = (k: keyof GraphShow, v: boolean) => set(local ? { localShow: { ...show, [k]: v } } : { show: { ...show, [k]: v } });
   const toggles: [keyof GraphShow, string][] = [
-    ["topics", "Topics"], ["resources", "Saved links"], ["journal", "Journal"], ["chapters", "Book chapters"],
+    ["topics", "Topics"], ["resources", "Saved links"], ["people", "People"], ["journal", "Journal"], ["chapters", "Book chapters"],
     ["other", "Habits, recipes, study paths"], ["tags", "Tags"], ["missing", "Links to notes not written yet"],
     ...(local ? [] : [["orphans", "Notes with no links"] as [keyof GraphShow, string]]),
   ];
@@ -155,7 +155,7 @@ function GraphSettings({ ix, prefs, set, reset, local, onClose }: { ix: Index; p
 }
 
 const kindSwitch = (k: NodeKind): keyof GraphShow =>
-  k === "topic" ? "topics" : k === "resource" ? "resources" : k === "journal" ? "journal" : k === "chapter" ? "chapters" : "other";
+  k === "topic" ? "topics" : k === "resource" ? "resources" : k === "person" ? "people" : k === "journal" ? "journal" : k === "chapter" ? "chapters" : "other";
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return <div className="graph-group"><span className="eyebrow">{title}</span>{children}</div>;

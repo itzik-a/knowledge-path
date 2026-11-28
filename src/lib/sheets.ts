@@ -26,6 +26,8 @@ export type SheetReq =
   | { kind: "timer"; path: string }
   /** the session timer for a habit counted in minutes, full screen */
   | { kind: "sit"; path: string }
+  /** a person's details: born, died, other names, role */
+  | { kind: "person"; path: string }
   /** read a PDF (`path`: its saved link), full screen, at `page` */
   | { kind: "pdf"; path: string; page?: number };
 

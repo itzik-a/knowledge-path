@@ -6,7 +6,7 @@ import { forceTick, makeSim } from "../src/lib/force.ts";
 const ix = (files: Record<string, string>) => buildIndex(new Map(Object.entries(files).map(([p, c]) => [p, parseDoc(p, c)] as [string, Doc])));
 const ids = (g: Graph) => g.nodes.map((n) => n.id).sort();
 const pairs = (g: Graph) => g.edges.map(([a, b]) => [g.nodes[a].id, g.nodes[b].id].sort().join(" — ")).sort();
-const all: GraphShow = { topics: true, resources: true, journal: true, chapters: true, other: true, tags: true, missing: true, orphans: true };
+const all: GraphShow = { topics: true, resources: true, people: true, journal: true, chapters: true, other: true, tags: true, missing: true, orphans: true };
 
 const vault = ix({
   "Topics/Philosophy.md": "---\ncolor: 2\n---\n",

@@ -1,4 +1,5 @@
 /* Small pieces used across views: topic chips and picker, resource and note rows, status. */
+import { lifeText } from "../../shared/people.ts";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { ancestry, type Doc, type Index, type Topic } from "../../shared/index.ts";
 import { currentStage, parseStages, parseSteps, type ResourceType, type Status } from "../../shared/vault.ts";
@@ -162,7 +163,7 @@ export function ResourceRow({ d, ix, showTopics = true, sel }: { d: Doc; ix: Ind
 /** The little picture for an item: its type for a saved link, else its kind (a habit's own icon). */
 export function docEmoji(d: Doc): string {
   if (d.kind === "resource") return TYPE_EMOJI[d.resource!.type];
-  return d.kind === "journal" ? "📓" : d.kind === "path" ? "🧭" : d.kind === "habit" ? d.habit?.icon ?? "🔁" : d.kind === "recipe" ? "🍲" : d.kind === "chapter" ? "📖" : "📝";
+  return d.kind === "journal" ? "📓" : d.kind === "path" ? "🧭" : d.kind === "habit" ? d.habit?.icon ?? "🔁" : d.kind === "recipe" ? "🍲" : d.kind === "person" ? "👤" : d.kind === "chapter" ? "📖" : "📝";
 }
 
 /** A row's date: "Updated today 22:39", else "Added 27 Nov 2026" / "Created 25 Nov 2026". */
@@ -240,7 +241,42 @@ export function PathRow({ d, ix, showTopics = true, sel }: { d: Doc; ix: Index; 
   );
 }
 
+/** A person's picture, or their initials in a circle. */
+export function PersonAvatar({ d, big }: { d: Doc; big?: boolean }) {
+  const img = d.person?.image;
+  if (img) return <img className={`person-avatar${big ? " big" : ""}`} src={img} alt="" loading="lazy" referrerPolicy="no-referrer" />;
+  const words = d.title.replace(/\(.*?\)/g, "").split(/\s+/).filter((w) => /^\p{L}/u.test(w));
+  const initials = (words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] ?? "?").slice(0, 2)).toUpperCase();
+  return <span className={`person-avatar initials${big ? " big" : ""}`} aria-hidden="true">{initials}</span>;
+}
+
+/** "1861–1925 · philosopher, esotericist" */
+export const personMeta = (d: Doc) => [d.person ? lifeText(d.person) : undefined, d.person?.role].filter(Boolean).join(" · ");
+
+/** A person in a list: life years, role, how many of their works are saved, and topics (theirs, or through works). */
+export function PersonRow({ d, ix, showTopics = true, sel, viaWorks }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection; viaWorks?: boolean }) {
+  const works = ix.people.works.get(d.path)?.length ?? 0;
+  const meta = personMeta(d);
+  return (
+    <li>
+      <RowShell path={d.path} sel={sel}>
+        <PersonAvatar d={d} />
+        <span className="item-main">
+          <span className="item-title" dir="auto">{d.title}{d.private && <IconLock className="inline-icon" role="img" aria-label="Locked" aria-hidden={false} />}{d.pinned && <IconPin className="inline-icon pin-mark" role="img" aria-label="Pinned" aria-hidden={false} />}</span>
+          {(meta || !d.person?.born) && <span className="item-meta" dir="auto">{meta || d.excerpt || "Person"}</span>}
+          <span className="item-tags">
+            {works > 0 && <span className="muted small">{works} {works === 1 ? "work" : "works"}</span>}
+            {viaWorks && <span className="tag" title="In this topic through their works">Through works</span>}
+            {showTopics && <TopicChips ix={ix} path={d.path} max={2} />}
+          </span>
+        </span>
+      </RowShell>
+    </li>
+  );
+}
+
 export function DocRow({ d, ix, showTopics, sel }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection }) {
+  if (d.kind === "person") return <PersonRow d={d} ix={ix} showTopics={showTopics} sel={sel} />;
   if (d.kind === "recipe" && !sel?.on) return <RecipeRow d={d} ix={ix} showTopics={showTopics} />;
   if (d.kind === "path") return <PathRow d={d} ix={ix} showTopics={showTopics} sel={sel} />;
   return d.kind === "resource" ? <ResourceRow d={d} ix={ix} showTopics={showTopics} sel={sel} /> : <NoteRow d={d} ix={ix} showTopics={showTopics} sel={sel} />;
