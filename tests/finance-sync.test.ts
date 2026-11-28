@@ -43,6 +43,8 @@ type Actions = typeof import("../src/finance/state/actions.ts");
 let lock: Lock, store: Store, sync: Sync, act: Actions;
 
 async function freshDevice() {
+  // the last device stops first: its scheduled syncs would otherwise write to the next test's gist (ids restart at g1)
+  if (lock) lock.lock();
   mem.clear();
   vi.resetModules();
   lock = await import("../src/finance/state/lock.ts");
