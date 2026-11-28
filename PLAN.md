@@ -277,3 +277,53 @@ The hub's vault token is fine-grained for the vault repo and can't reach the gis
 - A line in the day's journal entry for each saved workout ("Leg Flexibility A · 22 min"), behind a switch.
 - Workouts and exercises in ⌘K search.
 - Links between a workout and notes (a `[[Knee resilience]]` note explaining a template).
+
+## 12. People (planned 2026-11-28, not built)
+
+People cut across topics (Steiner is in Philosophy and Esotericism, Nietzsche in Philosophy and Existentialism), and resources already name them in `author:`. So a person becomes their own kind, like a recipe or a habit, and the author field is what ties a person to their works. Six deep-dive notes exist already, in `Notes/`: Thomas Campbell, Itzhak Bentov, Rudolf Steiner, Aleister Crowley, Helena Blavatsky, Friedrich Nietzsche.
+
+### The vault
+```
+People/Rudolf Steiner.md             frontmatter: born, died, aliases, role, topics, image
+                                     body: my note about them (the deep-dive format, or a line or two)
+```
+- `kindOf` gives `People/…` the kind **`person`** (`FOLDER.people`); in every other way a person is a note: editor, backlinks, tags, flashcards, private notes.
+- **`born:` / `died:`** a year, or a full date (`1861-02-27`); a year before 1 is negative (`-427` for Plato), shown as "427 BC". `died:` left out for someone living.
+- **`aliases:`**, Obsidian's own property, so the same names work in Obsidian: `[Steiner, Dr. Steiner]`, `[HPB, Madame Blavatsky]`. A `[[link]]` to an alias resolves to the person, in the app as in Obsidian.
+- **`role:`** one short line ("philosopher, esotericist"), shown under the name.
+- A person's topics are their own `topics:` plus, shown apart and greyed, the topics of their works (so Steiner appears in 19th-Century Philosophy even if his note only says Esotericism).
+
+### Who wrote what
+- A resource is a **work** of a person when its `author:` matches the person's title or one of their aliases, compared without case, accents or punctuation ("Rudolf Steiner", "steiner"). Several authors in one field ("Bentov, Itzhak; Mirtala Bentov", "A and B") are split on `;`, `&` and " and ".
+- No new property on resources, nothing to tag: it works for every resource saved so far. An optional **`people:`** list on a resource (`people: ["[[Nietzsche]]"]`) adds people it is *about* (a biography, a lecture on them), shown as "About" on the person's page, not as works.
+- An author name that matches no one is left alone; ambiguous matches (two people with the same alias) pick neither and show a warning on both person pages.
+
+### Screens
+- **Person page** (the note page with a header): name, role, life years ("1861–1925", age at death), aliases, topics; then the note; then **Works** (their resources, by year when known, with status chips), **About them** (resources with them in `people:`), **Mentioned in** (backlinks: notes, timelines, journal entries, other people). Works and About are bulk-selectable like any list.
+- **Author links**: on resource rows and pages, the author becomes a link to their person page when one exists. When none exists: a small **Add person** (an empty person note with the name, the resource's topics and nothing else) and, separately, **Write a profile with Claude** (below).
+- **People list** (`#people`): a sidebar link and a Topics page button for the iPhone, like Study paths. Sorted **by era** (born year; no year at the end), or by name; filter by topic; a search box. Each row: name, life years, role, number of works. Bulk: add/remove a topic, pin, copy as `[[links]]`.
+- **Era view**: the same list as a timeline, a bar per life on a shared axis of years, so contemporaries line up (Blavatsky and Nietzsche; Steiner overlapping both). Tap a bar to open the person.
+- **Topic page**: a **People** section next to Resources, Notes, Journal, Paths, Habits and Recipes, shown when not empty like Habits and Recipes: people in the topic, by era, with their own and work-derived topics marked.
+- **Graph**: a `person` kind with its own colour in "Colour by kind" and its own switch; an edge from a person to each work, so a person sits in the middle of their books.
+- **Search (⌘K)**: people by name and alias, ranked above other documents on a name match, with life years in the subtitle.
+- **Capture and the Library**: the Author field suggests existing people as you type; the Library's author sort groups works by person when matched.
+
+### Claude profiles (on request only)
+- **Write a profile with Claude** on an author with no person page, or on an empty person page: a request through the vault Action like `/ask` (`.hub/requests/person-<id>.json`), answered by **Opus** in the deep-dive format (who they were, ideas, practice, books, a comparison table, for and against, an empty "My take", sources), linked to the vault's existing resources and topics. It writes `People/<Name>.md` with `born`, `died`, `aliases`, `role` and `topics` filled in.
+- **Never automatic**: one tap, one request, so no tokens are spent unless I ask. The request states the cost estimate (one Opus answer, about 4–6k tokens out) in the confirm.
+- It doesn't add resources for the books it mentions; the Sources list stays text, with **Save** links next to titles that aren't in the Library yet (a resource with the person as author, status saved).
+
+### Migration
+- Move the six notes from `Notes/` to `People/`, adding `born`, `died`, `aliases` and `role` by hand. Links keep working (`[[Rudolf Steiner]]` resolves by name). Done in one vault commit, with my OK, once milestone 39 is deployed.
+
+### Milestones (39–43)
+39. **The person kind**: `People/` and `person` in `kindOf`, `born`/`died`/`aliases`/`role` parsed, aliases resolving `[[links]]` (and in the link autocomplete), the person page header, the matcher from author names to people with tests (accents, multiple authors, ambiguous aliases), Works / About / Mentioned in on the person page. Then the six notes are moved in the vault.
+40. **Author links and adding people**: authors linked on resource rows and pages, Add person, the Author field's suggestions in Capture and the resource sheet, `people:` on resources (a picker in the resource sheet).
+41. **People list and topic section**: `#people` with era/name sort, topic filter, search and bulk; the sidebar link and the Topics page button; the People section on topic pages with work-derived topics.
+42. **Era view, graph, search**: the timeline of lives, the `person` kind in the graph with person→work edges, people first in ⌘K.
+43. **Claude profiles**: the `person` request in the vault Action (`shared/ask.ts`-style module, the enricher's prompt in the deep-dive format, existing vault titles passed in so it links to them), the button and its confirm, the Save links in Sources.
+
+### Follow-ups
+- People in the journal: a person mentioned in a day's entry shows on their page under Mentioned in (already true through backlinks), and an "On this day" line for birthdays of people in the vault.
+- Relations between people ("teacher of", "influenced by") as a `## Connections` list of `[[links]]` with a label, drawn as labelled edges in the graph.
+- Quotes: highlights from a person's works gathered on their page.
