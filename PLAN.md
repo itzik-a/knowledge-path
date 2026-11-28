@@ -344,7 +344,7 @@ Finance Path becomes a **Finance** section of the hub, like Training: overview a
 ### The PIN
 - 4 to 8 digits, chosen when Finance is set up on a device (each device its own). It's asked when the app opens and after 5 minutes in the background; Lock in Finance's bar locks at once. While locked Finance doesn't sync (it can't read its own data), and the next unlock catches up.
 - 10 wrong PINs in a row and the device forgets Finance (the sealed data and keys); the gist and the passphrase bring it back. A device that never synced loses its data that way, so the PIN screen says how many tries are left.
-- What it protects: someone with the unlocked iPhone or Mac in hand, and the device copy is never readable as it lies in storage. What it doesn't: a short PIN can be tried offline by someone who copies the browser's storage (10,000 4-digit PINs × 600k rounds is hours, not years). The gist itself is still protected by the long passphrase.
+- What it protects: someone with the unlocked iPhone or Mac in hand, and the device copy is never readable as it lies in storage. What it doesn't: a short PIN can be tried offline by someone who copies the browser's storage (every 4-digit PIN at 600k rounds each is minutes to hours of work, so use 6 or more digits for more). The gist itself is still protected by the long passphrase.
 - Forgot the PIN: "Forget Finance on this device" and set it up again with the passphrase.
 
 ### Finance settings (`#finance/settings`)

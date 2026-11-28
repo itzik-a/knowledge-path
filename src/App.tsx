@@ -24,6 +24,7 @@ const CookMode = lazyPart(() => import("./components/CookMode").then((m) => ({ d
 const TimerDock = lazyPart(() => import("./components/CookMode").then((m) => ({ default: m.TimerDock })));
 const SitMode = lazyPart(() => import("./components/SitMode").then((m) => ({ default: m.SitMode })));
 const Training = lazyPart(() => import("./workout/Training"));
+const Finance = lazyPart(() => import("./finance/Finance"));
 const PdfReader = lazyPart(() => import("./components/PdfReader").then((m) => ({ default: m.PdfReader })));
 const SitDock = lazyPart(() => import("./components/SitMode").then((m) => ({ default: m.SitDock })));
 import { TopicSheet } from "./components/TopicSheet";
@@ -54,6 +55,7 @@ import { Topics } from "./views/Topics";
 import { useWaiting } from "./state/feed";
 import { TRAIN_SECTIONS, TrainSettingsIcon, trainHref, trainRoute } from "./workout/nav";
 import { useRun } from "./workout/state/run";
+import { FIN_SECTIONS, FinSettingsIcon, finHref, finRoute } from "./finance/nav";
 
 type Tab = "home" | "topics" | "library" | "notes";
 const TABS: { id: Tab; label: string; Icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
@@ -72,7 +74,7 @@ function tabOf(r: Route): Tab {
   if (r.view === "tag") return "notes";
   if (r.view === "inbox") return "library";
   if (r.view === "paths" || r.view === "people") return "topics";
-  return r.view === "capture" || r.view === "train" || r.view === "habits" || r.view === "recipes" || r.view === "shopping" || r.view === "review" ? "home" : (r.view as Tab);
+  return r.view === "capture" || r.view === "train" || r.view === "finance" || r.view === "habits" || r.view === "recipes" || r.view === "shopping" || r.view === "review" ? "home" : (r.view as Tab);
 }
 
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -129,6 +131,7 @@ export function App() {
   const recipesOpen = route.view === "recipes" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "recipe");
   const pathsOpen = route.view === "paths" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "path");
   const train = route.view === "train" ? trainRoute(route.sub) : null;
+  const fin = route.view === "finance" ? finRoute(route.sub) : null;
   const run = useRun();
   const peopleOpen = route.view === "people" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "person");
   const toBuy = ready ? shoppingLeft(ix.docs.get(SHOPPING_PATH)?.body) : 0;
@@ -172,7 +175,7 @@ export function App() {
         <div className="side-scroll">
           <nav className="side-nav" aria-label="Sections">
             {TABS.map(({ id, label, Icon }) => (
-              <a key={id} href={`#${id}`} aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && !habitsOpen && !recipesOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" && !train ? "page" : undefined}><Icon /><span>{label}</span></a>
+              <a key={id} href={`#${id}`} aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && !habitsOpen && !recipesOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" && !train && !fin ? "page" : undefined}><Icon /><span>{label}</span></a>
             ))}
             <a href="#paths" aria-current={pathsOpen ? "page" : undefined}><IconPath /><span>Study paths</span></a>
             <a href="#people" aria-current={peopleOpen ? "page" : undefined}><IconPeople /><span>People</span></a>
@@ -193,6 +196,14 @@ export function App() {
                 return { key: id || "today", on, link: <a href={trainHref(id)} aria-current={on ? "page" : undefined}><Icon /><span>{label}</span></a> };
               }),
               { key: "settings", on: train?.view === "settings", link: <a href={trainHref("settings")} aria-current={train?.view === "settings" ? "page" : undefined}><TrainSettingsIcon /><span>Training settings</span></a> },
+            ]} />
+          <SideSection id="finance" title="Finance" className="side-nav" fold={sideFold}
+            items={[
+              ...FIN_SECTIONS.map(({ id, label, Icon }) => {
+                const on = !!fin && fin.view === id;
+                return { key: id || "overview", on, link: <a href={finHref(id)} aria-current={on ? "page" : undefined}><Icon /><span>{label}</span></a> };
+              }),
+              { key: "settings", on: fin?.view === "settings", link: <a href={finHref("settings")} aria-current={fin?.view === "settings" ? "page" : undefined}><FinSettingsIcon /><span>Finance settings</span></a> },
             ]} />
           {(pinned.length > 0 || pinnedTags.length > 0) && (
             <SideSection id="pinned" title="Pinned" count={pinned.length + pinnedTags.length} fold={sideFold}>
@@ -243,6 +254,7 @@ export function App() {
         )}
         {!ready ? null
           : train ? <Boundary><Suspense fallback={null}><Training sub={route.sub} /></Suspense></Boundary>
+          : fin ? <Boundary><Suspense fallback={null}><Finance sub={route.sub} /></Suspense></Boundary>
           : route.view === "topics" ? <Topics sub={route.sub} />
           : route.view === "library" ? <Library />
           : route.view === "notes" ? <Notes sub={route.sub} />
