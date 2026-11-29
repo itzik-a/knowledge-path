@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { byRecentlyUpdated, type Doc } from "../../shared/index.ts";
 import { journalPath, todayISO } from "../../shared/vault.ts";
-import { DocRow, NoteRow } from "../components/bits";
+import { DocRow, NoteRow, PinnedTagChips } from "../components/bits";
 import { IconBack, IconClose, IconNext, IconPin, IconPlus, IconSearch } from "../components/Icons";
 import { SelectBar, SelectButton, useSelection, type Selection } from "../components/Select";
 import { Seg } from "../components/ui";
@@ -59,6 +59,8 @@ function NoteList() {
     return [...m].sort(([a], [b]) => (a === "Notes" ? -1 : b === "Notes" ? 1 : a.localeCompare(b)));
   }, [shown]);
   const sel = useSelection([...pinned, ...folders.flatMap(([, docs]) => docs)].map((d) => d.path));
+  // pinned tags too, as on the sidebar (the iPhone has no sidebar); a filter shows the ones it matches
+  const tagPins = usePinnedTags().filter((t) => !s || t.includes(s));
 
   return (
     <>
@@ -68,10 +70,11 @@ function NoteList() {
         <input type="search" dir="auto" placeholder="Filter notes" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter notes" />
         {q && <button type="button" className="search-clear" onClick={() => setQ("")} aria-label="Clear"><IconClose /></button>}
       </label>
-      {pinned.length > 0 && (
+      {(pinned.length > 0 || tagPins.length > 0) && (
         <section className="card">
-          <h2 className="folder-name pin-head"><IconPin width={18} height={18} /> Pinned <span className="muted">{pinned.length}</span></h2>
-          <ul className="item-list pinned-list">{pinned.map((d) => <DocRow key={d.path} d={d} ix={ix} sel={sel} />)}</ul>
+          <h2 className="folder-name pin-head"><IconPin width={18} height={18} /> Pinned <span className="muted">{pinned.length + tagPins.length}</span></h2>
+          {pinned.length > 0 && <ul className="item-list pinned-list">{pinned.map((d) => <DocRow key={d.path} d={d} ix={ix} sel={sel} />)}</ul>}
+          {tagPins.length > 0 && <PinnedTagChips tags={tagPins} counts={ix.tags} />}
         </section>
       )}
       {folders.map(([f, docs]) => (

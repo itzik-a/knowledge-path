@@ -640,6 +640,7 @@ html.sheet-open .fab { visibility: hidden; }
 .tag-title h1 { min-width: 0; overflow-wrap: anywhere; }
 .side-count { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
 .pinned-list .pin-mark { display: none; } /* every row there is pinned */
+.pinned-list + .pinned-tags { padding-top: 10px; border-top: 1px solid var(--line); margin-top: 2px; }
 /* Home cards fold away from their heading (the whole heading is the button, 44px tall) */
 .home-card .card-head h2 { min-width: 0; flex: 1; }
 .fold-btn { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; margin: -10px 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: start; cursor: pointer; }
@@ -957,6 +958,23 @@ a.crumb.eyebrow { display: inline-flex; align-items: center; min-height: 44px; m
   .search-dlg { margin: 12vh auto auto; border-radius: 20px; max-width: 620px; }
   .search-dlg-body { padding: 14px; }
 }
+
+/* find on page (components/FindBar.tsx): stuck below the iPhone's top bar, or the top of the page from 768 px */
+.find-bar {
+  position: sticky; top: calc(60px + env(safe-area-inset-top)); z-index: 9;
+  display: flex; align-items: center; gap: 2px; padding: 6px;
+  border-radius: var(--radius); background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--glass-line);
+  animation: drop .18s ease-out;
+}
+.find-bar .search { flex: 1; min-width: 0; margin-right: 4px; }
+.find-count { flex: none; padding: 0 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.flip-y { transform: scaleY(-1); }
+@media (min-width: 768px) { .find-bar { top: 12px; } }
+::highlight(kp-find) { background-color: color-mix(in srgb, var(--s4) 26%, transparent); }
+::highlight(kp-find-now) { background-color: var(--s4); color: var(--ink); }
+:where(:root[data-theme="dark"]) ::highlight(kp-find-now) { color: var(--bg); }
 
 /* sheets */
 .colors { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -1607,6 +1625,7 @@ kbd {
 .read-foot .text-btn:disabled { color: var(--muted); opacity: .6; }
 .reader-tools { display: flex; align-items: center; gap: 4px; }
 .reader-tip { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.reader-tip > p { flex: 1; }
 
 /* a video on a saved link's page (components/VideoCard.tsx) */
 .video-card { padding: 0; overflow: hidden; }

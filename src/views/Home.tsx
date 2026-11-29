@@ -2,7 +2,7 @@
 import { Fragment, Suspense, useMemo, useState, type ReactNode } from "react";
 import { pinnedDocs, type Doc } from "../../shared/index.ts";
 import { journalPath, parseHighlights, todayISO } from "../../shared/vault.ts";
-import { DocRow, QuoteText, ResourceRow } from "../components/bits";
+import { DocRow, PinnedTagChips, QuoteText, ResourceRow } from "../components/bits";
 import { HabitCheck, HabitRow, AmountForm, TimerPanel, WeekStrip, habitIcon, habitMeta, statsOf, useNow } from "../components/habits";
 import { habitsOf } from "./Habits";
 import { recipesOf } from "./Recipes";
@@ -19,6 +19,7 @@ import { Markdown } from "../components/Markdown";
 import { useLocalState } from "../components/ui";
 import { greeting, longDate } from "../lib/dates";
 import { docHref } from "../lib/route";
+import { usePinnedTags } from "../state/tagpins";
 import { openSheet } from "../lib/sheets";
 import { homeCards, useHomeLayout } from "../state/settings";
 import { useIndex } from "../state/store";
@@ -162,6 +163,7 @@ export function Home() {
   const next = resources.filter((d) => d.resource!.status === "next").sort((a, b) => b.mtime - a.mtime);
   const recent = [...resources].filter((d) => d.resource!.status === "saved").sort((a, b) => (b.resource!.added ?? "").localeCompare(a.resource!.added ?? "") || b.mtime - a.mtime).slice(0, 4);
   const pinned = useMemo(() => pinnedDocs(ix), [ix]);
+  const pinnedTags = usePinnedTags();
   const hl = useMemo(() => {
     const all: { d: Doc; quote: string; comment?: string }[] = [];
     for (const d of resources) for (const h of parseHighlights(d.body)) all.push({ d, quote: h.quote, comment: h.comment });
@@ -187,9 +189,10 @@ export function Home() {
   const feedWaiting = useWaiting();
 
   const cards: Record<string, ReactNode> = {
-    pinned: pinned.length > 0 && (
-      <HomeCard id="pinned" fold={fold} count={pinned.length} title={<span className="pin-head"><IconPin width={18} height={18} /> Pinned</span>}>
-        <ul className="item-list pinned-list">{pinned.map((d) => <DocRow key={d.path} d={d} ix={ix} showTopics={false} />)}</ul>
+    pinned: (pinned.length > 0 || pinnedTags.length > 0) && (
+      <HomeCard id="pinned" fold={fold} count={pinned.length + pinnedTags.length} title={<span className="pin-head"><IconPin width={18} height={18} /> Pinned</span>}>
+        {pinned.length > 0 && <ul className="item-list pinned-list">{pinned.map((d) => <DocRow key={d.path} d={d} ix={ix} showTopics={false} />)}</ul>}
+        {pinnedTags.length > 0 && <PinnedTagChips tags={pinnedTags} counts={ix.tags} />}
       </HomeCard>
     ),
     train: (

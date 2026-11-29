@@ -9,7 +9,7 @@ import { autocompletion, closeBrackets, type Completion, type CompletionContext 
 import { lifeText } from "../../shared/people.ts";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { search, searchKeymap } from "@codemirror/search";
+import { openSearchPanel, search, searchKeymap } from "@codemirror/search";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder as ph } from "@codemirror/view";
@@ -109,6 +109,14 @@ function complete(ctx: CompletionContext) {
     return { from: at, options: [...tags].map((x) => ({ label: "#" + x, type: "keyword" })), validFor: /^#[\p{L}\p{N}_\-/]*$/u };
   }
   return null;
+}
+
+/** ⌘F / "Find on page" while a note is being edited: the editor's own find and replace (src/lib/find.ts). */
+export function openEditorFind(el: HTMLElement): boolean {
+  const view = EditorView.findFromDOM(el);
+  if (!view) return false;
+  view.focus();
+  return openSearchPanel(view);
 }
 
 export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label, onInsertReady, onGotoReady, path, toolbarExtra }: {

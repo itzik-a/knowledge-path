@@ -7,6 +7,8 @@ import { Sheet } from "./ui";
 
 const APP_KEYS: { keys: string; what: string }[] = [
   { keys: "⌘K or /", what: "Search everything" },
+  { keys: "⌘F", what: "Find on the page you're reading (while editing: find and replace)" },
+  { keys: "↩ / ⇧↩", what: "In find: next / previous match (also ⌘G / ⌘⇧G)" },
   { keys: "N", what: "Add something (the + sheet)" },
   { keys: "?", what: "These shortcuts" },
   { keys: "⌘\\", what: "Narrow the sidebar to icons, or widen it again (iPad and Mac)" },

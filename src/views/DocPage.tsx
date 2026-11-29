@@ -7,6 +7,7 @@ import { DocDates, DocRow, PersonAvatar, Progress, QuoteText, STATUS_LABEL, TYPE
 import { IconBook, IconCheck, IconPlus, IconSpark, IconRecipe, IconBack, IconEdit, IconExternal, IconLock, IconMore, IconPin, IconUnlock, IconNext, IconQuote, IconRead, IconSketch, IconGraph, IconCards } from "../components/Icons";
 import { Markdown } from "../components/Markdown";
 import { NoteBody } from "../components/NoteBody";
+import { FindButton, FindHost, findItem } from "../components/FindBar";
 import { ReadingButton } from "../components/ReadingPanel";
 import { OutlineButton } from "../components/editor/outline";
 import { ResourceSheet } from "../components/ResourceSheet";
@@ -40,6 +41,10 @@ import { AboutLine, AuthorLine } from "../components/people";
 
 
 export function DocPage({ path }: { path: string }) {
+  return <><FindHost /><DocView path={path} /></>;
+}
+
+function DocView({ path }: { path: string }) {
   const ix = useIndex();
   const d = ix.docs.get(path);
   const kind = kindOf(path);
@@ -201,6 +206,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
             <DocDates d={d} />
           </div>
           <Menu label="More" icon={<IconMore />} items={[
+            findItem,
             pinItem(d),
             inboxItem(d),
             { label: "Show in graph", run: () => go(graphHref(d.path)) },
@@ -379,6 +385,7 @@ function ChapterPage({ d, ix }: { d: Doc; ix: Index }) {
       <section className="card reader">
         <div className="reader-tip">
           <p className="muted small">Select a passage to keep it with the book's highlights.</p>
+          <FindButton />
           <ReadingButton />
         </div>
         <div ref={box}><Markdown body={readingText(d.body)} from={d.path} className="reader-text" /></div>
@@ -504,6 +511,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
             {!d.sealed && <ReadingButton />}
             {!d.sealed && <EditToggle editing={editing} set={setEditing} />}
             <Menu label="More" icon={<IconMore />} items={[
+              !d.sealed && findItem,
               inboxItem(d),
               { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#notes"); } },
             ]} />
@@ -560,6 +568,7 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
             {!d.sealed && <ReadingButton />}
             {!d.sealed && <EditToggle editing={editing} set={setEditing} write={!d.body.trim()} />}
             <Menu label="More" icon={<IconMore />} items={[
+              !d.sealed && findItem,
               { label: "Edit details", run: details },
               { label: "Add a sketch", run: () => openSheet({ kind: "sketch", note: d.path }) },
               { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#people"); } },
@@ -692,7 +701,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
             {!d?.sealed && <SketchButton note={path} />}
             {!d?.sealed && <ReadingButton />}
             {!d?.sealed && <EditToggle editing={editing} set={setEditing} write={!body.trim()} />}
-            {d && <Menu label="More" icon={<IconMore />} items={[{ label: "Delete this entry", danger: true, run: () => void deleteDocs([path], `the entry for ${longDate(date)}`) }]} />}
+            {d && <Menu label="More" icon={<IconMore />} items={[!d.sealed && findItem, { label: "Delete this entry", danger: true, run: () => void deleteDocs([path], `the entry for ${longDate(date)}`) }]} />}
           </div>
         </div>
         {d && <Topics ix={ix} d={d} />}
@@ -746,6 +755,7 @@ function PathPage({ d, ix }: { d: Doc; ix: Index }) {
             {desc && <p className="muted" dir="auto">{desc}</p>}
           </div>
           <Menu label="More" icon={<IconMore />} items={[
+            findItem,
             pinItem(d),
             { label: editing ? "Show steps" : "Edit steps", run: () => setEditing((x) => !x) },
             { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#topics"); } },

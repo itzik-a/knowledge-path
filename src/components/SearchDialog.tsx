@@ -33,7 +33,7 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
       icon: <span className="swatch" style={{ background: topicColor(t) }} />,
     }));
     const docs: Hit[] = search(ix, q, 30).filter((d) => d.kind !== "topic").map((d) => ({
-      key: d.path, href: docHref(d.path),
+      key: d.path, href: `${docHref(d.path)}?find=${encodeURIComponent(q.trim())}`, // the page opens at the first match
       title: d.kind === "journal" && d.date ? `Journal · ${shortDate(d.date)}` : d.title,
       sub: d.resource ? [d.resource.author, snippet(d.body, q, 90) || d.resource.summary].filter(Boolean).join(" · ")
         : d.person ? [lifeText(d.person), d.person.role, d.aliases.length ? `also ${d.aliases.join(", ")}` : undefined].filter(Boolean).join(" · ") || "Person"

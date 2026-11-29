@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, type ReactNode } from "react";
 import { ancestry, type Doc, type Index, type Topic } from "../../shared/index.ts";
 import { currentStage, parseStages, parseSteps, type ResourceType, type Status } from "../../shared/vault.ts";
 import { shortDate, whenText } from "../lib/dates";
-import { docHref, topicHref } from "../lib/route";
+import { docHref, tagHref, topicHref } from "../lib/route";
 import { useIndex } from "../state/store";
 import { showToast } from "../lib/toast";
 import type { Selection } from "./Select";
@@ -297,4 +297,9 @@ export function Breadcrumb({ ix, id, self = false }: { ix: Index; id: string; se
 /** A highlight's text, its ==cloze== words marked (they're hidden on its flashcard). */
 export function QuoteText({ q }: { q: string }) {
   return <>{clozeParts(q).map((p, i) => (p.hidden ? <mark key={i}>{p.text}</mark> : p.text))}</>;
+}
+
+/** Pinned tags as chips with their counts (Home's Pinned card, the Notes tab's Pinned group). */
+export function PinnedTagChips({ tags, counts }: { tags: string[]; counts: Map<string, string[]> }) {
+  return <div className="chips pinned-tags">{tags.map((tag) => <a key={tag} className="chip" dir="auto" href={tagHref(tag)}>#{tag} <span className="count">{counts.get(tag)?.length ?? 0}</span></a>)}</div>;
 }
