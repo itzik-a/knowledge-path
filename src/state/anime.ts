@@ -1,6 +1,7 @@
 /* The anime list's changes, in the note `Anime.md` (shared/anime.ts has the format). Each finds its show by key, so
    a list changed since (another device, an edit as text) is never edited in the wrong place. */
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import type { AnimeInfo } from "../lib/anilist";
 import { addShow, addShows, ANIME_PATH, ANIME_SECTIONS, moveShow, nextEpisode, parseAnime, removeShow, reorderShow, updateShow,
   type AnimeList, type AnimeStatus, type NewShow, type Show, type ShowPatch } from "../../shared/anime.ts";
 import { setBody, splitFrontmatter, todayISO } from "../../shared/vault.ts";
@@ -72,6 +73,26 @@ export function reorderAnime(key: string, index: number) {
 export function removeAnime(key: string) {
   const s = find(key);
   if (s) change((b) => removeShow(b, s.line, key), `Removed ${s.title}`);
+}
+
+/** AniList's episode count written into lines that count episodes (`3/?` → `3/12`), so Obsidian shows it too. Once per
+   show and total per session, and only where it differs. */
+const totalled = new Set<string>();
+export function useAnimeTotals(list: AnimeList, info: (id?: number) => AnimeInfo | undefined) {
+  const todo = list.shows.flatMap((s) => {
+    const n = info(s.id)?.episodes;
+    return n && s.watched != null && s.total !== n && !totalled.has(`${s.key}:${n}`) ? [{ key: s.key, n }] : [];
+  });
+  const sig = todo.map((t) => `${t.key}:${t.n}`).join(",");
+  useEffect(() => {
+    if (!todo.length) return;
+    for (const t of todo) totalled.add(`${t.key}:${t.n}`);
+    change((b) => {
+      let out = b;
+      for (const t of todo) { const s = parseAnime(out).shows.find((x) => x.key === t.key); if (s) out = updateShow(out, s.line, { total: t.n }, t.key); }
+      return out;
+    });
+  }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 export type { Show };

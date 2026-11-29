@@ -1833,3 +1833,7 @@ button.recipe-card { position: relative; width: 100%; padding: 0; border: 0; fon
 .anime-result:hover { background: var(--surface-2); }
 .anime-result .anime-cover { width: 40px; border-radius: 6px; }
 .anime-result.have { opacity: .55; }
+.clamp4 { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.anime-of { padding-bottom: 12px; font-variant-numeric: tabular-nums; }
+.anime-pref { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.anime-search { gap: 10px; }

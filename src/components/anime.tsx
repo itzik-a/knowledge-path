@@ -1,5 +1,6 @@
 /* Pieces of the anime list shared by #anime and Home's card: a show's cover, a Watching card with +1. */
 import type { Show } from "../../shared/anime.ts";
+import { airedOf, whenAiring, type AnimeInfo } from "../lib/anilist";
 import { openSheet } from "../lib/sheets";
 import { plusOne } from "../state/anime";
 
@@ -22,8 +23,21 @@ export function plusOneAndAsk(s: Show) {
   if (plusOne(s.key)) openSheet({ kind: "anime", key: s.key, finish: true });
 }
 
-/** A show I'm watching: cover, title, progress, +1. `extra`: a line under it (the next episode). */
-export function WatchingCard({ s, cover, extra, compact }: { s: Show; cover?: string; extra?: React.ReactNode; compact?: boolean }) {
+/** Episodes out that I haven't watched (from AniList's schedule). */
+export const behindOf = (s: Show, i?: AnimeInfo) => { const a = airedOf(i); return a != null ? Math.max(0, a - (s.watched ?? 0)) : 0; };
+
+/** "2 new episodes" (out, not watched), else "Ep 15 tomorrow 17:30"; nothing for a show not airing. */
+export function AiringLine({ s, info }: { s: Show; info?: AnimeInfo }) {
+  const behind = behindOf(s, info);
+  if (behind && info?.status === "RELEASING") return <span className="anime-next">{behind === 1 ? "1 new episode" : `${behind} new episodes`}</span>;
+  if (info?.next && (!behind || info.status !== "FINISHED")) return <span className="anime-next muted">Ep {info.next.episode} {whenAiring(info.next.at)}</span>;
+  return null;
+}
+
+/** A show I'm watching: cover, title, progress, +1, when the next episode airs. */
+export function WatchingCard({ s, info, compact }: { s: Show; info?: AnimeInfo; compact?: boolean }) {
+  const cover = info?.cover;
+  const extra = <AiringLine s={s} info={info} />;
   const pct = s.total ? Math.min(100, ((s.watched ?? 0) / s.total) * 100) : 0;
   const done = !!s.total && (s.watched ?? 0) >= s.total;
   return (

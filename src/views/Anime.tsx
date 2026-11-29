@@ -9,7 +9,8 @@ import { NoteBody } from "../components/NoteBody";
 import { Menu, Seg, useLocalState } from "../components/ui";
 import { medDate } from "../lib/dates";
 import { openSheet } from "../lib/sheets";
-import { reorderAnime, useAnime } from "../state/anime";
+import { reorderAnime, useAnime, useAnimeTotals } from "../state/anime";
+import { useAnimeInfo, type AnimeInfo } from "../lib/anilist";
 import { useIndex } from "../state/store";
 
 const TABS: { id: AnimeStatus; label: string; href: string }[] = [
@@ -25,6 +26,8 @@ export function Anime({ sub }: { sub?: string }) {
   const [editing, setEditing] = useState(false);
   const count = (s: AnimeStatus) => showsIn(list, s).length;
   const shows = showsIn(list, tab);
+  const info = useAnimeInfo(list.shows.map((s) => s.id));
+  useAnimeTotals(list, info);
 
   return (
     <>
@@ -49,9 +52,9 @@ export function Anime({ sub }: { sub?: string }) {
           <p className="muted small">The list is the note <code>{ANIME_PATH}</code>: a line per show under <code>## Watching</code>, <code>## Want to watch</code> and <code>## Watched</code>, like <code>- Title · 3/12 · ★ 8 · 2026-11-29 — a note</code>.</p>
           <NoteBody path={ANIME_PATH} body={d.body} editing autoFocus />
         </section>
-      ) : tab === "watching" ? <WatchingList shows={shows} />
-        : tab === "want" ? <WantGrid shows={shows} />
-        : <WatchedList shows={shows} />}
+      ) : tab === "watching" ? <WatchingList shows={shows} info={info} />
+        : tab === "want" ? <WantGrid shows={shows} info={info} />
+        : <WatchedList shows={shows} info={info} />}
 
       {!editing && list.other && (
         <section className="card">
@@ -72,13 +75,15 @@ function Empty({ children, status }: { children: React.ReactNode; status: AnimeS
   );
 }
 
-function WatchingList({ shows }: { shows: Show[] }) {
+type Info = (id?: number) => AnimeInfo | undefined;
+
+function WatchingList({ shows, info }: { shows: Show[]; info: Info }) {
   if (!shows.length) return <Empty status="watching">Nothing on the go. Start something from Want to watch, or add a show.</Empty>;
-  return <ul className="anime-watching">{shows.map((s) => <WatchingCard key={s.key} s={s} />)}</ul>;
+  return <ul className="anime-watching">{shows.map((s) => <WatchingCard key={s.key} s={s} info={info(s.id)} />)}</ul>;
 }
 
 /** Covers in my order; the handle drags one onto another's place (arrow keys on a focused handle move it by one). */
-function WantGrid({ shows }: { shows: Show[] }) {
+function WantGrid({ shows, info }: { shows: Show[]; info: Info }) {
   const tiles = useRef(new Map<string, HTMLElement>());
   const [drag, setDrag] = useState<{ key: string; x0: number; y0: number; dx: number; dy: number; over: number | null } | null>(null);
   if (!shows.length) return <Empty status="want">Shows you'd like to see go here. The first ones are next.</Empty>;
@@ -119,7 +124,7 @@ function WantGrid({ shows }: { shows: Show[] }) {
             className={`anime-tile${me ? " lifted" : ""}${drag?.over === i ? " over" : ""}`}
             style={me ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}>
             <button type="button" className="anime-open" onClick={() => openSheet({ kind: "anime", key: s.key })}>
-              <AnimeCover show={s} />
+              <AnimeCover show={s} src={info(s.id)?.cover} />
               <span className="anime-title" dir="auto">{s.title}</span>
             </button>
             {shows.length > 1 && (
@@ -137,7 +142,7 @@ function WantGrid({ shows }: { shows: Show[] }) {
 
 type WatchedSort = "date" | "rating";
 
-function WatchedList({ shows }: { shows: Show[] }) {
+function WatchedList({ shows, info }: { shows: Show[]; info: Info }) {
   const [sort, setSort] = useLocalState<WatchedSort>("knowledgePath.anime.sort", "date");
   const sorted = useMemo(() => sort === "rating"
     ? [...shows].sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || (b.date ?? "").localeCompare(a.date ?? ""))
@@ -150,7 +155,7 @@ function WatchedList({ shows }: { shows: Show[] }) {
         {sorted.map((s) => (
           <li key={s.key}>
             <button type="button" className="item-row picking" onClick={() => openSheet({ kind: "anime", key: s.key })}>
-              <AnimeCover show={s} />
+              <AnimeCover show={s} src={info(s.id)?.cover} />
               <span className="grow anime-text">
                 <span className="anime-title" dir="auto">{s.title}</span>
                 <span className="anime-meta">{[s.rating != null ? `★ ${s.rating}` : "", s.date ? medDate(s.date) : "", s.total ? `${s.total} ep` : ""].filter(Boolean).join(" · ")}</span>
