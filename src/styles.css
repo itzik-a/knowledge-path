@@ -497,8 +497,9 @@ code { font: .85em ui-monospace, "SF Mono", Menlo, monospace; background: var(--
 /* ---------- Shared pieces (from Finance Path) ---------- */
 .dlg-body { min-width: 0; }
 .dlg .btn { white-space: normal; text-align: center; }
-.row-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.row-head > div { display: grid; gap: 2px; min-width: 0; }
+.row-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; }
+/* the title takes its natural width; when the buttons don't fit beside it they wrap below instead of squeezing it */
+.row-head > div { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; }
 .row-head > .btn { flex: none; margin-top: 4px; }
 .page-head.row-head { padding: 8px 4px 4px; }
 .empty { justify-items: start; }
@@ -723,7 +724,7 @@ html.sheet-open .fab { visibility: hidden; }
 button.item-row.picking { width: 100%; border: 0; background: none; text-align: start; font: inherit; cursor: pointer; }
 .pick { width: 24px; height: 24px; flex: none; align-self: center; display: grid; place-items: center; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--muted); color: var(--on-accent); }
 .pick.on { background: var(--accent); box-shadow: none; }
-.row-head > .head-actions { display: flex; align-items: center; gap: 8px; flex: none; margin-top: 4px; }
+.row-head > .head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 0 1 auto; margin-top: 4px; }
 .head-actions .btn { justify-self: auto; }
 
 /* select mode: a bar along the bottom, above the tab bar */
