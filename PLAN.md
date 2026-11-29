@@ -519,6 +519,8 @@ private: true
 56. **Supplements and Home**: the supplements list in Me.md counted on the habit's ticked days; the Home card.
 57. **Claude estimate**: the per-device key (settings), the Estimate button, the call with structured output, check-then-add.
 
+Status 2026-11-29: 52 built (`shared/nutrients.ts`, `public/foods/foods-v1.json` from SR Legacy: 7,283 foods, 1.8 MB, ~550 KB compressed; `shared/food-names.ts`: 354 common foods with Hebrew names, fewer than the ~500 planned, more can be added any time; `shared/dri.ts` with tests).
+
 ### Follow-ups
 - Barcode scanning through Open Food Facts (mostly macros; Israeli products are partly there).
 - A `since:` date per supplement line, for a changing stack.
