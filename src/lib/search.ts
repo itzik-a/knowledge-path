@@ -31,7 +31,7 @@ export function updateSearch(ix: Index) {
     if (ix.docs.get(p) !== d) { ms.discard(p); seen.delete(p); }
   }
   for (const d of ix.docs.values()) {
-    if (d.kind === "hub" || seen.has(d.path)) continue;
+    if (d.kind === "hub" || d.kind === "food" || seen.has(d.path)) continue; // the food log is locked and has its own page
     ms.add(row(d, ix));
     seen.set(d.path, d);
   }

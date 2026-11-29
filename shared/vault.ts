@@ -16,9 +16,9 @@
    or when it has the topic's tag (#stoicism or #philosophy/stoicism). */
 import { Document, isMap, parse, parseDocument } from "yaml";
 
-export type Kind = "topic" | "resource" | "journal" | "path" | "habit" | "recipe" | "person" | "chapter" | "note" | "hub";
+export type Kind = "topic" | "resource" | "journal" | "path" | "habit" | "recipe" | "person" | "chapter" | "food" | "note" | "hub";
 
-export const FOLDER = { topics: "Topics", resources: "Resources", journal: "Journal", paths: "Paths", habits: "Habits", recipes: "Recipes", people: "People", books: "Books", notes: "Notes" } as const;
+export const FOLDER = { topics: "Topics", resources: "Resources", journal: "Journal", paths: "Paths", habits: "Habits", recipes: "Recipes", people: "People", books: "Books", notes: "Notes", nutrition: "Nutrition" } as const;
 export const HUB = ".hub";
 
 /** Paths the app keeps in step with the vault: notes, and SVG drawings (text, so they sync like notes).
@@ -40,6 +40,8 @@ export function kindOf(path: string): Kind {
   if (top === FOLDER.people && path.split("/").length === 2) return "person";
   if (top === FOLDER.books && path.split("/").length === 3) return "chapter";
   if (top === FOLDER.journal && JOURNAL_RE.test(basename(path))) return "journal";
+  // the food log (PLAN.md §15): a day's note, and Me.md (targets, supplements); not notes, so locking keeps their names
+  if (top === FOLDER.nutrition && (path === `${FOLDER.nutrition}/Me.md` || /^Nutrition\/\d{4}\/\d{4}-\d{2}-\d{2}\.md$/.test(path))) return "food";
   return "note";
 }
 

@@ -225,7 +225,8 @@ export function buildIndex(docs: Map<string, Doc>): Index {
   const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => { const a = m.get(k); if (a) { if (!a.includes(v)) a.push(v); } else m.set(k, [v]); };
 
   for (const d of docs.values()) {
-    if (d.kind === "hub") continue;
+    // the food log is locked and has its own page: its links and tags don't show it anywhere else
+    if (d.kind === "hub" || d.kind === "food") continue;
     for (const l of d.links) {
       const p = resolve(ix, l.target, d.path);
       if (p && p !== d.path) push(ix.backlinks, p, d.path);

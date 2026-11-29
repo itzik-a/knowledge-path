@@ -45,7 +45,7 @@ function usePrefs() {
 /** Colour by type: a fixed series colour per kind (the legend says which). */
 const KIND_COLOR: Partial<Record<NodeKind, number | "accent">> = { note: 1, topic: 2, resource: 3, journal: 4, path: 5, habit: 6, chapter: 7, recipe: 6, person: 8, tag: "accent" };
 const KIND_NAME: Record<NodeKind, string> = {
-  note: "Notes", topic: "Topics", resource: "Saved links", person: "People", journal: "Journal", path: "Study paths", habit: "Habits", chapter: "Book chapters", recipe: "Recipes", tag: "Tags", missing: "Not written yet",
+  note: "Notes", topic: "Topics", resource: "Saved links", person: "People", journal: "Journal", path: "Study paths", habit: "Habits", chapter: "Book chapters", recipe: "Recipes", food: "Food log", tag: "Tags", missing: "Not written yet",
 };
 
 export function GraphPage() {

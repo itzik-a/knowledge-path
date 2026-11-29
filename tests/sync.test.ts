@@ -2,6 +2,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SEED } from "../shared/seed.ts";
+import { parseFoods, serializeFoods } from "../shared/nutrition";
 import { parseCards, writeCards } from "../shared/cards.ts";
 import { parseFeedSettings, parseMarks, seedFeedSettings, serializeMarks, serializeSettings } from "../shared/feed.ts";
 import { LIBRARY_PATH, parseLibrary, parseYear, sessionsPath, writeLibrary, writeYear } from "../src/workout/lib/files.ts";
@@ -425,6 +426,19 @@ describe("sync", () => {
     const r = await y.sync(gh);
     expect(r.conflicts).toEqual([]);
     expect(parseCards(gh.files().get(p))).toEqual({ a: rec(5, 1), b: rec(6, 1), c: rec(6) });
+  });
+
+  it("two devices name foods before syncing: .hub/nutrition/foods.json merges name by name", async () => {
+    const p = ".hub/nutrition/foods.json";
+    gh.push({ [p]: serializeFoods({ names: { tofu: "fdc:1" }, mine: {}, grams: {} }) });
+    const x = await device(); await x.sync(gh);
+    const y = await device(); await y.sync(gh);
+    x.s.writeFile(p, serializeFoods({ names: { tofu: "fdc:2", "טופו": "fdc:2" }, mine: {}, grams: {} }));
+    y.s.writeFile(p, serializeFoods({ names: { tofu: "fdc:1", pita: "fdc:3" }, mine: { b: { name: "My bread", per100: { kcal: 250 } } }, grams: {} }));
+    await x.sync(gh);
+    const r = await y.sync(gh);
+    expect(r.conflicts).toEqual([]);
+    expect(parseFoods(gh.files().get(p))).toEqual({ names: { tofu: "fdc:2", "טופו": "fdc:2", pita: "fdc:3" }, mine: { b: { name: "My bread", per100: { kcal: 250 } } }, grams: {} });
   });
 
   it("two devices review the feed and edit its sources before syncing: settings and marks merge item by item", async () => {
