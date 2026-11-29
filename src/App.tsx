@@ -13,7 +13,7 @@ import { TimerStartSheet } from "./components/TimerStartSheet";
 import { AskSheet } from "./components/AskSheet";
 import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { PersonSheet } from "./components/PersonSheet";
-import { IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconTopics } from "./components/Icons";
+import { IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconTopics } from "./components/Icons";
 import { SearchDialog } from "./components/SearchDialog";
 import { Toast } from "./components/Toast";
 
@@ -110,10 +110,15 @@ export function App() {
     setRoute(readHash());
   }, [route, ready]);
 
-  // ⌘K search, N new, ? shortcuts
+  // from 768 px: the sidebar narrowed to a rail of icons, or not (per device)
+  const [sideSlim, setSideSlim] = useLocalState<boolean>("knowledgePath.sideSlim", false);
+  const toggleSide = () => setSideSlim((c) => !c);
+
+  // ⌘K search, ⌘\ the sidebar, N new, ? shortcuts
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openSheet({ kind: "search" }); return; }
+      if ((e.metaKey || e.ctrlKey) && e.key === "\\" && matchMedia("(min-width: 768px)").matches) { e.preventDefault(); setSideSlim((c) => !c); return; }
       if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
       if (location.hash.startsWith("#train/play")) return; // the player's own keys (Space, ← →)
       if (e.key === "n") { e.preventDefault(); openSheet({ kind: "capture", init: {} }); }
@@ -160,25 +165,29 @@ export function App() {
   }
 
   return (
-    <div className="shell">
+    <div className={`shell${sideSlim ? " side-slim" : ""}`}>
       <aside className="sidebar">
-        <a className="brand" href="#home" aria-label="Knowledge Hub, home">
-          <img src={logoOf(accent)} alt="" width={30} height={30} />
-          <span>Knowledge Hub</span>
-        </a>
+        <div className="side-top">
+          <a className="brand" href="#home" aria-label="Knowledge Hub, home" title={sideSlim ? "Home" : undefined}>
+            <img src={logoOf(accent)} alt="" width={30} height={30} />
+            <span>Knowledge Hub</span>
+          </a>
+          <button type="button" className="icon-btn subtle side-toggle" onClick={toggleSide} aria-expanded={!sideSlim}
+            aria-label={sideSlim ? "Show the sidebar (⌘\\)" : "Hide the sidebar (⌘\\)"} title={sideSlim ? "Show the sidebar (⌘\\)" : "Hide the sidebar (⌘\\)"}><IconSidebar /></button>
+        </div>
         <div className="side-actions">
-          <button type="button" className="btn primary sm grow" onClick={() => openSheet({ kind: "capture", init: {} })}><IconPlus /> Add</button>
+          <button type="button" className="btn primary sm grow" onClick={() => openSheet({ kind: "capture", init: {} })} aria-label="Add" title={sideSlim ? "Add (N)" : undefined}><IconPlus /><span className="side-label">Add</span></button>
           <button type="button" className="icon-btn" onClick={() => openSheet({ kind: "search" })} aria-label="Search (⌘K)" title="Search (⌘K)"><IconSearch /></button>
           <ReadingButton className="icon-btn" />
         </div>
         <div className="side-scroll">
-          <nav className="side-nav" aria-label="Sections">
+          <nav className="side-nav side-main" aria-label="Sections">
             {TABS.map(({ id, label, Icon }) => (
-              <a key={id} href={`#${id}`} aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && !habitsOpen && !recipesOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" && !train && !fin ? "page" : undefined}><Icon /><span>{label}</span></a>
+              <a key={id} href={`#${id}`} title={sideSlim ? label : undefined} aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && !habitsOpen && !recipesOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" && !train && !fin ? "page" : undefined}><Icon /><span>{label}</span></a>
             ))}
-            <a href="#paths" aria-current={pathsOpen ? "page" : undefined}><IconPath /><span>Study paths</span></a>
-            <a href="#people" aria-current={peopleOpen ? "page" : undefined}><IconPeople /><span>People</span></a>
-            <a href="#inbox" aria-current={route.view === "inbox" ? "page" : undefined}><IconInbox /><span>Inbox</span>{waiting > 0 && <span className="badge">{waiting}</span>}</a>
+            <a href="#paths" title={sideSlim ? "Study paths" : undefined} aria-current={pathsOpen ? "page" : undefined}><IconPath /><span>Study paths</span></a>
+            <a href="#people" title={sideSlim ? "People" : undefined} aria-current={peopleOpen ? "page" : undefined}><IconPeople /><span>People</span></a>
+            <a href="#inbox" title={sideSlim ? `Inbox${waiting ? ` (${waiting})` : ""}` : undefined} aria-current={route.view === "inbox" ? "page" : undefined}><IconInbox /><span>Inbox</span>{waiting > 0 && <span className="badge">{waiting}</span>}</a>
           </nav>
           <SideSection id="more" title="More" className="side-nav" fold={sideFold} closedFirst
             items={[

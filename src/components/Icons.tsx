@@ -165,6 +165,9 @@ export const IconGraph = (p: P) => (
 export const IconFit = (p: P) => (
   <svg {...base({ width: 20, height: 20, ...p })}><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" /></svg>
 );
+export const IconSidebar = (p: P) => (
+  <svg {...base({ width: 20, height: 20, ...p })}><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="M9.5 4.5v15M5.8 8.5h1.6M5.8 11.5h1.6" /></svg>
+);
 export const IconSliders = (p: P) => (
   <svg {...base({ width: 20, height: 20, ...p })}><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></svg>
 );

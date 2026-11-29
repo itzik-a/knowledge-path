@@ -9,6 +9,7 @@ const APP_KEYS: { keys: string; what: string }[] = [
   { keys: "⌘K or /", what: "Search everything" },
   { keys: "N", what: "Add something (the + sheet)" },
   { keys: "?", what: "These shortcuts" },
+  { keys: "⌘\\", what: "Narrow the sidebar to icons, or widen it again (iPad and Mac)" },
   { keys: "Esc", what: "Close a sheet or menu; leave select mode" },
   { keys: "↑ ↓ ↩", what: "In search: move through the results and open one" },
   { keys: "⌘↩", what: "In a form with a big text box (Ask Claude): send" },
