@@ -436,3 +436,90 @@ Status 2026-11-29: 48 built (the note's format, the merge, the page and the shee
 - Manga in the same way (`Manga.md`, chapters instead of episodes; AniList has manga too).
 - A notification for a new episode (needs Web Push, which a Home Screen app on iOS can do with a server; nothing to run that today).
 - Rewatches (a `×2` part on a Watched line).
+
+## 15. Nutrition (planned 2026-11-29, not built)
+
+Log what I eat, a whole meal or a part of one ("100 g tofu"), and see what it adds up to: calories and protein against my target, and every vitamin and mineral against the recommended daily intake. The log is plain Markdown, one note per day, **locked** (encrypted like locked notes).
+
+The user chose: own day notes (not the journal, not app data), locked, supplements counted through the Supplements habit, Claude only on request for vague meals, called from the device with a Claude key kept on the device (not through the vault Action), protein 1.2 g/kg.
+
+### The day note
+`Nutrition/2026/2026-11-29.md` (a new kind `food`, like `journal`: a dated name, so locking doesn't rename it):
+```
+---
+private: true
+---
+## Breakfast
+- 100 g tofu
+- 2 eggs
+- 1 slice whole wheat bread
+- 1 tbsp olive oil
+
+## Lunch
+- 1 serving [[Shakshuka]]
+- 150 g cucumber
+
+## Snacks
+- 30 g almonds
+```
+- **A line** is an amount, a unit and a food, read with the recipes' `parseIngredient` (so "1½ cups", "200 גרם", "שתי ביצים" all work); `[[Recipe]]` is a recipe (below). Headings are meals (Breakfast, Lunch, Dinner, Snacks by default; any heading works, Hebrew too). Anything else in the note (a line of text, how I felt) is kept and shown as a note.
+- **Locked from creation**: a day note is made `private: true` with the passphrase, never synced in the clear (no passphrase on a device → it asks for one first, as a new locked note does). Its nutrients are worked out on the device from the opened text. The file name shows which days were logged, nothing else.
+- Obsidian: plain Markdown with Meld Encrypt; without it, an encrypted block.
+- Two devices adding to the same day merge like any note (`merge3` on the opened text).
+
+### Which food a line means
+- **The food database** is USDA's **SR Legacy** (FoodData Central's final release, April 2018, ~7,800 foods, public domain), with its full nutrient profile per 100 g and its portions ("1 large egg" = 50 g, "1 slice" = 28 g). `scripts/make-foods.ts` turns the download into a compact `public/foods/foods-v1.json` (the nutrients below, the portions, a short name; est. ~2 MB, ~500 KB compressed), loaded on first use and kept for offline. Nothing is sent anywhere to look a food up.
+- **Hebrew**: SR Legacy is English only, and Israel's Tzameret database couldn't be confirmed as downloadable. So the ~500 most eaten foods get Hebrew names (written once in a session, a table in the repo, no tokens at runtime).
+- **My names**: the first time a name is used ("tofu", "טופו", "my bread"), the app shows the best matches and I pick one; the pick is remembered in `.hub/nutrition/foods.json` (`{ "tofu": "fdc:172475" }`, one a line so devices merge), so the line stays "100 g tofu" and never needs an id. A line can be re-pointed later (tap → Change food).
+- **My own foods**: a product's label typed in once (per 100 g: kcal, protein, fat, carbs, fiber, sugar, sodium, and any vitamins on the label), kept in the same file; e.g. a Tnuva cottage cheese or a protein powder.
+- **Amounts**: grams and ml directly; cups and spoons through the food's portions (else the recipes' `PER_CUP`); a count ("2 eggs", "1 pita") through the food's unit portion. A line it can't weigh is shown with a "how much is that?" prompt (grams), remembered for that food.
+
+### Recipes as meals
+- `1 serving [[Shakshuka]]` counts a recipe's ingredients divided by its `servings`; the recipe's ingredients are matched the same way (and remembered in `foods.json`).
+- The recipe page gets a **Nutrition per serving** card (kcal, protein, the top vitamins and minerals), with "Log a serving" for today.
+- A meal I eat often (the morning shake) is just a recipe with `servings: 1`. No separate "saved meals".
+
+### Targets
+- **About me** is `Nutrition/Me.md` (locked too): sex, year of birth, weight, protein per kg (default 1.2 g/kg, the user's choice; the RDA is 0.8), calories (optional, no default). Edited through a sheet.
+- **Vitamins and minerals**: the National Academies' DRIs by sex and age band (RDA, else AI) and the tolerable upper limit (UL), a table in `shared/dri.ts` (written by hand from their summary tables, with tests on a few known values).
+- **Nutrients shown**: energy, protein, fat (saturated), carbs, fiber, sugars; vitamins A (RAE), C, D, E, K, B1, B2, B3, B5, B6, folate (DFE), B12, choline; calcium, iron, magnesium, phosphorus, potassium, sodium, zinc, copper, manganese, selenium; omega-3 (ALA, EPA + DHA). Not in SR Legacy: iodine and biotin (shown as "not tracked").
+
+### Supplements (through the habit)
+- `Nutrition/Me.md` has a `## Supplements` list, one line per supplement with what a dose holds (`- Vitamin D3 · 1 capsule: vitamin D 50 µg`, `- Magnesium glycinate · 2 capsules: magnesium 200 mg`).
+- A day the **Supplements** habit is ticked counts them, shown as their own group ("Supplements", from the habit), not written into the day note. Which habit is chosen in the sheet.
+- Past days are counted with today's list (a `since:` per line is a follow-up if the stack changes often).
+
+### Screens
+- **`#nutrition`** (`views/Nutrition.tsx`): the sidebar's More (Nutrition) and a Home card for the iPhone, like Recipes. A day at a time (‹ date ›, Today):
+  - **Top**: protein, a bar to the target (`92 / 120 g`); calories; carbs, fat, fiber.
+  - **Meals**: each heading with its lines, each line with its grams, kcal and protein; **+ Add** per meal.
+  - **Vitamins and minerals**: a bar each, % of the target, sorted with the lowest first; a swatch beside the name marks low (< 50%), getting there, met, over the UL. Tap one → which foods gave it ("Magnesium 68%: almonds 24%, tofu 18%, …").
+  - **Day / 7 days**: the 7-day average (vitamins and minerals are better judged over a week); days with nothing logged don't count.
+- **Add** (a sheet): type one line or several ("100 g tofu, 2 eggs"); each is matched as you type, with the pick list when it's new; recent and frequent foods as chips; recipes; "Add my own food". On the iPhone: a big text field and the chips, no forms.
+- **A food** (a sheet from a line): per 100 g and per this amount, every nutrient with its %; Change food; edit the amount.
+- **Home card** "Nutrition" (`nutrition` in `HOME_CARDS`): today's protein bar and calories, and "Low this week: vitamin D, potassium". Amounts shown plainly (not hidden like Finance's).
+
+### Claude for a vague meal (on request)
+- "Estimate with Claude" in the Add sheet: "a plate of hummus at a restaurant with a pita" → lines like `250 g hummus`, `1 pita`, which I check and edit before they're added.
+- **Straight from the device**, not through the vault Action: a Claude API key kept on this device (Nutrition settings, localStorage `knowledgePath.claudeKey`, never in the vault; the browser call needs Anthropic's `anthropic-dangerous-direct-browser-access` header). Only that meal's text is sent, to Anthropic alone: nothing about it reaches GitHub, so locking holds. Claude Haiku with structured output (lines in the day note's form); a second or two, under a cent.
+- No key on a device: the button says where to add one.
+
+### Code
+- `shared/nutrition.ts` (DOM- and Node-free; tests in `tests/nutrition.test.ts`): parse a day note (meals, lines, other text), a line → amount in grams (`parseIngredient` + portions), totals per meal / day / week, a recipe's nutrition per serving, `Me.md` (profile, supplements).
+- `shared/dri.ts`: the DRI and UL tables, `targetsFor(profile)`.
+- `src/state/nutrition.ts`: the food list (lazy, cached), `foods.json` (names and my foods), actions (add lines, change food, with Undo), `useDay(date)`, `useWeek(date)`.
+- `scripts/make-foods.ts` (run once, output committed; needs the SR Legacy JSON download), the Hebrew names table.
+- `views/Nutrition.tsx`, `components/nutrition/` (Add sheet, food sheet, nutrient bars, Home card), the route, the sidebar link, `kindOf` → `food` for `Nutrition/YYYY/YYYY-MM-DD.md` and `Nutrition/Me.md`.
+
+### Milestones (52–57)
+52. **Food data and targets**: `make-foods.ts` and `foods-v1.json`, `shared/dri.ts` with tests, the Hebrew names for common foods.
+53. **The day note**: the `food` kind (locked from creation, dated names kept), `shared/nutrition.ts` with tests (lines in every form, Hebrew, counts and portions, totals), `foods.json` (names → foods, my own foods), `Nutrition/Me.md`.
+54. **The page**: `#nutrition` with the day, meals, the Add sheet (matching, the pick list, recent foods), the vitamins and minerals vs targets, tap for the foods behind a nutrient, Day / 7 days, the sidebar link.
+55. **Recipes**: a serving of a recipe as a line, the recipe page's Nutrition card and "Log a serving", my own foods from a label.
+56. **Supplements and Home**: the supplements list in Me.md counted on the habit's ticked days; the Home card.
+57. **Claude estimate**: the per-device key (settings), the Estimate button, the call with structured output, check-then-add.
+
+### Follow-ups
+- Barcode scanning through Open Food Facts (mostly macros; Israeli products are partly there).
+- A `since:` date per supplement line, for a changing stack.
+- Weight over time; meals from a photo (Claude vision, on request).
