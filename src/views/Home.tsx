@@ -10,7 +10,7 @@ import { shoppingLeft } from "./Shopping";
 import { SHOPPING_PATH } from "../../shared/shopping.ts";
 import { RecipeRow } from "../components/recipes";
 import { addDays } from "../lib/dates";
-import { IconCards, IconCart, IconChevronDown, IconHabit, IconPin, IconRecipe, IconJournal, IconQuote, IconTv } from "../components/Icons";
+import { IconCards, IconCart, IconChevronDown, IconHabit, IconPin, IconRecipe, IconJournal, IconNutrition, IconQuote, IconTv } from "../components/Icons";
 import { showsIn } from "../../shared/anime.ts";
 import { behindOf, WatchingCard } from "../components/anime";
 import { useAnime, useAnimeTotals } from "../state/anime";
@@ -37,6 +37,7 @@ import { IconWorkouts } from "../workout/components/Icons";
 const TrainHomeCard = lazyPart(() => import("../workout/HomeCard"));
 // Finance's card too (src/finance/HomeCard.tsx): its amounts stay hidden until tapped
 const FinanceHomeCard = lazyPart(() => import("../finance/HomeCard"));
+const NutritionHomeCard = lazyPart(() => import("../components/nutrition/cards").then((m) => ({ default: m.NutritionHomeCard })));
 
 /** The same highlight all day, a different one tomorrow. */
 function dailyPick<T>(list: T[], day: string): T | undefined {
@@ -193,6 +194,12 @@ export function Home() {
       <HomeCard id="pinned" fold={fold} count={pinned.length + pinnedTags.length} title={<span className="pin-head"><IconPin width={18} height={18} /> Pinned</span>}>
         {pinned.length > 0 && <ul className="item-list pinned-list">{pinned.map((d) => <DocRow key={d.path} d={d} ix={ix} showTopics={false} />)}</ul>}
         {pinnedTags.length > 0 && <PinnedTagChips tags={pinnedTags} counts={ix.tags} />}
+      </HomeCard>
+    ),
+    nutrition: (
+      <HomeCard id="nutrition" fold={fold} title={<span className="habit-card-title"><IconNutrition width={18} height={18} /> Nutrition</span>}
+        link={<a className="link" href="#nutrition">Open</a>}>
+        <Boundary quiet><Suspense fallback={null}><NutritionHomeCard /></Suspense></Boundary>
       </HomeCard>
     ),
     train: (

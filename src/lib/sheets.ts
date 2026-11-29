@@ -35,7 +35,19 @@ export type SheetReq =
   /** import an AniList or MyAnimeList list into the anime list */
   | { kind: "animeImport" }
   /** read a PDF (`path`: its saved link), full screen, at `page` */
-  | { kind: "pdf"; path: string; page?: number };
+  | { kind: "pdf"; path: string; page?: number }
+  /** the food log (PLAN.md §15): add to a day's meal (`text`: lines to start with) */
+  | { kind: "foodAdd"; date: string; meal?: string; text?: string }
+  /** a line of a day: its food, amount and nutrients */
+  | { kind: "foodLine"; date: string; line: number }
+  /** which food a name means (a recipe's ingredient, a line) */
+  | { kind: "foodPick"; name: string }
+  /** about me: targets and supplements */
+  | { kind: "foodMe" }
+  /** my own food from a label (`id`: edit it; `name`: a new one's name) */
+  | { kind: "myFood"; id?: string; name?: string }
+  /** a Claude key for this device (the food log's estimate) */
+  | { kind: "claudeKey" };
 
 let cur: SheetReq | null = null;
 const ls = new Set<() => void>();

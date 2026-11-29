@@ -519,7 +519,7 @@ private: true
 56. **Supplements and Home**: the supplements list in Me.md counted on the habit's ticked days; the Home card.
 57. **Claude estimate**: the per-device key (settings), the Estimate button, the call with structured output, check-then-add.
 
-Status 2026-11-29: 52 built (`shared/nutrients.ts`, `public/foods/foods-v1.json` from SR Legacy: 7,283 foods, 1.8 MB, ~550 KB compressed; `shared/food-names.ts`: 354 common foods with Hebrew names, fewer than the ~500 planned, more can be added any time; `shared/dri.ts` with tests).
+Status 2026-11-29: 52 built (`shared/nutrients.ts`, `public/foods/foods-v1.json` from SR Legacy: 7,283 foods, 1.8 MB, ~550 KB compressed; `shared/food-names.ts`: 354 common foods with Hebrew names, fewer than the ~500 planned, more can be added any time; `shared/dri.ts` with tests). 53–57 built the same day: the day notes (locked, kept out of backlinks, tags, search and the graph), lines read and weighed, names remembered in foods.json (merged name by name), Me.md; the page (day and 7 days, meals, vitamins and minerals with what they came from), the sheets; recipes per serving (card, Log a serving, match ingredients); supplements via the habit; Home's card; Claude's estimate from the device (Claude Haiku 5.5, key in localStorage). Checked in headless Chrome (iPhone and Mac widths, light and dark); not yet on a real iPhone, and no real Claude call made (no key here). Sodium shows against its limit, never as "low".
 
 ### Follow-ups
 - Barcode scanning through Open Food Facts (mostly macros; Israeli products are partly there).

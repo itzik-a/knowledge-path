@@ -26,7 +26,7 @@ void init().then(async () => {
 // work offline from the first launch and still open in an app left running across a deploy (src/lib/lazy.ts).
 // The PDF reader (pdf.js, large) loads when it's needed.
 setTimeout(() => {
-  for (const load of [() => import("./components/Editor"), () => import("./components/CookMode"), () => import("./components/SitMode"), () => import("./components/SketchSheet"), () => import("./workout/Training"), () => import("./finance/Finance")]) {
+  for (const load of [() => import("./components/Editor"), () => import("./components/CookMode"), () => import("./components/SitMode"), () => import("./components/SketchSheet"), () => import("./workout/Training"), () => import("./finance/Finance"), () => import("./views/Nutrition"), () => import("./components/nutrition/sheets")]) {
     void load().catch(() => { /* offline, or a newer version is out: loaded when opened */ });
   }
 }, 4000);

@@ -15,7 +15,7 @@ import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { PersonSheet } from "./components/PersonSheet";
 import { AnimeAddSheet, AnimeSheet } from "./components/AnimeSheet";
 import { AnimeImportSheet } from "./components/AnimeImport";
-import { IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconTopics, IconTv } from "./components/Icons";
+import { IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconTopics, IconNutrition, IconTv } from "./components/Icons";
 import { SearchDialog } from "./components/SearchDialog";
 import { Toast } from "./components/Toast";
 
@@ -29,6 +29,9 @@ const Training = lazyPart(() => import("./workout/Training"));
 const Finance = lazyPart(() => import("./finance/Finance"));
 const PdfReader = lazyPart(() => import("./components/PdfReader").then((m) => ({ default: m.PdfReader })));
 const SitDock = lazyPart(() => import("./components/SitMode").then((m) => ({ default: m.SitDock })));
+const Nutrition = lazyPart(() => import("./views/Nutrition"));
+const NutritionSheets = lazyPart(() => import("./components/nutrition/sheets").then((m) => ({ default: m.NutritionSheets })));
+const NUTRITION_SHEETS = new Set(["foodAdd", "foodLine", "foodPick", "foodMe", "myFood", "claudeKey"]);
 import { TopicSheet } from "./components/TopicSheet";
 import { docHref, readHash, tagHref, type Route } from "./lib/route";
 import { PrivateSheet } from "./components/PrivateNotes";
@@ -77,7 +80,7 @@ function tabOf(r: Route): Tab {
   if (r.view === "tag") return "notes";
   if (r.view === "inbox") return "library";
   if (r.view === "paths" || r.view === "people") return "topics";
-  return r.view === "capture" || r.view === "train" || r.view === "finance" || r.view === "habits" || r.view === "recipes" || r.view === "shopping" || r.view === "anime" || r.view === "review" ? "home" : (r.view as Tab);
+  return r.view === "capture" || r.view === "train" || r.view === "finance" || r.view === "habits" || r.view === "recipes" || r.view === "shopping" || r.view === "anime" || r.view === "nutrition" || r.view === "review" ? "home" : (r.view as Tab);
 }
 
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -199,6 +202,7 @@ export function App() {
               { key: "habits", on: habitsOpen, link: <a href="#habits" aria-current={habitsOpen ? "page" : undefined}><IconHabit /><span>Habits</span></a> },
               { key: "recipes", on: recipesOpen, link: <a href="#recipes" aria-current={recipesOpen ? "page" : undefined}><IconRecipe /><span>Recipes</span></a> },
               { key: "shopping", on: route.view === "shopping", link: <a href="#shopping" aria-current={route.view === "shopping" ? "page" : undefined}><IconCart /><span>Shopping list</span>{toBuy > 0 && <span className="badge">{toBuy}</span>}</a> },
+              { key: "nutrition", on: route.view === "nutrition", link: <a href="#nutrition" aria-current={route.view === "nutrition" ? "page" : undefined}><IconNutrition /><span>Nutrition</span></a> },
               { key: "anime", on: route.view === "anime", link: <a href="#anime" aria-current={route.view === "anime" ? "page" : undefined}><IconTv /><span>Anime</span></a> },
             ]} />
           {(pinned.length > 0 || pinnedTags.length > 0) && (
@@ -270,6 +274,7 @@ export function App() {
           : route.view === "people" ? <People />
           : route.view === "shopping" ? <Shopping />
           : route.view === "anime" ? <Anime sub={route.sub} />
+          : route.view === "nutrition" ? <Boundary><Suspense fallback={null}><Nutrition sub={route.sub} /></Suspense></Boundary>
           : route.view === "review" ? <Review />
           : route.view === "tag" && route.sub ? <TagPage tag={route.sub} />
           : route.view === "doc" && route.sub ? <DocPage path={route.sub} />
@@ -300,6 +305,7 @@ export function App() {
           {sheet?.kind === "sit" && <SitMode key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
           {sheet?.kind === "pdf" && <PdfReader key={sheet.path} path={sheet.path} page={sheet.page} onClose={closeSheetReq} />}
           {sheet?.kind === "sketch" && <SketchSheet key={sheet.path ?? "new"} path={sheet.path} note={sheet.note} onClose={closeSheetReq} />}
+          {sheet && NUTRITION_SHEETS.has(sheet.kind) && <NutritionSheets sheet={sheet} onClose={closeSheetReq} />}
         </Suspense>
       </Boundary>
       <Boundary quiet>

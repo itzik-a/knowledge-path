@@ -49,6 +49,8 @@ function DocView({ path }: { path: string }) {
   const d = ix.docs.get(path);
   const kind = kindOf(path);
   if (kind === "journal") return <JournalPage path={path} d={d} ix={ix} />;
+  // the food log has its own page (a day's file, or Me.md)
+  if (kind === "food") return <Redirect to={/(\d{4}-\d{2}-\d{2})\.md$/.exec(path) ? `#nutrition/${/(\d{4}-\d{2}-\d{2})\.md$/.exec(path)![1]}` : "#nutrition"} />;
   if (!d) return <Missing path={path} />;
   if (d.kind === "topic") return <Redirect to={topicHref(topicIdOf(path))} />;
   if (d.kind === "resource") return <ResourcePage d={d} ix={ix} />;

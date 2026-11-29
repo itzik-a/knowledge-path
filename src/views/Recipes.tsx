@@ -19,6 +19,11 @@ import { deleteDocs, patch, pinItem } from "../state/actions";
 import { useIndex } from "../state/store";
 import { SelectBar, SelectButton, useSelection } from "../components/Select";
 import { DocTags, DocTopics, LinkedFrom, TitleInput } from "./DocPage";
+import { Suspense } from "react";
+import { lazyPart } from "../lib/lazy";
+import { Boundary } from "../components/Boundary";
+
+const RecipeNutritionCard = lazyPart(() => import("../components/nutrition/cards").then((m) => ({ default: m.RecipeNutritionCard })));
 
 export const recipesOf = (ix: Index) => [...ix.docs.values()].filter((d) => d.kind === "recipe");
 
@@ -167,6 +172,7 @@ export function RecipePage({ d, ix }: { d: Doc; ix: Index }) {
             {imperial && <UnitsToggle />}
             {p.ingredients.length ? <IngredientList groups={p.ingredients} factor={scale.factor} metric={metric} /> : <p className="muted small">None yet: add them with Edit.</p>}
           </section>
+          {p.ingredients.length > 0 && <Boundary quiet><Suspense fallback={null}><RecipeNutritionCard path={d.path} /></Suspense></Boundary>}
           <section className="card">
             <h2>Steps</h2>
             {p.steps.length ? <StepList groups={p.steps} metric={metric} /> : <p className="muted small">None yet: add them with Edit.</p>}

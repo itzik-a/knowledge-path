@@ -168,6 +168,9 @@ export const IconFit = (p: P) => (
 export const IconSidebar = (p: P) => (
   <svg {...base({ width: 20, height: 20, ...p })}><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="M9.5 4.5v15M5.8 8.5h1.6M5.8 11.5h1.6" /></svg>
 );
+export const IconNutrition = (p: P) => (
+  <svg {...base(p)}><path d="M12 7.5c-1.6-1.6-6.5-1.8-7 3.2-.4 4.3 2.4 9.3 4.6 9.3 1 0 1.5-.6 2.4-.6s1.4.6 2.4.6c2.2 0 5-5 4.6-9.3-.5-5-5.4-4.8-7-3.2Z" /><path d="M12 7.5c0-2 .8-3.6 2.6-4.5" /></svg>
+);
 export const IconTv = (p: P) => (
   <svg {...base(p)}><rect x="3" y="6.5" width="18" height="13" rx="2.5" /><path d="M8.5 3 12 6.5 15.5 3" /></svg>
 );

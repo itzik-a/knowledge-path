@@ -1859,3 +1859,50 @@ button.recipe-card { position: relative; width: 100%; padding: 0; border: 0; fon
 .anime-search { gap: 10px; }
 .anime-home { list-style: none; margin: 0; padding: 0; display: grid; }
 .anime-row .anime-main { gap: 12px; }
+
+/* ---------- Nutrition (views/Nutrition.tsx, components/nutrition/) ---------- */
+.nut-head .month-nav h1 { flex: 1; text-align: center; font-size: 1.5rem; }
+.nut-note { display: grid; gap: 10px; border: 1px solid var(--line); }
+.nut-summary { display: grid; gap: 14px; }
+.nut-big { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.nut-big-item { display: grid; gap: 4px; align-content: start; }
+.nut-big-num { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.nut-macros { display: flex; flex-wrap: wrap; gap: 6px 16px; font-variant-numeric: tabular-nums; font-size: .95rem; }
+/* a bar to a target; its colour says how far along (a mark, never text) */
+.nut-bar { display: block; height: 7px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.nut-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--st, var(--accent)); }
+.st-low { --st: var(--s4); }
+.st-some { --st: var(--s1); }
+.st-met { --st: var(--good); }
+.st-over { --st: var(--danger); }
+.nut-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--st); flex: none; }
+.nut-meal .card-head { gap: 10px; }
+.nut-meal .card-head h2 { flex: 1; min-width: 0; }
+.nut-lines li + li, .nut-preview li + li { border-top: 1px solid var(--line); }
+.nut-line { display: grid; gap: 2px; width: 100%; text-align: start; padding: 10px 2px; min-height: 44px; background: none; border: 0; color: var(--ink); font: inherit; cursor: pointer; }
+.nut-line.problem .muted { color: var(--ink); }
+.nut-line.problem .muted::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--s4); margin-inline-end: 6px; vertical-align: 1px; }
+.nut-line-text { overflow-wrap: anywhere; }
+.nut-list { display: grid; }
+.nut-list li + li { border-top: 1px solid var(--line); }
+.nut-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(48px, 24%) auto; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 2px; background: none; border: 0; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.nut-name { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.nut-pct { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 3.4em; }
+.nut-detail { display: grid; gap: 6px; padding: 0 2px 12px 20px; }
+.nut-sources { display: grid; gap: 4px; }
+.nut-sources li { display: flex; gap: 10px; align-items: baseline; }
+.nut-entry { min-height: 88px; resize: vertical; font-size: 16px; }
+.nut-preview-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; }
+.nut-picker { display: grid; gap: 8px; padding: 8px 0 4px; }
+.nut-picker .item-list { max-height: 45dvh; overflow-y: auto; overscroll-behavior: contain; }
+.nut-estimate { display: grid; gap: 4px; justify-items: start; }
+.nut-table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.nut-table th { text-align: start; font-weight: 500; padding: 5px 0; }
+.nut-table td { text-align: end; padding: 5px 0 5px 10px; white-space: nowrap; }
+.nut-table tr + tr { border-top: 1px solid var(--line); }
+.nut-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.nut-home { display: grid; gap: 8px; }
+.nut-home-row { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
+.nut-missing { display: grid; gap: 6px; }
+@media (min-width: 768px) { .nut-row { grid-template-columns: auto minmax(0, 1fr) minmax(120px, 40%) auto; } }
+
