@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addShow, addShows, mergeAnime, moveShow, parseAnime, parseMalXml, parseShowText, removeShow, reorderShow, showLine, showsIn, statusFrom, updateShow } from "../shared/anime.ts";
+import { addShow, addShows, importPlan, mergeAnime, moveShow, parseAnime, parseMalXml, parseShowText, removeShow, reorderShow, showLine, showsIn, statusFrom, updateShow } from "../shared/anime.ts";
 import { merge3 } from "../src/lib/vaultsync.ts";
 import { kindOf } from "../shared/vault.ts";
 
@@ -169,6 +169,33 @@ describe("imports", () => {
       { malId: 1, title: "Cowboy Bebop", status: "Completed", watched: 26, total: 26, score: 9, finished: "2026-11-20", type: "TV" },
       { malId: 457, title: "Mushi-shi & Friends", status: "Plan to Watch", watched: 0, total: undefined, score: undefined, finished: undefined, type: undefined },
     ]);
+  });
+
+  it("plans an import: statuses, what's already here, dropped, Watched newest first", () => {
+    const list = parseAnime(NOTE);
+    const plan = importPlan(list, [
+      { status: "CURRENT", title: "Frieren", id: 154587, progress: 20, total: 28 },                // here by id
+      { status: "PLANNING", title: "Mushi-Shi", altTitles: ["Mushishi"], id: 457, progress: 0 },    // here by title
+      { status: "COMPLETED", title: "Monster", id: 19, progress: 0, total: 74, score: 9, date: "2026-01-02" },
+      { status: "COMPLETED", title: "Ping Pong", id: 20, progress: 11, total: 11, date: "2026-03-01" },
+      { status: "COMPLETED", title: "Akira", progress: 1 },
+      { status: "PAUSED", title: "One Piece", id: 21, progress: 400 },
+      { status: "PLANNING", title: "Mononoke", progress: 0 },
+      { status: "DROPPED", title: "Bad show", progress: 2 },
+      { status: "PLANNING", title: "Mononoke", progress: 0 },                                       // twice in the import
+    ]);
+    expect(plan.have).toBe(3);
+    expect(plan.left).toBe(1);
+    expect(plan.dropped).toBe(1);
+    expect(plan.counts).toEqual({ watching: 1, want: 1, watched: 3 });
+    expect(plan.add.map((x) => `${x.status}:${x.show.title}`)).toEqual(["watching:One Piece", "want:Mononoke", "watched:Ping Pong", "watched:Monster", "watched:Akira"]);
+    expect(plan.add.find((x) => x.show.title === "Monster")!.show).toMatchObject({ watched: 74, rating: 9, date: "2026-01-02", id: 19 });
+    expect(plan.add.find((x) => x.show.title === "Mononoke")!.show.watched).toBeUndefined();
+    const withDropped = importPlan(list, [{ status: "DROPPED", title: "Bad show", progress: 2 }], true);
+    expect(withDropped.add.map((x) => x.status)).toEqual(["watched"]);
+    // into the note, in that order
+    const b = addShows(NOTE, plan.add);
+    expect(showsIn(parseAnime(b), "watched").map((s) => s.title)).toEqual(["Ping Pong", "Monster", "Akira", "Cowboy Bebop"]);
   });
 
   it("maps statuses to the three", () => {

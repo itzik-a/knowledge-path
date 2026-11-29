@@ -32,6 +32,8 @@ export type SheetReq =
   | { kind: "anime"; key: string; finish?: boolean }
   /** add a show to the anime list */
   | { kind: "animeAdd"; status: "watching" | "want" | "watched" }
+  /** import an AniList or MyAnimeList list into the anime list */
+  | { kind: "animeImport" }
   /** read a PDF (`path`: its saved link), full screen, at `page` */
   | { kind: "pdf"; path: string; page?: number };
 

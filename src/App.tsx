@@ -14,6 +14,7 @@ import { AskSheet } from "./components/AskSheet";
 import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { PersonSheet } from "./components/PersonSheet";
 import { AnimeAddSheet, AnimeSheet } from "./components/AnimeSheet";
+import { AnimeImportSheet } from "./components/AnimeImport";
 import { IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconTopics, IconTv } from "./components/Icons";
 import { SearchDialog } from "./components/SearchDialog";
 import { Toast } from "./components/Toast";
@@ -292,6 +293,7 @@ export function App() {
       {sheet?.kind === "person" && <PersonSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "anime" && <AnimeSheet key={sheet.key + (sheet.finish ? ":finish" : "")} showKey={sheet.key} finish={sheet.finish} onClose={closeSheetReq} />}
       {sheet?.kind === "animeAdd" && <AnimeAddSheet status={sheet.status} onClose={closeSheetReq} />}
+      {sheet?.kind === "animeImport" && <AnimeImportSheet onClose={closeSheetReq} />}
       <Boundary quiet onClose={closeSheetReq} key={sheet ? `${sheet.kind}:${"path" in sheet ? sheet.path ?? "" : ""}` : "none"}>
         <Suspense fallback={null}>
           {sheet?.kind === "cook" && <CookMode key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}

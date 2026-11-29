@@ -40,6 +40,7 @@ export function Anime({ sub }: { sub?: string }) {
           <button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "animeAdd", status: tab })}><IconPlus /> Add</button>
           <Menu label="More" icon={<IconMore />} items={[
             exists && { label: editing ? "Done editing" : "Edit as text", run: () => setEditing((x) => !x) },
+            { label: "Import from AniList or MAL", run: () => openSheet({ kind: "animeImport" }) },
           ]} />
         </div>
       </div>
@@ -67,10 +68,14 @@ export function Anime({ sub }: { sub?: string }) {
 }
 
 function Empty({ children, status }: { children: React.ReactNode; status: AnimeStatus }) {
+  const { list } = useAnime();
   return (
     <section className="card empty">
       <p className="muted">{children}</p>
-      <button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "animeAdd", status })}><IconPlus /> Add a show</button>
+      <div className="btn-row">
+        <button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "animeAdd", status })}><IconPlus /> Add a show</button>
+        {!list.shows.length && <button type="button" className="btn ghost sm" onClick={() => openSheet({ kind: "animeImport" })}>Import from AniList or MAL</button>}
+      </div>
     </section>
   );
 }

@@ -370,3 +370,41 @@ export function statusFrom(s: string, dropped = false): AnimeStatus | undefined 
   if (k === "dropped" || k === "4") return dropped ? "watched" : undefined;
   return undefined;
 }
+
+/** A show from another list (AniList, MAL), before it's mapped: its status there and what's known. */
+export interface ImportItem { status: string; title: string; id?: number; altTitles?: string[]; progress: number; total?: number; score?: number; date?: string }
+
+export interface ImportPlan {
+  add: { show: NewShow; status: AnimeStatus }[];
+  /** already on the list (same AniList id, or the same title) */
+  have: number;
+  /** left out: dropped (unless asked for) or an unknown status */
+  left: number;
+  /** dropped shows in the import, brought in or not */
+  dropped: number;
+  counts: Record<AnimeStatus, number>;
+}
+
+/** What an import adds: the three statuses mapped (`statusFrom`), shows already on the list skipped, the episodes
+   watched kept (all of them for a finished show that doesn't say), Watched newest first (undated last). */
+export function importPlan(list: AnimeList, items: ImportItem[], dropped = false): ImportPlan {
+  const ids = new Set(list.shows.map((s) => s.id).filter(Boolean));
+  const titles = new Set(list.shows.map((s) => s.title.trim().toLowerCase()));
+  const add: ImportPlan["add"] = [];
+  let have = 0, left = 0, drops = 0;
+  for (const r of items) {
+    if (statusFrom(r.status, true) && !statusFrom(r.status)) drops++;
+    const status = statusFrom(r.status, dropped);
+    if (!status) { left++; continue; }
+    const names = [r.title, ...(r.altTitles ?? [])].map((x) => x.trim().toLowerCase());
+    if ((r.id && ids.has(r.id)) || names.some((n) => titles.has(n))) { have++; continue; }
+    if (r.id) ids.add(r.id);
+    names.forEach((n) => titles.add(n));
+    const watched = status === "watched" ? (r.progress || r.total) : status === "watching" ? r.progress : r.progress || undefined;
+    add.push({ status, show: { title: r.title, id: r.id, total: r.total, watched, rating: r.score || undefined, date: status === "watched" ? r.date : undefined } });
+  }
+  const done = add.filter((x) => x.status === "watched").sort((a, b) => (b.show.date ?? "").localeCompare(a.show.date ?? ""));
+  const counts = { watching: 0, want: 0, watched: 0 } as Record<AnimeStatus, number>;
+  for (const x of add) counts[x.status]++;
+  return { add: [...add.filter((x) => x.status !== "watched"), ...done], have, left, dropped: drops, counts };
+}
