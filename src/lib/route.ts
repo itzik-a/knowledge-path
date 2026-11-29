@@ -1,10 +1,10 @@
 /* Hash routes:
-   #home · #topics · #topics/<topic id> · #library · #notes · #notes/journal · #notes/tags · #notes/graph[?of=<path>] · #inbox · #paths · #people · #habits · #recipes · #shopping · #review · #tag/<tag>
+   #home · #topics · #topics/<topic id> · #library · #notes · #notes/journal · #notes/tags · #notes/graph[?of=<path>] · #inbox · #paths · #people · #habits · #recipes · #shopping · #anime[/want|/watched] · #review · #tag/<tag>
    #train[/…] (Training: src/workout/nav.ts) · #finance[/…] (Finance: src/finance/nav.ts)
    #doc/<vault path> (a resource, note, journal entry, study path, habit or recipe)
    #capture?url=…&title=…&text=… (from the iOS Shortcut or the Mac bookmarklet) */
-export type View = "home" | "topics" | "library" | "notes" | "inbox" | "paths" | "people" | "habits" | "recipes" | "shopping" | "review" | "train" | "finance" | "tag" | "doc" | "capture";
-const VIEWS: View[] = ["home", "topics", "library", "notes", "inbox", "paths", "people", "habits", "recipes", "shopping", "review", "train", "finance", "tag", "doc", "capture"];
+export type View = "home" | "topics" | "library" | "notes" | "inbox" | "paths" | "people" | "habits" | "recipes" | "shopping" | "anime" | "review" | "train" | "finance" | "tag" | "doc" | "capture";
+const VIEWS: View[] = ["home", "topics", "library", "notes", "inbox", "paths", "people", "habits", "recipes", "shopping", "anime", "review", "train", "finance", "tag", "doc", "capture"];
 
 export interface Route { view: View; sub?: string; params: URLSearchParams }
 

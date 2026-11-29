@@ -189,11 +189,12 @@ describe("index", () => {
     expect(x.backlinks.get("Topics/Philosophy/Stoicism.md")).toEqual(["Journal/2026/2026-11-21.md"]);
     expect(inbox(x).map((d) => d.path)).toEqual(["Notes/Loose.md"]);
   });
-  it("inbox leaves out what's kept without a topic and the shopping list", () => {
+  it("inbox leaves out what's kept without a topic, the shopping list and the anime list", () => {
     const y = ix({
       "Notes/Loose.md": "Nothing here\n",
       "Notes/Kept.md": "---\ninbox: false\n---\nOn purpose\n",
       "Shopping list.md": "## Produce\n- [ ] onions\n",
+      "Anime.md": "## Watching\n- Frieren · 1/28\n",
     });
     expect(inbox(y).map((d) => d.path)).toEqual(["Notes/Loose.md"]);
   });

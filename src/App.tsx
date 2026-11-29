@@ -13,7 +13,8 @@ import { TimerStartSheet } from "./components/TimerStartSheet";
 import { AskSheet } from "./components/AskSheet";
 import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { PersonSheet } from "./components/PersonSheet";
-import { IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconTopics } from "./components/Icons";
+import { AnimeAddSheet, AnimeSheet } from "./components/AnimeSheet";
+import { IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconTopics, IconTv } from "./components/Icons";
 import { SearchDialog } from "./components/SearchDialog";
 import { Toast } from "./components/Toast";
 
@@ -50,6 +51,7 @@ import { Shopping, shoppingLeft } from "./views/Shopping";
 import { ShoppingSheet } from "./components/ShoppingSheet";
 import { SHOPPING_PATH } from "../shared/shopping.ts";
 import { Notes, TagPage } from "./views/Notes";
+import { Anime } from "./views/Anime";
 import { Review, useDueCount } from "./views/Review";
 import { Topics } from "./views/Topics";
 import { useWaiting } from "./state/feed";
@@ -74,7 +76,7 @@ function tabOf(r: Route): Tab {
   if (r.view === "tag") return "notes";
   if (r.view === "inbox") return "library";
   if (r.view === "paths" || r.view === "people") return "topics";
-  return r.view === "capture" || r.view === "train" || r.view === "finance" || r.view === "habits" || r.view === "recipes" || r.view === "shopping" || r.view === "review" ? "home" : (r.view as Tab);
+  return r.view === "capture" || r.view === "train" || r.view === "finance" || r.view === "habits" || r.view === "recipes" || r.view === "shopping" || r.view === "anime" || r.view === "review" ? "home" : (r.view as Tab);
 }
 
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -183,7 +185,7 @@ export function App() {
         <div className="side-scroll">
           <nav className="side-nav side-main" aria-label="Sections">
             {TABS.map(({ id, label, Icon }) => (
-              <a key={id} href={`#${id}`} title={sideSlim ? label : undefined} aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && !habitsOpen && !recipesOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" && !train && !fin ? "page" : undefined}><Icon /><span>{label}</span></a>
+              <a key={id} href={`#${id}`} title={sideSlim ? label : undefined} aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && route.view !== "anime" && !habitsOpen && !recipesOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" && !train && !fin ? "page" : undefined}><Icon /><span>{label}</span></a>
             ))}
             <a href="#paths" title={sideSlim ? "Study paths" : undefined} aria-current={pathsOpen ? "page" : undefined}><IconPath /><span>Study paths</span></a>
             <a href="#people" title={sideSlim ? "People" : undefined} aria-current={peopleOpen ? "page" : undefined}><IconPeople /><span>People</span></a>
@@ -196,6 +198,7 @@ export function App() {
               { key: "habits", on: habitsOpen, link: <a href="#habits" aria-current={habitsOpen ? "page" : undefined}><IconHabit /><span>Habits</span></a> },
               { key: "recipes", on: recipesOpen, link: <a href="#recipes" aria-current={recipesOpen ? "page" : undefined}><IconRecipe /><span>Recipes</span></a> },
               { key: "shopping", on: route.view === "shopping", link: <a href="#shopping" aria-current={route.view === "shopping" ? "page" : undefined}><IconCart /><span>Shopping list</span>{toBuy > 0 && <span className="badge">{toBuy}</span>}</a> },
+              { key: "anime", on: route.view === "anime", link: <a href="#anime" aria-current={route.view === "anime" ? "page" : undefined}><IconTv /><span>Anime</span></a> },
             ]} />
           {(pinned.length > 0 || pinnedTags.length > 0) && (
             <SideSection id="pinned" title="Pinned" count={pinned.length + pinnedTags.length} fold={sideFold}>
@@ -265,6 +268,7 @@ export function App() {
           : route.view === "paths" ? <Paths />
           : route.view === "people" ? <People />
           : route.view === "shopping" ? <Shopping />
+          : route.view === "anime" ? <Anime sub={route.sub} />
           : route.view === "review" ? <Review />
           : route.view === "tag" && route.sub ? <TagPage tag={route.sub} />
           : route.view === "doc" && route.sub ? <DocPage path={route.sub} />
@@ -286,6 +290,8 @@ export function App() {
       {sheet?.kind === "timer" && <TimerStartSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "shop" && <ShoppingSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "person" && <PersonSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
+      {sheet?.kind === "anime" && <AnimeSheet key={sheet.key + (sheet.finish ? ":finish" : "")} showKey={sheet.key} finish={sheet.finish} onClose={closeSheetReq} />}
+      {sheet?.kind === "animeAdd" && <AnimeAddSheet status={sheet.status} onClose={closeSheetReq} />}
       <Boundary quiet onClose={closeSheetReq} key={sheet ? `${sheet.kind}:${"path" in sheet ? sheet.path ?? "" : ""}` : "none"}>
         <Suspense fallback={null}>
           {sheet?.kind === "cook" && <CookMode key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}

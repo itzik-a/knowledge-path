@@ -375,3 +375,64 @@ Finance Path becomes a **Finance** section of the hub, like Training: overview a
 Status 2026-11-28: 44–46 built. Checked: 309 tests (the math from Finance Path's scripts, the PIN, the sealed copy, a fake gist with the hub and Finance Path on one file, a lock in the middle of a sync, the takeover from Finance Path's connection); every Finance page, the setup and PIN screens, Finance settings and the Home card looked at on the iPhone and Mac widths, light and dark. Not yet: the real gist, a real iPhone (the PIN keyboard, auto-lock after 5 minutes away). 47 waits for a while of real use.
 
 47 done 2026-11-28 (at my request): Finance Path's last release (finance-path 05d8733: "Moved to Knowledge Hub", sends a device's last changes to the gist once, then never writes; a backup for a device that never synced), then its Pages taken down and the repo archived. Its CLAUDE.md sections are in this CLAUDE.md ("Finance inside").
+
+## 14. Anime (planned 2026-11-29, not built)
+
+The shows I want to watch, the ones I'm watching and the ones I've watched, in **one note**, like the shopping list: `Anime.md` at the vault's top, readable and editable in Obsidian as plain Markdown, which the app shows as a page of covers with progress. AniList fills in the details.
+
+### The note
+```
+## Watching
+- [Frieren: Beyond Journey's End](https://anilist.co/anime/154587) · 14/28
+- [Dandadan](https://anilist.co/anime/171018) · 3/12 — the dub is better
+
+## Want to watch
+- [Vinland Saga](https://anilist.co/anime/101348)
+- Mushishi
+
+## Watched
+- [Cowboy Bebop](https://anilist.co/anime/1) · 26/26 · ★ 9 · 2026-11-20
+```
+- **Three sections**, `## Watching`, `## Want to watch`, `## Watched`, in that order; one list line per show. Watched is newest first; the others in my order (dragged in the app, or moved by hand).
+- **A line**: the title, as a link to its AniList page when it's known (the link is how the app finds the show's id; a line without one is a show typed by hand, no details), then `·`-separated parts in any order: `14/28` episodes watched (`14/?` while the total isn't known), `★ 9` my rating out of 10 (AniList's and MAL's scale), `2026-11-20` the day I finished it; anything after ` — ` is my note. The parser is lenient (Obsidian edits, a missing part, a Hebrew or Japanese title); the app writes them in this order.
+- Other headings and text in the note are kept as they are and shown under the lists. `Anime.md` is a note in every other way (search, backlinks, tags), not in the Inbox (like `Shopping list.md`). A show that deserves more than a line gets its own note, linked from the line's note part (`— [[Frieren]]`).
+- **Not in the note**: the cover, synopsis, genres, studio, episode total and airing schedule. They come from AniList and are kept per device (IndexedDB meta `anime`, refreshed after 12 h for a show still airing, a week for the rest), so the note stays clean and nothing about them needs syncing. The episode total is written into the line (`14/28`) so Obsidian shows it too.
+- **Two devices**: the note syncs like any other. Two devices changing the same show's line before syncing (a +1 on each) would be a conflict copy, so `merge3` gets an anime rule like the habit logs': the same show changed on both sides keeps the higher episode count and the later rating, date and note.
+
+### AniList
+- Its public GraphQL API (`graphql.anilist.co`): no key, no account, works from the browser. What it sees: the titles I search for and the ids of my shows. Nothing else leaves the app.
+- **Adding** searches as I type (title in English, romaji or Japanese; each result with cover, year, format (TV, movie, OVA) and episode count); picking one adds its line. Not found: add the typed title as is.
+- **Titles**: English when AniList has one, else romaji; a choice on the page (English / Romaji / Native) for new lines, per device. The title in the line is just a label and can be edited.
+- At most one request a second, shows fetched 50 at a time (`id_in`), well under AniList's 90 a minute.
+
+### Screens
+- **`#anime`** (`views/Anime.tsx`): the sidebar's More section (Anime) and a Home card for the iPhone, like Recipes. Three tabs, Watching · Want to watch · Watched, with counts.
+  - **Watching**: a card per show: cover, title, a progress bar `14 / 28`, a big **+1** button, and from AniList's schedule "Ep 15 in 2 days" or "2 new episodes" (aired but not watched yet). +1 on the last episode asks: move to Watched (today's date, a rating, a note), with Undo.
+  - **Want to watch**: a grid of covers in my order (drag to reorder, the first ones are "next"); **Start** moves a show to Watching at 0.
+  - **Watched**: a list by date: cover, title, ★ rating, when; sort by date or rating.
+  - **+ Add** (the AniList search), **Edit as text** (the note in the editor, like the shopping list), Import (below).
+- **A show's sheet** (tap a card): cover, synopsis, genres, studio, season, format, episodes and length, AniList's score; my status (three buttons), episodes (a stepper), rating, the date finished, my note; Open on AniList; Make a note (a note named after the show, linked from the line); Remove (with Undo).
+- **Home card "Watching"** (`anime` in `HOME_CARDS`, after Recipes, hidden and ordered like the others): each show I'm watching with a small cover, `14 / 28`, +1, and the next episode's day; new episodes first. Empty: a link to add a show.
+- **Import** (on the Anime page, once or again later; never removes anything, and skips shows already in the note):
+  - **AniList username**: the public list (`MediaListCollection`): Current and Repeating → Watching, Planning → Want to watch, Completed → Watched (with score, progress, the finish date), Paused → Watching, Dropped → left out (a switch to bring them into Watched).
+  - **MyAnimeList export** (the XML file from MAL's export page): the same mapping by `my_status`; MAL ids turned into AniList ids (`idMal_in`, 50 at a time); a show AniList doesn't know comes in as a plain title.
+  - A preview first ("42 to Watched, 6 to Watching, 18 to Want to watch, 3 already here"), then one write with Undo.
+
+### Code
+- `shared/anime.ts` (DOM- and Node-free; tests in `tests/anime.test.ts`): parse the note into sections and shows (`parseAnime`), write a show's line (`showLine`), add, move between sections, set episodes / rating / date / note, reorder, `mergeAnimeLines` for the sync, MAL XML → shows.
+- `src/lib/anilist.ts`: search, by ids, a user's list, by MAL ids; the per-device cache.
+- `src/state/anime.ts`: the actions (each with Undo, through `writeFile`), `useAnime` (the note parsed, with AniList's details joined in).
+- `views/Anime.tsx`, `components/AnimeSheet.tsx` (the show's sheet and the add search), `components/AnimeCard.tsx` (the Home card), the route `#anime`, the sidebar link.
+
+### Milestones (48–51)
+48. **The note and the page**: `shared/anime.ts` with tests (lines in every form, Hebrew titles, unknown sections kept, the merge rule in `merge3`), `#anime` with the three tabs from the note alone (no covers yet), +1, move between sections, the show's sheet without AniList details, Edit as text, the sidebar link.
+49. **AniList**: the add search, covers and details, the per-device cache, the airing schedule ("Ep 15 in 2 days", "2 new episodes"), totals written into lines, the title choice.
+50. **Home card**: Watching on Home with +1 and the next episode.
+51. **Import**: AniList username and the MAL XML file, the preview, one write with Undo.
+
+Status 2026-11-29: 48 built (the note's format, the merge, the page and the sheets).
+
+### Follow-ups
+- Manga in the same way (`Manga.md`, chapters instead of episodes; AniList has manga too).
+- A notification for a new episode (needs Web Push, which a Home Screen app on iOS can do with a server; nothing to run that today).
+- Rewatches (a `×2` part on a Watched line).

@@ -28,6 +28,10 @@ export type SheetReq =
   | { kind: "sit"; path: string }
   /** a person's details: born, died, other names, role */
   | { kind: "person"; path: string }
+  /** a show on the anime list (by its key); `finish`: just watched the last episode, ask to move it to Watched */
+  | { kind: "anime"; key: string; finish?: boolean }
+  /** add a show to the anime list */
+  | { kind: "animeAdd"; status: "watching" | "want" | "watched" }
   /** read a PDF (`path`: its saved link), full screen, at `page` */
   | { kind: "pdf"; path: string; page?: number };
 

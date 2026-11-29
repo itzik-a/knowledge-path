@@ -27,6 +27,7 @@
    still dirty, e.g. a private note on a device without the passphrase). Everything in between, merges
    included, sees the plain text. */
 import { diff3Merge } from "node-diff3";
+import { ANIME_PATH, mergeAnime } from "../../shared/anime.ts";
 import { isCardsPath, mergeCards } from "../../shared/cards.ts";
 import { isFeedMarksPath, isFeedSettingsPath, mergeFeedMarks, mergeFeedSettings } from "../../shared/feed.ts";
 import { isWorkoutPath, mergeWorkoutFile } from "../workout/lib/files";
@@ -185,7 +186,9 @@ async function run(remote: Remote, local: LocalStore, prev: SyncState, opts: Opt
       : isFeedMarksPath(path) ? mergeFeedMarks(r.base ?? "", r.content, theirs)
       : isWorkoutPath(path) ? mergeWorkoutFile(path, r.base ?? "", r.content, theirs)
       : null)
-      ?? merge3(r.base ?? "", r.content, theirs, { logs: kindOf(path) === "habit" || kindOf(path) === "recipe" });
+      ?? merge3(r.base ?? "", r.content, theirs, { logs: kindOf(path) === "habit" || kindOf(path) === "recipe" })
+      // the anime list: what a line-by-line merge can't do (a +1 on each device), show by show
+      ?? (path === ANIME_PATH ? mergeAnime(r.base ?? "", r.content, theirs) : null);
     if (merged != null) {
       apply.push({ path, content: merged, sha, base: theirs, dirty: merged !== theirs });
       if (merged !== r.content) pulled++;

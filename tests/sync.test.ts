@@ -397,6 +397,22 @@ describe("sync", () => {
     expect(a.s.readFile(p)).toBe(want);
   });
 
+  it("two devices change the anime list before syncing: merged show by show, no conflict copy", async () => {
+    const p = "Anime.md";
+    gh.push({ [p]: "## Watching\n- [Frieren](https://anilist.co/anime/154587) · 14/28\n\n## Want to watch\n- Mushishi\n" });
+    const a = await device(); await a.sync(gh);
+    const b = await device(); await b.sync(gh);
+    a.s.writeFile(p, a.s.readFile(p)!.replace("14/28", "15/28"));
+    b.s.writeFile(p, b.s.readFile(p)!.replace("14/28", "16/28").replace("- Mushishi", "- Mushishi — next"));
+    await a.sync(gh);
+    const r = await b.sync(gh);
+    expect(r.conflicts).toEqual([]);
+    const want = "## Watching\n- [Frieren](https://anilist.co/anime/154587) · 16/28\n\n## Want to watch\n- Mushishi — next\n";
+    expect(gh.files().get(p)).toBe(want);
+    await a.sync(gh);
+    expect(a.s.readFile(p)).toBe(want);
+  });
+
   it("two devices review different cards before syncing: .hub/cards.json merges card by card", async () => {
     const p = ".hub/cards.json";
     const rec = (at: number, reps = 0) => ({ src: "Notes/A.md", added: "2026-11-26", at, ...(reps ? { srs: { due: at, stability: 1, difficulty: 5, elapsed_days: 0, scheduled_days: 1, learning_steps: 0, reps, lapses: 0, state: 2 as const } } : {}) });
