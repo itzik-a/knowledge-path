@@ -430,7 +430,7 @@ The shows I want to watch, the ones I'm watching and the ones I've watched, in *
 50. **Home card**: Watching on Home with +1 and the next episode.
 51. **Import**: AniList username and the MAL XML file, the preview, one write with Undo.
 
-Status 2026-11-29: 48 built (the note's format, the merge, the page and the sheets). 49 built (AniList: search, covers and details, the airing line, totals; queries checked against the live API).
+Status 2026-11-29: 48 built (the note's format, the merge, the page and the sheets). 49 built (AniList: search, covers and details, the airing line, totals; queries checked against the live API). 50 built (the Home card).
 
 ### Follow-ups
 - Manga in the same way (`Manga.md`, chapters instead of episodes; AniList has manga too).

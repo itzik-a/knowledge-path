@@ -1837,3 +1837,5 @@ button.recipe-card { position: relative; width: 100%; padding: 0; border: 0; fon
 .anime-of { padding-bottom: 12px; font-variant-numeric: tabular-nums; }
 .anime-pref { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .anime-search { gap: 10px; }
+.anime-home { list-style: none; margin: 0; padding: 0; display: grid; }
+.anime-row .anime-main { gap: 12px; }

@@ -10,7 +10,11 @@ import { shoppingLeft } from "./Shopping";
 import { SHOPPING_PATH } from "../../shared/shopping.ts";
 import { RecipeRow } from "../components/recipes";
 import { addDays } from "../lib/dates";
-import { IconCards, IconCart, IconChevronDown, IconHabit, IconPin, IconRecipe, IconJournal, IconQuote } from "../components/Icons";
+import { IconCards, IconCart, IconChevronDown, IconHabit, IconPin, IconRecipe, IconJournal, IconQuote, IconTv } from "../components/Icons";
+import { showsIn } from "../../shared/anime.ts";
+import { behindOf, WatchingCard } from "../components/anime";
+import { useAnime, useAnimeTotals } from "../state/anime";
+import { useAnimeInfo } from "../lib/anilist";
 import { Markdown } from "../components/Markdown";
 import { useLocalState } from "../components/ui";
 import { greeting, longDate } from "../lib/dates";
@@ -87,6 +91,43 @@ function HabitCard({ d, fold }: { d: Doc; fold: Fold }) {
           <WeekStrip d={d} />
         </>
       )}
+    </HomeCard>
+  );
+}
+
+/** The shows I'm watching: new episodes first, then the next to air, then the rest in my order; +1 on each. */
+function AnimeCard({ fold }: { fold: Fold }) {
+  const { list } = useAnime();
+  const info = useAnimeInfo(list.shows.map((s) => s.id));
+  useAnimeTotals(list, info);
+  const watching = showsIn(list, "watching");
+  const want = showsIn(list, "want");
+  if (!list.shows.length) {
+    return (
+      <a className="card journal-card" href="#anime">
+        <span className="journal-icon"><IconTv /></span>
+        <span className="grow"><b>Track anime</b><span className="muted small">What you want to watch, what you're on, what you thought of it.</span></span>
+        <span className="chev">›</span>
+      </a>
+    );
+  }
+  const rank = (i: number) => {
+    const s = watching[i], x = info(s.id);
+    const behind = x?.status === "RELEASING" ? behindOf(s, x) : 0;
+    return behind ? 0 : x?.next ? 1 : 2;
+  };
+  const order = watching.map((_, i) => i).sort((a, b) => rank(a) - rank(b)
+    || (info(watching[a].id)?.next?.at ?? Infinity) - (info(watching[b].id)?.next?.at ?? Infinity) || a - b);
+  const fresh = watching.reduce((n, s) => n + (info(s.id)?.status === "RELEASING" ? behindOf(s, info(s.id)) : 0), 0);
+  return (
+    <HomeCard id="anime" fold={fold} title={<span className="habit-card-title"><IconTv width={18} height={18} /> Watching</span>}
+      count={fresh ? `${fresh} new` : watching.length || undefined} link={<a className="link" href="#anime">All</a>}>
+      {watching.length ? (
+        <ul className="anime-home">{order.slice(0, 5).map((i) => <WatchingCard key={watching[i].key} s={watching[i]} info={info(watching[i].id)} compact />)}</ul>
+      ) : (
+        <p className="muted small">Nothing on the go.{want.length ? <> Next on your list: <a className="link" href="#anime/want" dir="auto">{want[0].title}</a>.</> : null}</p>
+      )}
+      {watching.length > 5 && <a className="link small" href="#anime">and {watching.length - 5} more</a>}
     </HomeCard>
   );
 }
@@ -207,6 +248,7 @@ export function Home() {
       </HomeCard>
     ),
     cards: <CardsCard key="cards" fold={fold} />,
+    anime: <AnimeCard key="anime" fold={fold} />,
     feed: feedWaiting.length > 0 && (
       <HomeCard id="feed" fold={fold} count={feedWaiting.length} title="Feed to review" link={<a className="link" href="#inbox/feed">Review</a>}>
         <ul className="feed-peek">
