@@ -22,6 +22,7 @@ import { ListenDock } from "./components/Listen";
 import { MentionsSheet } from "./components/Mentions";
 import { ClaudeKeySheet } from "./components/ClaudeKey";
 import { ExplainSheet } from "./components/Explain";
+import { RecipeAskSheet } from "./components/RecipeAskSheet";
 
 // loaded on first use (main.tsx fetches the small ones once the app is idle); lazyPart reloads onto a new
 // version when an app left open since an older one asks for a file the deploy removed (src/lib/lazy.ts)
@@ -300,6 +301,7 @@ export function App() {
       {sheet?.kind === "mentions" && <MentionsSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "claudeKey" && <ClaudeKeySheet onClose={closeSheetReq} />}
       {sheet?.kind === "explain" && <ExplainSheet key={sheet.target.quote} target={sheet.target} onClose={closeSheetReq} />}
+      {sheet?.kind === "recipeAsk" && <RecipeAskSheet text={sheet.text} topics={sheet.topics} onClose={closeSheetReq} />}
       {sheet?.kind === "timer" && <TimerStartSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "shop" && <ShoppingSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "person" && <PersonSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}

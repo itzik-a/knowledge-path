@@ -559,7 +559,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
         </div>
         <Topics ix={ix} d={d} />
         <div className="body-wrap" ref={bodyBox}>
-          {d.sealed ? <LockedBody /> : <ExplainOnSelect off={editing} target={{ path: d.path, title: d.title, locked: d.private }}><NoteBody path={d.path} body={d.body} editing={editing} autoFocus={!d.body.trim()} placeholder="Write… [[ links a note or topic, # adds a tag." /></ExplainOnSelect>}
+          {d.sealed ? <LockedBody /> : <ExplainOnSelect off={editing} target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} editing={editing} autoFocus={!d.body.trim()} placeholder="Write… [[ links a note or topic, # adds a tag." /></ExplainOnSelect>}
         </div>
         <Tags d={d} />
       </section>
@@ -628,7 +628,7 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
           <p className="muted small through-works">Through their works: {through.map((id) => <a key={id} className="chip quiet" href={topicHref(id)} dir="auto">{ix.topics.get(id)?.name ?? id}</a>)}</p>
         )}
         <div className="body-wrap" ref={bodyBox}>
-          {d.sealed ? <LockedBody /> : <ExplainOnSelect off={editing} target={{ path: d.path, title: d.title, locked: d.private }}><NoteBody path={d.path} body={d.body} editing={editing} autoFocus placeholder="Who they were, their ideas, what to read… [[ links a note, # adds a tag."
+          {d.sealed ? <LockedBody /> : <ExplainOnSelect off={editing} target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} editing={editing} autoFocus placeholder="Who they were, their ideas, what to read… [[ links a note, # adds a tag."
             empty="No note about them yet." /></ExplainOnSelect>}
         </div>
         <Tags d={d} />
@@ -759,7 +759,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
         {d && <Topics ix={ix} d={d} />}
         <HabitsThatDay ix={ix} date={date} />
         <div className="body-wrap" ref={bodyBox}>
-          {d?.sealed ? <LockedBody /> : <ExplainOnSelect off={editing || !d} target={{ path, title: longDate(date), locked: d?.private }}><NoteBody key={path} path={path} body={body} editing={editing} autoFocus={!body.trim()}
+          {d?.sealed ? <LockedBody /> : <ExplainOnSelect off={editing || !d} target={{ path, title: longDate(date) }}><NoteBody key={path} path={path} body={body} editing={editing} autoFocus={!body.trim()}
             placeholder="How was today? What did you read, think, notice? [[Stoicism]] puts this entry under that topic." /></ExplainOnSelect>}
         </div>
         {d && <Tags d={d} />}

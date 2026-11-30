@@ -15,7 +15,7 @@ import { openSheet } from "../lib/sheets";
 import { showToast } from "../lib/toast";
 import { createNote, createRecipe, createResource } from "../state/actions";
 import { TopicPicker, TYPE_LABEL } from "./bits";
-import { IconLock, IconPdf, IconUnlock } from "./Icons";
+import { IconLock, IconPdf, IconSpark, IconUnlock } from "./Icons";
 import { addPdf } from "../state/pdfs";
 import { Field, Seg, Select, Sheet, closeSheet } from "./ui";
 
@@ -169,6 +169,10 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
             <Field label="Or paste the recipe" hint="From a message, a book or Notes: it's split into ingredients and steps.">
               <textarea className="text-input" dir="auto" rows={5} placeholder={"Ingredients\n2 cups flour…\n\nSteps\n1. Mix…"} value={recipeText} onChange={(e) => { setRecipeText(e.target.value); setErr(""); }} />
             </Field>
+            <div className="pdf-pick">
+              <span className="muted small">or</span>
+              <button type="button" className="btn ghost sm" onClick={() => openSheet({ kind: "recipeAsk", topics })}><IconSpark /> Ask Claude for a recipe…</button>
+            </div>
           </>
         ) : (
           <>

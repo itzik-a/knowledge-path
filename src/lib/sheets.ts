@@ -46,12 +46,14 @@ export type SheetReq =
   | { kind: "foodMe" }
   /** my own food from a label (`id`: edit it; `name`: a new one's name) */
   | { kind: "myFood"; id?: string; name?: string }
-  /** a Claude key for this device (the food log's estimate) */
+  /** a Claude key for this device (Explain, recipes, the food log's estimate) */
   | { kind: "claudeKey" }
   /** links to write in a note: the other pages it names without linking (components/Mentions.tsx) */
   | { kind: "mentions"; path: string }
   /** Explain a selected passage (components/Explain.tsx) */
-  | { kind: "explain"; target: import("../components/Explain").ExplainTarget };
+  | { kind: "explain"; target: import("../components/Explain").ExplainTarget }
+  /** Ask Claude for a recipe from what I describe (components/RecipeAskSheet.tsx) */
+  | { kind: "recipeAsk"; text?: string; topics?: string[] };
 
 let cur: SheetReq | null = null;
 const ls = new Set<() => void>();

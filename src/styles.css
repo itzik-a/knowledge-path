@@ -876,6 +876,12 @@ a.chip { color: var(--ink); }
 .explain-ask .text-input { flex: 1; min-width: 0; }
 .explain-idle { display: grid; gap: 8px; justify-items: start; }
 .explain-answer { padding: 2px 0; }
+/* Ask Claude for a recipe */
+.recipe-ask-preview { padding: 14px 16px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.recipe-ask-preview .prose h2 { font-size: 1.05rem; margin: 1em 0 0.4em; }
+.recipe-ask-title { margin: 0 0 2px; font-family: var(--font-display); font-size: 1.3rem; }
+.recipe-ask-running { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.recipe-ask-running p { margin: 0; }
 .hl-list { display: grid; gap: 10px; }
 .hl { display: grid; gap: 4px; width: 100%; padding: 10px 14px; border: 0; border-radius: var(--radius-sm); background: var(--surface-2); text-align: start; color: var(--ink); }
 .hl blockquote, .hl-card blockquote { margin: 0; font-family: var(--font-display); font-size: 1.02rem; line-height: 1.5; white-space: pre-wrap; }

@@ -11,7 +11,6 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { RESOURCE_TYPES } from "../shared/vault.ts";
-import { EXPLAIN_SYSTEM, explainPrompt, type ExplainInput } from "../shared/explain.ts";
 
 export const DESCRIBE_MODEL = "claude-haiku-5-5";
 export const EXPLORE_MODEL = "claude-opus-5-5";
@@ -227,22 +226,6 @@ export async function ask(note: { title: string; text: string }, question: strin
     system: ASK_SYSTEM,
     output_config: { effort: "medium" },
     messages: [{ role: "user", content: `<note title="${esc(note.title)}">\n${esc(note.text.slice(0, 60_000))}\n</note>\n\nTheir question: ${esc(question)}` }],
-  });
-  count(res.model, res.usage);
-  if (res.stop_reason === "refusal") throw new Declined(`declined (${res.stop_details?.category ?? "no category"})`);
-  const answer = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("").trim();
-  if (!answer) throw new Error(`no answer (stop: ${res.stop_reason})`);
-  return { answer, model: res.model };
-}
-
-/** Explain a passage for a device without a Claude key (`.hub/requests/explain-<id>.json`; shared/explain.ts). */
-export async function explain(x: ExplainInput): Promise<{ answer: string; model: string }> {
-  const res = await api().messages.create({
-    model: DESCRIBE_MODEL,
-    max_tokens: 3000,
-    system: EXPLAIN_SYSTEM,
-    output_config: { effort: "low" },
-    messages: [{ role: "user", content: explainPrompt(x) }],
   });
   count(res.model, res.usage);
   if (res.stop_reason === "refusal") throw new Declined(`declined (${res.stop_details?.category ?? "no category"})`);

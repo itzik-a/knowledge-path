@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import type { Doc, Index } from "../../shared/index.ts";
 import { allIngredients, allSteps, parseRecipe, recipeTags } from "../../shared/recipes.ts";
 import { CookedLog, hasImperial, IngredientList, RECIPE_EMOJI, RecipeCard, ScaleControl, Stars, StepList, UnitsToggle, useMetric, useScale } from "../components/recipes";
-import { IconBack, IconCart, IconEdit, IconExternal, IconMore, IconPlay, IconPlus, IconSearch } from "../components/Icons";
+import { IconBack, IconCart, IconEdit, IconExternal, IconMore, IconPlay, IconPlus, IconSearch, IconSpark } from "../components/Icons";
 import { SHOPPING_PATH } from "../../shared/shopping.ts";
 import { shoppingLeft } from "./Shopping";
 import { unlockAudio } from "../lib/timers";
@@ -64,6 +64,7 @@ export function Recipes() {
         </div>
         <div className="head-actions">
           <SelectButton sel={sel} />
+          {!sel.on && <button type="button" className="btn sm" onClick={() => openSheet({ kind: "recipeAsk" })}><IconSpark /> Ask Claude</button>}
           {!sel.on && <button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "capture", init: { mode: "recipe" } })}><IconPlus /> New recipe</button>}
         </div>
       </div>
@@ -95,9 +96,12 @@ export function Recipes() {
       ) : (
         <section className="card empty">
           <h2>No recipes yet</h2>
-          <p className="muted">Write one down, or paste a recipe's link and it's filled in for you. Scale it to the servings you need, and cook from it step by step.</p>
+          <p className="muted">Write one down, paste a recipe's link and it's filled in for you, or ask Claude for one from what you have. Scale it to the servings you need, and cook from it step by step.</p>
           <p className="muted small">Each recipe is a note in <code>Recipes/</code>: ingredients, steps and the days you made it, plain Markdown.</p>
-          <button type="button" className="btn primary" onClick={() => openSheet({ kind: "capture", init: { mode: "recipe" } })}><IconPlus /> New recipe</button>
+          <div className="btn-row">
+            <button type="button" className="btn primary" onClick={() => openSheet({ kind: "capture", init: { mode: "recipe" } })}><IconPlus /> New recipe</button>
+            <button type="button" className="btn" onClick={() => openSheet({ kind: "recipeAsk" })}><IconSpark /> Ask Claude for one</button>
+          </div>
         </section>
       )}
       <SelectBar sel={sel} />

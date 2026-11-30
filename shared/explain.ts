@@ -1,7 +1,6 @@
-/* Explain a passage (PLAN.md §16, milestone 60): what's sent to Claude and how the answer is kept. Used by the app
-   (from the device with its key) and by the enricher (the vault's Action, `.hub/requests/explain-<id>.json`, when the
-   device has no key). DOM- and Node-free. Never for rsarchive.org text (its robots.txt) or a locked note through the
-   Action. */
+/* Explain a passage (PLAN.md §16, milestone 60): what's sent to Claude and how the answer is kept. Asked only from
+   the device, with its own Claude key (never through the vault's Action). DOM- and Node-free. Never for rsarchive.org
+   text (its robots.txt). */
 
 export type ExplainMode = "explain" | "define" | "context" | "ask";
 export const EXPLAIN_MODES: { id: ExplainMode; label: string }[] = [
@@ -22,10 +21,6 @@ export interface ExplainInput {
   /** my own question, for "ask" */
   question?: string;
 }
-
-export const EXPLAIN_PREFIX = ".hub/requests/explain-";
-export const explainPath = (id: string) => `${EXPLAIN_PREFIX}${id}.json`;
-export interface ExplainRequest extends ExplainInput { kind: "explain"; at: string; answer?: string; error?: string; model?: string }
 
 export const EXPLAIN_SYSTEM = `You help one person while they read. They selected a passage and want help understanding it.
 - Answer briefly: about 60–180 words, unless the question needs more. No preamble, no restating the question.
