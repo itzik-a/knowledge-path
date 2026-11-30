@@ -301,7 +301,7 @@ function useHighlighter(onHighlight: ((quote: string, block?: string) => void) |
   });
   const clean = (t: string) => t.replace(/^\[\d[\w.]*\]\s*/, "");
   const button = sel && (onHighlight || explain) ? (
-    <div className="hl-float sel-actions">
+    <div className="hl-float text-actions">
       {explain && (
         <button type="button" className={`btn ${onHighlight ? "" : "primary"}`} {...buttonProps((v) => openSheet({ kind: "explain", target: { ...explain, quote: clean(v.text), around: v.around } }))}>
           <IconSpark /> Explain

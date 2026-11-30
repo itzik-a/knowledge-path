@@ -169,7 +169,7 @@ export function PdfReader({ path, page, onClose }: { path: string; page?: number
         ))}
       </div>
       {sel && (
-        <div className="hl-float sel-actions pdf-hl-btn">
+        <div className="hl-float text-actions pdf-hl-btn">
           <button type="button" className="btn" {...buttonProps((v) => setExplain({ path, title: `${d?.title ?? "PDF"}, p. ${v.page}`, quote: v.text, around: v.around, highlight: false }))}>
             <IconSpark /> Explain
           </button>
