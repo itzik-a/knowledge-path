@@ -10,7 +10,7 @@
 import { COMMON_FOODS } from "./food-names.ts";
 import { NUTRIENTS, addNutrients, scaleNutrients, type Food, type NutrientKey, type Nutrients } from "./nutrients.ts";
 import type { Sex } from "./dri.ts";
-import { parseIngredient, perCup, readNumber, type UnitId } from "./recipes.ts";
+import { fmtNumber, isHebrew, parseIngredient, perCup, readNumber, unitLabel, type UnitId } from "./recipes.ts";
 import type { FoodsFile, MyFood } from "./foods-file.ts";
 
 export * from "./foods-file.ts";
@@ -131,6 +131,41 @@ export function readLine(text: string): LineRead {
     }
   }
   return { kind: "food", amount, unit: ing.unit, piece, name };
+}
+
+/** An amount for a line: what's weighed exactly as given (300 g, 57 g, 1.25 kg), counts and cups as fractions (1½). */
+function amountNum(n: number, unit?: UnitId): string {
+  return unit && /^(?:g|ml|kg|l|oz|lb|floz)$/.test(unit) ? String(Math.round(n * 100) / 100) : fmtNumber(n, unit);
+}
+
+/** The same line with another amount, its unit and food kept: "100 g tofu" → "300 g tofu", "2 eggs" → "3 eggs",
+    "1 serving [[Shakshuka]]" → "2 servings [[Shakshuka]]", "200 גרם חזה עוף" → "250 גרם חזה עוף". */
+export function lineWithAmount(text: string, amount: number): string {
+  const t = text.trim();
+  const r = /^(.*?)(\[\[.*)$/.exec(t);
+  if (r) {
+    const before = r[1].trim();
+    const num = readNumber(before);
+    const word = (num ? before.slice(num.len) : before).trim();
+    const unit = /^servings?$/i.test(word) ? (amount === 1 ? "serving" : "servings") : word;
+    return `${amountNum(amount)}${unit ? ` ${unit}` : ""} ${r[2]}`;
+  }
+  const ing = parseIngredient(t);
+  if (!ing.qty) return `${amountNum(amount)} ${t}`;
+  const he = isHebrew(t);
+  const amt = ing.unit ? `${amountNum(amount, ing.unit)} ${unitLabel(ing.unit, amount, he)}` : amountNum(amount);
+  return `${ing.pre}${amt} ${ing.rest}`.trim();
+}
+
+/** Steps for the amount's − and +: 50 g, a quarter kilo, half a cup, one of a count. */
+export function amountStep(read: LineRead): number {
+  if (read.kind === "recipe") return 0.5;
+  switch (read.unit) {
+    case "g": case "ml": return read.amount < 100 ? 10 : 50;
+    case "kg": case "l": return 0.25;
+    case "cup": case "lb": case "pint": case "quart": return 0.5;
+    default: return 1;
+  }
 }
 
 const ML: Partial<Record<UnitId, number>> = { tsp: 5, tbsp: 15, cup: 240, floz: 29.57, pint: 473, quart: 946, ml: 1, l: 1000 };

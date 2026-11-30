@@ -523,6 +523,8 @@ Status 2026-11-29: 52 built (`shared/nutrients.ts`, `public/foods/foods-v1.json`
 
 Status 2026-11-30: **looking up a product** (asked for: not typing a label by hand). The My food sheet starts with a lookup: **Open Food Facts** by name (Hebrew or English, `search.openfoodfacts.org`) or barcode (`world.openfoodfacts.org/api/v2/product/<code>`), free, no key, CORS open; a result's whole label (its `nutriments`, not the estimates from ingredients) fills the form, a serving and the package as "one weighs" chips. Without it, from the device with its own key (never the vault): **a photo of the label** read by Claude (resized to 2000 px as JPEG on the device, so no location goes; structured output), or Claude **finds it on the web** (web search + fetch, at most 4 searches, $0.01 each, counted in the device's spend; Haiku gets the plain search). The model is Vault & settings → Claude → Food lookup (Sonnet by default). Everything fills the form to check, with where it's from (kept as the food's `from`) and a warning when the calories don't fit the macros. From the Add sheet the sheet goes back to it with a line for the new food. Not tried against the real APIs from a browser beyond Open Food Facts' CORS headers; no real Claude call.
 
+Status 2026-11-30: a line's sheet has an **Amount** field (− / +, ½× 2× 3×, 100 / 200 / 300 g for grams), so changing 100 g tofu to 300 g needn't mean retyping the line; `lineWithAmount` rewrites only the amount (tests in tests/nutrition.test.ts). An edit there or in As written is saved when the sheet closes too (before, only when the field lost focus).
+
 ### Follow-ups
 - Barcode scanning through Open Food Facts (mostly macros; Israeli products are partly there).
 - A `since:` date per supplement line, for a changing stack.

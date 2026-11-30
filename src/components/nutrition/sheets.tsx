@@ -3,7 +3,10 @@
    amount, every nutrient), which food a name means, Targets & supplements (Me.md), my own food, and the Claude key. */
 import { useMemo, useRef, useState } from "react";
 import { NUTRIENTS, type NutrientKey, type Nutrients } from "../../../shared/nutrients.ts";
-import { DEFAULT_MEALS, foodDayPath, foodKey, lineResult, mealForHour, parseDay, parseSupplement, readLine, splitEntry, type LineResult } from "../../../shared/nutrition.ts";
+import { DEFAULT_MEALS, amountStep, foodDayPath, foodKey, lineResult, lineWithAmount, mealForHour, parseDay, parseSupplement, readLine, splitEntry, type LineRead, type LineResult } from "../../../shared/nutrition.ts";
+import { isHebrew, unitLabel } from "../../../shared/recipes.ts";
+import { textDir } from "../../lib/dir";
+import { IconMinus, IconPlus } from "../Icons";
 import { DEFAULT_PROTEIN_PER_KG } from "../../../shared/dri.ts";
 import { todayISO } from "../../../shared/vault.ts";
 import { addDays } from "../../lib/dates";
@@ -156,16 +159,53 @@ function LineSheet({ req, onClose }: { req: Req<"foodLine">; onClose: () => void
   const targets = targetsOf(me, req.date);
   const r = day.result?.items.find((i) => i.line === req.line);
   const [text, setText] = useState(r?.text ?? "");
+  const [amt, setAmt] = useState<string | null>(null); // the amount being typed (null: the line's own)
   const [picking, setPicking] = useState(r?.problem === "food");
   const [grams, setGrams] = useState("");
+  const saved = useRef(r?.text ?? "");
+  const gone = useRef(false); // removed: nothing more to save
   if (!r) return <Sheet title="Food" onClose={onClose}><p className="muted">This line isn't there any more.</p></Sheet>;
-  const save = () => { if (text.trim() && text !== r.text) setFoodLine(req.date, req.line, text); };
+  const write = (t: string) => { if (!gone.current && t.trim() && t !== saved.current) { saved.current = t; setFoodLine(req.date, req.line, t); } };
+  const save = () => write(text);
+  const current = readLine(text);
+  const amountOf = (x: LineRead) => (x.kind === "recipe" ? x.servings : x.amount);
+  const setAmount = (n: number) => {
+    if (!(n > 0) || !Number.isFinite(n)) return;
+    const t = lineWithAmount(text, n);
+    setText(t); setAmt(null); write(t);
+  };
+  const typed = () => { if (amt != null) { const n = Number(amt.replace(",", ".")); if (n > 0) return lineWithAmount(text, n); } return text; };
+  const commitAmt = () => { const t = typed(); setAmt(null); if (t !== text) { setText(t); write(t); } };
+  // typed and not left yet: saved however the sheet closes
+  const close = () => { write(typed()); onClose(); };
+  const now = amountOf(current);
+  const step = amountStep(current);
+  const unitText = current.kind === "recipe"
+    ? (now === 1 ? "serving" : "servings")
+    : current.unit ? unitLabel(current.unit, now, isHebrew(text)) : current.piece ?? "";
+  const foodText = current.kind === "recipe" ? current.target : current.name;
   const read = readLine(r.text);
   return (
-    <Sheet title="Food" onClose={onClose}>
+    <Sheet title="Food" onClose={close}>
       <div ref={box} className="form-grid">
+        <Field label="Amount">
+          <div className="nut-amount">
+            <button type="button" className="btn sm nut-step" aria-label={`${fmtStep(step)} less`} disabled={now - step <= 0} onClick={() => setAmount(Math.round((now - step) * 1000) / 1000)}><IconMinus /></button>
+            <input className="text-input nut-amount-input" inputMode="decimal" aria-label="Amount" value={amt ?? fmtStep(now)}
+              onFocus={(e) => e.target.select()} onChange={(e) => setAmt(e.target.value.replace(/[^\d.,]/g, ""))} onBlur={commitAmt}
+              onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+            <button type="button" className="btn sm nut-step" aria-label={`${fmtStep(step)} more`} onClick={() => setAmount(Math.round((now + step) * 1000) / 1000)}><IconPlus /></button>
+            <span className="nut-amount-unit" dir={textDir(`${unitText} ${foodText}`) ?? "auto"}>{unitText ? <b>{unitText} </b> : null}<bdi>{foodText}</bdi></span>
+          </div>
+          <div className="chips nut-amount-quick">
+            {[0.5, 2, 3].map((f) => <button key={f} type="button" className="chip" onClick={() => setAmount(Math.round(now * f * 1000) / 1000)}>{f === 0.5 ? "½" : f}×</button>)}
+            {current.kind === "food" && (current.unit === "g" || current.unit === "ml") && [100, 200, 300].filter((g) => g !== now).map((g) => (
+              <button key={g} type="button" className="chip" onClick={() => setAmount(g)}><bdi>{g} {unitLabel(current.unit!, g, isHebrew(text))}</bdi></button>
+            ))}
+          </div>
+        </Field>
         <Field label="As written" hint="An amount and a food: 100 g tofu, 2 eggs, 1 cup rice, 1 serving [[Recipe]]">
-          <input className="text-input" dir="auto" value={text} onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+          <input className="text-input" dir="auto" value={text} onChange={(e) => { setText(e.target.value); setAmt(null); }} onBlur={save} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
         </Field>
         {r.food && (
           <p className="small">
@@ -191,7 +231,7 @@ function LineSheet({ req, onClose }: { req: Req<"foodLine">; onClose: () => void
         )}
         {r.nutrients && <NutrientTable n={r.nutrients} targets={targets} />}
         <div className="btn-row">
-          <button type="button" className="btn ghost sm danger-text" onClick={() => { setFoodLine(req.date, req.line, null); closeSheet(box.current); }}>Remove</button>
+          <button type="button" className="btn ghost sm danger-text" onClick={() => { gone.current = true; setFoodLine(req.date, req.line, null); closeSheet(box.current); }}>Remove</button>
         </div>
       </div>
     </Sheet>
@@ -267,6 +307,9 @@ function MeSheet({ onClose }: { onClose: () => void }) {
     </Sheet>
   );
 }
+
+/** An amount in the field: 300, 1.5, 0.25. */
+const fmtStep = (n: number) => String(Math.round(n * 100) / 100);
 
 const LABEL_MAIN: NutrientKey[] = ["kcal", "protein", "fat", "satFat", "carbs", "sugars", "fiber", "sodium"];
 

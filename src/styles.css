@@ -1968,6 +1968,12 @@ button.recipe-card { position: relative; width: 100%; padding: 0; border: 0; fon
 .nut-table td { text-align: end; padding: 5px 0 5px 10px; white-space: nowrap; }
 .nut-table tr + tr { border-top: 1px solid var(--line); }
 .nut-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+/* a line's amount (the line sheet) */
+.nut-amount { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nut-step { width: 44px; height: 44px; padding: 0; justify-content: center; flex: none; }
+.nut-amount-input { width: 6.5em; flex: none; text-align: center; font-variant-numeric: tabular-nums; }
+.nut-amount-unit { flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; }
+.nut-amount-quick { margin-top: 8px; }
 /* looking up a product (components/nutrition/lookup.tsx) */
 .food-lookup { display: grid; gap: 8px; padding: 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
 .food-lookup-search { display: flex; gap: 8px; }

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  addItems, averageDays, dayResult, emptyFoods, foodDayDate, foodDayPath, foodKey, gramsOf, mealForHour, meBody, mergeFoods,
+  addItems, amountStep, averageDays, dayResult, lineWithAmount, emptyFoods, foodDayDate, foodDayPath, foodKey, gramsOf, mealForHour, meBody, mergeFoods,
   parseDay, parseFoods, parseMe, parseSupplement, readLine, recipePerServing, resolveName, serializeFoods, setItem, splitEntry, type Ctx,
 } from "../shared/nutrition";
 import { foodFromRow, type Food, type FoodFile } from "../shared/nutrients";
@@ -172,5 +172,42 @@ describe("Me.md", () => {
     expect(parseSupplement("Multi: vitamin C 500 mg, zinc 15 mg, B12 1000 mcg, folic acid 400 mcg").nutrients).toEqual({ vitC: 500, zinc: 15, b12: 1000, folate: 680 });
     expect(parseSupplement("Fish oil · 2 softgels: EPA 360 mg, DHA 240 mg").nutrients).toEqual({ epa: 0.36, dha: 0.24 });
     expect(parseSupplement("Mystery: unobtainium 5 mg").unread).toEqual(["unobtainium 5 mg"]);
+  });
+});
+
+describe("lineWithAmount", () => {
+  it("changes the amount, keeping the unit and the food", () => {
+    expect(lineWithAmount("100 g tofu", 300)).toBe("300 g tofu");
+    expect(lineWithAmount("100g tofu", 57)).toBe("57 g tofu");
+    expect(lineWithAmount("2 eggs", 3)).toBe("3 eggs");
+    expect(lineWithAmount("2 eggs", 1.5)).toBe("1½ eggs");
+    expect(lineWithAmount("1 cup rice", 2)).toBe("2 cups rice");
+    expect(lineWithAmount("1 slice whole wheat bread", 2)).toBe("2 slice whole wheat bread");
+    expect(lineWithAmount("about 2-3 dates", 4)).toBe("about 4 dates");
+    expect(lineWithAmount("1.25 kg watermelon", 0.5)).toBe("0.5 kg watermelon");
+  });
+  it("in Hebrew", () => {
+    expect(lineWithAmount("200 גרם חזה עוף", 250)).toBe("250 גרם חזה עוף");
+    expect(lineWithAmount("שתי ביצים", 3)).toBe("3 ביצים");
+    expect(lineWithAmount("כוס אורז", 2)).toBe("2 כוסות אורז");
+  });
+  it("recipes and lines without an amount", () => {
+    expect(lineWithAmount("1 serving [[Shakshuka]]", 2)).toBe("2 servings [[Shakshuka]]");
+    expect(lineWithAmount("2 servings [[Shakshuka]]", 1)).toBe("1 serving [[Shakshuka]]");
+    expect(lineWithAmount("[[Shakshuka]]", 0.5)).toBe("½ [[Shakshuka]]");
+    expect(lineWithAmount("banana", 2)).toBe("2 banana");
+  });
+  it("reads back as the new amount", () => {
+    for (const [t, n] of [["100 g tofu", 300], ["2 eggs", 3], ["200 גרם חזה עוף", 250], ["1 serving [[Shakshuka]]", 1.5]] as const) {
+      const r = readLine(lineWithAmount(t, n));
+      expect(r.kind === "recipe" ? r.servings : r.amount).toBe(n);
+    }
+  });
+  it("steps", () => {
+    expect(amountStep(readLine("300 g tofu"))).toBe(50);
+    expect(amountStep(readLine("30 g oats"))).toBe(10);
+    expect(amountStep(readLine("2 eggs"))).toBe(1);
+    expect(amountStep(readLine("1 cup rice"))).toBe(0.5);
+    expect(amountStep(readLine("1 serving [[X]]"))).toBe(0.5);
   });
 });
