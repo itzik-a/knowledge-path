@@ -40,6 +40,7 @@ import { SelectBar, SelectButton, useSelection } from "../components/Select";
 import { AboutLine, AuthorLine } from "../components/people";
 import { ListenButton } from "../components/Listen";
 import { RelatedCard, UnlinkedMentions } from "../components/Mentions";
+import { aroundOf, type ExplainTarget } from "../components/Explain";
 
 
 export function DocPage({ path }: { path: string }) {
@@ -266,7 +267,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
 
       {r.summary && <SummaryCard d={d} summary={r.summary} />}
 
-      {reading && article && <Reader text={article} url={r.url} from={d.path} title={d.title} onHighlight={(q) => addHighlight(d.path, q)} />}
+      {reading && article && <Reader text={article} url={r.url} from={d.path} title={d.title} onHighlight={(q) => addHighlight(d.path, q)} explain={canBook ? undefined : { path: d.path, title: d.title, highlight: true }} />}
       {book.state === "ready" && book.folder && <BookChapters ix={ix} folder={book.folder} url={r.url} title={d.title} note={book.error} />}
 
       <section className="card">
@@ -288,21 +289,38 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
   );
 }
 
-/** Select a passage, press Highlight: `onHighlight` gets it, with the block id (^p12) of the paragraph it starts in. */
-function useHighlighter(onHighlight: (quote: string, block?: string) => void) {
+/** Select a passage, press Highlight: `onHighlight` gets it, with the block id (^p12) of the paragraph it starts in.
+    With `explain`, an Explain button beside it (not for rsarchive.org text, which never goes to Claude). */
+function useHighlighter(onHighlight: ((quote: string, block?: string) => void) | null, explain?: Omit<ExplainTarget, "quote" | "around">) {
   const box = useRef<HTMLDivElement>(null);
   const { sel, buttonProps } = useHeldSelection(box, (s) => {
     const text = s.toString().trim();
     if (!text) return null;
     const at = s.anchorNode instanceof Element ? s.anchorNode : s.anchorNode?.parentElement;
-    return { text, block: at?.closest("[data-block]")?.getAttribute("data-block") ?? undefined };
+    return { text, block: at?.closest("[data-block]")?.getAttribute("data-block") ?? undefined, around: explain ? aroundOf(s) : "" };
   });
-  const button = sel ? (
-    <button type="button" className="btn primary hl-float" {...buttonProps((v) => onHighlight(v.text.replace(/^\[\d[\w.]*\]\s*/, ""), v.block))}>
-      <IconQuote /> Highlight
-    </button>
+  const clean = (t: string) => t.replace(/^\[\d[\w.]*\]\s*/, "");
+  const button = sel && (onHighlight || explain) ? (
+    <div className="hl-float sel-actions">
+      {explain && (
+        <button type="button" className={`btn ${onHighlight ? "" : "primary"}`} {...buttonProps((v) => openSheet({ kind: "explain", target: { ...explain, quote: clean(v.text), around: v.around } }))}>
+          <IconSpark /> Explain
+        </button>
+      )}
+      {onHighlight && (
+        <button type="button" className="btn primary" {...buttonProps((v) => onHighlight(clean(v.text), v.block))}>
+          <IconQuote /> Highlight
+        </button>
+      )}
+    </div>
   ) : null;
   return { box, button };
+}
+
+/** Explain on a selection in a note's reading view (notes have no Highlight). */
+function ExplainOnSelect({ target, children, off }: { target: Omit<ExplainTarget, "quote" | "around">; children: React.ReactNode; off?: boolean }) {
+  const { box, button } = useHighlighter(null, off ? undefined : target);
+  return <div ref={box}>{children}{button}</div>;
 }
 
 /** A saved link's summary, which can be read aloud. */
@@ -320,8 +338,8 @@ function SummaryCard({ d, summary }: { d: Doc; summary: string }) {
 }
 
 /** The saved article text. Select a passage and press Highlight to keep it. */
-function Reader({ text, url, from, title, onHighlight }: { text: string; url?: string; from: string; title: string; onHighlight: (quote: string) => void }) {
-  const { box, button } = useHighlighter(onHighlight);
+function Reader({ text, url, from, title, onHighlight, explain }: { text: string; url?: string; from: string; title: string; onHighlight: (quote: string) => void; explain?: Omit<ExplainTarget, "quote" | "around"> }) {
+  const { box, button } = useHighlighter(onHighlight, explain);
   return (
     <section className="card reader">
       <div className="card-head">
@@ -332,7 +350,7 @@ function Reader({ text, url, from, title, onHighlight }: { text: string; url?: s
           <ReadingButton />
         </span>
       </div>
-      <p className="muted small">Select a passage to save it as a highlight.</p>
+      <p className="muted small">Select a passage to save it as a highlight{explain ? " or ask Claude to explain it" : ""}.</p>
       <div ref={box}><Markdown body={text} from={from} className="reader-text" /></div>
       {button}
     </section>
@@ -380,7 +398,9 @@ function ChapterPage({ d, ix }: { d: Doc; ix: Index }) {
   const at = all.findIndex((c) => c.path === d.path);
   const prev = at > 0 ? all[at - 1] : undefined;
   const next = at >= 0 ? all[at + 1] : undefined;
-  const { box, button } = useHighlighter((q, block) => addChapterHighlight(d.path, q, block));
+  // Claude never reads rsarchive.org's text (its robots.txt), so a chapter from there has no Explain
+  const fromRsarchive = isRsarchive(info.source) || isRsarchive(homeDoc?.resource?.url);
+  const { box, button } = useHighlighter((q, block) => addChapterHighlight(d.path, q, block), fromRsarchive || !home ? undefined : { path: home, title: `${homeDoc?.title ?? ""}: ${d.title}`, highlight: false });
   useEffect(() => { window.scrollTo(0, 0); }, [d.path]);
   const meta = [info.date ? longDate(info.date) : "", info.place].filter(Boolean).join(", ");
   return (
@@ -539,7 +559,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
         </div>
         <Topics ix={ix} d={d} />
         <div className="body-wrap" ref={bodyBox}>
-          {d.sealed ? <LockedBody /> : <NoteBody path={d.path} body={d.body} editing={editing} autoFocus={!d.body.trim()} placeholder="Write… [[ links a note or topic, # adds a tag." />}
+          {d.sealed ? <LockedBody /> : <ExplainOnSelect off={editing} target={{ path: d.path, title: d.title, locked: d.private }}><NoteBody path={d.path} body={d.body} editing={editing} autoFocus={!d.body.trim()} placeholder="Write… [[ links a note or topic, # adds a tag." /></ExplainOnSelect>}
         </div>
         <Tags d={d} />
       </section>
@@ -608,8 +628,8 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
           <p className="muted small through-works">Through their works: {through.map((id) => <a key={id} className="chip quiet" href={topicHref(id)} dir="auto">{ix.topics.get(id)?.name ?? id}</a>)}</p>
         )}
         <div className="body-wrap" ref={bodyBox}>
-          {d.sealed ? <LockedBody /> : <NoteBody path={d.path} body={d.body} editing={editing} autoFocus placeholder="Who they were, their ideas, what to read… [[ links a note, # adds a tag."
-            empty="No note about them yet." />}
+          {d.sealed ? <LockedBody /> : <ExplainOnSelect off={editing} target={{ path: d.path, title: d.title, locked: d.private }}><NoteBody path={d.path} body={d.body} editing={editing} autoFocus placeholder="Who they were, their ideas, what to read… [[ links a note, # adds a tag."
+            empty="No note about them yet." /></ExplainOnSelect>}
         </div>
         <Tags d={d} />
       </section>
@@ -739,8 +759,8 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
         {d && <Topics ix={ix} d={d} />}
         <HabitsThatDay ix={ix} date={date} />
         <div className="body-wrap" ref={bodyBox}>
-          {d?.sealed ? <LockedBody /> : <NoteBody key={path} path={path} body={body} editing={editing} autoFocus={!body.trim()}
-            placeholder="How was today? What did you read, think, notice? [[Stoicism]] puts this entry under that topic." />}
+          {d?.sealed ? <LockedBody /> : <ExplainOnSelect off={editing || !d} target={{ path, title: longDate(date), locked: d?.private }}><NoteBody key={path} path={path} body={body} editing={editing} autoFocus={!body.trim()}
+            placeholder="How was today? What did you read, think, notice? [[Stoicism]] puts this entry under that topic." /></ExplainOnSelect>}
         </div>
         {d && <Tags d={d} />}
       </section>

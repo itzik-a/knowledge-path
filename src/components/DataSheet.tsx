@@ -1,4 +1,5 @@
 /* "Vault & settings": connect the vault repo, capture from other apps, the enricher's status, suggestions, backup. */
+import { ClaudeSection } from "./ClaudeKey";
 import { confirmAsk } from "../lib/confirm";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
 import { ago } from "../lib/dates";
@@ -44,6 +45,7 @@ export function DataSheet({ onClose, section }: { onClose: () => void; section?:
         <PrivateForm />
       </section>
       <EnricherSection />
+      <ClaudeSection />
       <CaptureSection />
       <section className="dlg-section" aria-labelledby="theme-title">
         <h3 id="theme-title">Appearance</h3>

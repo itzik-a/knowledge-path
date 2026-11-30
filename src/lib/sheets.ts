@@ -49,7 +49,9 @@ export type SheetReq =
   /** a Claude key for this device (the food log's estimate) */
   | { kind: "claudeKey" }
   /** links to write in a note: the other pages it names without linking (components/Mentions.tsx) */
-  | { kind: "mentions"; path: string };
+  | { kind: "mentions"; path: string }
+  /** Explain a selected passage (components/Explain.tsx) */
+  | { kind: "explain"; target: import("../components/Explain").ExplainTarget };
 
 let cur: SheetReq | null = null;
 const ls = new Set<() => void>();

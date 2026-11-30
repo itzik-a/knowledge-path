@@ -617,6 +617,8 @@ Status 2026-11-30: 58 built (Listen: the button on the article reader, chapters,
 
 Status 2026-11-30: 59 built (Unlinked mentions with Link and Link all, In saved articles, Related, Find links in this note). Changed from the plan while building: the card is called **Unlinked mentions** (people already have a "Mentioned in" for links), and a one-word Latin name ("Control", "Stoicism") counts only with the title's capitals, since lowercase it's usually the plain word. Checked: tests, and in headless Chrome at phone and desktop widths, light and dark (linking one, Link all with Undo, the sheet); not yet against the full vault for speed on an iPhone.
 
+Status 2026-11-30: 60 built (one Claude key per device for every feature, in Vault & settings → Claude on this device with this month's spend; Explain / Define / Context / Ask on a selection in the article reader, notes, journal entries, people and PDFs; Keep in notes, Highlight with this; through the vault's Action without a key). Not on rsarchive.org text, so not on today's book chapters. Checked: tests, the enricher typechecks, and in headless Chrome with a stand-in for Anthropic's streaming API (the request sent, the streamed answer, Keep, the spend) and the vault route (the request written, the answer shown, the request removed, Highlight with this); not yet with a real key or a real Action run.
+
 ### Open questions (to answer before the milestone)
 - 61: Opus 5.5 for Ask (~$0.15 a question), or Sonnet 5.5 at about half the price?
 - 62: should kept answers go to `Notes/Asked/`, or wherever I choose each time?

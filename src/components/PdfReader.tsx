@@ -13,7 +13,8 @@ import { loadPdf } from "../state/pdfs";
 import { useIndex } from "../state/store";
 import { showToast } from "../lib/toast";
 import { useHeldSelection } from "../lib/selection";
-import { IconClose, IconMinus, IconPlus, IconQuote } from "./Icons";
+import { ExplainSheet, aroundOf, type ExplainTarget } from "./Explain";
+import { IconSpark, IconClose, IconMinus, IconPlus, IconQuote } from "./Icons";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -129,8 +130,10 @@ export function PdfReader({ path, page, onClose }: { path: string; page?: number
     const at = s.anchorNode instanceof Element ? s.anchorNode : s.anchorNode?.parentElement;
     const n = Number(at?.closest<HTMLElement>("[data-page]")?.dataset.page ?? curRef.current);
     const text = cleanSelection(s.toString());
-    return text ? { text, page: n } : null;
+    return text ? { text, page: n, around: aroundOf(s) } : null;
   });
+  // Explain opens over the reader (a sheet of its own would close it)
+  const [explain, setExplain] = useState<ExplainTarget | null>(null);
   const keep = (v: { text: string; page: number }) => {
     if (!pdf) return;
     addHighlight(path, v.text, pageLink(pdf, v.page));
@@ -166,10 +169,16 @@ export function PdfReader({ path, page, onClose }: { path: string; page?: number
         ))}
       </div>
       {sel && (
-        <button type="button" className="btn primary hl-float pdf-hl-btn" {...buttonProps(keep)}>
-          <IconQuote /> Highlight
-        </button>
+        <div className="hl-float sel-actions pdf-hl-btn">
+          <button type="button" className="btn" {...buttonProps((v) => setExplain({ path, title: `${d?.title ?? "PDF"}, p. ${v.page}`, quote: v.text, around: v.around, highlight: false }))}>
+            <IconSpark /> Explain
+          </button>
+          <button type="button" className="btn primary" {...buttonProps(keep)}>
+            <IconQuote /> Highlight
+          </button>
+        </div>
       )}
+      {explain && <ExplainSheet key={explain.quote} target={explain} onClose={() => setExplain(null)} />}
     </dialog>
   );
 }

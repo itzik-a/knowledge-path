@@ -12,7 +12,8 @@
       cycle is fetched (enricher/book.ts) into chapter notes in Books/<Title (GA n)>/, and the resource gets
       book and chapters (and type, author, translator, ga, image, summary if missing).
       Nothing from rsarchive.org goes to Claude (its robots.txt asks for reference use only).
-   2. .hub/requests/*.json: Explore (Claude Opus maps the topic into .hub/explore/<topic>.json), /ask (Claude Opus
+   2. .hub/requests/*.json: Explore (Claude Opus maps the topic into .hub/explore/<topic>.json), Explain (Claude Haiku, a
+      selected passage for a device without a Claude key), /ask (Claude Opus
       answers a question about a note, in the request; the app puts it in the note), and EPUBs of
       rsarchive.org books (enricher/epubs.ts: built and pushed to a branch epub/<id>, never to main; the
       request says where; branches and requests nobody came for go after a week).
@@ -31,7 +32,8 @@ import {
   type ExploreResult,
 } from "../shared/vault.ts";
 import { fillRecipe } from "../shared/recipes.ts";
-import { Declined, ask, describe, explore, extractRecipe, profile, spend } from "./claude.ts";
+import { Declined, ask, describe, explain, explore, extractRecipe, profile, spend } from "./claude.ts";
+import type { ExplainRequest } from "../shared/explain.ts";
 import { profilePatch, withProfile, type PersonRequest } from "../shared/people.ts";
 import type { AskRequest } from "../shared/ask.ts";
 import type { Imported } from "./recipe.ts";
@@ -312,6 +314,26 @@ async function main() {
         errors.push(`Ask ${a.note}: ${msg.slice(0, 120)}`);
         console.warn(`  ✗ ask ${a.note}: ${(e as Error).message}`);
         await save(r, JSON.stringify({ ...a, error: msg }, null, 2) + "\n");
+      }
+      continue;
+    }
+    if (req.kind === "explain") {
+      // Explain a passage for a device without a Claude key: answered in the request; the app shows it and removes it
+      const x = req as unknown as ExplainRequest;
+      const old = x.at && Date.now() - Date.parse(x.at) > MAX_AGE_DAYS * 86_400_000;
+      if (old || !x.quote) { await done(); continue; }
+      if (x.answer || x.error) continue;
+      if (!CLAUDE) { console.log("  explain: waiting for ANTHROPIC_API_KEY"); continue; }
+      try {
+        const res = await explain({ title: x.title, quote: x.quote, around: x.around, mode: x.mode, question: x.question });
+        await save(r, JSON.stringify({ ...x, answer: res.answer, model: res.model }, null, 2) + "\n");
+        asked++;
+        console.log(`  ✓ explained a passage from ${x.title}`);
+      } catch (e) {
+        const msg = e instanceof Declined ? "Claude declined to answer this one." : (e as Error).message.slice(0, 200);
+        errors.push(`Explain: ${msg.slice(0, 120)}`);
+        console.warn(`  ✗ explain: ${(e as Error).message}`);
+        await save(r, JSON.stringify({ ...x, error: msg }, null, 2) + "\n");
       }
       continue;
     }

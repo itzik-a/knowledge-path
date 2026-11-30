@@ -20,6 +20,8 @@ import { SearchDialog } from "./components/SearchDialog";
 import { Toast } from "./components/Toast";
 import { ListenDock } from "./components/Listen";
 import { MentionsSheet } from "./components/Mentions";
+import { ClaudeKeySheet } from "./components/ClaudeKey";
+import { ExplainSheet } from "./components/Explain";
 
 // loaded on first use (main.tsx fetches the small ones once the app is idle); lazyPart reloads onto a new
 // version when an app left open since an older one asks for a file the deploy removed (src/lib/lazy.ts)
@@ -33,7 +35,7 @@ const PdfReader = lazyPart(() => import("./components/PdfReader").then((m) => ({
 const SitDock = lazyPart(() => import("./components/SitMode").then((m) => ({ default: m.SitDock })));
 const Nutrition = lazyPart(() => import("./views/Nutrition"));
 const NutritionSheets = lazyPart(() => import("./components/nutrition/sheets").then((m) => ({ default: m.NutritionSheets })));
-const NUTRITION_SHEETS = new Set(["foodAdd", "foodLine", "foodPick", "foodMe", "myFood", "claudeKey"]);
+const NUTRITION_SHEETS = new Set(["foodAdd", "foodLine", "foodPick", "foodMe", "myFood"]);
 import { TopicSheet } from "./components/TopicSheet";
 import { docHref, readHash, tagHref, type Route } from "./lib/route";
 import { PrivateSheet } from "./components/PrivateNotes";
@@ -296,6 +298,8 @@ export function App() {
       {sheet?.kind === "shortcuts" && <ShortcutsSheet onClose={closeSheetReq} />}
       {sheet?.kind === "ask" && <AskSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "mentions" && <MentionsSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
+      {sheet?.kind === "claudeKey" && <ClaudeKeySheet onClose={closeSheetReq} />}
+      {sheet?.kind === "explain" && <ExplainSheet key={sheet.target.quote} target={sheet.target} onClose={closeSheetReq} />}
       {sheet?.kind === "timer" && <TimerStartSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "shop" && <ShoppingSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "person" && <PersonSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}

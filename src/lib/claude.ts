@@ -1,0 +1,70 @@
+/* Claude from this device (PLAN.md §16): one key per device for every feature that asks Claude directly (Explain,
+   Nutrition's estimate, more to come), kept in localStorage only, never in the vault, so what's sent goes from here
+   to Anthropic and nowhere else. The SDK is loaded the first time it's used. Each call's cost goes into a per-device
+   tally by month (`knowledgePath.claudeSpend`), shown in Vault & settings → Claude. */
+import { useSyncExternalStore } from "react";
+import type Anthropic from "@anthropic-ai/sdk";
+
+const KEY = "knowledgePath.claudeKey";
+const SPEND = "knowledgePath.claudeSpend";
+
+export const HAIKU = "claude-haiku-5-5";
+export const SONNET = "claude-sonnet-5-5";
+export const OPUS = "claude-opus-5-5";
+/** $ per million tokens, in and out (2026-11 list prices). */
+const PRICE: Record<string, [number, number]> = { [HAIKU]: [0.1, 0.5], [SONNET]: [2, 10], [OPUS]: [4, 20] };
+
+const listeners = new Set<() => void>();
+const emit = () => { listeners.forEach((l) => l()); };
+const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
+
+export const claudeKey = () => localStorage.getItem(KEY) ?? "";
+export function setClaudeKey(k: string | null) {
+  if (k?.trim()) localStorage.setItem(KEY, k.trim()); else localStorage.removeItem(KEY);
+  emit();
+}
+export const useClaudeKey = () => useSyncExternalStore(subscribe, claudeKey);
+
+/** A client with this device's key (the SDK loaded on first use). */
+export async function claudeClient(): Promise<{ client: Anthropic; Anthropic: typeof Anthropic }> {
+  const { default: A } = await import("@anthropic-ai/sdk");
+  return { client: new A({ apiKey: claudeKey(), dangerouslyAllowBrowser: true, maxRetries: 2, timeout: 90_000 }), Anthropic: A };
+}
+
+/** A message to show for a failed call (the SDK's typed errors). */
+export function claudeError(e: unknown, A: typeof Anthropic): Error {
+  if (e instanceof A.AuthenticationError || e instanceof A.PermissionDeniedError) return new Error("The Claude key was refused: check it in Vault & settings → Claude");
+  if (e instanceof A.RateLimitError) return new Error("Too many requests just now: try again in a minute");
+  if (e instanceof A.APIConnectionError) return new Error("Couldn't reach Claude: are you online?");
+  if (e instanceof A.APIError) return new Error(`Claude answered with an error (${e.status ?? "?"})`);
+  return e instanceof Error ? e : new Error(String(e));
+}
+
+// ── what this device spent ───────────────────────────────────────
+type Usage = { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null };
+const month = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+function readSpend(): Record<string, number> {
+  try { return JSON.parse(localStorage.getItem(SPEND) ?? "{}") as Record<string, number>; } catch { return {}; }
+}
+
+/** The cost of one call, in dollars. */
+export function costOf(model: string, u: Usage): number {
+  const [inP, outP] = PRICE[model] ?? PRICE[OPUS];
+  const input = u.input_tokens + (u.cache_creation_input_tokens ?? 0) * 1.25 + (u.cache_read_input_tokens ?? 0) * 0.1;
+  return (input * inP + u.output_tokens * outP) / 1e6;
+}
+
+/** Add a call to this month's tally (the last 6 months are kept). */
+export function recordSpend(model: string, u: Usage): number {
+  const usd = costOf(model, u);
+  const all = readSpend();
+  const m = month();
+  all[m] = (all[m] ?? 0) + usd;
+  for (const k of Object.keys(all).sort().slice(0, -6)) delete all[k];
+  localStorage.setItem(SPEND, JSON.stringify(all));
+  emit();
+  return usd;
+}
+
+export const spentThisMonthHere = () => readSpend()[month()] ?? 0;
+export const useSpentHere = () => useSyncExternalStore(subscribe, spentThisMonthHere);

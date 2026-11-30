@@ -15,7 +15,7 @@ import {
 } from "../../state/nutrition";
 import { Field, Seg, Select, Sheet, Stepper, closeSheet } from "../ui";
 import { fmtAmount, fmtPct, lineSub } from "./parts";
-import { ClaudeKeySheet, EstimateButton } from "./estimate";
+import { EstimateButton } from "./estimate";
 
 type Req<K extends SheetReq["kind"]> = Extract<SheetReq, { kind: K }>;
 
@@ -26,7 +26,6 @@ export function NutritionSheets({ sheet, onClose }: { sheet: SheetReq; onClose: 
     case "foodPick": return <PickSheet key={sheet.name} name={sheet.name} onClose={onClose} />;
     case "foodMe": return <MeSheet onClose={onClose} />;
     case "myFood": return <MyFoodSheet key={sheet.id ?? sheet.name ?? ""} req={sheet} onClose={onClose} />;
-    case "claudeKey": return <ClaudeKeySheet onClose={onClose} />;
     default: return null;
   }
 }
