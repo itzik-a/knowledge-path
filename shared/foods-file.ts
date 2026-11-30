@@ -6,7 +6,11 @@ import type { Nutrients } from "./nutrients.ts";
 export const FOODS_PATH = ".hub/nutrition/foods.json";
 export const isFoodsPath = (path: string) => path === FOODS_PATH;
 
-export interface MyFood { name: string; per100: Nutrients; /** grams in one (a piece, a pot) */ unitGrams?: number }
+export interface MyFood {
+  name: string; per100: Nutrients; /** grams in one (a piece, a pot) */ unitGrams?: number;
+  /** where the values came from: "Open Food Facts 7290004127329", "label photo", a web page's address */
+  from?: string;
+}
 export interface FoodsFile {
   /** a name I use → a food id (`fdc:<id>` or `my:<id>`) */
   names: Record<string, string>;

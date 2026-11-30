@@ -1,5 +1,5 @@
 /* Claude from this device (PLAN.md §16): one key per device for every feature that asks Claude directly (Explain,
-   Nutrition's estimate, more to come), kept in localStorage only, never in the vault, so what's sent goes from here
+   recipes, Nutrition's estimate and food lookup), kept in localStorage only, never in the vault, so what's sent goes from here
    to Anthropic and nowhere else (no feature falls back to the vault Action's key). The SDK is loaded the first time
    it's used. Which model each feature uses is one choice for all devices (`claudeModels` in `.hub/settings.json`, only
    what isn't the default). Each call's cost goes into a per-device tally by month (`knowledgePath.claudeSpend`), shown in Vault &
@@ -34,13 +34,14 @@ export const MODELS: { id: string; label: string; name: string; hint: string }[]
   { id: SONNET, label: "Sonnet", name: "Claude Sonnet", hint: "better answers, about 20× Haiku" },
   { id: OPUS, label: "Opus", name: "Claude Opus", hint: "the most capable, about 2× Sonnet" },
 ];
-export type ClaudeFeature = "explain" | "recipe" | "estimate";
+export type ClaudeFeature = "explain" | "recipe" | "estimate" | "food";
 export const FEATURES: { id: ClaudeFeature; label: string }[] = [
   { id: "explain", label: "Explain" },
   { id: "recipe", label: "Recipes" },
   { id: "estimate", label: "Meal estimate" },
+  { id: "food", label: "Food lookup" },
 ];
-const DEFAULT_MODEL: Record<ClaudeFeature, string> = { explain: SONNET, recipe: SONNET, estimate: HAIKU };
+const DEFAULT_MODEL: Record<ClaudeFeature, string> = { explain: SONNET, recipe: SONNET, estimate: HAIKU, food: SONNET };
 
 type Models = Partial<Record<ClaudeFeature, string>>;
 function modelsOf(s: Record<string, unknown>): Models {
@@ -74,11 +75,17 @@ export function claudeError(e: unknown, A: typeof Anthropic): Error {
   if (e instanceof A.RateLimitError) return new Error("Too many requests just now: try again in a minute");
   if (e instanceof A.APIConnectionError) return new Error("Couldn't reach Claude: are you online?");
   if (e instanceof A.APIError) return new Error(`Claude answered with an error (${e.status ?? "?"})`);
+  if (e instanceof A.AnthropicError && /parse structured output/i.test(e.message)) return new Error("The answer didn't come back whole; try again");
   return e instanceof Error ? e : new Error(String(e));
 }
 
 // ── what this device spent ───────────────────────────────────────
-type Usage = { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null };
+type Usage = {
+  input_tokens: number; output_tokens: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null;
+  server_tool_use?: { web_search_requests?: number | null } | null;
+};
+/** $ per web search (web fetches cost only their tokens). */
+const PER_SEARCH = 0.01;
 const month = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 function readSpend(): Record<string, number> {
   try { return JSON.parse(localStorage.getItem(SPEND) ?? "{}") as Record<string, number>; } catch { return {}; }
@@ -88,7 +95,7 @@ function readSpend(): Record<string, number> {
 export function costOf(model: string, u: Usage): number {
   const [inP, outP] = PRICE[model] ?? PRICE[OPUS];
   const input = u.input_tokens + (u.cache_creation_input_tokens ?? 0) * 1.25 + (u.cache_read_input_tokens ?? 0) * 0.1;
-  return (input * inP + u.output_tokens * outP) / 1e6;
+  return (input * inP + u.output_tokens * outP) / 1e6 + (u.server_tool_use?.web_search_requests ?? 0) * PER_SEARCH;
 }
 
 /** Add a call to this month's tally (the last 6 months are kept). */

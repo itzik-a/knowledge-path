@@ -5,7 +5,7 @@ import { FEATURES, MODELS, setClaudeKey, setModelFor, useClaudeKey, useModelFor,
 import { openSheet } from "../lib/sheets";
 import { Field, Seg, Sheet, closeSheet } from "./ui";
 
-const USES = "Explain on a selected passage, Ask Claude for a recipe, and Nutrition's estimate of a meal described in words";
+const USES = "Explain on a selected passage, Ask Claude for a recipe, and in Nutrition the estimate of a meal described in words and looking up a food's label (a photo, or the web)";
 
 export function ClaudeKeySheet({ onClose }: { onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);

@@ -44,8 +44,8 @@ export type SheetReq =
   | { kind: "foodPick"; name: string }
   /** about me: targets and supplements */
   | { kind: "foodMe" }
-  /** my own food from a label (`id`: edit it; `name`: a new one's name) */
-  | { kind: "myFood"; id?: string; name?: string }
+  /** my own food from a label (`id`: edit it; `name`: a new one's name; `back`: the Add sheet to return to, which gets a line for it) */
+  | { kind: "myFood"; id?: string; name?: string; back?: { kind: "foodAdd"; date: string; meal?: string; text?: string } }
   /** a Claude key for this device (Explain, recipes, the food log's estimate) */
   | { kind: "claudeKey" }
   /** links to write in a note: the other pages it names without linking (components/Mentions.tsx) */

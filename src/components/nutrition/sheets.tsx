@@ -16,6 +16,8 @@ import {
 import { Field, Seg, Select, Sheet, Stepper, closeSheet } from "../ui";
 import { fmtAmount, fmtPct, lineSub } from "./parts";
 import { EstimateButton } from "./estimate";
+import { FoodLookup, lookupMoney } from "./lookup";
+import type { Found } from "../../state/foodLookup";
 
 type Req<K extends SheetReq["kind"]> = Extract<SheetReq, { kind: K }>;
 
@@ -74,7 +76,7 @@ function AddSheet({ req, onClose }: { req: Req<"foodAdd">; onClose: () => void }
               <li key={i}>
                 <PreviewRow r={r} db={db} onPick={() => setPicking((p) => (p === r.text ? null : r.text))} />
                 {picking === r.text && r.read.kind === "food" && (
-                  <FoodPicker name={r.read.name} onPick={() => setPicking(null)} />
+                  <FoodPicker name={r.read.name} onPick={() => setPicking(null)} back={{ kind: "foodAdd", date: req.date, meal, text }} />
                 )}
               </li>
             ))}
@@ -91,7 +93,7 @@ function AddSheet({ req, onClose }: { req: Req<"foodAdd">; onClose: () => void }
             <Select value="" onChange={(t) => t && append(`1 serving [[${t}]]`)} options={[{ id: "", label: "Choose a recipe…" }, ...recipes.map((r) => ({ id: r.title, label: r.title }))]} />
           </Field>
         )}
-        <button type="button" className="link-btn small" onClick={() => openSheet({ kind: "myFood" })}>Add my own food from a label</button>
+        <button type="button" className="link-btn small" onClick={() => openSheet({ kind: "myFood", back: { kind: "foodAdd", date: req.date, meal, text } })}>Look up a product, or add one from its label</button>
       </div>
     </Sheet>
   );
@@ -104,7 +106,7 @@ function PreviewRow({ r, db, onPick }: { r: LineResult; db: FoodDb | null; onPic
       <span className={`nut-dot ${r.problem ? "st-low" : "st-met"}`} aria-hidden="true" />
       <span className="grow">
         <span dir="auto">{r.text}</span>
-        <span className="muted small"> → {r.recipe ? "recipe" : name ?? ""} {lineSub(r)}</span>
+        <span className="muted small"> → <bdi>{r.recipe ? "recipe" : name ?? ""}</bdi> {lineSub(r)}</span>
       </span>
       {r.read.kind === "food" && <button type="button" className="link-btn small" onClick={onPick}>{r.problem === "food" ? "Choose" : "Change"}</button>}
     </div>
@@ -112,7 +114,7 @@ function PreviewRow({ r, db, onPick }: { r: LineResult; db: FoodDb | null; onPic
 }
 
 /** Which food a name means: search the list (my foods first), pick one, and it's remembered. */
-function FoodPicker({ name, onPick }: { name: string; onPick: (id: string) => void }) {
+function FoodPicker({ name, onPick, back }: { name: string; onPick: (id: string) => void; back?: Req<"myFood">["back"] }) {
   const { db } = useFoodDb();
   const foods = useFoodsFile();
   const [q, setQ] = useState(name);
@@ -132,7 +134,7 @@ function FoodPicker({ name, onPick }: { name: string; onPick: (id: string) => vo
         ))}
         {!hits.length && q.trim() && <li className="muted small">Nothing by that name.</li>}
       </ul>
-      <button type="button" className="link-btn small" onClick={() => openSheet({ kind: "myFood", name })}>Not here: add it from its label</button>
+      <button type="button" className="link-btn small" onClick={() => openSheet({ kind: "myFood", name, back })}>Not here: look the product up, or add it from its label</button>
     </div>
   );
 }
@@ -273,16 +275,36 @@ function MyFoodSheet({ req, onClose }: { req: Req<"myFood">; onClose: () => void
   const foods = useFoodsFile();
   const editing = req.id ? foods.mine[req.id.replace(/^my:/, "")] : undefined;
   const [name, setName] = useState(editing?.name ?? req.name ?? "");
+  const [named, setNamed] = useState(false); // typed a name myself: a lookup leaves it
   const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(editing?.per100 ?? {}).map(([k, v]) => [k, String(v)])));
   const [unit, setUnit] = useState(editing?.unitGrams ? String(editing.unitGrams) : "");
   const [more, setMore] = useState(false);
+  const [found, setFound] = useState<Found | null>(null);
+  const [lookup, setLookup] = useState(!editing);
+  // back to the Add sheet it came from (with a line for the new food), on Save and on closing
+  const next = useRef<SheetReq | null>(req.back ?? null);
+  const leave = () => { if (next.current) openSheet(next.current); else onClose(); };
   const num = (s?: string) => { const n = Number((s ?? "").replace(",", ".")); return s?.trim() && Number.isFinite(n) && n >= 0 ? n : undefined; };
+  const fill = (f: Found) => {
+    setFound(f);
+    setVals(Object.fromEntries(Object.entries(f.per100).map(([k, v]) => [k, String(v)])));
+    if (!named || !name.trim()) setName(f.name);
+    if (NUTRIENTS.some((n) => !LABEL_MAIN.includes(n.key) && f.per100[n.key] != null)) setMore(true);
+  };
   const save = () => {
     const per100: Nutrients = {};
     for (const n of NUTRIENTS) { const v = num(vals[n.key]); if (v != null) per100[n.key] = v; }
-    const id = saveMyFood({ name: name.trim(), per100, unitGrams: num(unit) || undefined }, req.id);
+    const unitGrams = num(unit) || undefined;
+    const from = found?.from ?? editing?.from;
+    const id = saveMyFood({ name: name.trim(), per100, unitGrams, ...(from ? { from } : {}) }, req.id);
     // made from a line's name and saved under another: the line's name means it too
     if (req.name && foodKey(req.name) !== foodKey(name)) setFoodName(req.name, id);
+    // from the Add sheet's own link: the new food goes in as a line to finish there
+    if (req.back && !req.name) {
+      const line = unitGrams ? `1 ${name.trim()}` : `100 g ${name.trim()}`;
+      const t = req.back.text?.replace(/\s+$/, "") ?? "";
+      next.current = { ...req.back, text: t ? `${t}\n${line}` : line };
+    }
     closeSheet(box.current);
   };
   const field = (k: NutrientKey) => {
@@ -293,11 +315,22 @@ function MyFoodSheet({ req, onClose }: { req: Req<"myFood">; onClose: () => void
       </Field>
     );
   };
+  const sizes = [found?.serving && { label: "A serving", g: found.serving }, found?.pack && { label: "The package", g: found.pack }].filter(Boolean) as { label: string; g: number }[];
   return (
-    <Sheet title={editing ? "My food" : "My own food"} onClose={onClose} actions={<button type="button" className="btn primary sm" disabled={!name.trim()} onClick={save}>Save</button>}>
+    <Sheet title={editing ? "My food" : "My own food"} onClose={leave} actions={<button type="button" className="btn primary sm" disabled={!name.trim()} onClick={save}>Save</button>}>
       <div ref={box} className="form-grid">
+        {lookup
+          ? <FoodLookup initial={req.name ?? ""} onFound={fill} />
+          : <button type="button" className="link-btn small" onClick={() => setLookup(true)}>Look the product up again</button>}
+        {found && (
+          <div className="food-found" role="status">
+            <p className="small">{found.note}{found.usd != null ? ` · ${lookupMoney(found.usd)}` : ""}</p>
+            {found.warn && <p className="small food-found-warn">{found.warn}</p>}
+            {/^https?:/.test(found.from) && <a className="small" href={found.from} target="_blank" rel="noreferrer">Open the page it's from</a>}
+          </div>
+        )}
         <Field label="Name" hint="What you'll write in a line: “2 tnuva cottage”, “30 g my protein”.">
-          <input className="text-input" dir="auto" value={name} data-autofocus onChange={(e) => setName(e.target.value)} />
+          <input className="text-input" dir="auto" value={name} data-autofocus={editing ? true : undefined} onChange={(e) => { setName(e.target.value); setNamed(true); }} />
         </Field>
         <p className="muted small">Per 100 g, from the label.</p>
         <div className="nut-grid">{LABEL_MAIN.map(field)}</div>
@@ -306,6 +339,10 @@ function MyFoodSheet({ req, onClose }: { req: Req<"myFood">; onClose: () => void
         <Field label="One weighs (g)" hint="For counts: “2 my bars”. Optional.">
           <input className="text-input" inputMode="decimal" value={unit} onChange={(e) => setUnit(e.target.value.replace(/[^\d.,]/g, ""))} />
         </Field>
+        {sizes.length > 0 && (
+          <div className="chips">{sizes.map((x) => <button key={x.label} type="button" className="chip" aria-pressed={unit === String(x.g)} onClick={() => setUnit(String(x.g))}>{x.label}: {x.g} g</button>)}</div>
+        )}
+        {editing?.from && !found && <p className="muted small">From {/^https?:/.test(editing.from) ? <a href={editing.from} target="_blank" rel="noreferrer">{editing.from.replace(/^https?:\/\/(www\.)?/, "").split("/")[0]}</a> : editing.from}.</p>}
         {editing && req.id && <div className="btn-row"><button type="button" className="btn ghost sm danger-text" onClick={() => { removeMyFood(req.id!); closeSheet(box.current); }}>Remove</button></div>}
       </div>
     </Sheet>

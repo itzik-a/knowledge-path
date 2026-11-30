@@ -204,3 +204,6 @@ export const IconSkipBack = (p: P) => (
 export const IconSkipNext = (p: P) => (
   <svg {...base({ width: 20, height: 20, ...p })}><path d="M17 6v12" /><path d="M6 6.5v11l8.5-5.5Z" fill="currentColor" /></svg>
 );
+export const IconCamera = (p: P) => (
+  <svg {...base({ width: 18, height: 18, ...p })}><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.6-2.2h5.4L16.3 7h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z" /><circle cx="12" cy="12.8" r="3.3" /></svg>
+);
