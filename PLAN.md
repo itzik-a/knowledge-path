@@ -91,10 +91,10 @@ Status 2026-11-21: 1–8 built. Checked: phone and desktop widths, light and dar
 
 ## 5. Follow-ups
 
-- Ask my notes (questions over the vault).
+- Ask my notes (questions over the vault): planned in §16 (milestones 61–62).
 - ~~"Save to hub" from feed-path entries.~~ Done differently: Feed Path was merged in (§10), and Keep saves an entry.
-- Images (`![[…]]` embeds) shown inline.
-- Kindle / Readwise highlight import.
+- Images (`![[…]]` embeds) shown inline: planned in §16 (milestone 68).
+- Kindle / Readwise highlight import: planned in §16 (milestone 72).
 - A timeline view for History (resources and notes by period).
 - A richer editor: live preview (templates, slash commands and the keyboard bar shipped 2026-11-25).
 - Sketches, later: resize or recolour a lasso selection, a partial (pixel) eraser, Pencil double-tap to switch tools (not reachable from a web page), handwriting search.
@@ -525,3 +525,104 @@ Status 2026-11-29: 52 built (`shared/nutrients.ts`, `public/foods/foods-v1.json`
 - Barcode scanning through Open Food Facts (mostly macros; Israeli products are partly there).
 - A `since:` date per supplement line, for a changing stack.
 - Weight over time; meals from a photo (Claude vision, on request).
+
+## 16. Ideas from Recall and similar apps (planned 2026-11-30, not built)
+
+What Recall (recall.it), Readwise Reader and NotebookLM have that the hub doesn't, checked against their sites and changelogs on 2026-11-30. The user asked to plan all of it except search by meaning (Anthropic has no embeddings API; Ask below covers most of the need) and an MCP server for the vault (Claude reaches the vault through GitHub already). The hub already has what Recall still lists as "coming next" (an RSS feed) or doesn't have (highlights, study paths and roadmaps, Explore, the journal, Obsidian files, offline, locked notes).
+
+**How Claude is reached here** (same as today, one rule for every milestone below): a call from **the device** when it has a Claude key (`knowledgePath.claudeKey`, the one Nutrition's estimate uses; it moves from Nutrition settings to Vault & settings → Claude, so every feature finds it), answered in seconds; else a **request through the vault's Action** (`.hub/requests/<kind>-<id>.json`, like `/ask` and Explore), answered in about a minute. Locked notes and food days are never sent through the Action; from the device only when I turn it on for that question. **Nothing from rsarchive.org goes to Claude** (its robots.txt), so no explain, cards, quiz or Ask over its chapters. Prices are 2026-11 list prices: Haiku 5.5 $0.10 / $0.50 per million tokens in / out, Sonnet 5.5 $2 / $10, Opus 5.5 $4 / $20.
+
+### 1. Listen (read aloud)
+- A **Listen** button on the article reader, a book chapter, a note and a saved link's summary: the browser's own speech (`speechSynthesis`), so it's free, works offline and sends nothing anywhere.
+- One paragraph at a time, the one being read marked and kept in view; play / pause, back / forward a paragraph, speed (0.8–2×), the voice per language (English and Hebrew: each paragraph's language is decided by its own text, as the editor does already), all per device (`knowledgePath.listen`). Where I stopped is kept per file per device, like the PDF reader's place.
+- A small dock (like the timer dock) while it plays, so I can move around the app.
+- Known limit: iOS stops web speech when the screen locks or the app goes to the background; the dock says so the first time. (A better voice through a paid TTS service is a follow-up, not planned.)
+
+### 2. Unlinked mentions and related items (no Claude)
+- **Unlinked mentions**: on every page with a Linked from card, a second list, **Mentioned in**: notes, journal entries and saved links' notes that name this page's title or one of its aliases without linking it (whole words, case and Hebrew vowel marks ignored, not inside code, links or frontmatter). **Link** on a row rewrites the first mention in that file as `[[Title]]` (`[[Title|as written]]` when the case or form differs); **Link all** does the lot with one Undo. Titles shorter than 4 letters, and words that are also common ones (a short list, English and Hebrew), only count when they're capitalised as in the title. Saved article text (`.hub/articles/`) is shown apart as **Mentioned in saved articles** (read only: those files aren't mine to edit).
+- **The other direction, while writing**: the note page's More → **Find links in this note** lists the other pages' titles this note names without linking, each with Link.
+- **Related**: a card on notes, saved links and people, up to 8 items scored by what they share: links in common (both link to, or are linked from, the same pages), topics, tags, author, and MiniSearch's score for this page's title and headings. Each row says why ("2 links in common · Stoicism"). Not shown when nothing scores.
+- Built as `shared/mentions.ts` (DOM- and Node-free, tests): one matcher over all titles and aliases, rebuilt with the index (only changed files re-scanned).
+
+### 3. Explain a passage
+- Selecting text in the article reader, a PDF or a note's reading view offers **Explain** beside Highlight (the held selection the readers already use). A small sheet asks Claude about the passage with the page's title and the paragraphs around it: **Explain**, **Define** (a word or a name), **Context** (who, when, what it answers), or my own question. Not on rsarchive.org chapters.
+- The answer shows in the sheet with **Keep**: it goes into the page's notes as a callout under the quote (`> [!info] Claude: <question>`), or with the highlight as its comment when I highlight it too.
+- Claude Haiku 5.5 from the device (well under a cent); without a key, through the Action, the sheet waiting like `/ask` does.
+
+### 4. Ask the vault (chat with citations)
+- **Ask** (sidebar, Home's search field, ⌘K's "Ask Claude: …" row, `#ask`): a question about everything I've collected and written. Claude answers from the vault only, unless I tick **Also the web** (Claude's web search tool, then sources marked as web).
+- **How it finds things**: Claude gets tools that run on the device: `search` (the MiniSearch index, returning snippets, filters by topic, kind, tag, date), `read` (a file, or one section of a long one, with its headings), `topic` (a topic's items) and `backlinks`. It searches as many times as it needs (a limit of ~10 calls), and the results go back as `search_result` blocks with citations on, so the answer cites the exact passages. Each citation shows as a numbered chip; a tap opens the page at that passage (the `?find=` the search already uses).
+- **What it sees**: notes, the journal, saved links (my notes, highlights, the summary, the saved article text), people, paths, recipes, book chapters (not rsarchive's). Not food days, Finance or Training's data. Locked notes only when I tick **Include locked notes** for that question (device only; the Action never sees them).
+- **Model**: Opus 5.5 at effort medium from the device, streamed; a question reading ~30k tokens costs about $0.15. Shown under each answer (tokens and cost) and added to the month's Claude spend in Vault & settings. Without a key, the question goes through the Action: one request, answered by the same loop run there against the vault checkout (slower, no streaming).
+- **Conversations**: follow-up questions keep the thread. Threads stay on the device (IndexedDB), last 50, never in the vault, unless I keep one: **Save as note** writes `Notes/Asked/<question>.md` (the question, the answer, its sources as `[[links]]`, `created`, the topics the sources share), **Add to note** puts it into a note I pick (like `/ask`'s callout). The note is then searchable and in the graph like any other.
+- **Suggested questions** under the field: from what I opened or saved this week ("What do my notes say about …?"), no Claude needed to make them.
+- `/ask` in a note stays as it is (one note); a ✦ **Ask about this topic** on topic pages opens Ask with the topic filter set.
+
+### 5. YouTube and podcast transcripts
+- **YouTube**: the enricher reads a video's captions (the page's caption tracks: the video's own language, else the automatic ones) into `.hub/articles/<name>.md` with a `[mm:ss]` mark at each paragraph, so the saved link has a reader, highlights, Find, Listen and Ask like an article. GitHub's runners are often refused by YouTube ("confirm you're not a bot"); when that happens the link says **No transcript** with two ways to bring it in from where I watch: the bookmarklet on a YouTube page sends the captions (it runs on youtube.com, so it can read them), and the iOS Shortcut does the same from Safari's share sheet ("Run JavaScript on Web Page").
+- **Summaries with times**: a video's summary has its main points with their times; a time is a button that plays the video there (`VideoCard` already starts at a time). A highlight from the transcript keeps its time the same way (`[[…#t=754|12:34]]`-style comment, opening the video there).
+- **Longer text for videos**: Claude gets up to 60k characters of a transcript (an hour's talk) instead of 12k; on Haiku 5.5 that's still under half a cent.
+- **Podcasts**: an episode link (Apple Podcasts, Spotify, Overcast, Pocket Casts, a feed's own page) is matched to its RSS feed (Apple's public lookup API, else the page's feed link), which gives title, show, date, audio and, when the show publishes one, its **transcript** (`podcast:transcript`, Podcasting 2.0). With no published transcript it waits as **No transcript** until I ask: **Transcribe** runs whisper.cpp in the vault's Action (an hour of audio is roughly 15–30 Action minutes on the small model; private repos get 2,000 free minutes a month), the audio is never stored. Claude can't take audio, so this is the only way.
+- The Feed's podcasts follow-up (§10, 33) uses the same reader.
+
+### 6. Cards Claude writes (quiz)
+- **Make cards** on a saved link (from its saved text, transcript or PDF text), a book chapter (not rsarchive's), a note, or a whole study path stage: Claude proposes 5–15 cards, **question and answer** or **cloze** (a sentence with ==the key words== hidden), each with where it's from. I tick which to keep and can edit each before saving (like a roadmap's draft).
+- Kept cards live in the page itself, Obsidian-style, so they stay plain Markdown: a `## Cards` section with `Question?::Answer` lines (the Obsidian Spaced Repetition plugin's format) and cloze lines as they are. `shared/cards.ts` learns them: each card's key is a hash of its question (as a highlight's key is of its text), its schedule is in `.hub/cards.json` like the others, and #review mixes them in with highlight cards. Cards I write by hand in that section count too.
+- **Type the answer** (optional per review session): for Q&A cards, I type, then see the answer and grade myself; no Claude needed for grading.
+- Claude Haiku 5.5 for most; Opus 5.5 when I pick "Harder questions". About a cent for a long article on Haiku.
+- Multiple choice and matching (Recall's other quiz types) are a follow-up.
+
+### 7. Bulk AI actions
+- The select bar's ••• menu gets a **Claude** group for what's selected (up to 100 at once): **Summarise** (sets `summarize: pending` on each), **Suggest topics** (the enricher's suggestions again, for links that have none), **Make cards** (each item's draft lands in a list to review one by one), **Write profiles** (people with an empty page).
+- Before anything is sent, a confirm with the count and the estimated cost; it all goes through the Action as one request per kind, so the device can be closed. Progress shows in Vault & settings → Filling in saved links.
+
+### 8. "What do I have?" while browsing
+- A second bookmarklet, **⌕ Knowledge Hub**, beside the save one: on any page it opens the app's small window at `#lookup?url=&title=&text=` showing: whether I've saved this page (the URL normalised: no tracking parameters, `www`, `m.`), what else I have from this site and this author, my people and topics named in its title, and related items (MiniSearch on the title and the selected text, then the same scoring as Related). Save it from there if it's new. No Claude, nothing leaves the device.
+- On the iPhone and iPad, the same from Safari's share sheet through a second Shortcut (opens the installed app at `#lookup`).
+- A Chrome extension that shows a badge on its own (Recall's augmented browsing) is a follow-up: it would need its own copy of the vault (a token and a sync), which the bookmarklet doesn't.
+
+### 9. More to save: images, EPUBs, social posts
+- **Images** (milestone 68): the + sheet takes a photo or screenshot (a page of a book, a slide, a tweet's screenshot, a whiteboard). It's made smaller on the device (longest side 2000 px, JPEG ~85%, usually 200–600 KB) and goes to `Images/` in the vault through the contents API like a PDF; a saved link of type `image` is its page (`image: "[[Images/x.jpg]]"`): the picture, its text and a short description, topics, notes. The text and description come from Claude Haiku 5.5's vision (device key, else the Action), on request or automatically per the summaries setting; Hebrew and handwriting included. The text is searchable and can be highlighted like an article's. **`![[x.jpg]]` embeds show inline** in every note (the §5 follow-up), loaded from the device's copy, else the vault.
+- **EPUB books** (69): the + sheet takes an EPUB (DRM-free only; Apple Books and Kindle purchases won't open, and it says so). It's read on the device (the zip's spine, in order) into chapter notes in `Books/<Title>/`, the same kind and page as rsarchive books (chapter reader, highlights to the book's saved link, Listen, Find, cards, Ask), with a saved link of type `book` as its home. Only the text: the EPUB file stays on this device (IndexedDB), never in the vault; images inside it are dropped (a follow-up could keep small ones in `Images/`).
+- **Social posts** (70): the enricher learns each site's own way in: X / Twitter through its public oEmbed (the text, author, date), Bluesky and Mastodon through their public APIs (a thread's posts in order), Reddit's `.json` (the post and the top comments), Hacker News through Algolia's API (the story's link and top comments), Threads, Instagram, LinkedIn and Substack notes from the page's own tags (often only the caption). A post's text goes in `.hub/articles/` like an article, with type `post`; a short one shows whole on its page. When a site gives nothing to a robot, the bookmarklet sends the text I see on the page (it already sends the selection; it will send the post's text when nothing is selected).
+
+### 10. Imports
+- **Links** (71): Vault & settings → Import: a **Pocket** export (its CSV: title, URL, time added, tags; Pocket closed in 2025 but its export files still read), browser **bookmarks** (the HTML every browser exports; folders become tags), a **CSV** with a URL column, or a pasted list of URLs. A preview first: how many are new, already saved (same normalised URL) or not links; tags can be mapped to topics or kept as tags; everything else goes to the Inbox's To file. Written in batches of 200 as saved links with `enrich: pending` and their original date as `added`; the enricher works through them over its runs (a cap per run so one run doesn't take an hour), and Claude summaries follow the summaries setting (every link would cost about $1 per 1,000 on Haiku; the preview says so).
+- **Highlights** (72): Kindle's `My Clippings.txt` (from the Kindle over USB), the Kindle notebook page (read.amazon.com/notebook, through a bookmarklet that reads the book open there, so it works for books read on the phone too), and Readwise's CSV export. Each book is matched to a saved link by title and author (else a new one, type `book`, with the author linked to People when I have them); highlights go into its `## Highlights` as `>` quotes with the location or page as the comment (`loc. 1234`, `p. 56`) and my Kindle note under it. Already imported quotes are skipped (the same hash cards use), so it can run again. Apple Books (a database on the Mac a web page can't open) is a follow-up, maybe as a script.
+
+### Code (where things go)
+- `shared/mentions.ts` (mentions, related scoring), `shared/transcripts.ts` (caption tracks → paragraphs with times, `podcast:transcript` formats: SRT, VTT, JSON), `shared/imports.ts` (Pocket CSV, bookmarks HTML, CSV, My Clippings, Readwise CSV; all DOM- and Node-free with tests on real sample files), `shared/cards.ts` gains `## Cards` lines.
+- `src/lib/claude.ts`: the device client every feature uses (the key, the SDK loaded on first use, typed errors, the cost of each call into a per-device tally that Vault & settings adds to the Action's), moved out of `components/nutrition/estimate.tsx`.
+- `src/state/ask.ts` grows into Ask's loop and tools; `views/Ask.tsx`; `components/ExplainSheet.tsx`, `components/Listen.tsx` (+ dock), `components/CardDraft.tsx`, `views/Lookup.tsx`, `components/ImportSheet.tsx`.
+- Enricher: `enricher/transcripts.ts` (YouTube captions, podcast feeds, the whisper.cpp step), `enricher/social.ts`, request kinds `explain`, `vaultask`, `cards`, `ocr`, `transcribe`; the vault workflow gets a whisper step that only runs for `transcribe` requests (needs the token's Workflows permission once).
+
+### Milestones (58–72)
+58. **Listen**: read aloud on the reader, chapters, notes and summaries; the dock; voices and speed per device.
+59. **Mentions and Related**: `shared/mentions.ts`, Mentioned in (+ Link, Link all), Find links in this note, the Related card.
+60. **Claude on the device for everything + Explain**: `src/lib/claude.ts` and the key in Vault & settings; Explain / Define / Context on a selection, Keep.
+61. **Ask the vault**: `#ask`, the tool loop with `search` / `read` / `topic` / `backlinks`, citations that open the passage, streaming, cost per answer, the Action fallback.
+62. **Ask, part 2**: threads on the device, Save as note / Add to note, suggested questions, Also the web, Include locked notes, Ask about this topic.
+63. **YouTube transcripts**: captions into the reader with times, the bookmarklet and Shortcut fallback, summaries with times that play the video there, highlights with times.
+64. **Podcasts**: episode links to feeds, published transcripts, Transcribe (whisper.cpp in the Action).
+65. **Claude's cards**: Make cards (draft, tick, edit), `## Cards` in the page, review with highlight cards, Type the answer.
+66. **Bulk AI actions**: the Claude group in the ••• menu, the cost confirm, progress.
+67. **What do I have?**: the lookup bookmarklet and `#lookup`, the iOS Shortcut.
+68. **Images**: `Images/`, the image page, OCR and description, inline `![[…]]` images everywhere.
+69. **EPUBs**: read on the device into `Books/`, the file kept on the device only.
+70. **Social posts**: per-site readers in the enricher, the bookmarklet's page text.
+71. **Import links**: Pocket, bookmarks, CSV, a list; the preview; batches through the enricher.
+72. **Import highlights**: My Clippings, the Kindle notebook bookmarklet, Readwise CSV; matching books, skipping repeats.
+
+### Open questions (to answer before the milestone)
+- 61: Opus 5.5 for Ask (~$0.15 a question), or Sonnet 5.5 at about half the price?
+- 62: should kept answers go to `Notes/Asked/`, or wherever I choose each time?
+- 64: is whisper in the Action worth it, or are published transcripts enough for the shows I listen to?
+- 68: images in the vault (≤ ~600 KB each after shrinking) are fine, or keep them device-only like big PDFs?
+- 72: which Kindle way do I actually have: a Kindle device (My Clippings), the app (notebook page), or both?
+
+### Follow-ups
+- Multiple-choice and matching quiz cards.
+- A Chrome extension for "What do I have?" without a click.
+- Apple Books highlights (a Mac script).
+- Better voices for Listen through a TTS service (costs, and the text leaves the device).
+- EPUB images kept in `Images/`.
