@@ -1,7 +1,8 @@
 /* App settings for every device, synced as app data in `.hub/settings.json` (one key a line, so two devices' changes merge).
    Only values that differ from the default are written. Keys: `accent` (src/state/appearance.ts), `sinkChecked`
    (false: ticked tasks stay where they are), `home` ({ order, hidden }: Home's cards, src/views/Home.tsx) and
-   `summaries` ("ask": Claude summarises a saved link only when I tap Summarise; read by the enricher too). */
+   `summaries` ("ask": Claude summarises a saved link only when I tap Summarise; read by the enricher too) and
+   `claudeModels` ({ explain?, recipe?, estimate? }: the model each device-key feature uses, src/lib/claude.ts). */
 import { useSyncExternalStore } from "react";
 import { showToast } from "../lib/toast";
 import type { Index } from "../../shared/index.ts";

@@ -84,8 +84,8 @@ export function RecipeNutritionCard({ path }: { path: string }) {
             {r.missing.map((m) => (
               <li key={m.line}>
                 {m.problem === "food" && m.read.kind === "food"
-                  ? <button type="button" className="chip" dir="auto" onClick={() => openSheet({ kind: "foodPick", name: m.read.kind === "food" ? m.read.name : m.text })}>{m.text} · match</button>
-                  : <span className="chip" dir="auto">{m.text}{m.problem === "amount" ? " · no weight" : ""}</span>}
+                  ? <button type="button" className="chip" onClick={() => openSheet({ kind: "foodPick", name: m.read.kind === "food" ? m.read.name : m.text })}><bdi>{m.text}</bdi> · match</button>
+                  : <span className="chip"><bdi>{m.text}</bdi>{m.problem === "amount" ? " · no weight" : ""}</span>}
               </li>
             ))}
           </ul>

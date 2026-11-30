@@ -39,3 +39,11 @@ describe("note embeds", () => {
     expect(renderMarkdown("![[Loop]]", { ...env2, self: "Notes/Loop.md" })).not.toContain("note-embed");
   });
 });
+
+describe("list direction", () => {
+  it("a list whose first item is Hebrew is rtl; others are left as they were", () => {
+    expect(renderMarkdown("- אפשר להוסיף כמון.\n- עוד", { resolve: () => undefined })).toMatch(/^<ul dir="rtl">/);
+    expect(renderMarkdown("1. 15 דקות בלחץ", { resolve: () => undefined })).toMatch(/^<ol dir="rtl">/);
+    expect(renderMarkdown("- one\n- שתיים", { resolve: () => undefined })).toMatch(/^<ul>/);
+  });
+});

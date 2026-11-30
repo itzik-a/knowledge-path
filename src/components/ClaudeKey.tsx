@@ -1,5 +1,5 @@
 /* The Claude key for this device (src/lib/claude.ts): the sheet (`{ kind: "claudeKey" }`) and the Claude section of
-   Vault & settings, with the model each feature uses on this device. */
+   Vault & settings, with the model each feature uses (one choice for all devices, in .hub/settings.json). */
 import { useRef, useState } from "react";
 import { FEATURES, MODELS, setClaudeKey, setModelFor, useClaudeKey, useModelFor, useSpentHere, type ClaudeFeature } from "../lib/claude";
 import { openSheet } from "../lib/sheets";
@@ -42,7 +42,7 @@ export function ClaudeSection() {
       <div className="claude-models">
         <span className="field-label">Model</span>
         {FEATURES.map((f) => <ModelRow key={f.id} feature={f.id} label={f.label} />)}
-        <p className="muted small">{MODELS.map((m) => `${m.label}: ${m.hint}`).join(" · ")}. Chosen for this device.</p>
+        <p className="muted small">{MODELS.map((m) => `${m.label}: ${m.hint}`).join(" · ")}. The same on every device (the key stays on each).</p>
       </div>
     </section>
   );

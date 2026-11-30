@@ -1,6 +1,7 @@
 /* Markdown → HTML for reading views, Obsidian flavoured: [[wikilinks]] (to #doc/… or a "create it" link),
    #tags, task checkboxes that can be ticked, single line breaks kept, every block dir="auto" so Hebrew
    and English paragraphs each read the right way. Raw HTML in notes is not rendered (html: false). */
+import { textDir } from "./dir";
 import MarkdownIt from "markdown-it";
 import footnote from "markdown-it-footnote";
 import type { StateCore, StateInline, Token } from "markdown-it";
@@ -121,6 +122,11 @@ md.core.ruler.push("obsidian", (state: StateCore) => {
   for (let i = 0; i < toks.length; i++) {
     const t = toks[i];
     if (BLOCKS.has(t.type)) t.attrSet("dir", "auto");
+    // a list whose first item is Hebrew is rtl, so its bullets or numbers get their room on the right
+    if ((t.type === "bullet_list_open" || t.type === "ordered_list_open") && !t.attrGet("dir")) {
+      const first = toks.slice(i + 1).find((x) => x.type === "inline");
+      if (textDir(first?.content) === "rtl") t.attrSet("dir", "rtl");
+    }
     // > [!note] Title  (Obsidian's callout): the quote gets a class, the first line becomes its title
     if (t.type === "blockquote_open" && toks[i + 1]?.type === "paragraph_open" && toks[i + 2]?.type === "inline") {
       const inl = toks[i + 2];

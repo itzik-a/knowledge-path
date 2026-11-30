@@ -1,15 +1,15 @@
 /* Claude from this device (PLAN.md §16): one key per device for every feature that asks Claude directly (Explain,
    Nutrition's estimate, more to come), kept in localStorage only, never in the vault, so what's sent goes from here
    to Anthropic and nowhere else (no feature falls back to the vault Action's key). The SDK is loaded the first time
-   it's used. Which model each feature uses is chosen per device (`knowledgePath.claudeModels`, only what isn't the
-   default). Each call's cost goes into a per-device tally by month (`knowledgePath.claudeSpend`), shown in Vault &
+   it's used. Which model each feature uses is one choice for all devices (`claudeModels` in `.hub/settings.json`, only
+   what isn't the default). Each call's cost goes into a per-device tally by month (`knowledgePath.claudeSpend`), shown in Vault &
    settings → Claude. */
 import { useSyncExternalStore } from "react";
 import type Anthropic from "@anthropic-ai/sdk";
+import { changeSetting, readSettings, useSettings } from "../state/settings";
 
 const KEY = "knowledgePath.claudeKey";
 const SPEND = "knowledgePath.claudeSpend";
-const MODELS_KEY = "knowledgePath.claudeModels";
 
 export const HAIKU = "claude-haiku-5-5";
 export const SONNET = "claude-sonnet-5-5";
@@ -42,21 +42,23 @@ export const FEATURES: { id: ClaudeFeature; label: string }[] = [
 ];
 const DEFAULT_MODEL: Record<ClaudeFeature, string> = { explain: SONNET, recipe: SONNET, estimate: HAIKU };
 
-function readModels(): Partial<Record<ClaudeFeature, string>> {
-  try { return JSON.parse(localStorage.getItem(MODELS_KEY) ?? "{}") as Partial<Record<ClaudeFeature, string>>; } catch { return {}; }
+type Models = Partial<Record<ClaudeFeature, string>>;
+function modelsOf(s: Record<string, unknown>): Models {
+  const m = s.claudeModels;
+  return m && typeof m === "object" && !Array.isArray(m) ? m as Models : {};
 }
-/** The model a feature uses on this device (an unknown id falls back to the default). */
-export function modelFor(f: ClaudeFeature): string {
-  const m = readModels()[f];
+/** The model a feature uses (one choice for all devices; an unknown id falls back to the default). */
+export function modelFor(f: ClaudeFeature, s = readSettings()): string {
+  const m = modelsOf(s)[f];
   return m && MODELS.some((x) => x.id === m) ? m : DEFAULT_MODEL[f];
 }
 export function setModelFor(f: ClaudeFeature, id: string) {
-  const all = readModels();
+  const all = { ...modelsOf(readSettings()) };
   if (id === DEFAULT_MODEL[f]) delete all[f]; else all[f] = id;
-  if (Object.keys(all).length) localStorage.setItem(MODELS_KEY, JSON.stringify(all)); else localStorage.removeItem(MODELS_KEY);
-  emit();
+  const label = FEATURES.find((x) => x.id === f)?.label ?? f;
+  changeSetting("claudeModels", Object.keys(all).length ? all : undefined, `${label} uses ${modelName(id)} on every device`);
 }
-export const useModelFor = (f: ClaudeFeature) => useSyncExternalStore(subscribe, () => modelFor(f));
+export const useModelFor = (f: ClaudeFeature) => modelFor(f, useSettings());
 /** "Claude Sonnet" for a model id. */
 export const modelName = (id: string) => MODELS.find((m) => m.id === id)?.name ?? "Claude";
 

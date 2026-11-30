@@ -13,6 +13,7 @@ import { useNow } from "./habits";
 import { IconBack, IconCheck, IconClose, IconNext, IconPause, IconPlay, IconPlus } from "./Icons";
 import { hasImperial, IngredientList, ScaleControl, StepText, UnitsToggle, useMetric, useScale } from "./recipes";
 import { Seg, useMedia } from "./ui";
+import { textDir } from "../lib/dir";
 
 interface Progress { step: number; ing: number[]; at: number }
 const KEEP_MS = 12 * 3600_000;
@@ -142,7 +143,7 @@ export function CookMode({ path, onClose }: { path: string; onClose: () => void 
             ) : (
               <>
                 <span className="eyebrow">Step {step + 1} of {steps.length}{cur.group ? ` · ${cur.group}` : ""}</span>
-                <p className="cook-text" dir="auto">
+                <p className="cook-text" dir={textDir(cur.text) ?? "auto"}>
                   <StepText text={cur.text} metric={metric} time={(t, label) => <TimeButton path={path} t={t} label={label} step={step + 1} />} />
                 </p>
               </>

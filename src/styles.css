@@ -1243,7 +1243,7 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 
 .recipe-steps { display: grid; gap: 14px; }
 .recipe-steps > li { display: flex; gap: 12px; align-items: flex-start; }
-.recipe-steps p { line-height: 1.55; white-space: pre-line; min-width: 0; }
+.recipe-steps p { flex: 1; line-height: 1.55; white-space: pre-line; min-width: 0; }
 .step-n { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-weight: 700; font-size: .85rem; font-variant-numeric: tabular-nums; }
 .step-time { font-weight: 650; }
 

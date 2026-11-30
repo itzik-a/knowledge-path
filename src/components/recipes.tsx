@@ -1,5 +1,6 @@
 /* Recipe pieces: the list row and card, the scale control (servings or ×), the ingredient list (scaled),
    step text with its times marked, the stars, and the Cooked log. */
+import { textDir } from "../lib/dir";
 import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import type { Doc, Index } from "../../shared/index.ts";
 import {
@@ -131,18 +132,19 @@ export function IngredientList({ groups, factor, metric = false, checked, onTogg
     <div className="ing-groups">
       {groups.map((g, gi) => (
         <div key={gi} className="ing-group">
-          {g.title && <h3 dir="auto">{g.title}</h3>}
+          {g.title && <h3 dir={textDir(g.title) ?? "auto"}>{g.title}</h3>}
           <ul className="ing-list">
             {g.items.map((it) => {
               const s = showIngredient(it, factor, metric);
               const text = <>{s.amount && <b className={s.changed ? "ing-amt changed" : "ing-amt"}>{s.amount}</b>}{s.amount ? " " : ""}{stripMd(s.rest)}{s.original && <span className="muted ing-orig"> ({s.original})</span>}</>;
-              if (!onToggle) return <li key={it.line} dir="auto">{text}</li>;
+              const dir = textDir(`${s.amount ?? ""} ${s.rest}`) ?? "auto";
+              if (!onToggle) return <li key={it.line} dir={dir}>{text}</li>;
               const on = checked?.has(it.line) ?? false;
               return (
-                <li key={it.line}>
+                <li key={it.line} dir={dir}>
                   <button type="button" className={`ing-check${on ? " on" : ""}`} role="checkbox" aria-checked={on} onClick={() => onToggle(it.line)}>
                     <span className="pick" aria-hidden="true">{on && <IconCheck width={13} height={13} />}</span>
-                    <span dir="auto">{text}</span>
+                    <span>{text}</span>
                   </button>
                 </li>
               );
@@ -174,7 +176,7 @@ export function StepText({ text, time, metric = false }: { text: string; metric?
     at = t.index + t.length;
   });
   out.push(plain.slice(at));
-  return <span dir="auto">{out}</span>;
+  return <span dir={textDir(plain) ?? "auto"}>{out}</span>;
 }
 
 export function StepList({ groups, metric = false }: { groups: Group<StepLine>[]; metric?: boolean }) {
@@ -183,10 +185,10 @@ export function StepList({ groups, metric = false }: { groups: Group<StepLine>[]
     <div className="step-groups">
       {groups.map((g, gi) => (
         <div key={gi}>
-          {g.title && <h3 dir="auto">{g.title}</h3>}
+          {g.title && <h3 dir={textDir(g.title) ?? "auto"}>{g.title}</h3>}
           <ol className="recipe-steps">
             {g.items.map((s) => (
-              <li key={s.line}><span className="step-n" aria-hidden="true">{++n}</span><p dir="auto"><StepText text={s.text} metric={metric} /></p></li>
+              <li key={s.line} dir={textDir(s.text) ?? "auto"}><span className="step-n" aria-hidden="true">{++n}</span><p><StepText text={s.text} metric={metric} /></p></li>
             ))}
           </ol>
         </div>
