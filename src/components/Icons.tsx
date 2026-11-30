@@ -195,3 +195,12 @@ export const IconVideo = (p: P) => (
 export const IconRefresh = (p: P) => (
   <svg {...base(p)}><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></svg>
 );
+export const IconListen = (p: P) => (
+  <svg {...base(p)}><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3.5" y="13.5" width="4" height="6.5" rx="1.5" /><rect x="16.5" y="13.5" width="4" height="6.5" rx="1.5" /></svg>
+);
+export const IconSkipBack = (p: P) => (
+  <svg {...base({ width: 20, height: 20, ...p })}><path d="M7 6v12" /><path d="M18 6.5v11L9.5 12Z" fill="currentColor" /></svg>
+);
+export const IconSkipNext = (p: P) => (
+  <svg {...base({ width: 20, height: 20, ...p })}><path d="M17 6v12" /><path d="M6 6.5v11l8.5-5.5Z" fill="currentColor" /></svg>
+);

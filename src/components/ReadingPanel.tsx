@@ -6,7 +6,9 @@ import { createPortal } from "react-dom";
 import { ALIGNS, FONTS, SIZES, SPACINGS, WIDTHS, isDefaultReading, resetReading, setReading, useReading } from "../lib/reading";
 import { setTheme, useTheme } from "../lib/theme";
 import { THEMES } from "./ThemePicker";
-import { Seg, useMedia } from "./ui";
+import { Select, Seg, useMedia } from "./ui";
+import { canListen, RATES, setListenPrefs, setListenRate, useListenPrefs, useVoices, voicesFor } from "../lib/listen";
+import type { SpeechLang } from "../../shared/speech.ts";
 
 const PANEL_W = 340;
 
@@ -96,11 +98,40 @@ function ReadingPanel({ anchor, onClose }: { anchor: React.RefObject<HTMLButtonE
         </div>
       )}
 
+      {canListen() && <ListenRows />}
+
       <div className="read-foot">
         <span className="muted small">For this device</span>
         <button type="button" className="text-btn" disabled={isDefaultReading(r)} onClick={resetReading}>Reset</button>
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** Listen's speed and a voice for each language (this device's voices). */
+function ListenRows() {
+  const prefs = useListenPrefs();
+  useVoices();
+  const voiceRow = (lang: SpeechLang, label: string) => {
+    const vs = voicesFor(lang);
+    if (!vs.length) return null;
+    return (
+      <div className="read-row">
+        <span className="eyebrow">{label}</span>
+        <Select<string> label={label} value={prefs.voice[lang] ?? ""} onChange={(v) => setListenPrefs({ voice: { [lang]: v || undefined } })}
+          options={[{ id: "", label: "Default" }, ...vs.map((v) => ({ id: v.voiceURI, label: `${v.name}${v.localService ? "" : " (online)"}` }))]} />
+      </div>
+    );
+  };
+  return (
+    <>
+      <div className="read-row">
+        <span className="eyebrow">Listen speed</span>
+        <Seg<string> value={String(prefs.rate)} options={RATES.map((r) => ({ id: String(r), label: `${r}×` }))} onChange={(v) => setListenRate(Number(v))} label="Listen speed" />
+      </div>
+      {voiceRow("en", "English voice")}
+      {voiceRow("he", "Hebrew voice")}
+    </>
   );
 }

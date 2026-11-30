@@ -38,6 +38,7 @@ import { askProfile, cancelProfile, useProfileRequest } from "../state/people";
 import { showToast } from "../lib/toast";
 import { SelectBar, SelectButton, useSelection } from "../components/Select";
 import { AboutLine, AuthorLine } from "../components/people";
+import { ListenButton } from "../components/Listen";
 
 
 export function DocPage({ path }: { path: string }) {
@@ -262,14 +263,9 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
 
       {video && <VideoCard video={video} image={r.image} title={d.title} />}
 
-      {r.summary && (
-        <section className="card">
-          <h2>Summary</h2>
-          <p dir="auto">{r.summary}</p>
-        </section>
-      )}
+      {r.summary && <SummaryCard d={d} summary={r.summary} />}
 
-      {reading && article && <Reader text={article} url={r.url} from={d.path} onHighlight={(q) => addHighlight(d.path, q)} />}
+      {reading && article && <Reader text={article} url={r.url} from={d.path} title={d.title} onHighlight={(q) => addHighlight(d.path, q)} />}
       {book.state === "ready" && book.folder && <BookChapters ix={ix} folder={book.folder} url={r.url} title={d.title} note={book.error} />}
 
       <section className="card">
@@ -306,8 +302,22 @@ function useHighlighter(onHighlight: (quote: string, block?: string) => void) {
   return { box, button };
 }
 
+/** A saved link's summary, which can be read aloud. */
+function SummaryCard({ d, summary }: { d: Doc; summary: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>Summary</h2>
+        <ListenButton root={box} listenKey={`${d.path}#summary`} title={`Summary: ${d.title}`} href={docHref(d.path)} label="Listen to the summary" />
+      </div>
+      <div ref={box}><p dir="auto">{summary}</p></div>
+    </section>
+  );
+}
+
 /** The saved article text. Select a passage and press Highlight to keep it. */
-function Reader({ text, url, from, onHighlight }: { text: string; url?: string; from: string; onHighlight: (quote: string) => void }) {
+function Reader({ text, url, from, title, onHighlight }: { text: string; url?: string; from: string; title: string; onHighlight: (quote: string) => void }) {
   const { box, button } = useHighlighter(onHighlight);
   return (
     <section className="card reader">
@@ -315,6 +325,7 @@ function Reader({ text, url, from, onHighlight }: { text: string; url?: string; 
         <h2>Reader</h2>
         <span className="reader-tools">
           {url && <a className="link small" href={url} target="_blank" rel="noopener">Original <IconExternal /></a>}
+          <ListenButton root={box} listenKey={from} title={title} href={docHref(from)} />
           <ReadingButton />
         </span>
       </div>
@@ -388,6 +399,7 @@ function ChapterPage({ d, ix }: { d: Doc; ix: Index }) {
         <div className="reader-tip">
           <p className="muted small">Select a passage to keep it with the book's highlights.</p>
           <FindButton />
+          <ListenButton root={box} listenKey={d.path} title={d.title} href={docHref(d.path)} />
           <ReadingButton />
         </div>
         <div ref={box}><Markdown body={readingText(d.body)} from={d.path} className="reader-text" /></div>
@@ -492,6 +504,7 @@ export function TitleInput({ d }: { d: Doc }) {
 
 function NotePage({ d, ix }: { d: Doc; ix: Index }) {
   const [editing, setEditing] = useEditing(!d.body.trim());
+  const bodyBox = useRef<HTMLDivElement>(null);
   const folder = d.path.includes("/") ? d.path.slice(0, d.path.lastIndexOf("/")) : "";
   return (
     <>
@@ -510,6 +523,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
             <GraphButton path={d.path} />
             {!d.sealed && <OutlineButton path={d.path} body={d.body} editing={editing} />}
             {!d.sealed && <SketchButton note={d.path} />}
+            {!d.sealed && !editing && d.body.trim() && <ListenButton root={bodyBox} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
             {!d.sealed && <ReadingButton />}
             {!d.sealed && <EditToggle editing={editing} set={setEditing} />}
             <Menu label="More" icon={<IconMore />} items={[
@@ -520,7 +534,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
           </div>
         </div>
         <Topics ix={ix} d={d} />
-        <div className="body-wrap">
+        <div className="body-wrap" ref={bodyBox}>
           {d.sealed ? <LockedBody /> : <NoteBody path={d.path} body={d.body} editing={editing} autoFocus={!d.body.trim()} placeholder="Write… [[ links a note or topic, # adds a tag." />}
         </div>
         <Tags d={d} />
@@ -533,6 +547,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
 // ── person ────────────────────────────────────────────────────
 function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
   const [editing, setEditing] = useEditing(false);
+  const bodyBox = useRef<HTMLDivElement>(null);
   const p = d.person!;
   const life = lifeText(p);
   const age = ageOf(p);
@@ -567,6 +582,7 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
             <PinButton d={d} />
             <GraphButton path={d.path} />
             {!d.sealed && <OutlineButton path={d.path} body={d.body} editing={editing} />}
+            {!d.sealed && !editing && d.body.trim() && <ListenButton root={bodyBox} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
             {!d.sealed && <ReadingButton />}
             {!d.sealed && <EditToggle editing={editing} set={setEditing} write={!d.body.trim()} />}
             <Menu label="More" icon={<IconMore />} items={[
@@ -581,7 +597,7 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
         {through.length > 0 && (
           <p className="muted small through-works">Through their works: {through.map((id) => <a key={id} className="chip quiet" href={topicHref(id)} dir="auto">{ix.topics.get(id)?.name ?? id}</a>)}</p>
         )}
-        <div className="body-wrap">
+        <div className="body-wrap" ref={bodyBox}>
           {d.sealed ? <LockedBody /> : <NoteBody path={d.path} body={d.body} editing={editing} autoFocus placeholder="Who they were, their ideas, what to read… [[ links a note, # adds a tag."
             empty="No note about them yet." />}
         </div>
@@ -679,6 +695,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
   const today = todayISO();
   const [editing, setEditing] = useEditing(!d?.body.trim());
   const body = d?.body ?? "";
+  const bodyBox = useRef<HTMLDivElement>(null);
   return (
     <>
       <div className="row-between">
@@ -701,6 +718,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
             {d && <GraphButton path={path} />}
             {!d?.sealed && <OutlineButton path={path} body={body} editing={editing} />}
             {!d?.sealed && <SketchButton note={path} />}
+            {!d?.sealed && !editing && body.trim() && <ListenButton root={bodyBox} listenKey={path} title={longDate(date)} href={docHref(path)} />}
             {!d?.sealed && <ReadingButton />}
             {!d?.sealed && <EditToggle editing={editing} set={setEditing} write={!body.trim()} />}
             {d && <Menu label="More" icon={<IconMore />} items={[!d.sealed && findItem, { label: "Delete this entry", danger: true, run: () => void deleteDocs([path], `the entry for ${longDate(date)}`) }]} />}
@@ -708,7 +726,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
         </div>
         {d && <Topics ix={ix} d={d} />}
         <HabitsThatDay ix={ix} date={date} />
-        <div className="body-wrap">
+        <div className="body-wrap" ref={bodyBox}>
           {d?.sealed ? <LockedBody /> : <NoteBody key={path} path={path} body={body} editing={editing} autoFocus={!body.trim()}
             placeholder="How was today? What did you read, think, notice? [[Stoicism]] puts this entry under that topic." />}
         </div>

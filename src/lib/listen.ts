@@ -1,0 +1,252 @@
+/* Listen (PLAN.md §16, milestone 58): the browser's own speech reads a page aloud, a paragraph at a time, so it's free,
+   works offline and sends nothing anywhere. One session at a time, kept here (not in React), so it goes on while I move
+   around the app; the dock (components/Listen.tsx) shows it. The paragraphs are read from the page's rendered text
+   (`collectBlocks`): each block's own text, in order; the one being read is marked with the CSS Custom Highlight API
+   (`::highlight(kp-listen)`), so the page's DOM never changes. Where I stopped is kept per file per device
+   (localStorage `knowledgePath.listenPlace`), and the speed and a voice per language too (`knowledgePath.listen`).
+   Pausing cancels the speech and starts the paragraph's piece again on resume: speechSynthesis.pause() is unreliable. */
+import { useSyncExternalStore } from "react";
+import { speechChunks, speechLang, speechText, type SpeechLang } from "../../shared/speech.ts";
+
+export interface Block { text: string; lang: SpeechLang }
+export interface ListenState {
+  /** what's being read: a file path, or a path + "#summary" */
+  key: string;
+  title: string;
+  /** the page to go back to from the dock */
+  href: string;
+  blocks: Block[];
+  /** the paragraph being read */
+  i: number;
+  playing: boolean;
+  rate: number;
+}
+
+export interface ListenPrefs { rate: number; voice: Partial<Record<SpeechLang, string>> }
+const PREFS = "knowledgePath.listen";
+const PLACES = "knowledgePath.listenPlace";
+export const RATES = [0.8, 1, 1.2, 1.5, 1.75, 2];
+
+const synth = (): SpeechSynthesis | undefined => (typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : undefined);
+export const canListen = () => !!synth() && typeof SpeechSynthesisUtterance !== "undefined";
+
+let state: ListenState | null = null;
+let els: HTMLElement[] = [];
+/** each block's own text nodes, to mark just those */
+let nodes: Text[][] = [];
+let chunk = 0;
+let gen = 0;
+const listeners = new Set<() => void>();
+const emit = () => { listeners.forEach((l) => l()); };
+
+export const getListen = () => state;
+export const useListen = () => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, getListen);
+
+// ── prefs and places ─────────────────────────────────────────────
+function readJson<T>(key: string, fallback: T): T {
+  try { const v = localStorage.getItem(key); return v ? { ...fallback, ...JSON.parse(v) } : fallback; } catch { return fallback; }
+}
+let prefs: ListenPrefs = readJson<ListenPrefs>(PREFS, { rate: 1, voice: {} });
+const prefListeners = new Set<() => void>();
+export const getListenPrefs = () => prefs;
+export const useListenPrefs = () => useSyncExternalStore((l) => { prefListeners.add(l); return () => { prefListeners.delete(l); }; }, getListenPrefs);
+export function setListenPrefs(patch: Partial<ListenPrefs>) {
+  prefs = { ...prefs, ...patch, voice: { ...prefs.voice, ...patch.voice } };
+  localStorage.setItem(PREFS, JSON.stringify(prefs));
+  prefListeners.forEach((l) => l());
+}
+
+type Places = Record<string, { i: number; n: number; at: number }>;
+const places = (): Places => readJson<Places>(PLACES, {});
+/** Where I stopped in `key` last time (a paragraph index), if not at the start or the end. */
+export function placeOf(key: string, n: number): number | undefined {
+  const p = places()[key];
+  return p && p.i > 0 && p.i < n ? p.i : undefined;
+}
+function savePlace(key: string, i: number | null, n: number) {
+  const all = places();
+  if (i == null || i <= 0) delete all[key]; else all[key] = { i, n, at: Date.now() };
+  // keep the latest 200
+  const keys = Object.keys(all).sort((a, b) => all[b].at - all[a].at);
+  for (const k of keys.slice(200)) delete all[k];
+  localStorage.setItem(PLACES, JSON.stringify(all));
+}
+
+// ── voices ───────────────────────────────────────────────────────
+const voiceListeners = new Set<() => void>();
+let voices: SpeechSynthesisVoice[] = [];
+function loadVoices() { voices = synth()?.getVoices() ?? []; voiceListeners.forEach((l) => l()); }
+if (canListen()) { loadVoices(); synth()!.addEventListener?.("voiceschanged", loadVoices); }
+/** This device's voices for a language. */
+export function voicesFor(lang: SpeechLang): SpeechSynthesisVoice[] {
+  return voices.filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith(lang === "he" ? "he" : "en") || (lang === "he" && v.lang.toLowerCase().startsWith("iw")));
+}
+export const useVoices = () => useSyncExternalStore((l) => { voiceListeners.add(l); return () => { voiceListeners.delete(l); }; }, () => voices);
+const LANG_TAG: Record<SpeechLang, string> = { he: "he-IL", en: "en-US" };
+
+// ── the page's paragraphs ────────────────────────────────────────
+const BLOCK = "p, li, h1, h2, h3, h4, h5, h6, td, th, dt, dd, figcaption, .callout-title";
+const SKIP = "pre, code, button, svg, sup, input, select, textarea, [aria-hidden='true'], .no-listen";
+
+/** The blocks of text in `root`, in order: each one's own text (a list item's, without its sub-list). */
+export function collectBlocks(root: HTMLElement): { els: HTMLElement[]; nodes: Text[][]; blocks: Block[] } {
+  const own = new Map<HTMLElement, string>();
+  const ownNodes = new Map<HTMLElement, Text[]>();
+  const order: HTMLElement[] = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const p = n.parentElement;
+    if (!p || p.closest(SKIP)) continue;
+    const el = p.closest<HTMLElement>(BLOCK);
+    if (!el || !root.contains(el)) continue;
+    if (!own.has(el)) { own.set(el, ""); ownNodes.set(el, []); order.push(el); }
+    own.set(el, own.get(el)! + (n.textContent ?? ""));
+    ownNodes.get(el)!.push(n as Text);
+  }
+  const outEls: HTMLElement[] = [], outNodes: Text[][] = [], blocks: Block[] = [];
+  for (const el of order) {
+    const text = speechText(own.get(el)!);
+    if (!/[\p{L}\p{N}]/u.test(text)) continue;
+    outEls.push(el);
+    outNodes.push(ownNodes.get(el)!);
+    blocks.push({ text, lang: speechLang(text) });
+  }
+  return { els: outEls, nodes: outNodes, blocks };
+}
+
+// ── marking ──────────────────────────────────────────────────────
+const MARK = "kp-listen";
+const canMark = () => typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight !== "undefined";
+function mark() {
+  if (!canMark()) return;
+  const el = state ? els[state.i] : undefined;
+  const own = state ? (nodes[state.i] ?? []).filter((n) => n.isConnected) : [];
+  if (!el?.isConnected || !own.length) { CSS.highlights.delete(MARK); return; }
+  CSS.highlights.set(MARK, new Highlight(...own.map((n) => { const r = document.createRange(); r.selectNodeContents(n); return r; })));
+  const b = el.getBoundingClientRect();
+  if (b.top < 70 || b.bottom > innerHeight - 140) el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+const unmark = () => { if (canMark()) CSS.highlights.delete(MARK); };
+
+// ── speaking ─────────────────────────────────────────────────────
+function speak() {
+  const s = synth();
+  if (!s || !state) return;
+  const my = ++gen;
+  if (s.speaking || s.pending) s.cancel();
+  const block = state.blocks[state.i];
+  if (!block) return finish();
+  const pieces = speechChunks(block.text);
+  const voiceId = prefs.voice[block.lang];
+  const voice = voiceId ? voicesFor(block.lang).find((v) => v.voiceURI === voiceId) : undefined;
+  const say = () => {
+    if (my !== gen || !state) return;
+    if (chunk >= pieces.length) {
+      chunk = 0;
+      if (state.i + 1 >= state.blocks.length) return finish();
+      state = { ...state, i: state.i + 1 };
+      savePlace(state.key, state.i, state.blocks.length);
+      emit(); mark();
+      return speak();
+    }
+    const u = new SpeechSynthesisUtterance(pieces[chunk]);
+    u.lang = voice?.lang ?? LANG_TAG[block.lang];
+    if (voice) u.voice = voice;
+    u.rate = state.rate;
+    u.onend = () => { if (my !== gen) return; chunk++; say(); };
+    u.onerror = (e) => {
+      if (my !== gen || e.error === "interrupted" || e.error === "canceled") return;
+      if (e.error === "not-allowed") { pauseListen(); return; } // iOS: speech needs a tap to start again
+      chunk++; say();
+    };
+    s.speak(u);
+  };
+  say();
+}
+
+function finish() {
+  if (state) savePlace(state.key, null, state.blocks.length);
+  stopListen(false);
+}
+
+/** Start reading `root` (from where I stopped, or `from`). Call it from a tap: iOS speaks only after one. */
+export function startListen(opts: { key: string; title: string; href: string; root: HTMLElement; from?: number }): boolean {
+  if (!canListen()) return false;
+  const got = collectBlocks(opts.root);
+  if (!got.blocks.length) return false;
+  els = got.els;
+  nodes = got.nodes;
+  chunk = 0;
+  const i = Math.min(opts.from ?? placeOf(opts.key, got.blocks.length) ?? 0, got.blocks.length - 1);
+  state = { key: opts.key, title: opts.title, href: opts.href, blocks: got.blocks, i, playing: true, rate: prefs.rate };
+  emit(); mark(); speak();
+  return true;
+}
+
+/** The page being read was drawn again (back on it, or its text changed): mark on the new copy. */
+export function attachListen(key: string, root: HTMLElement) {
+  if (state?.key !== key) return;
+  const got = collectBlocks(root);
+  if (got.blocks.length !== state.blocks.length) return; // the text changed: keep reading what was there
+  els = got.els;
+  nodes = got.nodes;
+  mark();
+}
+
+export function pauseListen() {
+  if (!state) return;
+  gen++;
+  synth()?.cancel();
+  state = { ...state, playing: false };
+  savePlace(state.key, state.i, state.blocks.length);
+  emit();
+}
+
+export function resumeListen() {
+  if (!state) return;
+  state = { ...state, playing: true };
+  emit(); mark(); speak();
+}
+
+export const toggleListen = () => (state?.playing ? pauseListen() : resumeListen());
+
+/** Another paragraph: the next (+1) or the one before (-1); back from the middle of one starts it again. */
+export function stepListen(by: 1 | -1) {
+  if (!state) return;
+  const i = by < 0 && chunk > 0 ? state.i : Math.max(0, Math.min(state.blocks.length - 1, state.i + by));
+  chunk = 0;
+  state = { ...state, i };
+  savePlace(state.key, i, state.blocks.length);
+  emit(); mark();
+  if (state.playing) speak();
+}
+
+export function setListenRate(rate: number) {
+  setListenPrefs({ rate });
+  if (!state) return;
+  state = { ...state, rate };
+  emit();
+  if (state.playing) speak(); // the piece again, at the new speed
+}
+
+/** Stop reading (and remember where, unless it got to the end). */
+export function stopListen(keepPlace = true) {
+  gen++;
+  synth()?.cancel();
+  if (keepPlace && state && state.i > 0) savePlace(state.key, state.i, state.blocks.length);
+  state = null;
+  els = [];
+  nodes = [];
+  chunk = 0;
+  unmark();
+  emit();
+}
+
+/** Restart the current reading from its first paragraph. */
+export function restartListen() {
+  if (!state) return;
+  chunk = 0;
+  state = { ...state, i: 0, playing: true };
+  savePlace(state.key, null, state.blocks.length);
+  emit(); mark(); speak();
+}

@@ -613,6 +613,8 @@ What Recall (recall.it), Readwise Reader and NotebookLM have that the hub doesn'
 71. **Import links**: Pocket, bookmarks, CSV, a list; the preview; batches through the enricher.
 72. **Import highlights**: My Clippings, the Kindle notebook bookmarklet, Readwise CSV; matching books, skipping repeats.
 
+Status 2026-11-30: 58 built (Listen: the button on the article reader, chapters, notes, journal entries, people and summaries; the dock; speed and voices in the Aa panel). Checked in headless Chrome with a stand-in speech engine (order, languages, code skipped, place kept, speed, the dock at phone and desktop widths, light and dark); not yet with real voices on an iPhone or the Mac.
+
 ### Open questions (to answer before the milestone)
 - 61: Opus 5.5 for Ask (~$0.15 a question), or Sonnet 5.5 at about half the price?
 - 62: should kept answers go to `Notes/Asked/`, or wherever I choose each time?

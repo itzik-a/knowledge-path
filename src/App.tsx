@@ -18,6 +18,7 @@ import { AnimeImportSheet } from "./components/AnimeImport";
 import { IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconTopics, IconNutrition, IconTv } from "./components/Icons";
 import { SearchDialog } from "./components/SearchDialog";
 import { Toast } from "./components/Toast";
+import { ListenDock } from "./components/Listen";
 
 // loaded on first use (main.tsx fetches the small ones once the app is idle); lazyPart reloads onto a new
 // version when an app left open since an older one asks for a file the deploy removed (src/lib/lazy.ts)
@@ -308,6 +309,7 @@ export function App() {
           {sheet && NUTRITION_SHEETS.has(sheet.kind) && <NutritionSheets sheet={sheet} onClose={closeSheetReq} />}
         </Suspense>
       </Boundary>
+      <Boundary quiet><ListenDock /></Boundary>
       <Boundary quiet>
         <Suspense fallback={null}>
           {sheet?.kind !== "sit" && hasSit && <SitDock onOpen={(path) => openSheet({ kind: "sit", path })} />}
