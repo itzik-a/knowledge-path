@@ -1304,6 +1304,19 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .timer-dock.ringing { animation-name: ring-dock; }
 @keyframes ring-dock { 50% { transform: translateX(-50%) scale(1.05); } }
 
+/* ---------- Unlinked mentions, Related ---------- */
+.mention-list { display: grid; }
+.mention-list > li + li { border-top: 1px solid var(--line); }
+.mention-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.mention-row > .btn { flex: none; }
+.mention-main { flex: 1; min-width: 0; display: grid; gap: 3px; color: var(--ink); text-decoration: none; }
+.mention-title { font-weight: 600; }
+.mention-context { font-size: .86rem; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
+.mention-context mark { background: var(--accent-soft); color: var(--ink); border-radius: 3px; padding: 0 2px; }
+.related-list > li { padding-bottom: 8px; }
+.related-item > .item-list > li { border: 0; }
+.related-why { margin: -6px 0 0 58px; }
+
 /* ---------- Listen (read aloud) ---------- */
 ::highlight(kp-listen) { background-color: var(--accent-soft); }
 .listen-dock {

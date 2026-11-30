@@ -19,6 +19,7 @@ import { IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, I
 import { SearchDialog } from "./components/SearchDialog";
 import { Toast } from "./components/Toast";
 import { ListenDock } from "./components/Listen";
+import { MentionsSheet } from "./components/Mentions";
 
 // loaded on first use (main.tsx fetches the small ones once the app is idle); lazyPart reloads onto a new
 // version when an app left open since an older one asks for a file the deploy removed (src/lib/lazy.ts)
@@ -294,6 +295,7 @@ export function App() {
       {sheet?.kind === "private" && <PrivateSheet then={sheet.then} onClose={closeSheetReq} />}
       {sheet?.kind === "shortcuts" && <ShortcutsSheet onClose={closeSheetReq} />}
       {sheet?.kind === "ask" && <AskSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
+      {sheet?.kind === "mentions" && <MentionsSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "timer" && <TimerStartSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "shop" && <ShoppingSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "person" && <PersonSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}

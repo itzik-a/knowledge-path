@@ -39,6 +39,7 @@ import { showToast } from "../lib/toast";
 import { SelectBar, SelectButton, useSelection } from "../components/Select";
 import { AboutLine, AuthorLine } from "../components/people";
 import { ListenButton } from "../components/Listen";
+import { RelatedCard, UnlinkedMentions } from "../components/Mentions";
 
 
 export function DocPage({ path }: { path: string }) {
@@ -279,6 +280,8 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
 
       <Highlights path={d.path} hls={hls} pdf={!!pdf} />
       <LinkedFrom ix={ix} path={d.path} skip={(x) => x.kind === "chapter" && !!book.folder && x.path.startsWith(book.folder + "/")} />
+      <UnlinkedMentions ix={ix} path={d.path} />
+      <RelatedCard ix={ix} d={d} />
       <Tags d={d} />
       {details && <ResourceSheet path={d.path} onClose={() => setDetails(false)} />}
     </>
@@ -528,6 +531,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
             {!d.sealed && <EditToggle editing={editing} set={setEditing} />}
             <Menu label="More" icon={<IconMore />} items={[
               !d.sealed && findItem,
+              !d.sealed && findLinksItem(d.path),
               inboxItem(d),
               { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#notes"); } },
             ]} />
@@ -540,9 +544,14 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
         <Tags d={d} />
       </section>
       <LinkedFrom ix={ix} path={d.path} />
+      <UnlinkedMentions ix={ix} path={d.path} />
+      {!d.sealed && <RelatedCard ix={ix} d={d} />}
     </>
   );
 }
+
+/** More → Find links in this note: the pages it names without linking them. */
+const findLinksItem = (path: string) => ({ label: "Find links in this note", run: () => openSheet({ kind: "mentions", path }) });
 
 // ── person ────────────────────────────────────────────────────
 function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
@@ -588,6 +597,7 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
             <Menu label="More" icon={<IconMore />} items={[
               !d.sealed && findItem,
               { label: "Edit details", run: details },
+              !d.sealed && findLinksItem(d.path),
               { label: "Add a sketch", run: () => openSheet({ kind: "sketch", note: d.path }) },
               { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#people"); } },
             ]} />
@@ -625,6 +635,8 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
         </section>
       )}
       <LinkedFrom ix={ix} path={d.path} title="Mentioned in" skip={(x) => listed.has(x.path)} />
+      <UnlinkedMentions ix={ix} path={d.path} />
+      {!d.sealed && <RelatedCard ix={ix} d={d} />}
       <SelectBar sel={sel} />
     </>
   );
@@ -721,7 +733,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
             {!d?.sealed && !editing && body.trim() && <ListenButton root={bodyBox} listenKey={path} title={longDate(date)} href={docHref(path)} />}
             {!d?.sealed && <ReadingButton />}
             {!d?.sealed && <EditToggle editing={editing} set={setEditing} write={!body.trim()} />}
-            {d && <Menu label="More" icon={<IconMore />} items={[!d.sealed && findItem, { label: "Delete this entry", danger: true, run: () => void deleteDocs([path], `the entry for ${longDate(date)}`) }]} />}
+            {d && <Menu label="More" icon={<IconMore />} items={[!d.sealed && findItem, !d.sealed && findLinksItem(path), { label: "Delete this entry", danger: true, run: () => void deleteDocs([path], `the entry for ${longDate(date)}`) }]} />}
           </div>
         </div>
         {d && <Topics ix={ix} d={d} />}
@@ -827,6 +839,7 @@ function PathPage({ d, ix }: { d: Doc; ix: Index }) {
         )}
       </section>
       <LinkedFrom ix={ix} path={d.path} />
+      <UnlinkedMentions ix={ix} path={d.path} />
     </>
   );
 }

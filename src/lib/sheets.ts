@@ -47,7 +47,9 @@ export type SheetReq =
   /** my own food from a label (`id`: edit it; `name`: a new one's name) */
   | { kind: "myFood"; id?: string; name?: string }
   /** a Claude key for this device (the food log's estimate) */
-  | { kind: "claudeKey" };
+  | { kind: "claudeKey" }
+  /** links to write in a note: the other pages it names without linking (components/Mentions.tsx) */
+  | { kind: "mentions"; path: string };
 
 let cur: SheetReq | null = null;
 const ls = new Set<() => void>();

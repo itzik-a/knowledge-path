@@ -615,6 +615,8 @@ What Recall (recall.it), Readwise Reader and NotebookLM have that the hub doesn'
 
 Status 2026-11-30: 58 built (Listen: the button on the article reader, chapters, notes, journal entries, people and summaries; the dock; speed and voices in the Aa panel). Checked in headless Chrome with a stand-in speech engine (order, languages, code skipped, place kept, speed, the dock at phone and desktop widths, light and dark); not yet with real voices on an iPhone or the Mac.
 
+Status 2026-11-30: 59 built (Unlinked mentions with Link and Link all, In saved articles, Related, Find links in this note). Changed from the plan while building: the card is called **Unlinked mentions** (people already have a "Mentioned in" for links), and a one-word Latin name ("Control", "Stoicism") counts only with the title's capitals, since lowercase it's usually the plain word. Checked: tests, and in headless Chrome at phone and desktop widths, light and dark (linking one, Link all with Undo, the sheet); not yet against the full vault for speed on an iPhone.
+
 ### Open questions (to answer before the milestone)
 - 61: Opus 5.5 for Ask (~$0.15 a question), or Sonnet 5.5 at about half the price?
 - 62: should kept answers go to `Notes/Asked/`, or wherever I choose each time?
