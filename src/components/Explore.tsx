@@ -74,7 +74,7 @@ export function Explore({ t, ix }: { t: Topic; ix: Index }) {
             <button type="submit" className="btn primary sm"><IconSpark /> {res ? "Ask" : `Explore ${t.name}`}</button>
           </form>
         ) : (
-          <p className="muted small">Explore asks Claude through your vault on GitHub. <button type="button" className="text-btn" onClick={() => openSheet({ kind: "data" })}>Connect the vault</button> first.</p>
+          <p className="muted small">Explore asks Claude through your vault on GitHub. <button type="button" className="text-btn" onClick={() => openSheet({ kind: "data", section: "vault" })}>Connect the vault</button> first.</p>
         )
       ) : null}
 

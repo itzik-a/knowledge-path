@@ -237,7 +237,7 @@
   animation: t-sheet-in .22s ease-out;
 }
 @keyframes t-sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
-html.sheet-open, html.sheet-open body { overflow: hidden; }
+/* no page-wide overflow: hidden while a sheet is open (Workout Path had one): it unsticks the hub's sidebar; the sheets contain their own scrolling */
 .train .picker-head {
   position: sticky; top: 0; z-index: 2;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;

@@ -457,6 +457,18 @@ html.dragging, html.dragging * { user-select: none; -webkit-user-select: none; c
 .dlg-grip { width: 36px; height: 5px; border-radius: 3px; background: var(--track); margin: 0 auto 2px; }
 .dlg-section { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
 .dlg-section h3 { font-size: 1rem; font-weight: 650; }
+/* Vault & settings: the list of groups, and a group's page */
+.settings-menu, .settings-page { display: grid; gap: 18px; }
+.settings-list { list-style: none; margin: 0; padding: 0; display: grid; border-top: 1px solid var(--line); }
+.settings-list li { border-bottom: 1px solid var(--line); }
+.settings-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 2px; border: 0; background: none; color: inherit; text-align: start; font: inherit; cursor: pointer; }
+.settings-row:hover .settings-icon, .settings-row:focus-visible .settings-icon { background: var(--accent); color: var(--on-accent); }
+.settings-row .grow { display: grid; gap: 2px; min-width: 0; }
+.settings-row .grow .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-icon { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); transition: background .15s, color .15s; }
+.settings-back { display: inline-flex; align-items: center; gap: 4px; justify-self: start; min-height: 36px; }
+.settings-page > .dlg-section:first-of-type { border-top: 0; padding-top: 0; }
+.settings-page > .dlg-section:only-of-type > h3 { display: none; }
 .dlg-actions { display: grid; gap: 8px; }
 .dlg-actions .btn { justify-self: stretch; }
 .dlg-actions.row { grid-template-columns: 1fr 1fr; }

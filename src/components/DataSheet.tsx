@@ -1,7 +1,12 @@
-/* "Vault & settings": connect the vault repo, capture from other apps, the enricher's status, suggestions, backup. */
+/* "Vault & settings": a list of groups (with what each is set to now), each its own page with a way back: the vault
+   and locked notes, Claude (this device's key, the models, filling in saved links), appearance, Home, checklists,
+   saving from other apps, backup and more. `openSheet({ kind: "data", section })` opens a page straight away. */
 import { ClaudeSection } from "./ClaudeKey";
 import { confirmAsk } from "../lib/confirm";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useTheme } from "../lib/theme";
+import { ACCENTS, useAccent } from "../state/appearance";
+import { useClaudeKey, useSpentHere } from "../lib/claude";
 import { ago } from "../lib/dates";
 import { openSheet } from "../lib/sheets";
 import { showToast } from "../lib/toast";
@@ -9,8 +14,8 @@ import { removeSuggestions, suggestionCount } from "../state/actions";
 import { clearAll } from "../state/db";
 import { allRecords, readFile, useIndex, useVault, writeFiles } from "../state/store";
 import { DEFAULT_REPO, TOKEN_URL, checkRepo, connect, disconnect, getConfig, syncNow, useSyncStatus, type RepoCheck, type SyncStatus } from "../state/sync";
-import { IconExternal, IconGrip } from "./Icons";
-import { AccentPicker, ThemePicker } from "./ThemePicker";
+import { IconBack, IconCheckbox, IconDownload, IconExternal, IconGrip, IconHome, IconLink, IconNext, IconRefresh, IconSliders, IconSpark } from "./Icons";
+import { AccentPicker, THEMES, ThemePicker } from "./ThemePicker";
 import { homeCards, resetHome, setHomeOrder, setHomeCardShown, setSinkChecked, setSummariesAuto, useHomeLayout, useSinkChecked, useSummariesAuto } from "../state/settings";
 import { PrivateForm } from "./PrivateNotes";
 import { Sheet, Switch, closeSheet } from "./ui";
@@ -29,36 +34,102 @@ export function DataPill({ onOpen }: { onOpen: () => void }) {
   );
 }
 
+type Page = "vault" | "claude" | "appearance" | "home" | "notes" | "capture" | "more";
+const PAGES: { id: Page; label: string; icon: (p: { width?: number; height?: number }) => ReactNode }[] = [
+  { id: "vault", label: "Vault & sync", icon: IconRefresh },
+  { id: "claude", label: "Claude", icon: IconSpark },
+  { id: "appearance", label: "Appearance", icon: IconSliders },
+  { id: "home", label: "Home", icon: IconHome },
+  { id: "notes", label: "Checklists", icon: IconCheckbox },
+  { id: "capture", label: "Save from other apps", icon: IconLink },
+  { id: "more", label: "Backup & more", icon: IconDownload },
+];
+// older section names that open a page
+const SECTION_PAGE: Record<string, Page> = { sync: "vault", priv: "vault", private: "vault", en: "claude", theme: "appearance", cap: "capture" };
+
 export function DataSheet({ onClose, section }: { onClose: () => void; section?: string }) {
   const [, tick] = useState(0);
   useEffect(() => { const iv = setInterval(() => tick((n) => n + 1), 10_000); return () => clearInterval(iv); }, []);
-  useEffect(() => {
-    if (!section) return;
-    const t = setTimeout(() => document.getElementById(`${section}-title`)?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
-    return () => clearTimeout(t);
-  }, [section]);
+  const start = section ? (PAGES.find((x) => x.id === section)?.id ?? SECTION_PAGE[section]) : undefined;
+  const [page, setPage] = useState<Page | null>(start ?? null);
+  const box = useRef<HTMLDivElement>(null);
+  const go = (p: Page | null) => {
+    setPage(p);
+    box.current?.closest("dialog")?.scrollTo({ top: 0 });
+  };
+  const info = PAGES.find((x) => x.id === page);
   return (
-    <Sheet title="Vault & settings" onClose={onClose}>
-      <SyncSection />
-      <section className="dlg-section" aria-labelledby="priv-title">
-        <h3 id="priv-title">Locked notes</h3>
-        <PrivateForm />
-      </section>
-      <EnricherSection />
-      <ClaudeSection />
-      <CaptureSection />
-      <section className="dlg-section" aria-labelledby="theme-title">
-        <h3 id="theme-title">Appearance</h3>
-        <ThemePicker />
-        <p className="muted small">System follows this device's light or dark setting; Sepia is warm paper, easy on the eyes at night. Each device keeps its own choice.</p>
-        <AccentPicker />
-        <p className="muted small">The accent colour is the same on every device (it syncs with the vault).</p>
-        <p className="muted small">The font, text size, line spacing and page width are in the <b>Aa</b> button, beside search.</p>
-      </section>
-      <NotesSection />
-      <HomeSection />
-      <MoreSection />
+    <Sheet title={info?.label ?? "Vault & settings"} onClose={onClose}>
+      <div ref={box} className={page ? "settings-page" : "settings-menu"}>
+        {!page ? <SettingsMenu onPick={go} /> : (
+          <>
+            <button type="button" className="text-btn settings-back" onClick={() => go(null)}><IconBack width={16} height={16} /> All settings</button>
+            {page === "vault" && <>
+              <SyncSection />
+              <section className="dlg-section" aria-labelledby="priv-title">
+                <h3 id="priv-title">Locked notes</h3>
+                <PrivateForm />
+              </section>
+            </>}
+            {page === "claude" && <><ClaudeSection /><EnricherSection /></>}
+            {page === "appearance" && (
+              <section className="dlg-section" aria-labelledby="theme-title">
+                <h3 id="theme-title">Appearance</h3>
+                <ThemePicker />
+                <p className="muted small">System follows this device's light or dark setting; Sepia is warm paper, easy on the eyes at night. Each device keeps its own choice.</p>
+                <AccentPicker />
+                <p className="muted small">The accent colour is the same on every device (it syncs with the vault).</p>
+                <p className="muted small">The font, text size, line spacing and page width are in the <b>Aa</b> button, beside search.</p>
+              </section>
+            )}
+            {page === "home" && <HomeSection />}
+            {page === "notes" && <NotesSection />}
+            {page === "capture" && <CaptureSection />}
+            {page === "more" && <MoreSection />}
+          </>
+        )}
+      </div>
     </Sheet>
+  );
+}
+
+const usd = (n: number) => (n > 0 && n < 0.01 ? `$${n.toFixed(4)}` : `$${n.toFixed(2)}`);
+
+/** The first page: each group of settings with what it's set to now. */
+function SettingsMenu({ onPick }: { onPick: (p: Page) => void }) {
+  const sync = useSyncStatus();
+  const key = useClaudeKey();
+  const spent = useSpentHere();
+  const theme = useTheme();
+  const accent = useAccent();
+  const ix = useIndex();
+  const cards = useMemo(() => homeCards(ix), [ix]);
+  const { order, hidden } = useHomeLayout(cards);
+  const sink = useSinkChecked();
+  const shown = order.filter((id) => !hidden.includes(id)).length;
+  const cfg = getConfig();
+  const repo = cfg ? `${cfg.owner}/${cfg.repo}` : undefined;
+  const sub: Record<Page, string> = {
+    vault: repo ? `${sync.text} · ${repo}` : "Not connected: notes stay on this device",
+    claude: key ? `Key on this device · ${usd(spent)} this month` : "No key on this device",
+    appearance: `${THEMES.find((t) => t.id === theme)?.label ?? "System"} · ${ACCENTS.find((a) => a.id === accent)?.name ?? "Plum"}`,
+    home: `${shown} of ${order.length} cards shown`,
+    notes: sink ? "Ticked items move to the bottom" : "Ticked items stay in place",
+    capture: "The bookmarklet and the iPhone Shortcut",
+    more: "Backup, keyboard shortcuts, clear this device",
+  };
+  return (
+    <ul className="settings-list">
+      {PAGES.map((x) => (
+        <li key={x.id}>
+          <button type="button" className="settings-row" onClick={() => onPick(x.id)}>
+            <span className="settings-icon"><x.icon width={20} height={20} /></span>
+            <span className="grow"><b>{x.label}</b><span className="muted small">{sub[x.id]}</span></span>
+            <IconNext className="chev" width={18} height={18} />
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
