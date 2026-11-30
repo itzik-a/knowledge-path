@@ -1,11 +1,11 @@
 /* The Claude key for this device (src/lib/claude.ts): the sheet (`{ kind: "claudeKey" }`) and the Claude section of
-   Vault & settings. */
+   Vault & settings, with the model each feature uses on this device. */
 import { useRef, useState } from "react";
-import { setClaudeKey, useClaudeKey, useSpentHere } from "../lib/claude";
+import { FEATURES, MODELS, setClaudeKey, setModelFor, useClaudeKey, useModelFor, useSpentHere, type ClaudeFeature } from "../lib/claude";
 import { openSheet } from "../lib/sheets";
-import { Field, Sheet, closeSheet } from "./ui";
+import { Field, Seg, Sheet, closeSheet } from "./ui";
 
-const USES = "Explain on a selected passage, and Nutrition's estimate of a meal described in words";
+const USES = "Explain on a selected passage, Ask Claude for a recipe, and Nutrition's estimate of a meal described in words";
 
 export function ClaudeKeySheet({ onClose }: { onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -14,7 +14,7 @@ export function ClaudeKeySheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Claude key" onClose={onClose}>
       <div ref={box} className="form-grid">
-        <p className="small">For asking Claude straight from this device: {USES}. Answers come in seconds instead of a minute through the vault. The key stays on this device (not in the vault, not synced); only what you ask about goes from here to Anthropic.</p>
+        <p className="small">For asking Claude straight from this device: {USES}. The key stays on this device (not in the vault, not synced); only what you ask about goes from here to Anthropic.</p>
         <p className="muted small">Make a key in the Claude Console (console.anthropic.com → API keys).</p>
         {key ? <p className="small">A key is set (…{key.slice(-4)}).</p> : null}
         <Field label={key ? "Replace it" : "Key"}>
@@ -36,9 +36,24 @@ export function ClaudeSection() {
   return (
     <section className="dlg-section" aria-labelledby="claude-title">
       <h3 id="claude-title">Claude on this device</h3>
-      <p className="muted small">A Claude key on this device lets the app ask Claude directly: {USES}. Without one, those that can go through the vault's Action (a minute or two); locked notes never do.</p>
+      <p className="muted small">A Claude key on this device lets the app ask Claude directly: {USES}. They work only with a key here; nothing is sent through the vault.</p>
       <p className="small">{key ? <>A key is set (…{key.slice(-4)}) · this month from this device ${spent < 0.01 && spent > 0 ? spent.toFixed(4) : spent.toFixed(2)}</> : "No key on this device."}</p>
       <button type="button" className="btn sm" onClick={() => openSheet({ kind: "claudeKey" })}>{key ? "Change the key" : "Add a key"}</button>
+      <div className="claude-models">
+        <span className="field-label">Model</span>
+        {FEATURES.map((f) => <ModelRow key={f.id} feature={f.id} label={f.label} />)}
+        <p className="muted small">{MODELS.map((m) => `${m.label}: ${m.hint}`).join(" · ")}. Chosen for this device.</p>
+      </div>
     </section>
+  );
+}
+
+function ModelRow({ feature, label }: { feature: ClaudeFeature; label: string }) {
+  const model = useModelFor(feature);
+  return (
+    <div className="claude-model-row">
+      <span className="small">{label}</span>
+      <Seg<string> label={`Model for ${label}`} value={model} onChange={(id) => setModelFor(feature, id)} options={MODELS.map((m) => ({ id: m.id, label: m.label }))} />
+    </div>
   );
 }

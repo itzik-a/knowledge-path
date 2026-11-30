@@ -4,7 +4,7 @@
    comment. */
 import { useEffect, useRef, useState } from "react";
 import { EXPLAIN_MODES, type ExplainInput, type ExplainMode } from "../../shared/explain.ts";
-import { useClaudeKey } from "../lib/claude";
+import { modelName, useClaudeKey } from "../lib/claude";
 import { openSheet } from "../lib/sheets";
 import { explainHere, highlightWithExplanation, keepExplanation } from "../state/explain";
 import { IconQuote, IconSpark } from "./Icons";
@@ -35,7 +35,7 @@ export interface ExplainTarget {
 type State =
   | { kind: "idle" }
   | { kind: "running"; text: string }
-  | { kind: "done"; answer: string; usd: number }
+  | { kind: "done"; answer: string; usd: number; model: string }
   | { kind: "error"; message: string };
 
 const money = (usd: number) => `$${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2)}`;
@@ -60,7 +60,7 @@ export function ExplainSheet({ target, onClose }: { target: ExplainTarget; onClo
     setSt({ kind: "running", text: "" });
     try {
       const r = await explainHere(x, (text) => { if (!ac.signal.aborted) setSt({ kind: "running", text }); }, ac.signal);
-      if (!ac.signal.aborted) setSt({ kind: "done", answer: r.answer, usd: r.usd });
+      if (!ac.signal.aborted) setSt({ kind: "done", answer: r.answer, usd: r.usd, model: r.model });
     } catch (e) {
       if (!ac.signal.aborted) setSt({ kind: "error", message: (e as Error).message });
     }
@@ -107,7 +107,7 @@ export function ExplainSheet({ target, onClose }: { target: ExplainTarget; onClo
               <button type="button" className="btn primary sm" onClick={() => { keepExplanation(target.path, asked, st.answer); closeSheet(box.current); }}>Keep in notes</button>
               {target.highlight && <button type="button" className="btn sm" onClick={() => { highlightWithExplanation(target.path, target.quote, st.answer); closeSheet(box.current); }}><IconQuote /> Highlight with this</button>}
             </div>
-            <p className="muted small">Claude Haiku from this device · {money(st.usd)}</p>
+            <p className="muted small">{modelName(st.model)} from this device · {money(st.usd)}</p>
           </>
         )}
       </div>

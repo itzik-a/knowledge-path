@@ -1,11 +1,11 @@
-/* Ask Claude for a recipe (sheet { kind: "recipeAsk" }): describe what I have or want, Claude Sonnet writes a recipe
+/* Ask Claude for a recipe (sheet { kind: "recipeAsk" }): describe what I have or want, Claude (Sonnet by default) writes a recipe
    from this device with its own Claude key (src/state/recipeAsk.ts; no key here: the sheet offers to add one, nothing
    goes through the vault), I read it here, then Save it as a recipe (opened, with Undo), ask for another idea, or
    change what I asked. */
 import { useEffect, useRef, useState } from "react";
 import { writtenRecipe, type WrittenRecipe } from "../../shared/recipe-ask.ts";
 import { fmtMinutes } from "../../shared/recipes.ts";
-import { useClaudeKey } from "../lib/claude";
+import { modelName, useClaudeKey, useModelFor } from "../lib/claude";
 import { openSheet } from "../lib/sheets";
 import { askRecipe, recipeNames, saveAskedRecipe } from "../state/recipeAsk";
 import { TopicPicker } from "./bits";
@@ -16,7 +16,7 @@ import { Field, Seg, Sheet, Switch, closeSheet } from "./ui";
 type State =
   | { kind: "form" }
   | { kind: "running"; title?: string }
-  | { kind: "done"; recipe: WrittenRecipe; usd: number }
+  | { kind: "done"; recipe: WrittenRecipe; usd: number; model: string }
   | { kind: "error"; message: string };
 
 const SERVINGS = [0, 1, 2, 4, 6] as const;
@@ -25,6 +25,7 @@ const money = (usd: number) => `$${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2)}
 export function RecipeAskSheet({ text: startText, topics: startTopics, onClose }: { text?: string; topics?: string[]; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const key = useClaudeKey();
+  const model = useModelFor("recipe");
   const [text, setText] = useState(startText ?? "");
   const [servings, setServings] = useState<number>(0);
   const [only, setOnly] = useState(false);
@@ -65,7 +66,7 @@ export function RecipeAskSheet({ text: startText, topics: startTopics, onClose }
   }
 
   if (st.kind === "done") {
-    const w = writtenRecipe(st.recipe, text);
+    const w = writtenRecipe(st.recipe, text, modelName(st.model));
     const r = st.recipe;
     const meta = [
       r.servings && (/^\d+$/.test(r.servings.trim()) ? `Serves ${r.servings.trim()}` : r.servings.trim()),
@@ -85,11 +86,11 @@ export function RecipeAskSheet({ text: startText, topics: startTopics, onClose }
             <TopicPicker value={topics} onChange={setTopics} />
           </div>
           <div className="btn-row">
-            <button type="button" className="btn primary" onClick={() => { saveAskedRecipe(r, text, topics); closeSheet(box.current); }}>Save the recipe</button>
+            <button type="button" className="btn primary" onClick={() => { saveAskedRecipe(r, text, topics, st.model); closeSheet(box.current); }}>Save the recipe</button>
             <button type="button" className="btn" onClick={() => void run(ideas)}><IconSpark /> Another idea</button>
             <button type="button" className="btn ghost" onClick={() => setSt({ kind: "form" })}>Change what I asked</button>
           </div>
-          <p className="muted small">Claude Sonnet from this device · {money(st.usd)}. Check amounts and times before you cook it.</p>
+          <p className="muted small">{modelName(st.model)} from this device · {money(st.usd)}. Check amounts and times before you cook it.</p>
         </div>
       </Sheet>
     );
@@ -117,7 +118,7 @@ export function RecipeAskSheet({ text: startText, topics: startTopics, onClose }
         ) : (
           <button type="submit" className="btn primary" disabled={!text.trim()}><IconSpark /> Write the recipe</button>
         )}
-        <p className="muted small">Claude Sonnet from this device, a few cents a recipe. Only what you type and the names of your recipes are sent, to Anthropic.</p>
+        <p className="muted small">{modelName(model)} from this device (change it in Vault & settings → Claude). Only what you type and the names of your recipes are sent, to Anthropic.</p>
       </form>
     </Sheet>
   );

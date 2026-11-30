@@ -1,13 +1,11 @@
 /* Claude's estimate for a vague meal (PLAN.md §15, milestone 57): "a plate of hummus at a restaurant with a pita" →
    lines like "250 g hummus", "1 pita", which replace the text in the Add sheet so they're checked before anything is
    saved. Called from this device with the device's Claude key (src/lib/claude.ts; localStorage, never the vault), so only
-   the meal's text leaves, to Anthropic alone, and the locked food log never reaches GitHub. Claude Haiku 5.5 with
+   the meal's text leaves, to Anthropic alone, and the locked food log never reaches GitHub. The model chosen for the meal estimate (Haiku 5.5 by default) with
    structured output; the SDK and zod are loaded only when it's used. */
 import { useState } from "react";
 import { openSheet } from "../../lib/sheets";
-import { HAIKU, claudeClient, claudeError, recordSpend, useClaudeKey } from "../../lib/claude";
-
-const MODEL = HAIKU;
+import { claudeClient, claudeError, modelFor, recordSpend, useClaudeKey } from "../../lib/claude";
 
 const SYSTEM = `You turn a description of a meal into food log lines for a nutrition tracker.
 Each line is one food: an amount, then the food's plain name, as a nutrition database names it ("250 g hummus", "1 pita", "150 g grilled chicken breast", "1 tbsp olive oil", "200 ml orange juice").
@@ -24,6 +22,7 @@ async function estimate(text: string): Promise<string[]> {
     claudeClient(), import("@anthropic-ai/sdk/helpers/zod"), import("zod"),
   ]);
   const Lines = z.object({ lines: z.array(z.string()) });
+  const MODEL = modelFor("estimate");
   try {
     const res = await client.messages.parse({
       model: MODEL,
