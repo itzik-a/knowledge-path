@@ -702,7 +702,7 @@ Status 2026-12-02: 73 built in `~/Documents/Projects/push-worker` (its own repo;
 - "Done" as a notification button on the Mac in Chrome (iOS and Safari don't have buttons).
 - Deploying the Worker from an Action on push (needs a Cloudflare API token as a repo secret).
 
-## 18. Paper and a better Pencil (planned 2026-12-02)
+## 18. Paper and a better Pencil (planned and built 2026-12-02)
 
 Two things for the drawing sheet: **paper** behind a sketch (lined for writing, a grid for maths, dots), the way Notability and GoodNotes have it, and writing with the Pencil that feels as **precise** as those apps. The user asked for all of it ("build it all").
 
@@ -741,3 +741,5 @@ Pencil double-tap and squeeze aren't sent to web pages, and native PencilKit has
 82. **Shapes and the ruler**: draw-and-hold shapes, grid snapping, the ruler.
 
 Nothing here can be tried on the real iPad from this Mac: the user checks the feel there (Pen readings shows the numbers).
+
+Status 2026-12-02: 78–82 built and deployed, one commit each. Along the way: the outline's path data used SVG `T` commands (as in perfect-freehand's README), which scallop the edge wherever outline points aren't evenly spaced; every curve now names its control point (`Q`), so strokes are smooth (old strokes keep their stored path data until redrawn). Sparse readings are filled in along a Catmull-Rom curve before the outline is drawn. The Pencil's steadiness became a per-device choice (Steady: less / Normal / More) instead of one fixed setting, because the real Pencil's noise can't be measured from the Mac. Checked headless (Chrome, mouse and pen events with pressure, touch events): paper and its default, both pens, pieces freezing on a long stroke, predicted readings, the partial eraser, recolour and resize, saved points, zoom by trackpad / keys / buttons / pinch with the point under the fingers kept, two-finger-tap undo, the hover ring, held circle and line (on the grid), the ruler moved, turned and drawn along. Not yet: anything on the real iPad (latency, palm rejection while pinching, Pencil hover, how Normal feels).

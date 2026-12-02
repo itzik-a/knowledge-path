@@ -30,6 +30,12 @@
    (it was a gesture). Hover (an iPad Pencil above the glass, a mouse) shows a ring the size of the nib or the
    eraser where it would land.
 
+   Shapes and the ruler (milestone 82): draw and hold still for HOLD_MS and the stroke becomes a line, circle,
+   ellipse or rectangle (`recognizeShape`); holding on after a line moves its end with the pen. On grid or dot
+   paper the ends and boxes snap to the grid. The ruler button puts a straightedge on the page: fingers (or the
+   mouse) move it, two fingers turn it (15° steps pull it in, `snapAngle`), the scroll wheel turns it on the
+   Mac; a stroke started along an edge is held to that edge (`rulerEdge`), half a stroke outside it.
+
    Paper: plain, lined, grid or dots (PLAN.md §18), chosen per sketch from the paper button; a new sketch starts
    on the default (synced, `sketchPaper` in .hub/settings.json). The saved height is whole rows. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
@@ -39,11 +45,11 @@ import {
 } from "../../shared/sketch.ts";
 import { confirmAsk } from "../lib/confirm";
 import { showToast } from "../lib/toast";
-import { BRUSH_SIZES, cutPoints, PointFilter, pressureCurve, renderInk, SIM_STEADY, STEADY, type Brush, type InkPoint, type Steady, type SteadyLevel } from "../lib/ink";
+import { BRUSH_SIZES, cutPoints, fromRuler, recognizeShape, RULER_LEN, RULER_W, rulerEdge, shapePoints, snapAngle, snapShape, toRuler, type Ruler, type Shape, PointFilter, pressureCurve, renderInk, SIM_STEADY, STEADY, type Brush, type InkPoint, type Steady, type SteadyLevel } from "../lib/ink";
 import { deleteSketch, saveSketch } from "../state/sketches";
 import { setSketchPaper, sketchPaperOf, useSettings } from "../state/settings";
 import { readFile } from "../state/store";
-import { IconEraser, IconFountain, IconHand, IconHighlighter, IconLasso, IconPaper, IconRedo, IconSketch, IconTrash, IconUndo } from "./Icons";
+import { IconEraser, IconFountain, IconHand, IconHighlighter, IconLasso, IconPaper, IconRedo, IconRuler, IconSketch, IconTrash, IconUndo } from "./Icons";
 
 type Tool = Brush | "eraser" | "lasso";
 const isBrush = (t: Tool): t is Brush => t === "ballpoint" || t === "fountain" || t === "highlighter";
@@ -64,6 +70,8 @@ const PREDICT = 3;
 /** room around a selection that still grabs it (in page units) */
 const SEL_PAD = 14;
 const GROW_AT = 260, GROW_BY = 700;
+/** holding the pen this still (px) for this long (ms) turns the stroke into a shape */
+const HOLD_PX = 5, HOLD_MS = 500;
 const ZOOM_MIN = 1, ZOOM_MAX = 4;
 const ZOOM_STEPS = [1, 1.5, 2, 3, 4];
 const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
@@ -92,6 +100,12 @@ interface Live {
   id: number; brush: Brush; size: number; color: string; sim: boolean; steady: Steady;
   /** started by a finger (a second finger landing cancels it: it was a gesture) */
   touch: boolean;
+  /** what the stroke became after a hold */
+  shape?: Shape;
+  /** following the ruler: the line across it (in its frame) the pen is held to */
+  edge?: number;
+  /** where the pen was when it last moved more than HOLD_PX, and the timer that waits for a hold */
+  holdAt: number[]; hold: number;
   points: InkPoint[]; pressure: number; filter: PointFilter;
   /** points before this index are drawn in frozen pieces */
   frozen: number;
@@ -130,6 +144,15 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   /** a page point to keep under a screen point once the zoom has been laid out */
   const anchor = useRef<{ u: number[]; client: number[] } | null>(null);
   const hoverEl = useRef<SVGCircleElement>(null);
+  const [ruler, setRuler] = useState<Ruler | null>(null);
+  const rulerRef = useRef(ruler);
+  rulerRef.current = ruler;
+  /** the ruler's angle before snapping (so small turns add up past a 15° step) */
+  const rulerRaw = useRef(0);
+  /** the pointers moving the ruler, where they were when the move (re)started, and the ruler then */
+  const rulerDrag = useRef<{ now: Map<number, number[]>; from: Map<number, number[]>; base: Ruler; raw: number } | null>(null);
+  /** touches that landed on the ruler: not a pinch, not a scroll */
+  const rulerTouches = useRef(new Set<number>());
   // the lasso: what's selected, and whether it's being dragged (the drag itself is drawn without React)
   const [sel, setSel] = useState<Set<Stroke>>(() => new Set());
   const [dragging, setDragging] = useState(false);
@@ -226,7 +249,11 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     const el = surface.current!;
     const stop = (e: TouchEvent) => {
       const stylus = [...e.changedTouches].some((t) => (t as Touch & { touchType?: string }).touchType === "stylus");
-      if (stylus || (fingerRef.current && e.touches.length === 1)) e.preventDefault();
+      if (e.type === "touchstart" && (e.target as Element).closest?.(".ruler")) {
+        for (const t of e.changedTouches) rulerTouches.current.add(t.identifier);
+      }
+      const onRuler = [...e.touches].some((t) => rulerTouches.current.has(t.identifier));
+      if (stylus || onRuler || (fingerRef.current && e.touches.length === 1)) e.preventDefault();
     };
     el.addEventListener("touchstart", stop, { passive: false });
     el.addEventListener("touchmove", stop, { passive: false });
@@ -239,7 +266,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   const cancelTouchRef = useRef<() => void>(() => {});
   useEffect(() => {
     const el = scroller.current!;
-    const fingers = (l: TouchList) => [...l].filter((t) => (t as Touch & { touchType?: string }).touchType !== "stylus");
+    const fingers = (l: TouchList) => [...l].filter((t) => (t as Touch & { touchType?: string }).touchType !== "stylus" && !rulerTouches.current.has(t.identifier));
     let tap: { at: number; max: number; moved: boolean; starts: Map<number, number[]> } | null = null;
     let pinch: { d0: number; z0: number } | null = null;
     const mid = (a: Touch, b: Touch) => [(a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2];
@@ -267,6 +294,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
       zoomAtRef.current(z, cx, cy); // also pans: the page point under the fingers follows them
     };
     const end = (e: TouchEvent) => {
+      for (const t of e.changedTouches) rulerTouches.current.delete(t.identifier);
       const f = fingers(e.touches);
       if (f.length < 2) pinch = null;
       if (f.length || !tap) return;
@@ -286,6 +314,13 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     el.addEventListener("gesturechange", gesture);
     // the Mac's trackpad pinch arrives as a wheel with ctrl
     const wheel = (e: WheelEvent) => {
+      // over the ruler, the wheel turns it
+      if (!e.ctrlKey && rulerRef.current && (e.target as Element).closest?.(".ruler")) {
+        e.preventDefault();
+        rulerRaw.current += e.deltaY * 0.25;
+        setRuler((r) => r && { ...r, angle: snapAngle(rulerRaw.current) });
+        return;
+      }
       if (!e.ctrlKey) return;
       e.preventDefault();
       zoomAtRef.current(zoomRef.current * Math.exp(-e.deltaY / 100), e.clientX, e.clientY);
@@ -327,6 +362,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   cancelTouchRef.current = () => {
     const l = live.current;
     if (!l || !l.touch) return;
+    clearTimeout(l.hold);
     live.current = null;
     livePath.current?.setAttribute("d", "");
     clearPieces();
@@ -425,16 +461,46 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
       the lift's, which is always kept); pressure curved and smoothed (a lift's reading, always 0, is skipped). */
   function addPoint(l: Live, rx: number, ry: number, raw: number, t: number, final = false) {
     if (!l.sim && !final) l.pressure += (pressureCurve(raw) - l.pressure) * PRESSURE_EASE;
-    const [x, y] = l.filter.next(rx, ry, t);
+    let [x, y] = l.filter.next(rx, ry, t);
+    const r = rulerRef.current;
+    if (l.edge != null && r) [x, y] = fromRuler(r, toRuler(r, x, y)[0], l.edge);
+    if (l.shape) {
+      // a line's end follows the pen after the hold; a closed shape stays as it was recognised
+      if (l.shape.kind === "line") l.shape = gridSnap({ kind: "line", a: l.shape.a, b: [x, y] });
+      return;
+    }
     const last = l.points[l.points.length - 1];
     if (last && Math.hypot(x - last[0], y - last[1]) < (final ? 0.05 : l.steady.step)) return;
     l.points.push([x, y, l.sim ? 0.5 : l.pressure]);
   }
 
+  /** On grid or dot paper, a shape's ends and box go to the grid. */
+  const gridSnap = (sh: Shape): Shape => (paper && paper.kind !== "lined" ? snapShape(sh, paper.gap) : sh);
+
+  /** The pen held still: if the stroke so far is a shape, it becomes that shape. */
+  function tryShape(l: Live) {
+    if (live.current !== l || l.shape || l.edge != null) return;
+    const sh = recognizeShape(l.points);
+    if (!sh) return;
+    l.shape = gridSnap(sh);
+    clearPieces();
+    l.frozen = 0;
+    l.ahead = [];
+    schedule();
+  }
+  /** Each reading: if the pen moved more than HOLD_PX since the last, wait for a hold again from here. */
+  function watchHold(l: Live, cx: number, cy: number) {
+    if (l.shape || l.edge != null) return;
+    if (Math.hypot(cx - l.holdAt[0], cy - l.holdAt[1]) <= HOLD_PX) return;
+    l.holdAt = [cx, cy];
+    clearTimeout(l.hold);
+    l.hold = window.setTimeout(() => tryShape(l), HOLD_MS);
+  }
+
   /** Freeze the start of a long stroke into a piece, so each frame draws only its end. Pieces overlap by two
       points and have round ends, so the joins don't show (not the highlighter's: see-through ink would). */
   function freeze(l: Live) {
-    if (l.brush === "highlighter" || l.points.length - l.frozen < FREEZE_AT) return;
+    if (l.brush === "highlighter" || l.shape || l.points.length - l.frozen < FREEZE_AT) return;
     const end = l.points.length - 8;
     const d = renderInk(l.points.slice(l.frozen, end), l.brush, l.size, l.sim, true, l.steady);
     const g = frozenG.current;
@@ -466,7 +532,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     const l = live.current, lz = lassoing.current, mv = moving.current;
     if (l) {
       freeze(l);
-      const pts = l.ahead.length ? [...l.points.slice(l.frozen), ...l.ahead] : l.points.slice(l.frozen);
+      const pts = l.shape ? shapePoints(l.shape, l.sim ? 0.5 : l.pressure) : l.ahead.length ? [...l.points.slice(l.frozen), ...l.ahead] : l.points.slice(l.frozen);
       livePath.current?.setAttribute("d", renderInk(pts, l.brush, l.size, l.sim, false, l.steady));
     }
     if (lz) loopEl.current?.setAttribute("points", lz.points.map((p) => `${Math.round(p[0])},${Math.round(p[1])}`).join(" "));
@@ -482,6 +548,16 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     if (live.current || erasing.current || lassoing.current || moving.current || resizing.current) return;
     hideHover();
     if (e.pointerType === "pen" && localStorage.getItem(PENCIL_KEY) !== "1") { localStorage.setItem(PENCIL_KEY, "1"); setFinger(false); }
+    // a finger or the mouse on the ruler moves it (the Pencil draws along it)
+    if (ruler && e.pointerType !== "pen" && (e.target as Element).closest?.(".ruler")) {
+      e.preventDefault();
+      surface.current!.setPointerCapture(e.pointerId);
+      const d = rulerDrag.current ?? { now: new Map(), from: new Map(), base: ruler, raw: rulerRaw.current };
+      d.now.set(e.pointerId, [e.clientX, e.clientY]);
+      d.from = new Map(d.now); d.base = ruler; d.raw = rulerRaw.current;
+      rulerDrag.current = d;
+      return;
+    }
     if (e.pointerType === "touch" && !finger) return; // fingers scroll
     if (e.pointerType === "mouse" && e.button !== 0) return;
     e.preventDefault();
@@ -512,8 +588,12 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     const st = sim ? SIM_STEADY : STEADY[steady];
     const filter = new PointFilter(st.minCutoff, st.beta);
     filter.next(x, y, e.timeStamp);
-    const l: Live = { id: e.pointerId, touch: e.pointerType === "touch", brush: tool, sim, steady: st, points: [[x, y, p0]], pressure: p0, filter, frozen: 0, ahead: [], size: BRUSH_SIZES[tool][sizeIx], color: tool === "highlighter" ? HIGHLIGHT : color };
+    const size0 = BRUSH_SIZES[tool][sizeIx];
+    const edge = ruler ? rulerEdge(ruler, x, y, size0 / 2) ?? undefined : undefined;
+    const [sx, sy] = edge != null && ruler ? fromRuler(ruler, toRuler(ruler, x, y)[0], edge) : [x, y];
+    const l: Live = { id: e.pointerId, touch: e.pointerType === "touch", edge, holdAt: [e.clientX, e.clientY], hold: 0, brush: tool, sim, steady: st, points: [[sx, sy, p0]], pressure: p0, filter, frozen: 0, ahead: [], size: size0, color: tool === "highlighter" ? HIGHLIGHT : color };
     live.current = l;
+    if (edge == null) l.hold = window.setTimeout(() => tryShape(l), HOLD_MS);
     clearPieces();
     const el = livePath.current;
     if (el) {
@@ -526,6 +606,21 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   function onMove(e: RPointerEvent<SVGSVGElement>) {
     const l = live.current, er = erasing.current, lz = lassoing.current, mv = moving.current, rs = resizing.current;
     const mine = (o: { id: number } | null) => !!o && o.id === e.pointerId;
+    const rd = rulerDrag.current;
+    if (rd && rd.now.has(e.pointerId)) {
+      rd.now.set(e.pointerId, [e.clientX, e.clientY]);
+      const ids = [...rd.from.keys()].filter((id) => rd.now.has(id));
+      const mid = (m: Map<number, number[]>) => ids.reduce((acc, id) => [acc[0] + m.get(id)![0] / ids.length, acc[1] + m.get(id)![1] / ids.length], [0, 0]);
+      const [a, b] = [mid(rd.from), mid(rd.now)];
+      let turn = 0;
+      if (ids.length >= 2) {
+        const ang = (m: Map<number, number[]>) => { const p = m.get(ids[0])!, q = m.get(ids[1])!; return (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI; };
+        turn = ang(rd.now) - ang(rd.from);
+      }
+      rulerRaw.current = rd.raw + turn;
+      setRuler({ x: rd.base.x + (b[0] - a[0]) / scale, y: rd.base.y + (b[1] - a[1]) / scale, angle: snapAngle(rulerRaw.current) });
+      return;
+    }
     if (rs && mine(rs) && box) {
       const [x, y] = at(e);
       // along the box's diagonal; at least a fifth, at most 5×, and still on the page
@@ -559,6 +654,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
       if (er) { er.queue.push([x, y]); continue; }
       if (lz) { const q = lz.points[lz.points.length - 1]; if (Math.hypot(x - q[0], y - q[1]) >= 6) lz.points.push([x, y]); continue; }
       addPoint(l!, x, y, ev.pressure, ev.timeStamp);
+      watchHold(l!, ev.clientX, ev.clientY);
     }
     if (l) {
       const st = stats.current;
@@ -567,13 +663,21 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
       // a short tail where the pen is about to be, redrawn each frame
       const pred = e.nativeEvent.getPredictedEvents?.() ?? [];
       if (pred.length) st.predicted++;
-      l.ahead = pred.slice(0, PREDICT).map((p) => { const [x, y] = at(p); return [x, y, l.sim ? 0.5 : l.pressure] as InkPoint; });
+      l.ahead = l.shape || l.edge != null ? [] : pred.slice(0, PREDICT).map((p) => { const [x, y] = at(p); return [x, y, l.sim ? 0.5 : l.pressure] as InkPoint; });
       growIfNear(l.points[l.points.length - 1][1]);
     }
     schedule();
   }
 
   function onUp(e: RPointerEvent<SVGSVGElement>) {
+    const rd = rulerDrag.current;
+    if (rd && rd.now.has(e.pointerId)) {
+      rd.now.delete(e.pointerId);
+      if (!rd.now.size) { rulerDrag.current = null; return; }
+      // the fingers left go on from here
+      rd.from = new Map(rd.now); rd.base = rulerRef.current ?? rd.base; rd.raw = rulerRaw.current;
+      return;
+    }
     const lz = lassoing.current, mv = moving.current;
     rect.current = null;
     if (lz && lz.id === e.pointerId) {
@@ -617,11 +721,13 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     const l = live.current;
     if (!l || l.id !== e.pointerId) return;
     live.current = null;
+    clearTimeout(l.hold);
     cancelAnimationFrame(frame.current);
     frame.current = 0;
     if (e.type === "pointercancel" && l.points.length < 3) { livePath.current?.setAttribute("d", ""); clearPieces(); return; }
     const [x, y] = at(e);
-    addPoint(l, x, y, 0, e.timeStamp, true);
+    if (!l.shape) addPoint(l, x, y, 0, e.timeStamp, true);
+    if (l.shape) l.points = shapePoints(l.shape, l.sim ? 0.5 : l.pressure) as InkPoint[];
     const d = renderInk(l.points, l.brush, l.size, l.sim, true, l.steady);
     if (!d) { livePath.current?.setAttribute("d", ""); clearPieces(); return; }
     // the live path and pieces are cleared once the finished stroke is on screen (no flicker in between)
@@ -738,6 +844,15 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
             <div className="tool-group" role="group" aria-label="Options">
               <button type="button" className="tool" aria-pressed={finger} onClick={() => setFinger((f) => !f)}
                 aria-label="Draw with a finger" title={finger ? "Fingers draw (tap so only the Pencil draws)" : "Only the Pencil draws; fingers scroll"}><IconHand /></button>
+              <button type="button" className="tool" aria-pressed={!!ruler} aria-label="Ruler" title={ruler ? "Put the ruler away" : "Ruler: move it with a finger, turn it with two; draw along its edge"}
+                onClick={() => {
+                  if (ruler) { setRuler(null); return; }
+                  const el = scroller.current, page = surface.current;
+                  if (!el || !page) return;
+                  const r = el.getBoundingClientRect(), pr = page.getBoundingClientRect();
+                  rulerRaw.current = 0;
+                  setRuler({ x: (r.left + r.width / 2 - pr.left) / scale, y: (r.top + r.height / 2 - pr.top) / scale, angle: 0 });
+                }}><IconRuler /></button>
               <PaperPicker paper={paper} onChange={(p) => { setPaper(p); dirty.current = true; }} />
               {path && <button type="button" className="tool danger" onClick={() => void remove()} aria-label="Delete sketch" title="Delete sketch"><IconTrash /></button>}
             </div>
@@ -757,6 +872,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                     {handleAt && <circle className="sel-handle" cx={handleAt[0]} cy={handleAt[1]} r={9 / scale} />}
                   </g>
                 )}
+                {ruler && <RulerMark ruler={ruler} />}
                 <polygon ref={loopEl} className="lasso-loop" points="" />
                 <g ref={frozenG} />
                 <circle ref={hoverEl} className="hover-ring" cx="0" cy="0" r="0" style={{ visibility: "hidden" }} />
@@ -856,5 +972,25 @@ function PaperPicker({ paper, onChange }: { paper?: Paper; onChange: (p?: Paper)
         </div>
       )}
     </div>
+  );
+}
+
+/** The ruler on the page: a translucent straightedge with a mark every 10 units, longer every 50, and its angle. */
+function RulerMark({ ruler }: { ruler: Ruler }) {
+  const ticks = useMemo(() => {
+    const out: string[] = [];
+    for (let u = -RULER_LEN / 2 + 10; u < RULER_LEN / 2; u += 10) {
+      const l = Math.round(u) % 50 === 0 ? 16 : 8;
+      out.push(`M${u},${-RULER_W / 2}v${l}M${u},${RULER_W / 2}v${-l}`);
+    }
+    return out.join("");
+  }, []);
+  const a = Math.round(((ruler.angle % 360) + 360) % 360);
+  return (
+    <g className="ruler" transform={`translate(${ruler.x} ${ruler.y}) rotate(${ruler.angle})`}>
+      <rect className="ruler-body" x={-RULER_LEN / 2} y={-RULER_W / 2} width={RULER_LEN} height={RULER_W} rx={8} />
+      <path className="ruler-ticks" d={ticks} />
+      <text className="ruler-angle" x={0} y={7} textAnchor="middle">{a > 180 ? a - 360 : a}°</text>
+    </g>
   );
 }

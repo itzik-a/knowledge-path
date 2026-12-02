@@ -1221,6 +1221,10 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .tool { position: relative; }
 .tool-badge { position: absolute; right: 9px; bottom: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .ink-dot.sm { width: 16px; height: 16px; }
+.ruler { cursor: grab; }
+.ruler-body { fill: var(--raised); fill-opacity: .82; stroke: var(--axis); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ruler-ticks { fill: none; stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ruler-angle { fill: var(--muted); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; -webkit-user-select: none; user-select: none; }
 .hover-ring { fill: none; stroke: var(--muted); stroke-width: 1.2; vector-effect: non-scaling-stroke; pointer-events: none; }
 .zoom-seg button { min-width: 44px; font-variant-numeric: tabular-nums; }
 .sel-handle { fill: var(--raised); stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: nwse-resize; }

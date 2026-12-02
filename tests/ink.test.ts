@@ -89,3 +89,70 @@ describe("the partial eraser", async () => {
     expect(Math.max(...pieces[0].map((p) => p[0]))).toBeLessThan(89);
   });
 });
+
+describe("shapes", async () => {
+  const { recognizeShape, shapePoints, snapShape } = await import("../src/lib/ink.ts");
+  let seed = 3; const wob = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 3;
+  it("a wobbly straight stroke is a line", () => {
+    const pts = Array.from({ length: 50 }, (_, i) => [100 + i * 6 + wob(), 200 + i * 2 + wob(), 0.5]);
+    const s = recognizeShape(pts)!;
+    expect(s.kind).toBe("line");
+  });
+  it("a loop is a circle, a flat loop an ellipse", () => {
+    const loop = (rx: number, ry: number) => Array.from({ length: 80 }, (_, i) => [300 + rx * Math.cos(i / 12.7) + wob(), 300 + ry * Math.sin(i / 12.7) + wob(), 0.5]);
+    const c = recognizeShape(loop(80, 76))!;
+    expect(c.kind).toBe("ellipse");
+    if (c.kind === "ellipse") { expect(c.rx).toBe(c.ry); expect(Math.abs(c.rx - 78)).toBeLessThan(5); }
+    const e = recognizeShape(loop(120, 50))!;
+    expect(e.kind).toBe("ellipse");
+    if (e.kind === "ellipse") expect(e.rx).toBeGreaterThan(e.ry * 2);
+  });
+  it("a box is a rectangle", () => {
+    const c = [[100, 100], [300, 100], [300, 200], [100, 200], [102, 103]];
+    const pts: number[][] = [];
+    for (let i = 1; i < c.length; i++) for (let k = 0; k < 20; k++) pts.push([c[i - 1][0] + ((c[i][0] - c[i - 1][0]) * k) / 20 + wob() * 0.5, c[i - 1][1] + ((c[i][1] - c[i - 1][1]) * k) / 20 + wob() * 0.5, 0.5]);
+    expect(recognizeShape(pts)?.kind).toBe("rect");
+  });
+  it("handwriting isn't a shape", () => {
+    const scrawl = Array.from({ length: 120 }, (_, i) => [100 + i * 2 + 9 * Math.cos(i / 3), 100 + 12 * Math.sin(i / 3), 0.5]);
+    expect(recognizeShape(scrawl)).toBeNull();
+    expect(recognizeShape([[0, 0], [3, 3], [5, 1], [6, 6]])).toBeNull();
+  });
+  it("draws shapes as points, and snaps them to the grid", () => {
+    const line = shapePoints({ kind: "line", a: [0, 0], b: [10, 0] });
+    expect(line[0]).toEqual([0, 0, 0.5]);
+    expect(line[line.length - 1]).toEqual([10, 0, 0.5]);
+    const circle = shapePoints({ kind: "ellipse", cx: 0, cy: 0, rx: 20, ry: 20 });
+    expect(Math.hypot(circle[0][0] - circle[circle.length - 1][0], circle[0][1] - circle[circle.length - 1][1])).toBeLessThan(1e-9);
+    expect(snapShape({ kind: "line", a: [13, 26], b: [61, 49] }, 25)).toEqual({ kind: "line", a: [25, 25], b: [50, 50] });
+    expect(snapShape({ kind: "ellipse", cx: 260, cy: 238, rx: 87, ry: 87 }, 25)).toEqual({ kind: "ellipse", cx: 250, cy: 250, rx: 75, ry: 75 }); // a circle stays round
+    expect(snapShape({ kind: "ellipse", cx: 260, cy: 240, rx: 120, ry: 40 }, 25)).toEqual({ kind: "ellipse", cx: 262.5, cy: 237.5, rx: 112.5, ry: 37.5 });
+    expect(snapShape({ kind: "rect", x0: 3, y0: 3, x1: 8, y1: 9 }, 25)).toEqual({ kind: "rect", x0: 3, y0: 3, x1: 8, y1: 9 }); // would collapse
+  });
+});
+
+describe("the ruler", async () => {
+  const { fromRuler, rulerEdge, snapAngle, toRuler, RULER_W } = await import("../src/lib/ink.ts");
+  const r = { x: 500, y: 400, angle: 30 };
+  it("maps page points to its frame and back", () => {
+    const [u, v] = toRuler(r, 600, 450);
+    const [x, y] = fromRuler(r, u, v);
+    expect(x).toBeCloseTo(600); expect(y).toBeCloseTo(450);
+    const [ex, ey] = fromRuler(r, 100, 0);
+    expect(ex).toBeCloseTo(500 + 100 * Math.cos(Math.PI / 6)); expect(ey).toBeCloseTo(400 + 100 * Math.sin(Math.PI / 6));
+  });
+  it("a start along an edge follows it, half a stroke outside; elsewhere nothing", () => {
+    const [x, y] = fromRuler(r, 0, RULER_W / 2 + 10);
+    expect(rulerEdge(r, x, y, 3)).toBe(RULER_W / 2 + 4);
+    const [x2, y2] = fromRuler(r, 0, -RULER_W / 2 - 5);
+    expect(rulerEdge(r, x2, y2, 3)).toBe(-RULER_W / 2 - 4);
+    const [x3, y3] = fromRuler(r, 0, 200);
+    expect(rulerEdge(r, x3, y3, 3)).toBeNull();
+  });
+  it("snaps to 15° when close", () => {
+    expect(snapAngle(44)).toBe(45);
+    expect(snapAngle(40)).toBe(40);
+    expect(snapAngle(361)).toBe(0);
+    expect(snapAngle(-179)).toBe(180);
+  });
+});

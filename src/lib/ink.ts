@@ -109,3 +109,109 @@ export function cutPoints(pts: number[][], at: number[][], r: number): number[][
   if (run.length > 1) pieces.push(run);
   return pieces;
 }
+
+// ── shapes: draw, hold still, and the stroke becomes a clean line, circle, ellipse or rectangle ──
+
+export type Shape =
+  | { kind: "line"; a: number[]; b: number[] }
+  | { kind: "ellipse"; cx: number; cy: number; rx: number; ry: number }
+  | { kind: "rect"; x0: number; y0: number; x1: number; y1: number };
+
+/** What a stroke was meant to be, or null for handwriting and anything else. A line: every point close to the
+    start–end chord. A closed stroke (its ends near each other): an ellipse when the points sit on the ellipse in
+    its box (a circle when that's nearly round), a rectangle when they sit on the box's edges, whichever fits
+    better. Small scribbles aren't shapes. */
+export function recognizeShape(pts: number[][]): Shape | null {
+  if (pts.length < 4) return null;
+  const a = pts[0], b = pts[pts.length - 1];
+  let len = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const [x, y] = pts[i];
+    if (i) len += Math.hypot(x - pts[i - 1][0], y - pts[i - 1][1]);
+    x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+  }
+  const chord = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (chord >= 20 && len < chord * 1.15) {
+    const dev = Math.max(...pts.map(([x, y]) => Math.abs((b[0] - a[0]) * (a[1] - y) - (a[0] - x) * (b[1] - a[1])) / chord));
+    if (dev <= Math.max(4, chord * 0.06)) return { kind: "line", a: [a[0], a[1]], b: [b[0], b[1]] };
+  }
+  const w = x1 - x0, h = y1 - y0, size = Math.max(w, h);
+  if (size < 24 || Math.min(w, h) < 8 || chord > size * 0.3 || len < size * 2) return null;
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = w / 2, ry = h / 2;
+  const ellErr = pts.reduce((s, [x, y]) => s + Math.abs(Math.hypot((x - cx) / rx, (y - cy) / ry) - 1), 0) / pts.length;
+  const recErr = pts.reduce((s, [x, y]) => s + Math.min(x - x0, x1 - x, y - y0, y1 - y), 0) / pts.length / Math.min(w, h);
+  if (ellErr < 0.11 && ellErr * 0.6 <= recErr) {
+    const round = rx / ry > 0.85 && rx / ry < 1.18;
+    const r = (rx + ry) / 2;
+    return { kind: "ellipse", cx, cy, rx: round ? r : rx, ry: round ? r : ry };
+  }
+  if (recErr < 0.07) return { kind: "rect", x0, y0, x1, y1 };
+  return null;
+}
+
+/** A shape as the points of a stroke (every ~2 units, all with one pressure). */
+export function shapePoints(s: Shape, p = 0.5): number[][] {
+  const seg = (a: number[], b: number[], out: number[][]) => {
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2));
+    for (let i = out.length ? 1 : 0; i <= n; i++) out.push([a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n, p]);
+    return out;
+  };
+  if (s.kind === "line") return seg(s.a, s.b, []);
+  if (s.kind === "rect") {
+    const c = [[s.x0, s.y0], [s.x1, s.y0], [s.x1, s.y1], [s.x0, s.y1], [s.x0, s.y0]];
+    const out: number[][] = [];
+    for (let i = 1; i < c.length; i++) seg(c[i - 1], c[i], out);
+    return out;
+  }
+  const per = Math.PI * (3 * (s.rx + s.ry) - Math.sqrt((3 * s.rx + s.ry) * (s.rx + 3 * s.ry)));
+  const n = Math.max(24, Math.ceil(per / 2));
+  return Array.from({ length: n + 1 }, (_, i) => [s.cx + s.rx * Math.cos((i / n) * 2 * Math.PI - Math.PI / 2), s.cy + s.ry * Math.sin((i / n) * 2 * Math.PI - Math.PI / 2), p]);
+}
+
+/** A shape with its ends or box on the nearest grid lines (grid and dot paper); a circle with its centre on a
+    grid point and a radius of whole squares. A shape that would collapse keeps its size. */
+export function snapShape(s: Shape, gap: number): Shape {
+  const g = (v: number) => Math.round(v / gap) * gap;
+  if (s.kind === "line") return { kind: "line", a: [g(s.a[0]), g(s.a[1])], b: [g(s.b[0]), g(s.b[1])] };
+  if (s.kind === "rect") {
+    const r = { kind: "rect" as const, x0: g(s.x0), y0: g(s.y0), x1: g(s.x1), y1: g(s.y1) };
+    return r.x1 > r.x0 && r.y1 > r.y0 ? r : s;
+  }
+  // a circle stays round: its centre on a grid point, its radius whole squares
+  if (s.rx === s.ry) return { kind: "ellipse", cx: g(s.cx), cy: g(s.cy), rx: Math.max(gap, g(s.rx)), ry: Math.max(gap, g(s.rx)) };
+  const x0 = g(s.cx - s.rx), x1 = g(s.cx + s.rx), y0 = g(s.cy - s.ry), y1 = g(s.cy + s.ry);
+  return x1 > x0 && y1 > y0 ? { kind: "ellipse", cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, rx: (x1 - x0) / 2, ry: (y1 - y0) / 2 } : s;
+}
+
+// ── the ruler: a straightedge on the page; a stroke started along one of its edges follows the edge ──
+
+export interface Ruler { x: number; y: number; angle: number }
+/** length and width in page units */
+export const RULER_LEN = 900, RULER_W = 90;
+
+/** A page point in the ruler's own frame (x along it, y across, from its middle). */
+export function toRuler(r: Ruler, x: number, y: number): number[] {
+  const t = (-r.angle * Math.PI) / 180, dx = x - r.x, dy = y - r.y;
+  return [dx * Math.cos(t) - dy * Math.sin(t), dx * Math.sin(t) + dy * Math.cos(t)];
+}
+export function fromRuler(r: Ruler, u: number, v: number): number[] {
+  const t = (r.angle * Math.PI) / 180;
+  return [r.x + u * Math.cos(t) - v * Math.sin(t), r.y + u * Math.sin(t) + v * Math.cos(t)];
+}
+/** Which edge a stroke starting here follows: the line across the ruler (its y in the ruler's frame) to hold
+    the pen's centre on, half a stroke outside the edge, or null when the start isn't along an edge. */
+export function rulerEdge(r: Ruler, x: number, y: number, halfWidth: number, reach = 30): number | null {
+  const [u, v] = toRuler(r, x, y);
+  if (Math.abs(u) > RULER_LEN / 2 + reach) return null;
+  for (const side of [-1, 1]) {
+    const edge = (side * RULER_W) / 2;
+    if (Math.abs(v - edge) <= reach) return edge + side * (halfWidth + 1);
+  }
+  return null;
+}
+/** An angle snapped to the nearest 15° when it's within 2° of it, in −180…180. */
+export function snapAngle(a: number): number {
+  const n = ((((a + 180) % 360) + 360) % 360) - 180;
+  const near = Math.round(n / 15) * 15;
+  return Math.abs(n - near) <= 2 ? (near === -180 ? 180 : near) : n;
+}

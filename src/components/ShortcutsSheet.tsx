@@ -22,6 +22,7 @@ const SKETCH_KEYS: { keys: string; what: string }[] = [
   { keys: "Esc", what: "Let go of the selection" },
   { keys: "⌘+ / ⌘− / ⌘0", what: "Zoom in / out / back to 100% (or pinch)" },
   { keys: "Two fingers, tap", what: "Undo (three fingers: redo)" },
+  { keys: "Draw, then hold still", what: "Make it a line, circle, ellipse or rectangle" },
 ];
 const CARD_KEYS: { keys: string; what: string }[] = [
   { keys: "Space or ↩", what: "Show the answer" },
