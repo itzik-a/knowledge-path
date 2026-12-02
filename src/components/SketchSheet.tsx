@@ -23,6 +23,13 @@
    points, `cutPoints`, and draws the pieces again; a stroke from before goes whole). A lasso selection can be
    recoloured (the bar above it) and resized from its corner handle (`scaleStroke`).
 
+   Zoom and gestures (milestone 81): 1×–4×, two fingers pinch and pan (touch events on the scroller, the
+   point under the fingers stays under them); on the Mac the trackpad's pinch (a ctrl wheel) and ⌘+ / ⌘− / ⌘0;
+   the foot has − / % / +. Widths stay in page units, so zoomed in the pen writes finer. Two fingers tapped =
+   undo, three = redo (short, not moved, not a pinch). A second finger landing cancels a stroke a finger started
+   (it was a gesture). Hover (an iPad Pencil above the glass, a mouse) shows a ring the size of the nib or the
+   eraser where it would land.
+
    Paper: plain, lined, grid or dots (PLAN.md §18), chosen per sketch from the paper button; a new sketch starts
    on the default (synced, `sketchPaper` in .hub/settings.json). The saved height is whole rows. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
@@ -57,6 +64,9 @@ const PREDICT = 3;
 /** room around a selection that still grabs it (in page units) */
 const SEL_PAD = 14;
 const GROW_AT = 260, GROW_BY = 700;
+const ZOOM_MIN = 1, ZOOM_MAX = 4;
+const ZOOM_STEPS = [1, 1.5, 2, 3, 4];
+const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
 const PENCIL_KEY = "knowledgePath.pencil";
 const TOOLS_KEY = "knowledgePath.sketchTools";
 const STATS_KEY = "knowledgePath.penStats";
@@ -80,6 +90,8 @@ function loadPrefs(): ToolPrefs {
 
 interface Live {
   id: number; brush: Brush; size: number; color: string; sim: boolean; steady: Steady;
+  /** started by a finger (a second finger landing cancels it: it was a gesture) */
+  touch: boolean;
   points: InkPoint[]; pressure: number; filter: PointFilter;
   /** points before this index are drawn in frozen pieces */
   frozen: number;
@@ -111,7 +123,13 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   const stats = useRef<Stats>(newStats());
   const [finger, setFinger] = useState(() => localStorage.getItem(PENCIL_KEY) !== "1");
   const [height, setHeight] = useState(() => (initial?.height ?? 0) + GROW_BY);
-  const [scale, setScale] = useState(1);
+  // the page's natural width on screen (px), and the zoom; px per page unit follows from both
+  const [base, setBase] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const scale = base > 0 ? (base * zoom) / SKETCH_WIDTH : 1;
+  /** a page point to keep under a screen point once the zoom has been laid out */
+  const anchor = useRef<{ u: number[]; client: number[] } | null>(null);
+  const hoverEl = useRef<SVGCircleElement>(null);
   // the lasso: what's selected, and whether it's being dragged (the drag itself is drawn without React)
   const [sel, setSel] = useState<Set<Stroke>>(() => new Set());
   const [dragging, setDragging] = useState(false);
@@ -144,21 +162,64 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     return () => { document.documentElement.classList.remove("sheet-open"); cancelAnimationFrame(frame.current); };
   }, []);
 
-  // ── page size: 1000 units across the width; at least a screenful tall ──
+  // ── page size: 1000 units across the scroller (at most 1000 px from 768 px), times the zoom ──
   useLayoutEffect(() => {
     const el = scroller.current!;
     const fit = () => {
-      const s = (surface.current?.getBoundingClientRect().width ?? 0) / SKETCH_WIDTH;
-      if (s > 0) {
-        setScale(s);
-        setHeight((h) => Math.max(h, Math.ceil(el.clientHeight / s) - 80));
-      }
+      const cs = getComputedStyle(el);
+      const w = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      if (w > 0) setBase(matchMedia("(min-width: 768px)").matches ? Math.min(w, SKETCH_WIDTH) : w);
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  // at least a screenful tall
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (el && base > 0) setHeight((h) => Math.max(h, Math.ceil(el.clientHeight / scale) - 80));
+  }, [base, scale]);
+  // after a zoom: scroll so the anchored page point is back under the fingers (or the cursor)
+  useLayoutEffect(() => {
+    const a = anchor.current, el = scroller.current, page = surface.current;
+    if (!a || !el || !page) return;
+    anchor.current = null;
+    const r = page.getBoundingClientRect();
+    el.scrollLeft += r.left + a.u[0] * scale - a.client[0];
+    el.scrollTop += r.top + a.u[1] * scale - a.client[1];
+  }, [zoom, scale]);
+
+  /** Zoom to z keeping the page point under (cx, cy) on the screen where it is. */
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  function zoomAt(z: number, cx: number, cy: number) {
+    const page = surface.current;
+    if (!page) return;
+    const next = clampZoom(z);
+    const r = page.getBoundingClientRect(), k = r.width / SKETCH_WIDTH;
+    const u = [(cx - r.left) / k, (cy - r.top) / k];
+    if (Math.abs(next - zoomRef.current) < 1e-4) {
+      // the same zoom (two fingers panning, or at a limit): nothing to lay out, just follow the fingers
+      const a = anchor.current;
+      if (a && scroller.current) { scroller.current.scrollLeft += a.client[0] - cx; scroller.current.scrollTop += a.client[1] - cy; }
+      anchor.current = { u, client: [cx, cy] };
+      return;
+    }
+    anchor.current = { u, client: [cx, cy] };
+    setZoom(next);
+  }
+  const zoomAtRef = useRef(zoomAt);
+  zoomAtRef.current = zoomAt;
+  /** zoom by the buttons and keys: around the middle of what's on screen */
+  function zoomStep(dir: 1 | -1 | 0) {
+    const el = scroller.current;
+    if (!el) return;
+    const z = zoomRef.current;
+    const next = dir === 0 ? 1 : dir > 0 ? (ZOOM_STEPS.find((v) => v > z + 0.01) ?? ZOOM_MAX) : ([...ZOOM_STEPS].reverse().find((v) => v < z - 0.01) ?? ZOOM_MIN);
+    const r = el.getBoundingClientRect();
+    zoomAt(next, r.left + r.width / 2, r.top + r.height / 2);
+  }
 
   // ── the Pencil never scrolls, zooms or brings up the magnifier; fingers do, unless they draw ──
   useEffect(() => {
@@ -170,6 +231,72 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     el.addEventListener("touchstart", stop, { passive: false });
     el.addEventListener("touchmove", stop, { passive: false });
     return () => { el.removeEventListener("touchstart", stop); el.removeEventListener("touchmove", stop); };
+  }, []);
+
+  // ── fingers: two pinch and pan; a quick tap with two = undo, with three = redo ──
+  const undoRef = useRef<() => void>(() => {});
+  const redoRef = useRef<() => void>(() => {});
+  const cancelTouchRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    const el = scroller.current!;
+    const fingers = (l: TouchList) => [...l].filter((t) => (t as Touch & { touchType?: string }).touchType !== "stylus");
+    let tap: { at: number; max: number; moved: boolean; starts: Map<number, number[]> } | null = null;
+    let pinch: { d0: number; z0: number } | null = null;
+    const mid = (a: Touch, b: Touch) => [(a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2];
+    const dist = (a: Touch, b: Touch) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    const start = (e: TouchEvent) => {
+      const f = fingers(e.touches);
+      if (!f.length) return;
+      if (!tap) tap = { at: performance.now(), max: 0, moved: false, starts: new Map() };
+      tap.max = Math.max(tap.max, f.length);
+      for (const t of fingers(e.changedTouches)) tap.starts.set(t.identifier, [t.clientX, t.clientY]);
+      if (f.length >= 2) {
+        cancelTouchRef.current(); // a finger's stroke was the start of a gesture
+        pinch = { d0: dist(f[0], f[1]), z0: zoomRef.current };
+        anchor.current = null;
+        e.preventDefault();
+      }
+    };
+    const move = (e: TouchEvent) => {
+      const f = fingers(e.touches);
+      if (tap) for (const t of f) { const s0 = tap.starts.get(t.identifier); if (s0 && Math.hypot(t.clientX - s0[0], t.clientY - s0[1]) > 10) tap.moved = true; }
+      if (f.length < 2 || !pinch) return;
+      e.preventDefault(); // no native scroll or page zoom while two fingers are down
+      const [cx, cy] = mid(f[0], f[1]);
+      const z = clampZoom(pinch.z0 * (dist(f[0], f[1]) / Math.max(1, pinch.d0)));
+      zoomAtRef.current(z, cx, cy); // also pans: the page point under the fingers follows them
+    };
+    const end = (e: TouchEvent) => {
+      const f = fingers(e.touches);
+      if (f.length < 2) pinch = null;
+      if (f.length || !tap) return;
+      const t = tap;
+      tap = null;
+      if (t.moved || performance.now() - t.at > 350) return;
+      if (t.max === 2) undoRef.current();
+      else if (t.max === 3) redoRef.current();
+    };
+    // Safari's own pinch-to-zoom of the whole page
+    const gesture = (e: Event) => e.preventDefault();
+    el.addEventListener("touchstart", start, { passive: false });
+    el.addEventListener("touchmove", move, { passive: false });
+    el.addEventListener("touchend", end);
+    el.addEventListener("touchcancel", end);
+    el.addEventListener("gesturestart", gesture);
+    el.addEventListener("gesturechange", gesture);
+    // the Mac's trackpad pinch arrives as a wheel with ctrl
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      zoomAtRef.current(zoomRef.current * Math.exp(-e.deltaY / 100), e.clientX, e.clientY);
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      el.removeEventListener("touchstart", start); el.removeEventListener("touchmove", move);
+      el.removeEventListener("touchend", end); el.removeEventListener("touchcancel", end);
+      el.removeEventListener("gesturestart", gesture); el.removeEventListener("gesturechange", gesture);
+      el.removeEventListener("wheel", wheel);
+    };
   }, []);
 
   function change(next: Stroke[], before = strokes) {
@@ -195,6 +322,16 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     setSel(new Set());
     setStrokes(next);
   }
+  undoRef.current = undo;
+  redoRef.current = redo;
+  cancelTouchRef.current = () => {
+    const l = live.current;
+    if (!l || !l.touch) return;
+    live.current = null;
+    livePath.current?.setAttribute("d", "");
+    clearPieces();
+  };
+
   function pick(t: Tool) {
     // the eraser again: whole strokes ⇄ part of a stroke
     if (t === "eraser" && tool === "eraser") {
@@ -311,6 +448,18 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   }
   const clearPieces = () => frozenG.current?.replaceChildren();
 
+  /** The hover ring: the nib's size for a brush, the eraser's reach for the eraser, nothing for the lasso. */
+  function showHover(e: { clientX: number; clientY: number }) {
+    const el = hoverEl.current;
+    if (!el) return;
+    const r = isBrush(tool) ? Math.max(1.5, BRUSH_SIZES[tool][sizeIx] / 2) : tool === "eraser" ? (eraserPart ? ERASER_SIZES[eraserSize] : ERASE_R) : 0;
+    if (!r) { hideHover(); return; }
+    const [x, y] = at(e);
+    el.setAttribute("cx", String(x)); el.setAttribute("cy", String(y)); el.setAttribute("r", String(r));
+    el.style.visibility = "visible";
+  }
+  const hideHover = () => { if (hoverEl.current) hoverEl.current.style.visibility = "hidden"; };
+
   function renderLive() {
     frame.current = 0;
     const t0 = performance.now();
@@ -331,6 +480,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
 
   function onDown(e: RPointerEvent<SVGSVGElement>) {
     if (live.current || erasing.current || lassoing.current || moving.current || resizing.current) return;
+    hideHover();
     if (e.pointerType === "pen" && localStorage.getItem(PENCIL_KEY) !== "1") { localStorage.setItem(PENCIL_KEY, "1"); setFinger(false); }
     if (e.pointerType === "touch" && !finger) return; // fingers scroll
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -362,7 +512,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     const st = sim ? SIM_STEADY : STEADY[steady];
     const filter = new PointFilter(st.minCutoff, st.beta);
     filter.next(x, y, e.timeStamp);
-    const l: Live = { id: e.pointerId, brush: tool, sim, steady: st, points: [[x, y, p0]], pressure: p0, filter, frozen: 0, ahead: [], size: BRUSH_SIZES[tool][sizeIx], color: tool === "highlighter" ? HIGHLIGHT : color };
+    const l: Live = { id: e.pointerId, touch: e.pointerType === "touch", brush: tool, sim, steady: st, points: [[x, y, p0]], pressure: p0, filter, frozen: 0, ahead: [], size: BRUSH_SIZES[tool][sizeIx], color: tool === "highlighter" ? HIGHLIGHT : color };
     live.current = l;
     clearPieces();
     const el = livePath.current;
@@ -387,7 +537,9 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
       return;
     }
     if (!mine(l) && !mine(er) && !mine(lz) && !mine(mv)) {
-      // hovering (mouse, trackpad or a hovering Pencil): show that the selection can be grabbed
+      // hovering (mouse, trackpad or a hovering Pencil): a ring where the nib or the eraser would land
+      if ((e.pointerType === "pen" || e.pointerType === "mouse") && e.buttons === 0) showHover(e); else hideHover();
+      // and show that the selection can be grabbed
       if (tool === "lasso" && sel.size) { const [x, y] = at(e); const over = inBox(x, y) || onHandle(x, y); if (over !== overSel) setOverSel(over); }
       return;
     }
@@ -519,6 +671,11 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.key === "Backspace" || e.key === "Delete") && sel.size) { e.preventDefault(); deleteSelected(); return; }
+      if ((e.metaKey || e.ctrlKey) && (e.key === "=" || e.key === "+" || e.key === "-" || e.key === "0")) {
+        e.preventDefault();
+        zoomStep(e.key === "0" ? 0 : e.key === "-" ? -1 : 1);
+        return;
+      }
       if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
       e.preventDefault();
       if (e.shiftKey) redo(); else undo();
@@ -587,10 +744,10 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
           </div>
 
           <div className="sketch-scroll" ref={scroller}>
-            <div className="sketch-page">
+            <div className="sketch-page" style={zoom > 1 && base > 0 ? { width: base * zoom, maxWidth: "none" } : undefined}>
               <svg ref={surface} className={`sketch-surface${finger ? " finger" : ""}${tool === "lasso" ? " lasso" : ""}${overSel || moving.current ? " grab" : ""}`}
                 viewBox={`0 0 ${SKETCH_WIDTH} ${height}`}
-                style={{ height: height * scale }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+                style={{ height: height * scale }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={hideHover}>
                 {paper && <g dangerouslySetInnerHTML={{ __html: paperMarkup(paper, SKETCH_WIDTH, height, "kp-sheet-paper") }} />}
                 {drawn}
                 {box && (
@@ -602,6 +759,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                 )}
                 <polygon ref={loopEl} className="lasso-loop" points="" />
                 <g ref={frozenG} />
+                <circle ref={hoverEl} className="hover-ring" cx="0" cy="0" r="0" style={{ visibility: "hidden" }} />
                 <path ref={livePath} d="" />
               </svg>
               {box && !dragging && (
@@ -622,6 +780,11 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
             {showStats && <p className="pen-stats small" aria-live="off">{statsText || "Draw to see the pen's readings."}</p>}
             <div className="sketch-foot">
               <button type="button" className="btn ghost sm" onClick={() => setHeight((h) => h + GROW_BY)}>More room</button>
+              <div className="seg zoom-seg" role="group" aria-label="Zoom">
+                <button type="button" onClick={() => zoomStep(-1)} disabled={zoom <= ZOOM_MIN} aria-label="Zoom out" title="Zoom out (⌘−)">−</button>
+                <button type="button" onClick={() => zoomStep(0)} aria-label="Actual size" title="Back to 100% (⌘0); two fingers pinch">{Math.round(zoom * 100)}%</button>
+                <button type="button" onClick={() => zoomStep(1)} disabled={zoom >= ZOOM_MAX} aria-label="Zoom in" title="Zoom in (⌘+)">+</button>
+              </div>
               <div className="seg" role="group" aria-label="How steady the Pencil's line is" title="Steadier: smoother edges, a little further behind the pen">
                 {(["less", "normal", "more"] as const).map((v) => (
                   <button key={v} type="button" aria-pressed={steady === v} onClick={() => { setSteady(v); localStorage.setItem(STEADY_KEY, v); }}>
