@@ -97,7 +97,7 @@ Status 2026-11-21: 1–8 built. Checked: phone and desktop widths, light and dar
 - Kindle / Readwise highlight import: planned in §16 (milestone 72).
 - A timeline view for History (resources and notes by period).
 - A richer editor: live preview (templates, slash commands and the keyboard bar shipped 2026-11-25).
-- Sketches, later: resize or recolour a lasso selection, a partial (pixel) eraser, Pencil double-tap to switch tools (not reachable from a web page), handwriting search.
+- Sketches, later: ~~resize or recolour a lasso selection, a partial (pixel) eraser~~ (§18), Pencil double-tap to switch tools (not reachable from a web page), handwriting search.
 - Explore and summaries with my Anthropic key on the device (answers in seconds instead of a minute).
 
 ## 6. Decisions (2026-11-21)
@@ -701,3 +701,43 @@ Status 2026-12-02: 73 built in `~/Documents/Projects/push-worker` (its own repo;
 - Finance: a loan payment or a recurring bill a day before (the data is encrypted in its own gist; the reminder would be sealed the same way, so the Worker learns nothing).
 - "Done" as a notification button on the Mac in Chrome (iOS and Safari don't have buttons).
 - Deploying the Worker from an Action on push (needs a Cloudflare API token as a repo secret).
+
+## 18. Paper and a better Pencil (planned 2026-12-02)
+
+Two things for the drawing sheet: **paper** behind a sketch (lined for writing, a grid for maths, dots), the way Notability and GoodNotes have it, and writing with the Pencil that feels as **precise** as those apps. The user asked for all of it ("build it all").
+
+### Paper
+- In the file: `data-paper="lined|grid|dots"` and `data-gap="<units>"` on the `<svg>` (both optional; no attribute = plain, so every old sketch reads as before), and one `<defs><pattern>` + `<rect>` line drawn with `<line>` / `<circle>` (never `<path>`, which `parseSketch` reads as strokes). Obsidian shows the paper too: grey `#8E8E93` at low opacity, readable on light and dark. In the app (the sheet and inline embeds) a CSS class colours it from a token (`--paper-line`), so it follows the theme.
+- Spacing in page units (1000 across): lined 28 / 34 / 42 (narrow, college, wide), grid and dots 20 / 25 / 32.
+- A paper button in the sheet's Options group opens Plain / Lined / Grid / Dots + 3 spacings, and **Make this the default** (synced: `sketchPaper` in `.hub/settings.json`, like the accent). A new sketch starts with the default.
+- The saved height is rounded to whole rows so the paper never stops mid-row. Two devices changing one sketch: the side that changed the paper wins.
+
+### The Pencil
+- **Smoothing**: a One-Euro filter (smooths a lot when the pen moves slowly, hardly at all when fast) instead of the fixed running average; `streamline` 0.5 → 0.25 for the Pencil; the smallest step 3 → 1 unit. Small letters and subscripts keep their corners.
+- **Predicted points** (`getPredictedEvents()`, where the browser has it) draw a short tail ahead of the pen each frame; never kept.
+- **Long strokes stay fast**: the finished part of the stroke being drawn is frozen into pieces; each frame redraws only the end.
+- **Pens**: Ballpoint (near-constant width, the default; better for writing and maths) and Fountain (follows pressure); a pressure curve so light writing isn't hairline; the pressure of the lift (always 0) is ignored. The last tool, colour and size are remembered per device.
+- **Pen readings** (a toggle in the sheet's foot): readings a second, whether coalesced and predicted events arrive, and the time to draw a frame, so the iPad's real numbers can be checked.
+- **The points are kept** in the file, per stroke: `data-pts` (tenths of a unit and pressure in %, delta-encoded integers), `data-brush`, `data-size`, `data-sim` (pressure simulated: finger or mouse). That makes possible: a **partial eraser** (cuts strokes; a stroke from before has no points, so it goes whole), **recolour and resize a lasso selection** (a corner handle; old strokes scale by their path data), and redrawing strokes if the smoothing changes later.
+- **Zoom** 1×–4×: two fingers pinch and pan (on the Mac, the trackpad pinch and ⌘+ / ⌘− / ⌘0). Widths stay in page units, so zooming in writes finer.
+- **Gestures**: two-finger tap = undo, three-finger tap = redo.
+- **Hover**: on an iPad with Pencil hover (and with a mouse), a ring the size of the nib or the eraser shows where it will land.
+- **Shapes**: draw and hold still for half a second → the stroke becomes a straight line, circle, ellipse or rectangle; keep holding and move to adjust the end or the corner. On grid or dot paper the ends snap to the grid.
+- **Ruler**: a button shows a ruler on the page; fingers move it (two fingers turn it, snapping to 15°; on the Mac drag it and turn with the scroll wheel). A stroke started along its edge is drawn straight along the edge.
+
+### Not possible on the web
+Pencil double-tap and squeeze aren't sent to web pages, and native PencilKit has slightly lower latency. A native iPad wrapper would be the next step if the web version still isn't enough.
+
+### Code
+- `shared/sketch.ts`: paper (parse, serialize, markup, `trimmedHeight` by rows), points per stroke (encode / decode, kept by `moveStroke`, `scaleStrokes`), `mergeSketch` keeps paper; tests in `tests/sketch.test.ts`.
+- `src/lib/ink.ts` (DOM-free, tests in `tests/ink.test.ts`): brushes and their `perfect-freehand` options, the pressure curve, the One-Euro filter, rendering a stroke from points, cutting strokes for the partial eraser, recognising shapes, snapping to a grid or a ruler's edge.
+- `components/SketchSheet.tsx`: the tools, paper picker, zoom and gestures, hover ring, ruler, pen readings.
+
+### Milestones
+78. **Paper**: the format and its tests, the picker and the synced default, paper in the sheet and in notes, heights by rows.
+79. **Feel**: the One-Euro filter, streamline and step, pressure curve and the lift, Ballpoint / Fountain, predicted points, frozen pieces of long strokes, remembered tools, Pen readings.
+80. **Points in the file**: `data-pts` and friends, the partial eraser, recolouring and resizing a selection.
+81. **Zoom, gestures, hover**: pinch and pan, the Mac's zoom, two- and three-finger taps, the hover ring.
+82. **Shapes and the ruler**: draw-and-hold shapes, grid snapping, the ruler.
+
+Nothing here can be tried on the real iPad from this Mac: the user checks the feel there (Pen readings shows the numbers).
