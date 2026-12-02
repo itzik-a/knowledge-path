@@ -19,6 +19,8 @@ const APP_KEYS: { keys: string; what: string }[] = [
 const SKETCH_KEYS: { keys: string; what: string }[] = [
   { keys: "⌘Z / ⌘⇧Z", what: "Undo / redo a stroke" },
   { keys: "⌫", what: "Delete the lassoed strokes" },
+  { keys: "⌘C / ⌘X / ⌘V", what: "Copy, cut, paste the lassoed strokes (also into another sketch)" },
+  { keys: "⌘D", what: "Duplicate the lassoed strokes" },
   { keys: "Esc", what: "Let go of the selection" },
   { keys: "⌘+ / ⌘− / ⌘0", what: "Zoom in / out / back to 100% (or pinch)" },
   { keys: "Two fingers, tap", what: "Undo (three fingers: redo)" },

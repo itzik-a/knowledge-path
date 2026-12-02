@@ -244,3 +244,17 @@ describe("text boxes", () => {
     expect(merged.strokes.map((s) => s.text?.body ?? "stroke").sort()).toEqual(["Edited", "stroke"]);
   });
 });
+
+describe("turning a selection", () => {
+  it("turns outlines and points about a centre; text boxes stay upright", async () => {
+    const { rotateStroke, boxPath, boundsOf } = await import("../shared/sketch.ts");
+    const s: Stroke = { d: "M10,0 L20,0 Z", fill: INK, ink: { brush: "ballpoint", size: 4, sl: 0.3, pts: [[10, 0, 0.5]] } };
+    const r = rotateStroke(s, 0, 0, 90);
+    expect(r.d).toBe("M0,10 L0,20 Z");
+    expect(r.ink!.pts[0].map((v) => Math.round(v * 1000) / 1000)).toEqual([0, 10, 0.5]);
+    const t: Stroke = { d: boxPath(10, -5, 30, 5), fill: INK, text: { body: "hi", size: 10 } };
+    const rt = rotateStroke(t, 0, 0, 90);
+    expect(boundsOf([rt])).toEqual({ x: -10, y: 15, w: 20, h: 10 }); // centre (20,0) → (0,20), still 20 × 10
+    expect(rotateStroke(s, 0, 0, 0).d).toBe(s.d);
+  });
+});

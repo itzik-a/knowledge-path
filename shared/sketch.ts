@@ -367,6 +367,27 @@ export function moveStroke(s: Stroke, dx: number, dy: number): Stroke {
   return s.ink ? { ...s, d, ink: { ...s.ink, pts: s.ink.pts.map(([x, y, p]) => [x + dx, y + dy, p]) } } : { ...s, d };
 }
 
+/** The same stroke turned by `deg` degrees about (cx, cy): its outline and points. A text box (or image) keeps
+    upright: only its centre goes round. */
+export function rotateStroke(s: Stroke, cx: number, cy: number, deg: number): Stroke {
+  const t = (deg * Math.PI) / 180, c = Math.cos(t), sn = Math.sin(t);
+  const turn = (x: number, y: number) => [cx + (x - cx) * c - (y - cy) * sn, cy + (x - cx) * sn + (y - cy) * c];
+  if (s.text) {
+    const b = boundsOf([s]);
+    if (!b) return s;
+    const [nx, ny] = turn(b.x + b.w / 2, b.y + b.h / 2);
+    return moveStroke(s, nx - (b.x + b.w / 2), ny - (b.y + b.h / 2));
+  }
+  const nums = s.d.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+  let i = 0;
+  const d = s.d.replace(/-?\d+(?:\.\d+)?/g, () => {
+    const k = i++;
+    const pair = turn(nums[k - (k % 2)], nums[k - (k % 2) + 1]);
+    return r1(pair[k % 2]);
+  });
+  return s.ink ? { ...s, d, ink: { ...s.ink, pts: s.ink.pts.map(([x, y, p]) => [...turn(x, y), p]) } } : { ...s, d };
+}
+
 /** The same stroke scaled by k from (ox, oy): its outline, points and width (so no drawing again is needed). */
 export function scaleStroke(s: Stroke, ox: number, oy: number, k: number): Stroke {
   let i = 0;

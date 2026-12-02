@@ -45,7 +45,9 @@
    `grainMarkup`). Text boxes (milestone 86): the text tool's tap opens a text field there (a textarea kept in
    the page, focused within the tap so the iPad's keyboard or Scribble comes up); tapping a text box edits it; it's
    saved as a text stroke whose `d` is its measured box (`boxPath`), right-aligned for Hebrew. A finger tap places
-   one too (fingers still scroll: only a short tap that didn't move counts). Laid on its side (`tiltOf` ≥ SHADE_AT, milestone 85) it shades: a stroke 2.5–7.5× as wide
+   one too (fingers still scroll: only a short tap that didn't move counts). The lasso (milestone 87) also
+   copies (⌘C, ⌘X cuts), pastes (⌘V or the foot's Paste; the copy lasts while the app is open, so it goes from one
+   sketch to another), duplicates (⌘D) and turns (the handle below the selection; 15° steps pull it in). Laid on its side (`tiltOf` ≥ SHADE_AT, milestone 85) it shades: a stroke 2.5–7.5× as wide
    with little pressure thinning and a lighter grain (`soft`). The foot is a bar below the page (not in the scroll), one row that scrolls sideways.
 
    Paper: plain, lined, grid or dots (PLAN.md §18), chosen per sketch from the paper button; a new sketch starts
@@ -53,7 +55,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
   boundsOf, boxPath, grainMarkup, paperRow, TEXT_FONT, TEXT_LH, textLayout, HIGHLIGHT, HIGHLIGHT_OPACITY, INK, inLasso, layered, moveStroke, PAPER_GAPS, PAPER_KINDS, paperMarkup, parseSketch,
-  PEN_COLORS, samePaper, scaleStroke, SKETCH_WIDTH, trimmedHeight, type Paper, type PaperKind, type Stroke, type StrokeInk,
+  PEN_COLORS, rotateStroke, samePaper, scaleStroke, SKETCH_WIDTH, trimmedHeight, type Paper, type PaperKind, type Stroke, type StrokeInk,
 } from "../../shared/sketch.ts";
 import { confirmAsk } from "../lib/confirm";
 import { showToast } from "../lib/toast";
@@ -62,7 +64,7 @@ import { BRUSH_SIZES, SHADE_AT, shadeSize, tiltOf, cutPoints, DEFAULT_PRESSURE, 
 import { deleteSketch, saveSketch } from "../state/sketches";
 import { MAX_PINNED_COLORS, pinSketchColor, setSketchPaper, sketchColorsOf, sketchPaperOf, unpinSketchColor, useSettings } from "../state/settings";
 import { readFile } from "../state/store";
-import { IconEraser, IconFountain, IconHand, IconHighlighter, IconLasso, IconPaper, IconPencil, IconRedo, IconRuler, IconText, IconSketch, IconTrash, IconUndo } from "./Icons";
+import { IconEraser, IconFountain, IconHand, IconHighlighter, IconLasso, IconCopy, IconDuplicate, IconPaper, IconPencil, IconRedo, IconRuler, IconText, IconSketch, IconTrash, IconUndo } from "./Icons";
 
 type Tool = Brush | "eraser" | "lasso" | "text";
 const isBrush = (t: Tool): t is Brush => t === "ballpoint" || t === "fountain" || t === "pencil" || t === "highlighter";
@@ -85,6 +87,9 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 /** A stroke's outline drawn again from its points (a piece the partial eraser left). */
 const inkPath = (k: StrokeInk, pts: number[][]) => renderInk(pts, k.brush, k.size, !!k.sim, true, { ...STEADY.normal, streamline: k.sl }, k.th);
 const HEX = /^#[0-9a-f]{6}$/i;
+/** what the lasso copied: kept while the app is open, so it can go into another sketch */
+let clipboard: Stroke[] = [];
+const PASTE_OFFSET = 24;
 /** how much each new Pencil pressure reading counts (the rest is the running average) */
 const PRESSURE_EASE = 0.4;
 /** a stroke being drawn freezes its start into a piece once this many points haven't been frozen */
@@ -232,6 +237,8 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   const live = useRef<Live | null>(null);
   const erasing = useRef<{ id: number; before: Stroke[]; now: Stroke[]; queue: number[][]; last?: number[]; part: boolean; r: number } | null>(null);
   const resizing = useRef<{ id: number; ox: number; oy: number; vx: number; vy: number; k: number } | null>(null);
+  const turning = useRef<{ id: number; cx: number; cy: number; a0: number; deg: number } | null>(null);
+  const [clipCount, setClipCount] = useState(clipboard.length);
   const lassoing = useRef<{ id: number; points: number[][] } | null>(null);
   const moving = useRef<{ id: number; x: number; y: number; dx: number; dy: number } | null>(null);
   const frame = useRef(0);
@@ -507,9 +514,32 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     change(strokes.map((s) => { if (!sel.has(s)) return s; const n = s.opacity == null ? { ...s, fill: c } : s; next.add(n); return n; }));
     setSel(next);
   }
-  // the resize handle: at the selection's bottom-right corner, a fixed size on screen
+  // the resize handle: at the selection's bottom-right corner, a fixed size on screen; the turn handle below its middle
   const handleAt = box ? [box.x + box.w + SEL_PAD, box.y + box.h + SEL_PAD] : null;
   const onHandle = (x: number, y: number) => !!handleAt && Math.hypot(x - handleAt[0], y - handleAt[1]) <= 26 / scale;
+  const turnAt = box ? [box.x + box.w / 2, box.y + box.h + SEL_PAD + 34 / scale] : null;
+  const onTurn = (x: number, y: number) => !!turnAt && Math.hypot(x - turnAt[0], y - turnAt[1]) <= 24 / scale;
+
+  /** Copy the selection (for ⌘V / Paste, here or in another sketch). */
+  function copySelected(cut = false) {
+    if (!sel.size) return;
+    clipboard = selected;
+    setClipCount(clipboard.length);
+    if (cut) deleteSelected(); else showToast(`Copied ${selected.length === 1 ? "1 item" : `${selected.length} items`}`);
+  }
+  /** Put copies on the page a little down and to the right of `items`, kept on the page, and select them. */
+  function placeCopies(items: Stroke[]) {
+    if (!items.length) return;
+    const b = boundsOf(items)!;
+    const dx = Math.min(PASTE_OFFSET, SKETCH_WIDTH - b.x - b.w), dy = PASTE_OFFSET;
+    const copies = items.map((s) => moveStroke(s, Math.max(-b.x, dx), dy));
+    change([...strokes, ...copies]);
+    if (tool !== "lasso") setTool("lasso");
+    setSel(new Set(copies));
+    growIfNear(b.y + b.h + dy);
+  }
+  const duplicateSelected = () => placeCopies(selected);
+  const paste = () => placeCopies(clipboard);
 
   // ── pointer input ──
   const at = (e: { clientX: number; clientY: number }) => {
@@ -655,13 +685,15 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     if (mv) liftG.current?.setAttribute("transform", `translate(${mv.dx} ${mv.dy})`);
     const rs = resizing.current;
     if (rs) liftG.current?.setAttribute("transform", `translate(${rs.ox} ${rs.oy}) scale(${rs.k}) translate(${-rs.ox} ${-rs.oy})`);
+    const tn = turning.current;
+    if (tn) liftG.current?.setAttribute("transform", `rotate(${tn.deg} ${tn.cx} ${tn.cy})`);
     eraseQueued();
     if (l) { const st = stats.current; st.frames++; st.frameMs += performance.now() - t0; }
   }
   const schedule = () => { if (!frame.current) frame.current = requestAnimationFrame(renderLive); };
 
   function onDown(e: RPointerEvent<SVGSVGElement>) {
-    if (live.current || erasing.current || lassoing.current || moving.current || resizing.current) return;
+    if (live.current || erasing.current || lassoing.current || moving.current || resizing.current || turning.current) return;
     hideHover();
     if (e.pointerType === "pen" && localStorage.getItem(PENCIL_KEY) !== "1") { localStorage.setItem(PENCIL_KEY, "1"); setFinger(false); }
     // a finger or the mouse on the ruler moves it (the Pencil draws along it)
@@ -698,6 +730,11 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     if (tool === "lasso") {
       // on the selection: move it; anywhere else: a new loop
       // the corner handle: resize from the box's top-left
+      if (sel.size && box && turnAt && onTurn(x, y)) {
+        const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+        turning.current = { id: e.pointerId, cx, cy, a0: Math.atan2(y - cy, x - cx), deg: 0 };
+        return;
+      }
       if (sel.size && box && handleAt && onHandle(x, y)) {
         resizing.current = { id: e.pointerId, ox: box.x, oy: box.y, vx: handleAt[0] - box.x, vy: handleAt[1] - box.y, k: 1 };
         return;
@@ -751,6 +788,14 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
       setRuler({ x: rd.base.x + (b[0] - a[0]) / scale, y: rd.base.y + (b[1] - a[1]) / scale, angle: snapAngle(rulerRaw.current) });
       return;
     }
+    const tn = turning.current;
+    if (tn && mine(tn)) {
+      const [x, y] = at(e);
+      tn.deg = snapAngle(((Math.atan2(y - tn.cy, x - tn.cx) - tn.a0) * 180) / Math.PI);
+      if (!dragging) setDragging(true);
+      schedule();
+      return;
+    }
     if (rs && mine(rs) && box) {
       const [x, y] = at(e);
       // along the box's diagonal; at least a fifth, at most 5×, and still on the page
@@ -765,7 +810,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
       // hovering (mouse, trackpad or a hovering Pencil): a ring where the nib or the eraser would land
       if ((e.pointerType === "pen" || e.pointerType === "mouse") && e.buttons === 0) showHover(e); else hideHover();
       // and show that the selection can be grabbed
-      if (tool === "lasso" && sel.size) { const [x, y] = at(e); const over = inBox(x, y) || onHandle(x, y); if (over !== overSel) setOverSel(over); }
+      if (tool === "lasso" && sel.size) { const [x, y] = at(e); const over = inBox(x, y) || onHandle(x, y) || onTurn(x, y); if (over !== overSel) setOverSel(over); }
       return;
     }
     if (mv && box) {
@@ -821,6 +866,19 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
       lassoing.current = null;
       loopEl.current?.setAttribute("points", "");
       setSel(new Set(strokes.filter((s) => inLasso(s.d, lz.points))));
+      return;
+    }
+    const tn = turning.current;
+    if (tn && tn.id === e.pointerId) {
+      turning.current = null;
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+      liftG.current?.setAttribute("transform", "");
+      setDragging(false);
+      if (Math.abs(tn.deg) < 0.5) return;
+      const turned = new Set<Stroke>();
+      change(strokes.map((s) => { if (!sel.has(s)) return s; const m = rotateStroke(s, tn.cx, tn.cy, tn.deg); turned.add(m); return m; }));
+      setSel(turned);
       return;
     }
     const rs = resizing.current;
@@ -916,6 +974,10 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     const k = (e: KeyboardEvent) => {
       if ((e.target as Element | null)?.closest?.("textarea, input")) return; // typing
       if ((e.key === "Backspace" || e.key === "Delete") && sel.size) { e.preventDefault(); deleteSelected(); return; }
+      const cmd = e.metaKey || e.ctrlKey, key = e.key.toLowerCase();
+      if (cmd && (key === "c" || key === "x") && sel.size) { e.preventDefault(); copySelected(key === "x"); return; }
+      if (cmd && key === "d" && sel.size) { e.preventDefault(); duplicateSelected(); return; }
+      if (cmd && key === "v" && clipboard.length) { e.preventDefault(); paste(); return; }
       if ((e.metaKey || e.ctrlKey) && (e.key === "=" || e.key === "+" || e.key === "-" || e.key === "0")) {
         e.preventDefault();
         zoomStep(e.key === "0" ? 0 : e.key === "-" ? -1 : 1);
@@ -1035,6 +1097,10 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                     <rect className="sel-box" x={box.x - SEL_PAD} y={box.y - SEL_PAD} width={box.w + SEL_PAD * 2} height={box.h + SEL_PAD * 2} rx={10} />
                     {lifted}
                     {handleAt && <circle className="sel-handle" cx={handleAt[0]} cy={handleAt[1]} r={9 / scale} />}
+                    {turnAt && box && <>
+                      <line className="sel-turn-line" x1={turnAt[0]} y1={box.y + box.h + SEL_PAD} x2={turnAt[0]} y2={turnAt[1] - 9 / scale} />
+                      <circle className="sel-handle turn" cx={turnAt[0]} cy={turnAt[1]} r={9 / scale} />
+                    </>}
                   </g>
                 )}
                 {ruler && <RulerMark ruler={ruler} />}
@@ -1048,7 +1114,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                   left: Math.min(Math.max((box.x + box.w / 2) * scale, 170), SKETCH_WIDTH * scale - 170), // stays on the page
                   top: Math.max(4, (box.y - SEL_PAD) * scale - 52),
                 }}>
-                  <span className="small" title="Drag to move; the corner handle resizes">{selected.length} selected</span>
+                  <span className="small" title="Drag to move; the corner handle resizes, the one below turns">{selected.length} selected</span>
                   {selected.some((k) => k.opacity == null) && PEN_COLORS.map((c) => (
                     <button key={c} type="button" className="tool" aria-label={`Make them ${COLOR_NAMES[c].toLowerCase()}`} title={COLOR_NAMES[c]} onClick={() => recolorSelected(c)}>
                       <span className={`ink-dot sm${c === INK ? " ink" : ""}`} style={c === INK ? undefined : { background: c }} />
@@ -1066,6 +1132,8 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                         onPick={(v, done) => { if (!done) return; setCustom(v); recolorSelected(v); offerPin(v); }} />
                     </span>
                   )}
+                  <button type="button" className="tool" onClick={() => copySelected()} aria-label="Copy" title="Copy (⌘C)"><IconCopy /></button>
+                  <button type="button" className="tool" onClick={duplicateSelected} aria-label="Duplicate" title="Duplicate (⌘D)"><IconDuplicate /></button>
                   <button type="button" className="tool danger" onClick={deleteSelected} aria-label="Delete the selected strokes" title="Delete (⌫)"><IconTrash /></button>
                 </div>
               )}
@@ -1074,6 +1142,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
           </div>
             <div className="sketch-foot">
               <button type="button" className="btn ghost sm" onClick={() => setHeight((h) => h + GROW_BY)}>More room</button>
+              {clipCount > 0 && <button type="button" className="btn ghost sm" onClick={paste} title="Paste what the lasso copied (⌘V)">Paste</button>}
               <div className="seg zoom-seg" role="group" aria-label="Zoom">
                 <button type="button" onClick={() => zoomStep(-1)} disabled={zoom <= ZOOM_MIN} aria-label="Zoom out" title="Zoom out (⌘−)">−</button>
                 <button type="button" onClick={() => zoomStep(0)} aria-label="Actual size" title="Back to 100% (⌘0); two fingers pinch">{Math.round(zoom * 100)}%</button>

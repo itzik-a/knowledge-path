@@ -126,6 +126,12 @@ export const IconPencil = (p: P) => (
 export const IconText = (p: P) => (
   <svg {...base(p)}><path d="M5 6V4.5h14V6" /><path d="M12 4.5v15" /><path d="M9 19.5h6" /></svg>
 );
+export const IconCopy = (p: P) => (
+  <svg {...base(p)}><rect x="8.5" y="8.5" width="11" height="11" rx="2" /><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2" /></svg>
+);
+export const IconDuplicate = (p: P) => (
+  <svg {...base(p)}><rect x="4.5" y="4.5" width="15" height="15" rx="2.5" /><path d="M12 8.5v7M8.5 12h7" /></svg>
+);
 export const IconRuler = (p: P) => (
   <svg {...base(p)}><path d="m3.5 15.5 12-12 5 5-12 12Z" /><path d="m7.5 11.5 2 2M10.5 8.5l1.5 1.5M13.5 5.5l2 2M5.5 13.5 7 15" /></svg>
 );
