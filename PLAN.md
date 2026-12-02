@@ -743,3 +743,25 @@ Pencil double-tap and squeeze aren't sent to web pages, and native PencilKit has
 Nothing here can be tried on the real iPad from this Mac: the user checks the feel there (Pen readings shows the numbers).
 
 Status 2026-12-02: 78–82 built and deployed, one commit each. Along the way: the outline's path data used SVG `T` commands (as in perfect-freehand's README), which scallop the edge wherever outline points aren't evenly spaced; every curve now names its control point (`Q`), so strokes are smooth (old strokes keep their stored path data until redrawn). Sparse readings are filled in along a Catmull-Rom curve before the outline is drawn. The Pencil's steadiness became a per-device choice (Steady: less / Normal / More) instead of one fixed setting, because the real Pencil's noise can't be measured from the Mac. Checked headless (Chrome, mouse and pen events with pressure, touch events): paper and its default, both pens, pieces freezing on a long stroke, predicted readings, the partial eraser, recolour and resize, saved points, zoom by trackpad / keys / buttons / pinch with the point under the fingers kept, two-finger-tap undo, the hover ring, held circle and line (on the grid), the ruler moved, turned and drawn along. Not yet: anything on the real iPad (latency, palm rejection while pinching, Pencil hover, how Normal feels).
+
+## 19. More drawing tools (planned 2026-12-03)
+
+From the list of tool ideas after §18, the user picked: text boxes, lasso copy / paste / duplicate / rotate, pinned colours, images, Pencil tilt shading, music staff paper (of the paper types), and searchable handwriting ("build 1, 2, 3, 6, 7, 8 (only music staff), 9").
+
+### How
+- **Text boxes and images ride on the stroke list.** A text box or an image is a `Stroke` whose `d` is its box (`M x0,y0 L x1,y0 L x1,y1 L x0,y1 Z`), with `text: { body, size, rtl }` or `image: { href }`. So the lasso (select, move, resize, recolour, delete), undo, the merge of two devices and the height trim work on them unchanged. In the file: `<text data-d="…" fill font-size x y>` with a `<tspan>` per line (RTL: `direction="rtl" text-anchor="end"`), and `<image data-d="…" x y width height href="data:image/jpeg;base64,…">`. Images are made small on the device (1600 px, JPEG) and live inside the SVG, so they sync as text like everything else and Obsidian shows them. The eraser leaves images alone (only the lasso deletes one), so writing over a photo and erasing is safe.
+- **Text tool**: tap the page to type there (the keyboard, or Scribble with the Pencil); tap a text box to edit it; three sizes, any colour; Hebrew right-aligned.
+- **Lasso**: Copy, Paste, Duplicate (bar buttons, ⌘C / ⌘V / ⌘D; the copy stays while the app is open, across sketches) and a rotate handle above the selection (15° steps pull it in). Text boxes and images turn about their centre but stay upright.
+- **Pinned colours**: picking a colour offers to pin it (a toast); pinned colours sit after the four fixed ones, synced (`sketchColors` in `.hub/settings.json`, at most 6); tapping a selected pinned colour offers to unpin it.
+- **Tilt shading**: the pencil laid on its side (altitude under ~45°, from `altitudeAngle` or `tiltX/tiltY`) draws a wide, soft stroke with a lighter grain (`data-soft`); upright, it writes as before. Pen readings says whether tilt arrives.
+- **Music staff paper**: five lines per staff, a staff every 7 line-gaps; narrow / medium / wide line gaps.
+- **Searchable handwriting** (Claude from the device with its own key, like the other device features; the model chosen for "Handwriting", Haiku by default): the lasso bar's **To text** turns the selected handwriting into a text box (Undo puts the strokes back); and on Done a sketch is read whole and its text kept in the SVG's `<desc>`, so search finds the note it's in (on by default when there's a key; off in Vault & settings → Claude; never for a sketch in a locked note).
+
+### Milestones
+83. Music staff paper.
+84. Pinned colours.
+85. Pencil tilt shading.
+86. Text boxes (and the format for non-stroke items).
+87. Lasso: copy, paste, duplicate, rotate.
+88. Images on the page.
+89. Handwriting to text, and sketches in search.
