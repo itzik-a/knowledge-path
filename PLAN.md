@@ -118,6 +118,8 @@ Status 2026-11-21: 1–8 built. Checked: phone and desktop widths, light and dar
 
 ## 7. Mac app with Tauri (planned 2026-11-26, not built)
 
+> 2026-12-02: reminders are planned by push instead (§17), for the iPhone and iPad too; milestone 22 below is replaced by it if §17 is built. The Mac app would be left with quick capture and the menu bar.
+
 A native Mac app around the same web app, for two things a web page can't do: **quick capture from anywhere** and **reminders that come even when the app isn't open**. The iPhone, the iPad and the browser keep the web app as it is; everything native is optional and checked for (`src/lib/native.ts`: real calls inside the Mac app, nothing elsewhere).
 
 **Why Tauri 2** (not Electron): a ~10 MB app instead of ~150 MB, and it draws with WebKit, the engine the iPhone and iPad already use, so there's no second engine to test. Its plugins cover what's needed: tray (menu bar), global shortcut, notifications, window state, single instance, autostart, clipboard. It needs the Rust toolchain (rustup) on the Mac.
@@ -638,3 +640,61 @@ Change 2026-11-30 (asked by the user): **Explain only from the device**. No key 
 - Apple Books highlights (a Mac script).
 - Better voices for Listen through a TTS service (costs, and the text leaves the device).
 - EPUB images kept in `Images/`.
+
+## 17. Reminders by push (planned 2026-12-02, not built)
+
+Notifications on the iPhone, the iPad and the Mac when the app is closed: a fast reaching its length, a habit not done by a chosen time, flashcards due, a cook or sit timer ending. Since iOS 16.4 a web app added to the Home Screen can get Web Push (lock screen, Notification Centre, a badge on the icon), and Safari's Dock web apps and Chrome on the Mac can too. What a web app **can't** do is set an alarm on the phone: every notification has to be sent from outside at its time, and the app is static pages on GitHub Pages. So a small **Cloudflare Worker** (free plan) holds the schedule and sends each notification on time. The user chose this over the vault's Actions on a schedule, which are often 10–30 minutes late or skipped. This takes over reminders from the Mac app plan (§7, milestone 22); the Mac app, if built, is left with quick capture.
+
+### How it fits together
+- **The app works out the reminders; the Worker only sends them.** `shared/reminders.ts` (DOM- and Node-free, tests) turns the index into the reminders coming up in the next **7 days**: `{ id, at (epoch ms), kind, title, body, open (a route) }`. It already has everything needed (habits, `started:` / `length:`, cards' FSRS `due`, the timers in localStorage), so none of that logic is copied into the Worker.
+- **The Worker never sees what a reminder says.** Web Push payloads are encrypted for one device (RFC 8291, `aes128gcm`, with the device's `p256dh` / `auth` keys from its subscription). The app does that encryption itself, on the device, for every device that wants the reminder (WebCrypto: ECDH P-256, HKDF, AES-GCM; `shared/webpush.ts`). The Worker stores sealed blobs and sends them as they are. It knows only when to send, to which device, and a hashed id (no habit names in ids). Apple, Google and Mozilla only pass the sealed payload along. Same rule as Finance and locked notes: personal data leaves the device encrypted.
+- **The Worker** (`push/` in this repo: TypeScript, `wrangler`): one **Durable Object** (SQLite storage, on the free plan) with two tables: `devices` (id, name, endpoint, p256dh, auth, kinds wanted, added) and `reminders` (id, device, at, hash, sealed payload, urgency). It sets its **alarm** to the earliest `at`, so each reminder goes out within a second or two of its time with no per-minute polling. It sends with **VAPID** (an ES256 JWT signed with the private key kept as a Worker secret, `TTL`, `Urgency: high` for timers), deletes what it sent, and drops a device whose endpoint answers 404 / 410 (it signs up again the next time it opens). Fallback if the Durable Object alarm doesn't fit the free plan: D1 + a cron trigger every minute (a minute late at most).
+- **Its API** (`https://hub-push.<account>.workers.dev`), CORS only for `https://itzik-a.github.io`, every call with `Authorization: Bearer <key>`:
+  - `GET /vapid`: the public key, for subscribing.
+  - `PUT /devices/<id>` / `DELETE /devices/<id>` / `GET /devices`: sign a device up (or change its name and kinds) / remove it / list them (with their `p256dh` / `auth`, so any device can seal for the others).
+  - `GET /reminders`: ids, times, devices and hashes only (no payloads), so the app can see what's already there.
+  - `POST /reminders`: `{ add: [...], remove: [ids] }`, a diff, so an unchanged schedule writes nothing.
+  - `POST /test`: send now (or in a minute) to one device.
+- **Keeping the schedule current**: after every sync that changed a habit or `.hub/cards.json`, after a local change to one (a tick, a fast started or ended, a review), and when the app opens, the device recomputes the list. It compares hashes of the plain text per device with `GET /reminders`, then seals and sends only the difference. Ticking a habit before 20:30 removes that day's reminder at once; offline, it's removed on the next connection (so a habit ticked offline may still remind). A device kept closed for a week stops getting new days after 7 days. Whichever device ran last wins; they all have the same vault after a sync, so they agree.
+- **Per device**: the Worker address and key are entered once on each device (Vault & settings → Reminders, like the Claude key; localStorage, never the vault). What each device gets is chosen on that device (stored with its record on the Worker). What a habit reminds about is synced (`remind:` in the habit file, as §7 suggested).
+- **The service worker** (`public/sw.js`): `push` shows the notification (title, body, `tag` = the reminder id so a repeat replaces it, the badge count when there is one); `notificationclick` focuses the open app or opens it at `open` (`#doc/Habits/…`, `#review`, cook mode). iOS revokes a subscription that receives pushes without showing a notification, so **every push shows one**, even when the app is open (cancelling a reminder when it already rang in the app avoids most doubles). The payload is in Safari's **Declarative Web Push** format (iOS / macOS 18.4+: the system can show it even if the service worker doesn't run), and the service worker reads the same JSON for Chrome.
+- **What iPhone allows**: only the Home Screen app (not a Safari tab), notifications turned on with a tap in the app (Apple requires a tap), no action buttons ("Done" isn't possible: a tap opens the habit). Focus modes and Notification settings apply as for any app.
+
+### Reminder kinds (each switched on per device)
+- **Fasts**: a timed habit with `started:` and `length:` gets "16 h fast reached" at the end, and "Halfway" if I want it. Moving `started:` moves it; ending or discarding the fast cancels it. Sent to every device that has Fasts on.
+- **Habits**: an optional `remind: "20:30"` on the habit (a time field on the habit page, written to the frontmatter; Obsidian shows it as a text property). A reminder each day it's **still due**: daily habits when today isn't logged; N/week ones when this week hasn't reached N and today isn't logged; never for "whenever" habits or archived ones. "Meditation · not done yet today", tap → the habit.
+- **Flashcards**: once a day at a time I choose (default 09:00), when cards will be due by then: "12 cards to review", tap → #review. The count comes from the cards' `due` times as they stand now; a review session recomputes it. The app icon's badge shows the same number (`navigator.setAppBadge` in the app, `app_badge` in the push).
+- **Timers**: a cook timer (`src/lib/timers.ts`) or a sit (`src/state/sit.ts`) running while the app is closed or the phone is locked rings by push at its end, on **this device only** (a timer is per device already). Pausing, stopping or ending it in the app cancels it. These go `Urgency: high`.
+
+### Settings: Vault & settings → Reminders
+- **Connect**: Worker address + key (a "Paste setup" that takes both from one line copied on another device), checked with `GET /vapid`.
+- **Turn on for this device** (asks for permission from that tap, subscribes with the VAPID key, signs up with a name: "iPhone", "iPad", "Mac Safari"). Shows whether it's on, the browser's permission, and **Send a test** (now / in 1 minute, so I can lock the phone).
+- The kinds, with the flashcard time and "Halfway" for fasts.
+- **Coming up**: the next reminders the Worker holds for this device (times and titles; titles from this device's own list, since the Worker can't read them), to check what will come.
+- **Other devices**: the list, Remove on each. **Turn off on this device**.
+- In a Home Screen app the settings say whether this is a Safari tab (where iOS won't allow push) and how to add it to the Home Screen.
+
+### Setting it up (once, by the user)
+1. A free Cloudflare account; `npx wrangler login` on the Mac (opens the browser).
+2. `npm run push:keys` makes the VAPID key pair and the API key, and stores them as Worker secrets (`wrangler secret put`); the API key is shown once to paste into the app.
+3. `npm run push:deploy` (`wrangler deploy` from `push/`). Later changes deploy the same way, by hand: a Cloudflare token isn't kept in GitHub (a deploy-on-push Action would need one; possible later).
+
+### Milestones
+73. **The Worker**: `push/` (wrangler config, the Durable Object, the alarm, VAPID signing, sending, dropping dead devices, the API with the key and CORS), `push:keys` / `push:deploy`, tests with Cloudflare's Vitest pool (a stand-in push service: the right headers, a 410 drops the device, the alarm moves to the next reminder). Check on the free plan that Durable Object alarms are allowed; if not, D1 + cron.
+74. **Turning it on**: `shared/webpush.ts` (sealing, tested by opening the sealed payload again with a test key pair, and against the `web-push` package's output in tests only), `src/lib/push.ts` (subscribe, sign up, the setup line), the Reminders settings page, `sw.js` `push` + `notificationclick`, Send a test. Then **on the real iPhone**: the user installs, turns it on, locks the phone, gets the test (I can't check this one myself).
+75. **The schedule + fasts and timers**: `shared/reminders.ts` with tests (ids, 7-day window, time zones and the change to summer time), the diff upload and when it runs, Fasts (+ Halfway), cook and sit timers on this device, Coming up.
+76. **Habits and flashcards**: the `remind:` field and its time picker on the habit page, the "still due" rule, flashcards at a time with the count, the app badge.
+77. **Finishing**: a device signing up again after iOS dropped it, removing a device, the Worker down or offline (a quiet line in settings, nothing breaks), CLAUDE.md, README setup notes, §7 updated (milestone 22 replaced by this).
+
+### Open questions (to answer before the milestone)
+- 75: is 7 days ahead enough, or should a device I haven't opened for longer keep reminding (14 days)?
+- 75: cook and sit timers on this device only, or on every device that has Timers on (the phone ringing for a cook timer started on the iPad)?
+- 76: flashcards: one time a day (09:00?), and only when at least some number are due?
+- 76: the badge on the app icon: cards due, or cards due + habits still due today, or none?
+
+### Later
+- Anime: "a new episode of …" when AniList's airing time passes (the airing schedule is already cached per device).
+- A journal prompt at a time I choose, on days with no entry yet.
+- Finance: a loan payment or a recurring bill a day before (the data is encrypted in its own gist; the reminder would be sealed the same way, so the Worker learns nothing).
+- "Done" as a notification button on the Mac in Chrome (iOS and Safari don't have buttons).
+- Deploying the Worker from an Action on push (needs a Cloudflare API token as a repo secret).
