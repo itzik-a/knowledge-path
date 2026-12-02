@@ -18,7 +18,13 @@
    %, as integers, the first absolute and the rest the change from the one before), `data-brush`, `data-size`,
    `data-sl` (perfect-freehand's streamline), `data-th` (its thinning: how much pressure narrowed the line; none
    = the brush's usual) and `data-sim="1"` (pressure made up: a finger or the mouse).
-   Obsidian ignores data- attributes; a stroke without them is drawn as stored and erased whole. */
+   Obsidian ignores data- attributes; a stroke without them is drawn as stored and erased whole.
+
+   Text boxes (milestone 86) are strokes too: `d` is the box (`boxPath`), so selecting, moving, resizing, recolouring,
+   erasing and merging need nothing new. In the file:
+     <text fill="#1C1C1E" data-d="M…Z" font-size="26" font-family="…"><tspan x="…" y="…">a line</tspan>…</text>
+   (right-to-left text: `direction="rtl"`, x at the box's right edge: in an RTL text, the anchor's "start" is its
+   right side; "end" would put the text's left side there). */
 
 export const SKETCH_FOLDER = "Sketches";
 export const SKETCH_WIDTH = 1000;
@@ -37,6 +43,39 @@ export interface Stroke {
   opacity?: number;
   /** what it was drawn from (strokes drawn before milestone 80 have none) */
   ink?: StrokeInk;
+  /** a text box (its box is `d`) */
+  text?: StrokeText;
+}
+
+export interface StrokeText { body: string; size: number; rtl?: boolean }
+/** the font, line height and first baseline (from the box's top, in font sizes) text boxes are set in */
+export const TEXT_FONT = "-apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', sans-serif";
+export const TEXT_LH = 1.25;
+const TEXT_BASE = 0.975;
+
+/** A box as path data: the outline every tool already understands. */
+export const boxPath = (x0: number, y0: number, x1: number, y1: number) => `M${r1(x0)},${r1(y0)} L${r1(x1)},${r1(y0)} L${r1(x1)},${r1(y1)} L${r1(x0)},${r1(y1)} Z`;
+
+const escXml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const unescXml = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+
+/** Where a text box's lines go: the anchor x (left, or right for RTL) and each line's baseline. */
+export function textLayout(s: Stroke): { x: number; lines: { y: number; text: string }[] } | null {
+  const t = s.text, b = boundsOf([s]);
+  if (!t || !b) return null;
+  return {
+    x: t.rtl ? b.x + b.w : b.x,
+    lines: t.body.split("\n").map((text, i) => ({ y: b.y + t.size * (TEXT_BASE + TEXT_LH * i), text })),
+  };
+}
+/** A text box as SVG (`fill` already chosen: a colour, or currentColor inline). */
+function textMarkup(s: Stroke, fill: string, withData: boolean): string {
+  const L = textLayout(s);
+  if (!L || !s.text) return "";
+  const rtl = s.text.rtl ? ` direction="rtl"` : "";
+  const r = (n: number) => Math.round(n * 10) / 10;
+  const spans = L.lines.map((l) => `<tspan x="${r(L.x)}" y="${r(l.y)}">${escXml(l.text)}</tspan>`).join("");
+  return `<text fill="${fill}"${withData ? ` data-d="${s.d}"` : ""} font-size="${r(s.text.size)}" font-family="${escXml(TEXT_FONT)}"${rtl}>${spans}</text>`;
 }
 
 export const BRUSH_NAMES = ["ballpoint", "fountain", "pencil", "highlighter"] as const;
@@ -172,7 +211,15 @@ export function parseSketch(svg: string): Sketch | null {
   const height = vb.length === 4 && vb[3] > 0 ? vb[3] : Math.round(width * 0.6);
   const paper = toPaper(attr(open, "data-paper"), attr(open, "data-gap"));
   const strokes: Stroke[] = [];
-  for (const m of svg.matchAll(/<path\b[^>]*>/g)) {
+  for (const m of svg.matchAll(/<path\b[^>]*>|<text\b([^>]*)>([\s\S]*?)<\/text>/g)) {
+    if (m[0].startsWith("<text")) {
+      const open = `<text${m[1]}>`, d = attr(open, "data-d"), fill = attr(open, "fill") ?? INK, size = Number(attr(open, "font-size"));
+      if (!d || !SAFE_D.test(d) || !SAFE_FILL.test(fill) || !(size >= 2 && size <= 400)) continue;
+      const spans = [...m[2].matchAll(/<tspan\b[^>]*>([\s\S]*?)<\/tspan>/g)].map((x) => unescXml(x[1].replace(/<[^>]*>/g, "")));
+      const body = spans.length ? spans.join("\n") : unescXml(m[2].replace(/<[^>]*>/g, ""));
+      strokes.push({ d, fill, text: { body, size, ...(attr(open, "direction") === "rtl" ? { rtl: true } : {}) } });
+      continue;
+    }
     const d = attr(m[0], "d");
     const fill = attr(m[0], "fill") ?? INK;
     if (!d || !SAFE_D.test(d) || !SAFE_FILL.test(fill)) continue;
@@ -190,7 +237,7 @@ export function serializeSketch(s: Sketch): string {
   const w = Math.round(s.width), h = Math.round(s.height);
   const lines = layered(s.strokes)
     .filter((k) => SAFE_D.test(k.d) && SAFE_FILL.test(k.fill))
-    .map((k) => `<path fill="${k.fill}"${k.opacity != null ? ` fill-opacity="${k.opacity}"` : ""}${isPencil(k) ? ` mask="url(#${grainOf(k, "kp-grain")})"` : ""}${inkAttrs(k.ink)} d="${k.d}"/>`);
+    .map((k) => k.text ? textMarkup(k, k.fill, true) : `<path fill="${k.fill}"${k.opacity != null ? ` fill-opacity="${k.opacity}"` : ""}${isPencil(k) ? ` mask="url(#${grainOf(k, "kp-grain")})"` : ""}${inkAttrs(k.ink)} d="${k.d}"/>`);
   const paper = s.paper ? ` data-paper="${s.paper.kind}" data-gap="${s.paper.gap}"` : "";
   const head = `<svg xmlns="http://www.w3.org/2000/svg" data-sketch="${SKETCH_MARK}"${paper} viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">`;
   const grain = [
@@ -260,7 +307,7 @@ export function sketchMarkup(s: Sketch, cls = "sketch-svg"): string {
   const n = ++paperIds;
   const paths = layered(s.strokes)
     .filter((k) => SAFE_D.test(k.d) && SAFE_FILL.test(k.fill))
-    .map((k) => `<path fill="${k.fill.toUpperCase() === INK ? "currentColor" : k.fill}"${k.opacity != null ? ` fill-opacity="${k.opacity}"` : ""}${isPencil(k) ? ` mask="url(#${grainOf(k, `kp-grain-${n}`)})"` : ""} d="${k.d}"/>`)
+    .map((k) => k.text ? textMarkup(k, k.fill.toUpperCase() === INK ? "currentColor" : k.fill, false) : `<path fill="${k.fill.toUpperCase() === INK ? "currentColor" : k.fill}"${k.opacity != null ? ` fill-opacity="${k.opacity}"` : ""}${isPencil(k) ? ` mask="url(#${grainOf(k, `kp-grain-${n}`)})"` : ""} d="${k.d}"/>`)
     .join("");
   const paper = s.paper ? paperMarkup(s.paper, s.width, s.height, `kp-paper-${n}`) : "";
   const grain = (s.strokes.some((k) => isPencil(k) && !k.ink?.soft) ? grainMarkup(`kp-grain-${n}`, s.width, s.height) : "")
@@ -274,7 +321,7 @@ let paperIds = 0;
 export function mergeSketch(base: string, mine: string, theirs: string): string | null {
   const b = parseSketch(base), m = parseSketch(mine), t = parseSketch(theirs);
   if (!m || !t) return null;
-  const key = (s: Stroke) => `${s.fill}|${s.opacity ?? 1}|${s.d}`;
+  const key = (s: Stroke) => `${s.fill}|${s.opacity ?? 1}|${s.d}|${s.text?.body ?? ""}`;
   const inBase = new Set((b?.strokes ?? []).map(key));
   const inMine = new Set(m.strokes.map(key));
   const inTheirs = new Set(t.strokes.map(key));
@@ -324,6 +371,7 @@ export function moveStroke(s: Stroke, dx: number, dy: number): Stroke {
 export function scaleStroke(s: Stroke, ox: number, oy: number, k: number): Stroke {
   let i = 0;
   const d = s.d.replace(/-?\d+(?:\.\d+)?/g, (n) => { const o = i++ % 2 === 0 ? ox : oy; return r1(o + (Number(n) - o) * k); });
+  if (s.text) return { ...s, d, text: { ...s.text, size: s.text.size * k } };
   return s.ink
     ? { ...s, d, ink: { ...s.ink, size: s.ink.size * k, pts: s.ink.pts.map(([x, y, p]) => [ox + (x - ox) * k, oy + (y - oy) * k, p]) } }
     : { ...s, d };

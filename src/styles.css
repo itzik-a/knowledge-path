@@ -1236,6 +1236,16 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .ruler-body { fill: var(--raised); fill-opacity: .82; stroke: var(--axis); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .ruler-ticks { fill: none; stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .ruler-angle { fill: var(--muted); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; -webkit-user-select: none; user-select: none; }
+/* the text tool's field: kept in the page, off-screen until a tap opens it */
+.sketch-text-edit {
+  position: absolute; left: -9999px; top: 0; width: 1px; height: 1px; z-index: 3;
+  margin: 0; padding: 0; border: 0; outline: 1.5px dashed var(--accent); outline-offset: 4px; border-radius: 2px;
+  background: transparent; color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", sans-serif;
+  line-height: 1.25; white-space: pre; overflow: hidden; resize: none; caret-color: var(--accent);
+}
+.sketch-text-edit:not(.on) { opacity: 0; pointer-events: none; }
+.sketch-text { -webkit-user-select: none; user-select: none; white-space: pre; }
+.size-text { font-weight: 650; line-height: 1; }
 .hover-ring { fill: none; stroke: var(--muted); stroke-width: 1.2; vector-effect: non-scaling-stroke; pointer-events: none; }
 .zoom-seg button { min-width: 44px; font-variant-numeric: tabular-nums; }
 .sel-handle { fill: var(--raised); stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: nwse-resize; }

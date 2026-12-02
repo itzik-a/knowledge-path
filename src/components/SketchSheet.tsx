@@ -42,28 +42,41 @@
    strong (`thinningFor`, `pressureCurve`); each stroke keeps its thinning (`data-th`) so it draws the same when
    cut or redrawn. Pinned colours (milestone 84): picking a colour offers to pin it (a toast); pinned ones sit after
    the fixed four, synced (`sketchColors`); tapping a selected pinned colour offers to unpin it. The pencil: thin graphite, its width following the pressure, with a grain (a mask,
-   `grainMarkup`); laid on its side (`tiltOf` ≥ SHADE_AT, milestone 85) it shades: a stroke 2.5–7.5× as wide
+   `grainMarkup`). Text boxes (milestone 86): the text tool's tap opens a text field there (a textarea kept in
+   the page, focused within the tap so the iPad's keyboard or Scribble comes up); tapping a text box edits it; it's
+   saved as a text stroke whose `d` is its measured box (`boxPath`), right-aligned for Hebrew. A finger tap places
+   one too (fingers still scroll: only a short tap that didn't move counts). Laid on its side (`tiltOf` ≥ SHADE_AT, milestone 85) it shades: a stroke 2.5–7.5× as wide
    with little pressure thinning and a lighter grain (`soft`). The foot is a bar below the page (not in the scroll), one row that scrolls sideways.
 
    Paper: plain, lined, grid or dots (PLAN.md §18), chosen per sketch from the paper button; a new sketch starts
    on the default (synced, `sketchPaper` in .hub/settings.json). The saved height is whole rows. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
-  boundsOf, grainMarkup, paperRow, HIGHLIGHT, HIGHLIGHT_OPACITY, INK, inLasso, layered, moveStroke, PAPER_GAPS, PAPER_KINDS, paperMarkup, parseSketch,
+  boundsOf, boxPath, grainMarkup, paperRow, TEXT_FONT, TEXT_LH, textLayout, HIGHLIGHT, HIGHLIGHT_OPACITY, INK, inLasso, layered, moveStroke, PAPER_GAPS, PAPER_KINDS, paperMarkup, parseSketch,
   PEN_COLORS, samePaper, scaleStroke, SKETCH_WIDTH, trimmedHeight, type Paper, type PaperKind, type Stroke, type StrokeInk,
 } from "../../shared/sketch.ts";
 import { confirmAsk } from "../lib/confirm";
 import { showToast } from "../lib/toast";
+import { textDir } from "../lib/dir";
 import { BRUSH_SIZES, SHADE_AT, shadeSize, tiltOf, cutPoints, DEFAULT_PRESSURE, PENS, PRESSURE_LEVELS, thinningFor, type Pen, type PressureLevel, fromRuler, recognizeShape, RULER_LEN, RULER_W, rulerEdge, shapePoints, snapAngle, snapShape, toRuler, type Ruler, type Shape, PointFilter, pressureCurve, renderInk, SIM_STEADY, STEADY, type Brush, type InkPoint, type Steady, type SteadyLevel } from "../lib/ink";
 import { deleteSketch, saveSketch } from "../state/sketches";
 import { MAX_PINNED_COLORS, pinSketchColor, setSketchPaper, sketchColorsOf, sketchPaperOf, unpinSketchColor, useSettings } from "../state/settings";
 import { readFile } from "../state/store";
-import { IconEraser, IconFountain, IconHand, IconHighlighter, IconLasso, IconPaper, IconPencil, IconRedo, IconRuler, IconSketch, IconTrash, IconUndo } from "./Icons";
+import { IconEraser, IconFountain, IconHand, IconHighlighter, IconLasso, IconPaper, IconPencil, IconRedo, IconRuler, IconText, IconSketch, IconTrash, IconUndo } from "./Icons";
 
-type Tool = Brush | "eraser" | "lasso";
+type Tool = Brush | "eraser" | "lasso" | "text";
 const isBrush = (t: Tool): t is Brush => t === "ballpoint" || t === "fountain" || t === "pencil" || t === "highlighter";
 const isPen = (t: Tool): t is Pen => (PENS as Tool[]).includes(t);
-const inks = isPen;
+const inks = (t: Tool) => isPen(t) || t === "text";
+/** a text box's font sizes: small / medium / large (page units) */
+const TEXT_SIZES = [18, 26, 40];
+/** A text's width in page units at a font size (the widest line). */
+const measureCtx = typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
+function textWidth(body: string, size: number): number {
+  if (!measureCtx) return body.length * size * 0.55;
+  measureCtx.font = `${size}px ${TEXT_FONT}`;
+  return Math.max(...body.split("\n").map((l) => measureCtx.measureText(l).width));
+}
 const COLOR_NAMES: Record<string, string> = { [INK]: "Ink", "#2A78D6": "Blue", "#E34948": "Red", "#1BAF7A": "Green" };
 const ERASE_R = 10;
 /** the partial eraser's radius: fine / medium / thick (page units) */
@@ -103,18 +116,19 @@ function loadPressure(): Record<Pen, PressureLevel> {
 }
 
 /** The last tool, ink and size per brush, per device. */
-interface ToolPrefs { tool: Tool; color: string; sizes: Record<Brush, number>; eraserPart: boolean; eraserSize: number; custom?: string }
+interface ToolPrefs { tool: Tool; color: string; sizes: Record<Brush, number>; eraserPart: boolean; eraserSize: number; custom?: string; textSize: number }
 function loadPrefs(): ToolPrefs {
-  const def: ToolPrefs = { tool: "ballpoint", color: INK, sizes: { ballpoint: 1, fountain: 1, pencil: 1, highlighter: 1 }, eraserPart: false, eraserSize: 1 };
+  const def: ToolPrefs = { tool: "ballpoint", color: INK, sizes: { ballpoint: 1, fountain: 1, pencil: 1, highlighter: 1 }, eraserPart: false, eraserSize: 1, textSize: 1 };
   try {
     const j = JSON.parse(localStorage.getItem(TOOLS_KEY) ?? "{}") as Partial<ToolPrefs>;
-    const tool = (["ballpoint", "fountain", "highlighter", "eraser", "lasso"] as Tool[]).includes(j.tool as Tool) ? j.tool! : def.tool;
+    const tool = (["ballpoint", "fountain", "pencil", "highlighter", "eraser", "lasso", "text"] as Tool[]).includes(j.tool as Tool) ? j.tool! : def.tool;
     const color = (PEN_COLORS as readonly string[]).includes(j.color ?? "") || HEX.test(j.color ?? "") ? j.color! : def.color;
     const custom = HEX.test(j.custom ?? "") ? j.custom : undefined;
     const sizes = { ...def.sizes };
     for (const b of Object.keys(sizes) as Brush[]) { const v = j.sizes?.[b]; if (v === 0 || v === 1 || v === 2) sizes[b] = v; }
     const eraserSize = j.eraserSize === 0 || j.eraserSize === 2 ? j.eraserSize : 1;
-    return { tool: tool === "lasso" ? "ballpoint" : tool, color, sizes, eraserPart: j.eraserPart === true, eraserSize, custom };
+    const textSize = j.textSize === 0 || j.textSize === 2 ? j.textSize : 1;
+    return { tool: tool === "lasso" ? "ballpoint" : tool, color, sizes, eraserPart: j.eraserPart === true, eraserSize, custom, textSize };
   } catch { return def; }
 }
 
@@ -165,9 +179,10 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   }
   const [eraserPart, setEraserPart] = useState(prefs0.eraserPart);
   const [eraserSize, setEraserSize] = useState(prefs0.eraserSize);
-  const sizeIx = isBrush(tool) ? sizes[tool] : tool === "eraser" && eraserPart ? eraserSize : 1;
-  const sized = isBrush(tool) || (tool === "eraser" && eraserPart);
-  useEffect(() => { localStorage.setItem(TOOLS_KEY, JSON.stringify({ tool, color, sizes, eraserPart, eraserSize, custom })); }, [tool, color, sizes, eraserPart, eraserSize, custom]);
+  const [textSize, setTextSize] = useState(prefs0.textSize);
+  const sizeIx = isBrush(tool) ? sizes[tool] : tool === "eraser" && eraserPart ? eraserSize : tool === "text" ? textSize : 1;
+  const sized = isBrush(tool) || (tool === "eraser" && eraserPart) || tool === "text";
+  useEffect(() => { localStorage.setItem(TOOLS_KEY, JSON.stringify({ tool, color, sizes, eraserPart, eraserSize, custom, textSize })); }, [tool, color, sizes, eraserPart, eraserSize, custom, textSize]);
   const [steady, setSteady] = useState<SteadyLevel>(loadSteady);
   const [pressures, setPressures] = useState<Record<Pen, PressureLevel>>(loadPressure);
   const pressure: PressureLevel = isPen(tool) ? pressures[tool] : "normal";
@@ -189,6 +204,13 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   /** a page point to keep under a screen point once the zoom has been laid out */
   const anchor = useRef<{ u: number[]; client: number[] } | null>(null);
   const hoverEl = useRef<SVGCircleElement>(null);
+  // the text box being typed: where (page units), its size and colour, and the text box it replaces
+  const [editing, setEditing] = useState<{ x: number; y: number; size: number; color: string; replacing?: Stroke } | null>(null);
+  const editRef = useRef(editing);
+  editRef.current = editing;
+  const textEl = useRef<HTMLTextAreaElement>(null);
+  /** a finger's tap with the text tool: placed on lifting, if it didn't move (a moving finger scrolls) */
+  const textTap = useRef<{ id: number; cx: number; cy: number; at: number } | null>(null);
   const [ruler, setRuler] = useState<Ruler | null>(null);
   const rulerRef = useRef(ruler);
   rulerRef.current = ruler;
@@ -413,7 +435,55 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     clearPieces();
   };
 
+  /** Open the text field at a page point (or on a text box to edit it). Runs inside the tap, so focusing the
+      field brings up the iPad's keyboard. */
+  function startText(x: number, y: number) {
+    const hit = [...strokes].reverse().find((s) => { if (!s.text) return false; const b = boundsOf([s]); return !!b && x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6; });
+    const b = hit ? boundsOf([hit]) : null;
+    const size = hit?.text?.size ?? TEXT_SIZES[textSize];
+    const next = hit && b
+      ? { x: b.x, y: b.y, size, color: hit.fill, replacing: hit }
+      : { x: Math.max(0, Math.min(x, SKETCH_WIDTH - 40)), y: Math.max(0, y - size * 0.62), size, color };
+    const el = textEl.current;
+    if (el) {
+      el.value = hit?.text?.body ?? "";
+      el.dir = hit?.text?.rtl ? "rtl" : "auto";
+      el.focus({ preventScroll: true });
+    }
+    setEditing(next);
+    fitText();
+  }
+  /** The text field's size follows what's typed. */
+  function fitText() {
+    const el = textEl.current, ed = editRef.current;
+    if (!el || !ed) return;
+    const body = el.value || " ";
+    el.style.width = `${Math.max(ed.size * 4, textWidth(body, ed.size) + ed.size) * scale}px`;
+    el.style.height = `${body.split("\n").length * TEXT_LH * ed.size * scale + 4}px`;
+  }
+  /** Put what was typed on the page (nothing typed: no text box, or the one being edited goes). */
+  function commitText() {
+    const ed = editRef.current, el = textEl.current;
+    if (!ed || !el) return;
+    editRef.current = null;
+    setEditing(null);
+    const body = el.value.replace(/\s+$/, "").replace(/\r/g, "");
+    el.value = "";
+    el.blur();
+    const without = ed.replacing ? strokes.filter((s) => s !== ed.replacing) : strokes;
+    if (!body.trim()) { if (ed.replacing) change(without); return; }
+    if (ed.replacing?.text?.body === body) return;
+    const rtl = textDir(body) === "rtl";
+    const w = Math.min(textWidth(body, ed.size) + 2, SKETCH_WIDTH - ed.x);
+    const h = body.split("\n").length * TEXT_LH * ed.size;
+    const item: Stroke = { d: boxPath(ed.x, ed.y, ed.x + w, ed.y + h), fill: ed.color, text: { body, size: ed.size, ...(rtl ? { rtl: true } : {}) } };
+    const at = ed.replacing ? strokes.indexOf(ed.replacing) : -1;
+    change(at >= 0 ? strokes.map((s, i) => (i === at ? item : s)) : [...without, item]);
+    growIfNear(ed.y + h);
+  }
+
   function pick(t: Tool) {
+    if (editRef.current) commitText();
     // the eraser again: whole strokes ⇄ part of a stroke
     if (t === "eraser" && tool === "eraser") {
       setEraserPart((p) => { showToast(p ? "Eraser: whole strokes" : "Eraser: part of a stroke"); return !p; });
@@ -604,6 +674,16 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
       rulerDrag.current = d;
       return;
     }
+    // the text tool: a tap opens a text field (a finger's tap waits for the lift: a moving finger scrolls)
+    if (tool === "text") {
+      if (editRef.current) { e.preventDefault(); commitText(); return; }
+      if (e.pointerType === "touch" && !finger) { textTap.current = { id: e.pointerId, cx: e.clientX, cy: e.clientY, at: e.timeStamp }; return; }
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+      const [tx, ty] = at(e);
+      startText(tx, ty);
+      return;
+    }
     if (e.pointerType === "touch" && !finger) return; // fingers scroll
     if (e.pointerType === "mouse" && e.button !== 0) return;
     e.preventDefault();
@@ -721,6 +801,12 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   }
 
   function onUp(e: RPointerEvent<SVGSVGElement>) {
+    const tt = textTap.current;
+    if (tt && tt.id === e.pointerId) {
+      textTap.current = null;
+      if (e.type === "pointerup" && Math.hypot(e.clientX - tt.cx, e.clientY - tt.cy) < 10 && e.timeStamp - tt.at < 500) { const [tx, ty] = at(e); startText(tx, ty); }
+      return;
+    }
     const rd = rulerDrag.current;
     if (rd && rd.now.has(e.pointerId)) {
       rd.now.delete(e.pointerId);
@@ -828,6 +914,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   // ⌘Z / ⇧⌘Z on the Mac; Delete removes the selection
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if ((e.target as Element | null)?.closest?.("textarea, input")) return; // typing
       if ((e.key === "Backspace" || e.key === "Delete") && sel.size) { e.preventDefault(); deleteSelected(); return; }
       if ((e.metaKey || e.ctrlKey) && (e.key === "=" || e.key === "+" || e.key === "-" || e.key === "0")) {
         e.preventDefault();
@@ -842,14 +929,14 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     return () => window.removeEventListener("keydown", k);
   });
 
-  const ink = (s: Stroke, i: number) => <path key={i} d={s.d} fill={s.fill === INK ? "currentColor" : s.fill} fillOpacity={s.opacity} mask={s.ink?.brush === "pencil" ? (s.ink.soft ? "url(#kp-sheet-grain-soft)" : "url(#kp-sheet-grain)") : undefined} />;
-  const drawn = useMemo(() => layered(strokes.filter((s) => !sel.has(s))).map(ink), [strokes, sel]);
+  const ink = (s: Stroke, i: number) => s.text ? <TextItem key={i} s={s} hidden={editing?.replacing === s} /> : <path key={i} d={s.d} fill={s.fill === INK ? "currentColor" : s.fill} fillOpacity={s.opacity} mask={s.ink?.brush === "pencil" ? (s.ink.soft ? "url(#kp-sheet-grain-soft)" : "url(#kp-sheet-grain)") : undefined} />;
+  const drawn = useMemo(() => layered(strokes.filter((s) => !sel.has(s))).map(ink), [strokes, sel, editing]);
   const lifted = useMemo(() => layered(selected).map(ink), [selected]);
   const notOurs = !!path && !initial;
 
   return (
     <dialog ref={dlg} className="sketch-dlg" aria-label={path ? "Sketch" : "New sketch"} onClose={onClose}
-      onCancel={(e) => { e.preventDefault(); if (sel.size) setSel(new Set()); else void cancel(); }}>
+      onCancel={(e) => { e.preventDefault(); if (editRef.current) commitText(); else if (sel.size) setSel(new Set()); else void cancel(); }}>
       <header className="sketch-bar">
         <button type="button" className="btn ghost sm" onClick={() => void cancel()}>Cancel</button>
         <h2 className="sketch-title"><IconSketch width={18} height={18} /> {path ? "Sketch" : "New sketch"}</h2>
@@ -864,7 +951,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
             <div className="tool-group" role="group" aria-label="Tool">
               {([["ballpoint", "Ballpoint: even lines, for writing", IconSketch], ["fountain", "Fountain pen: follows the pressure", IconFountain], ["pencil", "Pencil: graphite, follows the pressure", IconPencil], ["highlighter", "Highlighter", IconHighlighter],
                 ["eraser", eraserPart ? "Eraser: part of a stroke (tap again for whole strokes)" : "Eraser: whole strokes (tap again for part of a stroke)", IconEraser],
-                ["lasso", "Lasso: select strokes to move, resize or recolour", IconLasso]] as const).map(([t, label, Icon]) => (
+                ["lasso", "Lasso: select strokes to move, resize or recolour", IconLasso], ["text", "Text: tap the page to type", IconText]] as const).map(([t, label, Icon]) => (
                 <button key={t} type="button" className="tool" aria-pressed={tool === t} aria-label={t === "eraser" ? `Eraser, ${eraserPart ? "part of a stroke" : "whole strokes"}` : label.split(":")[0]} title={label} onClick={() => pick(t)}>
                   <Icon />
                   {t === "eraser" && eraserPart && <span className="tool-badge" aria-hidden="true" />}
@@ -896,9 +983,11 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
             <div className="tool-group" role="group" aria-label="Size">
                 {[0, 1, 2].map((i) => (
                   <button key={i} type="button" className="tool" aria-pressed={sized && sizeIx === i} aria-label={["Fine", "Medium", "Thick"][i]} title={["Fine", "Medium", "Thick"][i]}
-                    disabled={!sized} onClick={() => { if (isBrush(tool)) setSizes((z) => ({ ...z, [tool]: i })); else setEraserSize(i); }}>
-                    <span className={`size-dot${tool === "highlighter" ? " marker" : tool === "eraser" ? " ring" : ""}`}
-                      style={tool === "highlighter" ? { height: 5 + i * 4 } : { width: 4 + i * 4, height: 4 + i * 4 }} />
+                    disabled={!sized} onClick={() => { if (isBrush(tool)) setSizes((z) => ({ ...z, [tool]: i })); else if (tool === "text") setTextSize(i); else setEraserSize(i); }}>
+                    {tool === "text"
+                      ? <span className="size-text" style={{ fontSize: 11 + i * 5 }}>A</span>
+                      : <span className={`size-dot${tool === "highlighter" ? " marker" : tool === "eraser" ? " ring" : ""}`}
+                        style={tool === "highlighter" ? { height: 5 + i * 4 } : { width: 4 + i * 4, height: 4 + i * 4 }} />}
                   </button>
                 ))}
             </div>
@@ -925,6 +1014,16 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
 
           <div className="sketch-scroll" ref={scroller}>
             <div className="sketch-page" style={zoom > 1 && base > 0 ? { width: base * zoom, maxWidth: "none" } : undefined}>
+              {/* the text field: always here (hidden), so a tap can focus it at once and bring up the keyboard */}
+              <textarea ref={textEl} className={`sketch-text-edit${editing ? " on" : ""}`} aria-label="Text" dir="auto" spellCheck autoCapitalize="sentences" rows={1}
+                style={editing ? {
+                  left: editing.x * scale, top: editing.y * scale, fontSize: editing.size * scale,
+                  color: editing.color === INK ? "var(--ink)" : editing.color,
+                } : undefined}
+                onInput={fitText} onBlur={commitText}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) { e.preventDefault(); e.stopPropagation(); commitText(); }
+                }} />
               <svg ref={surface} className={`sketch-surface${finger ? " finger" : ""}${tool === "lasso" ? " lasso" : ""}${overSel || moving.current ? " grab" : ""}`}
                 viewBox={`0 0 ${SKETCH_WIDTH} ${height}`}
                 style={{ height: height * scale }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={hideHover}>
@@ -997,7 +1096,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
               </div>
               <button type="button" className="btn ghost sm" aria-pressed={showStats}
                 onClick={() => setShowStats((v) => { localStorage.setItem(STATS_KEY, v ? "0" : "1"); setStatsText(""); return !v; })}>Pen readings</button>
-              <span className="muted small">{tool === "lasso" ? "Draw a loop around strokes, then drag them. Tap outside to let go." : finger ? "Fingers draw. Tap the hand so only the Pencil does." : "The Pencil draws; fingers scroll."}</span>
+              <span className="muted small">{tool === "text" ? "Tap the page to type; tap a text to change it." : tool === "lasso" ? "Draw a loop around strokes, then drag them. Tap outside to let go." : finger ? "Fingers draw. Tap the hand so only the Pencil does." : "The Pencil draws; fingers scroll."}</span>
             </div>
         </>
       )}
@@ -1098,4 +1197,16 @@ function ColorInput({ label, value, disabled, onPick, onOpen }: { label: string;
     return () => { el.removeEventListener("input", input); el.removeEventListener("change", change); };
   }, []);
   return <input ref={ref} type="color" aria-label={label} disabled={disabled} defaultValue={value} onClick={onOpen} />;
+}
+
+/** A text box on the page (hidden while it's being edited). */
+function TextItem({ s, hidden }: { s: Stroke; hidden?: boolean }) {
+  const L = textLayout(s);
+  if (!L || !s.text) return null;
+  return (
+    <text fill={s.fill === INK ? "currentColor" : s.fill} fontSize={s.text.size} fontFamily={TEXT_FONT}
+      direction={s.text.rtl ? "rtl" : undefined} opacity={hidden ? 0 : undefined} className="sketch-text">
+      {L.lines.map((l, i) => <tspan key={i} x={L.x} y={l.y}>{l.text}</tspan>)}
+    </text>
+  );
 }

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   appendEmbed, HIGHLIGHT, INK, isSketchPath, mergeSketch, outlineToPath, parseSketch, removeEmbed, serializeSketch, sketchEmbeds,
-  decodePts, encodePts, moveStroke, scaleStroke, sketchMarkup, sketchName, strokeBottom, toPaper, trimmedHeight, type Stroke,
+  boxPath, decodePts, encodePts, moveStroke, scaleStroke, sketchMarkup, sketchName, strokeBottom, toPaper, trimmedHeight, type Stroke,
 } from "../shared/sketch.ts";
 import { isSynced } from "../shared/vault.ts";
 import { conflictPath } from "../src/lib/vaultsync.ts";
@@ -208,5 +208,39 @@ describe("pencil strokes", () => {
     expect(soft).toContain('mask="url(#kp-grain-soft)"');
     expect(soft).not.toContain('<mask id="kp-grain"');
     expect(parseSketch(soft)!.strokes[0].ink!.soft).toBe(true);
+  });
+});
+
+describe("text boxes", () => {
+  const t: Stroke = { d: boxPath(100, 200, 300, 265), fill: INK, text: { body: "Hello <world> & \"you\"\nsecond line", size: 26 } };
+  const heb: Stroke = { d: boxPath(500, 100, 700, 132.5), fill: "#2A78D6", text: { body: "שלום עולם", size: 26, rtl: true } };
+  it("round-trip, escaped, one line each, in order with the strokes", () => {
+    const text = serializeSketch({ width: 1000, height: 400, strokes: [a, t, heb, b] });
+    const lines = text.trim().split("\n");
+    expect(lines[2]).toMatch(/^<text fill="#1C1C1E" data-d="M100,200 L300,200 L300,265 L100,265 Z" font-size="26"/);
+    expect(lines[2]).toContain("Hello &lt;world&gt; &amp; &quot;you&quot;");
+    expect(lines[2].match(/<tspan /g)).toHaveLength(2);
+    expect(lines[3]).toContain('direction="rtl"');
+    expect(lines[3]).not.toContain("text-anchor");
+    expect(lines[3]).toContain('<tspan x="700"');
+    expect(parseSketch(text)!.strokes).toEqual([a, t, heb, b]);
+  });
+  it("inline: the default ink follows the theme; nothing unsafe gets through", () => {
+    const html = sketchMarkup({ width: 1000, height: 400, strokes: [t] });
+    expect(html).toContain('<text fill="currentColor"');
+    expect(html).not.toContain("data-d");
+    const evil = serializeSketch({ width: 1000, height: 400, strokes: [t] }).replace("<tspan", '<tspan onclick="x"').replace("Hello", "<script>alert(1)</script>Hello");
+    const back = parseSketch(evil)!;
+    expect(back.strokes[0].text!.body).not.toContain("<script"); // markup inside a text is dropped; "<world>" was text
+    expect(sketchMarkup(back)).not.toMatch(/<script|onclick/);
+  });
+  it("move, scale and merge like strokes", () => {
+    expect(moveStroke(t, 10, 5).d).toBe("M110,205 L310,205 L310,270 L110,270 Z");
+    expect(scaleStroke(t, 100, 200, 2).text!.size).toBe(52);
+    const base = serializeSketch({ width: 1000, height: 400, strokes: [t] });
+    const edited = serializeSketch({ width: 1000, height: 400, strokes: [{ ...t, text: { ...t.text!, body: "Edited" } }] });
+    const other = serializeSketch({ width: 1000, height: 400, strokes: [t, b] });
+    const merged = parseSketch(mergeSketch(base, edited, other)!)!;
+    expect(merged.strokes.map((s) => s.text?.body ?? "stroke").sort()).toEqual(["Edited", "stroke"]);
   });
 });
