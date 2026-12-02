@@ -105,11 +105,15 @@ const inkAttrs = (k?: StrokeInk) =>
     ? ` data-brush="${k.brush}" data-size="${Math.round(k.size * 100) / 100}" data-sl="${Math.round(k.sl * 100) / 100}"${k.th != null && k.th >= 0 && k.th < 1 ? ` data-th="${Math.round(k.th * 100) / 100}"` : ""}${k.sim ? ` data-sim="1"` : ""} data-pts="${encodePts(k.pts)}"`
     : "";
 
-export type PaperKind = "lined" | "grid" | "dots";
+export type PaperKind = "lined" | "grid" | "dots" | "staff";
 export interface Paper { kind: PaperKind; gap: number }
-export const PAPER_KINDS: PaperKind[] = ["lined", "grid", "dots"];
+export const PAPER_KINDS: PaperKind[] = ["lined", "grid", "dots", "staff"];
 /** narrow / medium / wide, in page units (1000 across) */
-export const PAPER_GAPS: Record<PaperKind, readonly [number, number, number]> = { lined: [28, 34, 42], grid: [20, 25, 32], dots: [20, 25, 32] };
+export const PAPER_GAPS: Record<PaperKind, readonly [number, number, number]> = { lined: [28, 34, 42], grid: [20, 25, 32], dots: [20, 25, 32], staff: [8, 10, 13] };
+/** music staff: five lines `gap` apart, a staff every STAFF_ROWS gaps (two gaps of room above and below) */
+export const STAFF_ROWS = 7;
+/** one repeat of the paper: a row, a square, or a whole staff */
+export const paperRow = (p?: Paper) => (!p ? 0 : p.kind === "staff" ? p.gap * STAFF_ROWS : p.gap);
 /** the paper's colour in the file (Obsidian, other viewers): grey that reads on light and dark; the app colours it from the theme */
 export const PAPER_INK = "#8E8E93";
 
@@ -126,10 +130,15 @@ export function toPaper(kind: unknown, gap: unknown): Paper | undefined {
 export const samePaper = (a?: Paper, b?: Paper) => (a?.kind ?? "") === (b?.kind ?? "") && (!a || a.gap === b?.gap);
 
 /** The paper as SVG: a pattern (its id given, so several sketches can share a page) and a rect it fills.
-    Lines sit on multiples of the gap (rows for lined paper, the grid's lines and the dots' centres). */
+    Lines sit on multiples of the gap (rows for lined paper, the grid's lines and the dots' centres); a music
+    staff's five lines sit 2–6 gaps into each STAFF_ROWS-gap repeat. */
 export function paperMarkup(p: Paper, width: number, height: number, id: string): string {
   const g = p.gap, a = `stroke="${PAPER_INK}" stroke-opacity="0.4" stroke-width="1"`;
-  const tile = p.kind === "lined"
+  const staff = () => {
+    const lines = [2, 3, 4, 5, 6].map((k) => `<line class="paper-ink" x1="0" y1="${k * g}" x2="${width}" y2="${k * g}" ${a}/>`).join("");
+    return `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${width}" height="${g * STAFF_ROWS}">${lines}</pattern>`;
+  };
+  const tile = p.kind === "staff" ? staff() : p.kind === "lined"
     ? `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${width}" height="${g}"><line class="paper-ink" x1="0" y1="${g - 0.5}" x2="${width}" y2="${g - 0.5}" ${a}/></pattern>`
     : p.kind === "grid"
       ? `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${g}" height="${g}"><line class="paper-ink" x1="0" y1="${g - 0.5}" x2="${g}" y2="${g - 0.5}" ${a}/><line class="paper-ink" x1="${g - 0.5}" y1="0" x2="${g - 0.5}" y2="${g}" ${a}/></pattern>`

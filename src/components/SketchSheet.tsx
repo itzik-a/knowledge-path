@@ -47,7 +47,7 @@
    on the default (synced, `sketchPaper` in .hub/settings.json). The saved height is whole rows. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
-  boundsOf, grainMarkup, HIGHLIGHT, HIGHLIGHT_OPACITY, INK, inLasso, layered, moveStroke, PAPER_GAPS, PAPER_KINDS, paperMarkup, parseSketch,
+  boundsOf, grainMarkup, paperRow, HIGHLIGHT, HIGHLIGHT_OPACITY, INK, inLasso, layered, moveStroke, PAPER_GAPS, PAPER_KINDS, paperMarkup, parseSketch,
   PEN_COLORS, samePaper, scaleStroke, SKETCH_WIDTH, trimmedHeight, type Paper, type PaperKind, type Stroke, type StrokeInk,
 } from "../../shared/sketch.ts";
 import { confirmAsk } from "../lib/confirm";
@@ -504,7 +504,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   }
 
   /** On grid or dot paper, a shape's ends and box go to the grid. */
-  const gridSnap = (sh: Shape): Shape => (paper && paper.kind !== "lined" ? snapShape(sh, paper.gap) : sh);
+  const gridSnap = (sh: Shape): Shape => (paper && (paper.kind === "grid" || paper.kind === "dots") ? snapShape(sh, paper.gap) : sh);
 
   /** The pen held still: if the stroke so far is a shape, it becomes that shape. */
   function tryShape(l: Live) {
@@ -796,7 +796,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
       } else if (!path) dlg.current?.close();
       return;
     }
-    saveSketch({ width: SKETCH_WIDTH, height: trimmedHeight(strokes, 240, 40, paper?.gap ?? 0), strokes, paper }, { path, note });
+    saveSketch({ width: SKETCH_WIDTH, height: trimmedHeight(strokes, 240, 40, paperRow(paper)), strokes, paper }, { path, note });
     dlg.current?.close();
   }
   async function remove() {
@@ -975,7 +975,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   );
 }
 
-const PAPER_NAMES: Record<PaperKind | "plain", string> = { plain: "Plain", lined: "Lined", grid: "Grid", dots: "Dots" };
+const PAPER_NAMES: Record<PaperKind | "plain", string> = { plain: "Plain", lined: "Lined", grid: "Grid", dots: "Dots", staff: "Music" };
 const GAP_NAMES = ["Narrow", "Medium", "Wide"];
 const gapIxOf = (p?: Paper) => (p ? Math.max(0, PAPER_GAPS[p.kind].indexOf(p.gap)) : 1);
 /** "lined paper (medium)", for the default's toast */

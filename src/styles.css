@@ -1165,14 +1165,14 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .paper-panel .seg { justify-self: stretch; }
 .paper-panel .seg button { flex: 1; }
 .paper-panel .btn, .paper-panel p { justify-self: start; margin: 0; }
-.paper-kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.paper-kinds { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .paper-kind {
   display: grid; justify-items: center; gap: 4px; padding: 6px 2px; min-height: 44px;
   border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: .8rem; font-weight: 550;
 }
 .paper-kind[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); }
 .paper-swatch {
-  width: 40px; height: 50px; border-radius: 4px; background-color: var(--surface);
+  width: 36px; height: 48px; border-radius: 4px; background-color: var(--surface);
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .paper-kind[aria-pressed="true"] .paper-swatch { box-shadow: inset 0 0 0 2px var(--accent); }
@@ -1181,6 +1181,10 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
   background-image: linear-gradient(to bottom, transparent 5px, var(--axis) 5px, var(--axis) 6px, transparent 6px),
     linear-gradient(to right, transparent 5px, var(--axis) 5px, var(--axis) 6px, transparent 6px);
   background-size: 6px 6px;
+}
+.paper-swatch.staff {
+  background-image: linear-gradient(to bottom, transparent 5px, var(--axis) 5px, var(--axis) 6px, transparent 6px, transparent 8px, var(--axis) 8px, var(--axis) 9px, transparent 9px, transparent 11px, var(--axis) 11px, var(--axis) 12px, transparent 12px, transparent 14px, var(--axis) 14px, var(--axis) 15px, transparent 15px, transparent 17px, var(--axis) 17px, var(--axis) 18px, transparent 18px);
+  background-size: 100% 24px;
 }
 .paper-swatch.dots { background-image: radial-gradient(circle, var(--axis) 1px, transparent 1.4px); background-size: 6px 6px; }
 .prose .sketch-img { display: block; max-width: 100%; height: auto; margin: 6px 0; border-radius: var(--radius-sm); background: var(--paper); }

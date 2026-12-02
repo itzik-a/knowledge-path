@@ -113,6 +113,16 @@ describe("paper", () => {
     expect(back.strokes).toEqual([a]);
     expect(parseSketch(svg([a]))!.paper).toBeUndefined(); // plain, like every sketch before paper
   });
+  it("music staff: five lines a staff, a staff every 7 gaps, saved in whole staves", async () => {
+    const { paperRow } = await import("../shared/sketch.ts");
+    const text = serializeSketch({ width: 1000, height: 400, strokes: [a], paper: { kind: "staff", gap: 10 } });
+    expect(text).toContain('data-paper="staff" data-gap="10"');
+    expect(text.split("\n")[1].match(/<line /g)).toHaveLength(5);
+    expect(text).toContain('height="70"');
+    expect(parseSketch(text)!.paper).toEqual({ kind: "staff", gap: 10 });
+    expect(paperRow({ kind: "staff", gap: 10 })).toBe(70);
+    expect(trimmedHeight([b], 240, 40, 70)).toBe(280);
+  });
   it("takes only known kinds and sane gaps", () => {
     expect(toPaper("lined", "34")).toEqual({ kind: "lined", gap: 34 });
     expect(toPaper("dots", "9999")).toEqual({ kind: "dots", gap: 25 });
