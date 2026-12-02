@@ -132,6 +132,9 @@ export const IconCopy = (p: P) => (
 export const IconDuplicate = (p: P) => (
   <svg {...base(p)}><rect x="4.5" y="4.5" width="15" height="15" rx="2.5" /><path d="M12 8.5v7M8.5 12h7" /></svg>
 );
+export const IconImage = (p: P) => (
+  <svg {...base(p)}><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><circle cx="9" cy="9.5" r="1.6" /><path d="m4 17 5-5 4 4 2.5-2.5L20 18" /></svg>
+);
 export const IconRuler = (p: P) => (
   <svg {...base(p)}><path d="m3.5 15.5 12-12 5 5-12 12Z" /><path d="m7.5 11.5 2 2M10.5 8.5l1.5 1.5M13.5 5.5l2 2M5.5 13.5 7 15" /></svg>
 );

@@ -24,7 +24,11 @@
    erasing and merging need nothing new. In the file:
      <text fill="#1C1C1E" data-d="M…Z" font-size="26" font-family="…"><tspan x="…" y="…">a line</tspan>…</text>
    (right-to-left text: `direction="rtl"`, x at the box's right edge: in an RTL text, the anchor's "start" is its
-   right side; "end" would put the text's left side there). */
+   right side; "end" would put the text's left side there).
+
+   Images (milestone 88) the same way: `<image data-d="M…Z" x y width height preserveAspectRatio="none"
+   href="data:image/jpeg;base64,…"/>`, made small on the device, so they sync as text and Obsidian shows them.
+   Drawn first, under everything. */
 
 export const SKETCH_FOLDER = "Sketches";
 export const SKETCH_WIDTH = 1000;
@@ -45,6 +49,16 @@ export interface Stroke {
   ink?: StrokeInk;
   /** a text box (its box is `d`) */
   text?: StrokeText;
+  /** an image (its box is `d`): a data URL */
+  image?: { href: string };
+}
+const SAFE_IMG = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+/** An image as SVG. */
+function imageMarkup(s: Stroke, withData: boolean): string {
+  const b = boundsOf([s]);
+  if (!s.image || !b || !SAFE_IMG.test(s.image.href)) return "";
+  const r = (n: number) => Math.round(n * 10) / 10;
+  return `<image${withData ? ` data-d="${s.d}"` : ""} x="${r(b.x)}" y="${r(b.y)}" width="${r(b.w)}" height="${r(b.h)}" preserveAspectRatio="none" href="${s.image.href}"/>`;
 }
 
 export interface StrokeText { body: string; size: number; rtl?: boolean }
@@ -211,7 +225,12 @@ export function parseSketch(svg: string): Sketch | null {
   const height = vb.length === 4 && vb[3] > 0 ? vb[3] : Math.round(width * 0.6);
   const paper = toPaper(attr(open, "data-paper"), attr(open, "data-gap"));
   const strokes: Stroke[] = [];
-  for (const m of svg.matchAll(/<path\b[^>]*>|<text\b([^>]*)>([\s\S]*?)<\/text>/g)) {
+  for (const m of svg.matchAll(/<path\b[^>]*>|<text\b([^>]*)>([\s\S]*?)<\/text>|<image\b[^>]*>/g)) {
+    if (m[0].startsWith("<image")) {
+      const d = attr(m[0], "data-d"), href = attr(m[0], "href");
+      if (d && SAFE_D.test(d) && href && SAFE_IMG.test(href)) strokes.push({ d, fill: INK, image: { href } });
+      continue;
+    }
     if (m[0].startsWith("<text")) {
       const open = `<text${m[1]}>`, d = attr(open, "data-d"), fill = attr(open, "fill") ?? INK, size = Number(attr(open, "font-size"));
       if (!d || !SAFE_D.test(d) || !SAFE_FILL.test(fill) || !(size >= 2 && size <= 400)) continue;
@@ -230,14 +249,18 @@ export function parseSketch(svg: string): Sketch | null {
   return paper ? { width, height, strokes, paper } : { width, height, strokes };
 }
 
-/** Highlighter strokes first (under the ink), each group in the order drawn. */
-export const layered = (strokes: Stroke[]) => [...strokes.filter((s) => s.opacity != null), ...strokes.filter((s) => s.opacity == null)];
+/** Images first, then highlighter strokes (under the ink), then the rest, each group in the order drawn. */
+export const layered = (strokes: Stroke[]) => [
+  ...strokes.filter((s) => s.image),
+  ...strokes.filter((s) => !s.image && s.opacity != null),
+  ...strokes.filter((s) => !s.image && s.opacity == null),
+];
 
 export function serializeSketch(s: Sketch): string {
   const w = Math.round(s.width), h = Math.round(s.height);
   const lines = layered(s.strokes)
     .filter((k) => SAFE_D.test(k.d) && SAFE_FILL.test(k.fill))
-    .map((k) => k.text ? textMarkup(k, k.fill, true) : `<path fill="${k.fill}"${k.opacity != null ? ` fill-opacity="${k.opacity}"` : ""}${isPencil(k) ? ` mask="url(#${grainOf(k, "kp-grain")})"` : ""}${inkAttrs(k.ink)} d="${k.d}"/>`);
+    .map((k) => k.image ? imageMarkup(k, true) : k.text ? textMarkup(k, k.fill, true) : `<path fill="${k.fill}"${k.opacity != null ? ` fill-opacity="${k.opacity}"` : ""}${isPencil(k) ? ` mask="url(#${grainOf(k, "kp-grain")})"` : ""}${inkAttrs(k.ink)} d="${k.d}"/>`);
   const paper = s.paper ? ` data-paper="${s.paper.kind}" data-gap="${s.paper.gap}"` : "";
   const head = `<svg xmlns="http://www.w3.org/2000/svg" data-sketch="${SKETCH_MARK}"${paper} viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">`;
   const grain = [
@@ -307,7 +330,7 @@ export function sketchMarkup(s: Sketch, cls = "sketch-svg"): string {
   const n = ++paperIds;
   const paths = layered(s.strokes)
     .filter((k) => SAFE_D.test(k.d) && SAFE_FILL.test(k.fill))
-    .map((k) => k.text ? textMarkup(k, k.fill.toUpperCase() === INK ? "currentColor" : k.fill, false) : `<path fill="${k.fill.toUpperCase() === INK ? "currentColor" : k.fill}"${k.opacity != null ? ` fill-opacity="${k.opacity}"` : ""}${isPencil(k) ? ` mask="url(#${grainOf(k, `kp-grain-${n}`)})"` : ""} d="${k.d}"/>`)
+    .map((k) => k.image ? imageMarkup(k, false) : k.text ? textMarkup(k, k.fill.toUpperCase() === INK ? "currentColor" : k.fill, false) : `<path fill="${k.fill.toUpperCase() === INK ? "currentColor" : k.fill}"${k.opacity != null ? ` fill-opacity="${k.opacity}"` : ""}${isPencil(k) ? ` mask="url(#${grainOf(k, `kp-grain-${n}`)})"` : ""} d="${k.d}"/>`)
     .join("");
   const paper = s.paper ? paperMarkup(s.paper, s.width, s.height, `kp-paper-${n}`) : "";
   const grain = (s.strokes.some((k) => isPencil(k) && !k.ink?.soft) ? grainMarkup(`kp-grain-${n}`, s.width, s.height) : "")
@@ -321,7 +344,7 @@ let paperIds = 0;
 export function mergeSketch(base: string, mine: string, theirs: string): string | null {
   const b = parseSketch(base), m = parseSketch(mine), t = parseSketch(theirs);
   if (!m || !t) return null;
-  const key = (s: Stroke) => `${s.fill}|${s.opacity ?? 1}|${s.d}|${s.text?.body ?? ""}`;
+  const key = (s: Stroke) => `${s.fill}|${s.opacity ?? 1}|${s.d}|${s.text?.body ?? ""}|${s.image ? `${s.image.href.length}:${s.image.href.slice(-48)}` : ""}`;
   const inBase = new Set((b?.strokes ?? []).map(key));
   const inMine = new Set(m.strokes.map(key));
   const inTheirs = new Set(t.strokes.map(key));
@@ -372,7 +395,7 @@ export function moveStroke(s: Stroke, dx: number, dy: number): Stroke {
 export function rotateStroke(s: Stroke, cx: number, cy: number, deg: number): Stroke {
   const t = (deg * Math.PI) / 180, c = Math.cos(t), sn = Math.sin(t);
   const turn = (x: number, y: number) => [cx + (x - cx) * c - (y - cy) * sn, cy + (x - cx) * sn + (y - cy) * c];
-  if (s.text) {
+  if (s.text || s.image) {
     const b = boundsOf([s]);
     if (!b) return s;
     const [nx, ny] = turn(b.x + b.w / 2, b.y + b.h / 2);

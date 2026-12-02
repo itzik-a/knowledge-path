@@ -258,3 +258,19 @@ describe("turning a selection", () => {
     expect(rotateStroke(s, 0, 0, 0).d).toBe(s.d);
   });
 });
+
+describe("images", () => {
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  it("round-trip under everything, and only safe data URLs", async () => {
+    const { boxPath } = await import("../shared/sketch.ts");
+    const img: Stroke = { d: boxPath(50, 60, 450, 360), fill: INK, image: { href: png } };
+    const text = serializeSketch({ width: 1000, height: 400, strokes: [a, hl, img] });
+    const lines = text.trim().split("\n");
+    expect(lines[1]).toBe(`<image data-d="M50,60 L450,60 L450,360 L50,360 Z" x="50" y="60" width="400" height="300" preserveAspectRatio="none" href="${png}"/>`);
+    expect(parseSketch(text)!.strokes).toEqual([img, hl, a]);
+    expect(sketchMarkup(parseSketch(text)!)).toContain(`<image x="50"`);
+    const evil = text.replace(png, "javascript:alert(1)");
+    expect(parseSketch(evil)!.strokes.some((s) => s.image)).toBe(false);
+    expect(parseSketch(text.replace(png, "https://example.com/x.png"))!.strokes.some((s) => s.image)).toBe(false);
+  });
+});

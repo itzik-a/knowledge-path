@@ -47,7 +47,10 @@
    saved as a text stroke whose `d` is its measured box (`boxPath`), right-aligned for Hebrew. A finger tap places
    one too (fingers still scroll: only a short tap that didn't move counts). The lasso (milestone 87) also
    copies (⌘C, ⌘X cuts), pastes (⌘V or the foot's Paste; the copy lasts while the app is open, so it goes from one
-   sketch to another), duplicates (⌘D) and turns (the handle below the selection; 15° steps pull it in). Laid on its side (`tiltOf` ≥ SHADE_AT, milestone 85) it shades: a stroke 2.5–7.5× as wide
+   sketch to another), duplicates (⌘D) and turns (the handle below the selection; 15° steps pull it in).
+   Images (milestone 88): the image button (Photos, the camera or Files on the iPad), a pasted image or one dropped
+   on the page goes in the middle of what's on screen, made at most 1600 px (JPEG, or PNG when small) and kept in
+   the SVG; the lasso moves and resizes it, the eraser never touches it. Laid on its side (`tiltOf` ≥ SHADE_AT, milestone 85) it shades: a stroke 2.5–7.5× as wide
    with little pressure thinning and a lighter grain (`soft`). The foot is a bar below the page (not in the scroll), one row that scrolls sideways.
 
    Paper: plain, lined, grid or dots (PLAN.md §18), chosen per sketch from the paper button; a new sketch starts
@@ -64,7 +67,7 @@ import { BRUSH_SIZES, SHADE_AT, shadeSize, tiltOf, cutPoints, DEFAULT_PRESSURE, 
 import { deleteSketch, saveSketch } from "../state/sketches";
 import { MAX_PINNED_COLORS, pinSketchColor, setSketchPaper, sketchColorsOf, sketchPaperOf, unpinSketchColor, useSettings } from "../state/settings";
 import { readFile } from "../state/store";
-import { IconEraser, IconFountain, IconHand, IconHighlighter, IconLasso, IconCopy, IconDuplicate, IconPaper, IconPencil, IconRedo, IconRuler, IconText, IconSketch, IconTrash, IconUndo } from "./Icons";
+import { IconEraser, IconFountain, IconHand, IconHighlighter, IconLasso, IconCopy, IconDuplicate, IconImage, IconPaper, IconPencil, IconRedo, IconRuler, IconText, IconSketch, IconTrash, IconUndo } from "./Icons";
 
 type Tool = Brush | "eraser" | "lasso" | "text";
 const isBrush = (t: Tool): t is Brush => t === "ballpoint" || t === "fountain" || t === "pencil" || t === "highlighter";
@@ -90,6 +93,28 @@ const HEX = /^#[0-9a-f]{6}$/i;
 /** what the lasso copied: kept while the app is open, so it can go into another sketch */
 let clipboard: Stroke[] = [];
 const PASTE_OFFSET = 24;
+
+/** An image file as a data URL small enough to keep in the SVG: at most 1600 px on its longer side; a PNG while
+    that stays under ~600 KB (screenshots, line art, transparency), else a JPEG on white. */
+async function imageData(file: Blob): Promise<{ href: string; w: number; h: number }> {
+  const bmp = await createImageBitmap(file).catch(() => { throw new Error("That file isn't an image this browser can open"); });
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(bmp.width * k));
+  c.height = Math.max(1, Math.round(bmp.height * k));
+  const g = c.getContext("2d")!;
+  if (file.type === "image/png") {
+    g.drawImage(bmp, 0, 0, c.width, c.height);
+    const png = c.toDataURL("image/png");
+    if (png.length < 600_000) { bmp.close(); return { href: png, w: c.width, h: c.height }; }
+    g.clearRect(0, 0, c.width, c.height);
+  }
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  return { href: c.toDataURL("image/jpeg", 0.82), w: c.width, h: c.height };
+}
 /** how much each new Pencil pressure reading counts (the rest is the running average) */
 const PRESSURE_EASE = 0.4;
 /** a stroke being drawn freezes its start into a piece once this many points haven't been frozen */
@@ -163,6 +188,8 @@ const newStats = (): Stats => ({ since: performance.now(), readings: 0, events: 
 export function SketchSheet({ path, note, onClose }: { path?: string; note?: string; onClose: () => void }) {
   const initial = useMemo(() => (path ? parseSketch(readFile(path) ?? "") : null), [path]);
   const [strokes, setStrokes] = useState<Stroke[]>(() => initial?.strokes ?? []);
+  const strokesRef = useRef(strokes);
+  strokesRef.current = strokes;
   const [paper, setPaper] = useState<Paper | undefined>(() => (path ? initial?.paper : sketchPaperOf()));
   const hist = useRef<{ undo: Stroke[][]; redo: Stroke[][] }>({ undo: [], redo: [] });
   const prefs0 = useMemo(loadPrefs, []);
@@ -489,6 +516,38 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     growIfNear(ed.y + h);
   }
 
+  /** Put an image on the page: in the middle of what's on screen, at most 700 units wide and 900 tall. */
+  async function addImage(file: Blob) {
+    try {
+      const { href, w, h } = await imageData(file);
+      const k = Math.min(700 / w, 900 / h, 1), iw = w * k, ih = h * k;
+      const el = scroller.current, page = surface.current;
+      let cx = SKETCH_WIDTH / 2, cy = 300;
+      if (el && page) { const r = el.getBoundingClientRect(), pr = page.getBoundingClientRect(); cx = (r.left + r.width / 2 - pr.left) / scale; cy = (r.top + r.height / 2 - pr.top) / scale; }
+      const x0 = Math.min(Math.max(0, cx - iw / 2), SKETCH_WIDTH - iw), y0 = Math.max(0, cy - ih / 2);
+      const item: Stroke = { d: boxPath(x0, y0, x0 + iw, y0 + ih), fill: INK, image: { href } };
+      change([...strokesRef.current, item], strokesRef.current);
+      setTool("lasso");
+      setSel(new Set([item]));
+      growIfNear(y0 + ih);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Couldn't add that image");
+    }
+  }
+  const imageInput = useRef<HTMLInputElement>(null);
+  // a pasted image (⌘V with an image on the clipboard) or one dropped on the page
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      if ((e.target as Element | null)?.closest?.("textarea, input")) return;
+      const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith("image/"));
+      if (f) { e.preventDefault(); void addImageRef.current(f); }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, []);
+  const addImageRef = useRef(addImage);
+  addImageRef.current = addImage;
+
   function pick(t: Tool) {
     if (editRef.current) commitText();
     // the eraser again: whole strokes ⇄ part of a stroke
@@ -511,7 +570,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   /** Give the selection's ink strokes another colour (highlighter strokes keep theirs). */
   function recolorSelected(c: string) {
     const next = new Set<Stroke>();
-    change(strokes.map((s) => { if (!sel.has(s)) return s; const n = s.opacity == null ? { ...s, fill: c } : s; next.add(n); return n; }));
+    change(strokes.map((s) => { if (!sel.has(s)) return s; const n = s.opacity == null && !s.image ? { ...s, fill: c } : s; next.add(n); return n; }));
     setSel(next);
   }
   // the resize handle: at the selection's bottom-right corner, a fixed size on screen; the turn handle below its middle
@@ -582,7 +641,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     }
     e.queue = [];
     if (!e.part) {
-      const keep = e.now.filter((s) => !pts.some(([x, y]) => hits(s, x, y)));
+      const keep = e.now.filter((s) => s.image || !pts.some(([x, y]) => hits(s, x, y)));
       if (keep.length !== e.now.length) { e.now = keep; setStrokes(keep); }
       return;
     }
@@ -590,6 +649,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     let changed = false;
     const next: Stroke[] = [];
     for (const s of e.now) {
+      if (s.image) { next.push(s); continue; } // writing over a photo and erasing never takes the photo
       const pad = e.r + (s.ink?.size ?? 0);
       const close = pts.filter(([x, y]) => near(s, x, y, pad));
       if (!close.length) { next.push(s); continue; }
@@ -991,7 +1051,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     return () => window.removeEventListener("keydown", k);
   });
 
-  const ink = (s: Stroke, i: number) => s.text ? <TextItem key={i} s={s} hidden={editing?.replacing === s} /> : <path key={i} d={s.d} fill={s.fill === INK ? "currentColor" : s.fill} fillOpacity={s.opacity} mask={s.ink?.brush === "pencil" ? (s.ink.soft ? "url(#kp-sheet-grain-soft)" : "url(#kp-sheet-grain)") : undefined} />;
+  const ink = (s: Stroke, i: number) => s.image ? <ImageItem key={i} s={s} /> : s.text ? <TextItem key={i} s={s} hidden={editing?.replacing === s} /> : <path key={i} d={s.d} fill={s.fill === INK ? "currentColor" : s.fill} fillOpacity={s.opacity} mask={s.ink?.brush === "pencil" ? (s.ink.soft ? "url(#kp-sheet-grain-soft)" : "url(#kp-sheet-grain)") : undefined} />;
   const drawn = useMemo(() => layered(strokes.filter((s) => !sel.has(s))).map(ink), [strokes, sel, editing]);
   const lifted = useMemo(() => layered(selected).map(ink), [selected]);
   const notOurs = !!path && !initial;
@@ -1069,12 +1129,16 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                   rulerRaw.current = 0;
                   setRuler({ x: (r.left + r.width / 2 - pr.left) / scale, y: (r.top + r.height / 2 - pr.top) / scale, angle: 0 });
                 }}><IconRuler /></button>
+              <button type="button" className="tool" aria-label="Add an image" title="Add an image (or paste or drop one)" onClick={() => imageInput.current?.click()}><IconImage /></button>
+              <input ref={imageInput} type="file" accept="image/*" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ""; if (f) void addImage(f); }} />
               <PaperPicker paper={paper} onChange={(p) => { setPaper(p); dirty.current = true; }} />
               {path && <button type="button" className="tool danger" onClick={() => void remove()} aria-label="Delete sketch" title="Delete sketch"><IconTrash /></button>}
             </div>
           </div>
 
-          <div className="sketch-scroll" ref={scroller}>
+          <div className="sketch-scroll" ref={scroller}
+            onDragOver={(e) => { if ([...e.dataTransfer.items].some((i) => i.type.startsWith("image/"))) e.preventDefault(); }}
+            onDrop={(e) => { const f = [...e.dataTransfer.files].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); void addImage(f); } }}>
             <div className="sketch-page" style={zoom > 1 && base > 0 ? { width: base * zoom, maxWidth: "none" } : undefined}>
               {/* the text field: always here (hidden), so a tap can focus it at once and bring up the keyboard */}
               <textarea ref={textEl} className={`sketch-text-edit${editing ? " on" : ""}`} aria-label="Text" dir="auto" spellCheck autoCapitalize="sentences" rows={1}
@@ -1278,4 +1342,11 @@ function TextItem({ s, hidden }: { s: Stroke; hidden?: boolean }) {
       {L.lines.map((l, i) => <tspan key={i} x={L.x} y={l.y}>{l.text}</tspan>)}
     </text>
   );
+}
+
+/** An image on the page (its box is its stroke's `d`). */
+function ImageItem({ s }: { s: Stroke }) {
+  const b = boundsOf([s]);
+  if (!s.image || !b) return null;
+  return <image href={s.image.href} x={b.x} y={b.y} width={b.w} height={b.h} preserveAspectRatio="none" />;
 }
