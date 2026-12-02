@@ -39,7 +39,23 @@ export interface Stroke {
   ink?: StrokeInk;
 }
 
-export const BRUSH_NAMES = ["ballpoint", "fountain", "highlighter"] as const;
+export const BRUSH_NAMES = ["ballpoint", "fountain", "pencil", "highlighter"] as const;
+
+/** A pencil stroke's graphite grain: a mask of two fine speckled patterns (6 and 7 units, so the repeat is 42)
+    over the page. Written into a file that has pencil strokes, so Obsidian shows the grain too. */
+export function grainMarkup(id: string, width: number, height: number): string {
+  const specks = (n: number, seed: number) => {
+    let x = seed, out = "";
+    const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 7; i++) out += `<rect x="${(rnd() * n).toFixed(1)}" y="${(rnd() * n).toFixed(1)}" width="1.1" height="1.1" fill="${i % 4 ? "#fff" : "#000"}"/>`;
+    return out;
+  };
+  return `<defs><pattern id="${id}-a" patternUnits="userSpaceOnUse" width="6" height="6"><rect width="6" height="6" fill="#fff" fill-opacity=".72"/>${specks(6, 11)}</pattern>`
+    + `<pattern id="${id}-b" patternUnits="userSpaceOnUse" width="7" height="7">${specks(7, 29)}</pattern>`
+    + `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${Math.round(width)}" height="${Math.round(height)}">`
+    + `<rect width="${Math.round(width)}" height="${Math.round(height)}" fill="url(#${id}-a)"/><rect width="${Math.round(width)}" height="${Math.round(height)}" fill="url(#${id}-b)" opacity=".5"/></mask></defs>`;
+}
+export const isPencil = (k: { ink?: { brush: string } }) => k.ink?.brush === "pencil";
 export interface StrokeInk {
   brush: (typeof BRUSH_NAMES)[number];
   size: number;
@@ -161,10 +177,11 @@ export function serializeSketch(s: Sketch): string {
   const w = Math.round(s.width), h = Math.round(s.height);
   const lines = layered(s.strokes)
     .filter((k) => SAFE_D.test(k.d) && SAFE_FILL.test(k.fill))
-    .map((k) => `<path fill="${k.fill}"${k.opacity != null ? ` fill-opacity="${k.opacity}"` : ""}${inkAttrs(k.ink)} d="${k.d}"/>`);
+    .map((k) => `<path fill="${k.fill}"${k.opacity != null ? ` fill-opacity="${k.opacity}"` : ""}${isPencil(k) ? ` mask="url(#kp-grain)"` : ""}${inkAttrs(k.ink)} d="${k.d}"/>`);
   const paper = s.paper ? ` data-paper="${s.paper.kind}" data-gap="${s.paper.gap}"` : "";
   const head = `<svg xmlns="http://www.w3.org/2000/svg" data-sketch="${SKETCH_MARK}"${paper} viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">`;
-  return [head, ...(s.paper ? [paperMarkup(s.paper, w, h, "kp-paper")] : []), ...lines, "</svg>", ""].join("\n");
+  const grain = s.strokes.some(isPencil) ? [grainMarkup("kp-grain", w, h)] : [];
+  return [head, ...(s.paper ? [paperMarkup(s.paper, w, h, "kp-paper")] : []), ...grain, ...lines, "</svg>", ""].join("\n");
 }
 
 const r1 = (n: number) => String(Math.round(n * 10) / 10);
@@ -224,12 +241,14 @@ export function appendEmbed(body: string, name: string): string {
 /** A sketch as inline SVG markup for a reading view: the default ink in the text colour (currentColor), so
     it reads in dark mode; everything else as stored. Only checked path data and colours get through. */
 export function sketchMarkup(s: Sketch, cls = "sketch-svg"): string {
+  const n = ++paperIds;
   const paths = layered(s.strokes)
     .filter((k) => SAFE_D.test(k.d) && SAFE_FILL.test(k.fill))
-    .map((k) => `<path fill="${k.fill.toUpperCase() === INK ? "currentColor" : k.fill}"${k.opacity != null ? ` fill-opacity="${k.opacity}"` : ""} d="${k.d}"/>`)
+    .map((k) => `<path fill="${k.fill.toUpperCase() === INK ? "currentColor" : k.fill}"${k.opacity != null ? ` fill-opacity="${k.opacity}"` : ""}${isPencil(k) ? ` mask="url(#kp-grain-${n})"` : ""} d="${k.d}"/>`)
     .join("");
-  const paper = s.paper ? paperMarkup(s.paper, s.width, s.height, `kp-paper-${++paperIds}`) : "";
-  return `<svg class="${cls}" viewBox="0 0 ${Math.round(s.width)} ${Math.round(s.height)}" aria-hidden="true">${paper}${paths}</svg>`;
+  const paper = s.paper ? paperMarkup(s.paper, s.width, s.height, `kp-paper-${n}`) : "";
+  const grain = s.strokes.some(isPencil) ? grainMarkup(`kp-grain-${n}`, s.width, s.height) : "";
+  return `<svg class="${cls}" viewBox="0 0 ${Math.round(s.width)} ${Math.round(s.height)}" aria-hidden="true">${paper}${grain}${paths}</svg>`;
 }
 let paperIds = 0;
 

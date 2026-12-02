@@ -178,3 +178,20 @@ describe("the points a stroke was drawn from", () => {
     expect(scaleStroke(a, 0, 0, 0.5).d).toBe("M5,5 Q10,10 15,15 T20,20 25,25 Z");
   });
 });
+
+describe("pencil strokes", () => {
+  const pencil: Stroke = { d: "M10,10 Q20,20 30,30 Z", fill: INK, ink: { brush: "pencil", size: 3.2, sl: 0.3, pts: [[1, 2, 0.5], [3, 4, 0.5]] } };
+  it("carry the graphite grain in the file and inline, and read back as pencil", () => {
+    const text = serializeSketch({ width: 1000, height: 300, strokes: [a, pencil] });
+    expect(text).toContain('<mask id="kp-grain"');
+    expect(text).toMatch(/<path fill="#1C1C1E" mask="url\(#kp-grain\)" data-brush="pencil"/);
+    expect(serializeSketch({ width: 1000, height: 300, strokes: [a] })).not.toContain("kp-grain");
+    const back = parseSketch(text)!;
+    expect(back.strokes.map((s) => s.ink?.brush)).toEqual([undefined, "pencil"]);
+    expect(back.strokes[1].opacity).toBeUndefined(); // with the ink, not under it like the highlighter
+    const html = sketchMarkup(back);
+    const id = /<mask id="([^"]+)"/.exec(html)![1];
+    expect(html).toContain(`mask="url(#${id})"`);
+    expect(html).not.toContain("<path fill=\"#fff\""); // the grain is rects, never strokes
+  });
+});

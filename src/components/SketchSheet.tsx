@@ -38,27 +38,30 @@
 
    Any colour: the colour group's last swatch opens the system's colour picker (a native <input type=color>
    over the swatch); the colour chosen stays there, per device, and the lasso bar has it too. Pressure (the
-   foot, per device): off (both pens even), normal, strong (`thinningFor`, `pressureCurve`); each stroke keeps
-   its thinning (`data-th`) so it draws the same when cut or redrawn.
+   foot, per device and per pen; the fountain pen starts strong, the others normal): off (an even line), normal,
+   strong (`thinningFor`, `pressureCurve`); each stroke keeps its thinning (`data-th`) so it draws the same when
+   cut or redrawn. The pencil: thin graphite, its width following the pressure, with a grain (a mask,
+   `grainMarkup`). The foot is a bar below the page (not in the scroll), one row that scrolls sideways.
 
    Paper: plain, lined, grid or dots (PLAN.md §18), chosen per sketch from the paper button; a new sketch starts
    on the default (synced, `sketchPaper` in .hub/settings.json). The saved height is whole rows. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
-  boundsOf, HIGHLIGHT, HIGHLIGHT_OPACITY, INK, inLasso, layered, moveStroke, PAPER_GAPS, PAPER_KINDS, paperMarkup, parseSketch,
+  boundsOf, grainMarkup, HIGHLIGHT, HIGHLIGHT_OPACITY, INK, inLasso, layered, moveStroke, PAPER_GAPS, PAPER_KINDS, paperMarkup, parseSketch,
   PEN_COLORS, samePaper, scaleStroke, SKETCH_WIDTH, trimmedHeight, type Paper, type PaperKind, type Stroke, type StrokeInk,
 } from "../../shared/sketch.ts";
 import { confirmAsk } from "../lib/confirm";
 import { showToast } from "../lib/toast";
-import { BRUSH_SIZES, cutPoints, PRESSURE_LEVELS, thinningFor, type PressureLevel, fromRuler, recognizeShape, RULER_LEN, RULER_W, rulerEdge, shapePoints, snapAngle, snapShape, toRuler, type Ruler, type Shape, PointFilter, pressureCurve, renderInk, SIM_STEADY, STEADY, type Brush, type InkPoint, type Steady, type SteadyLevel } from "../lib/ink";
+import { BRUSH_SIZES, cutPoints, DEFAULT_PRESSURE, PENS, PRESSURE_LEVELS, thinningFor, type Pen, type PressureLevel, fromRuler, recognizeShape, RULER_LEN, RULER_W, rulerEdge, shapePoints, snapAngle, snapShape, toRuler, type Ruler, type Shape, PointFilter, pressureCurve, renderInk, SIM_STEADY, STEADY, type Brush, type InkPoint, type Steady, type SteadyLevel } from "../lib/ink";
 import { deleteSketch, saveSketch } from "../state/sketches";
 import { setSketchPaper, sketchPaperOf, useSettings } from "../state/settings";
 import { readFile } from "../state/store";
-import { IconEraser, IconFountain, IconHand, IconHighlighter, IconLasso, IconPaper, IconRedo, IconRuler, IconSketch, IconTrash, IconUndo } from "./Icons";
+import { IconEraser, IconFountain, IconHand, IconHighlighter, IconLasso, IconPaper, IconPencil, IconRedo, IconRuler, IconSketch, IconTrash, IconUndo } from "./Icons";
 
 type Tool = Brush | "eraser" | "lasso";
-const isBrush = (t: Tool): t is Brush => t === "ballpoint" || t === "fountain" || t === "highlighter";
-const inks = (t: Tool) => t === "ballpoint" || t === "fountain";
+const isBrush = (t: Tool): t is Brush => t === "ballpoint" || t === "fountain" || t === "pencil" || t === "highlighter";
+const isPen = (t: Tool): t is Pen => (PENS as Tool[]).includes(t);
+const inks = isPen;
 const COLOR_NAMES: Record<string, string> = { [INK]: "Ink", "#2A78D6": "Blue", "#E34948": "Red", "#1BAF7A": "Green" };
 const ERASE_R = 10;
 /** the partial eraser's radius: fine / medium / thick (page units) */
@@ -87,12 +90,20 @@ const STATS_KEY = "knowledgePath.penStats";
 const STEADY_KEY = "knowledgePath.penSteady";
 const loadSteady = (): SteadyLevel => { const v = localStorage.getItem(STEADY_KEY); return v === "less" || v === "more" ? v : "normal"; };
 const PRESSURE_KEY = "knowledgePath.penPressure";
-const loadPressure = (): PressureLevel => { const v = localStorage.getItem(PRESSURE_KEY); return v === "off" || v === "strong" ? v : "normal"; };
+/** the pressure setting per pen ({ ballpoint, fountain, pencil }); anything else (an older single value): the defaults */
+function loadPressure(): Record<Pen, PressureLevel> {
+  const out = { ...DEFAULT_PRESSURE };
+  try {
+    const j = JSON.parse(localStorage.getItem(PRESSURE_KEY) ?? "{}") as Record<string, unknown>;
+    if (j && typeof j === "object") for (const p of PENS) if ((PRESSURE_LEVELS as unknown[]).includes(j[p])) out[p] = j[p] as PressureLevel;
+  } catch { /* the defaults */ }
+  return out;
+}
 
 /** The last tool, ink and size per brush, per device. */
 interface ToolPrefs { tool: Tool; color: string; sizes: Record<Brush, number>; eraserPart: boolean; eraserSize: number; custom?: string }
 function loadPrefs(): ToolPrefs {
-  const def: ToolPrefs = { tool: "ballpoint", color: INK, sizes: { ballpoint: 1, fountain: 1, highlighter: 1 }, eraserPart: false, eraserSize: 1 };
+  const def: ToolPrefs = { tool: "ballpoint", color: INK, sizes: { ballpoint: 1, fountain: 1, pencil: 1, highlighter: 1 }, eraserPart: false, eraserSize: 1 };
   try {
     const j = JSON.parse(localStorage.getItem(TOOLS_KEY) ?? "{}") as Partial<ToolPrefs>;
     const tool = (["ballpoint", "fountain", "highlighter", "eraser", "lasso"] as Tool[]).includes(j.tool as Tool) ? j.tool! : def.tool;
@@ -142,7 +153,14 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   const sized = isBrush(tool) || (tool === "eraser" && eraserPart);
   useEffect(() => { localStorage.setItem(TOOLS_KEY, JSON.stringify({ tool, color, sizes, eraserPart, eraserSize, custom })); }, [tool, color, sizes, eraserPart, eraserSize, custom]);
   const [steady, setSteady] = useState<SteadyLevel>(loadSteady);
-  const [pressure, setPressure] = useState<PressureLevel>(loadPressure);
+  const [pressures, setPressures] = useState<Record<Pen, PressureLevel>>(loadPressure);
+  const pressure: PressureLevel = isPen(tool) ? pressures[tool] : "normal";
+  const setPressure = (v: PressureLevel) => {
+    if (!isPen(tool)) return;
+    const next = { ...pressures, [tool]: v };
+    setPressures(next);
+    localStorage.setItem(PRESSURE_KEY, JSON.stringify(next));
+  };
   const [showStats, setShowStats] = useState(() => localStorage.getItem(STATS_KEY) === "1");
   const [statsText, setStatsText] = useState("");
   const stats = useRef<Stats>(newStats());
@@ -519,6 +537,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
       const piece = document.createElementNS("http://www.w3.org/2000/svg", "path");
       piece.setAttribute("d", d);
       piece.setAttribute("fill", l.color === INK ? "currentColor" : l.color);
+      if (l.brush === "pencil") piece.setAttribute("mask", "url(#kp-sheet-grain)");
       g.appendChild(piece);
     }
     l.frozen = end - 2;
@@ -609,6 +628,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     const el = livePath.current;
     if (el) {
       el.setAttribute("fill", l.color === INK ? "currentColor" : l.color);
+      if (l.brush === "pencil") el.setAttribute("mask", "url(#kp-sheet-grain)"); else el.removeAttribute("mask");
       if (l.brush === "highlighter") el.setAttribute("fill-opacity", String(HIGHLIGHT_OPACITY)); else el.removeAttribute("fill-opacity");
     }
     renderLive();
@@ -802,7 +822,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     return () => window.removeEventListener("keydown", k);
   });
 
-  const ink = (s: Stroke, i: number) => <path key={i} d={s.d} fill={s.fill === INK ? "currentColor" : s.fill} fillOpacity={s.opacity} />;
+  const ink = (s: Stroke, i: number) => <path key={i} d={s.d} fill={s.fill === INK ? "currentColor" : s.fill} fillOpacity={s.opacity} mask={s.ink?.brush === "pencil" ? "url(#kp-sheet-grain)" : undefined} />;
   const drawn = useMemo(() => layered(strokes.filter((s) => !sel.has(s))).map(ink), [strokes, sel]);
   const lifted = useMemo(() => layered(selected).map(ink), [selected]);
   const notOurs = !!path && !initial;
@@ -822,7 +842,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
         <>
           <div className="sketch-tools" role="toolbar" aria-label="Drawing tools">
             <div className="tool-group" role="group" aria-label="Tool">
-              {([["ballpoint", "Ballpoint: even lines, for writing", IconSketch], ["fountain", "Fountain pen: follows the pressure", IconFountain], ["highlighter", "Highlighter", IconHighlighter],
+              {([["ballpoint", "Ballpoint: even lines, for writing", IconSketch], ["fountain", "Fountain pen: follows the pressure", IconFountain], ["pencil", "Pencil: graphite, follows the pressure", IconPencil], ["highlighter", "Highlighter", IconHighlighter],
                 ["eraser", eraserPart ? "Eraser: part of a stroke (tap again for whole strokes)" : "Eraser: whole strokes (tap again for part of a stroke)", IconEraser],
                 ["lasso", "Lasso: select strokes to move, resize or recolour", IconLasso]] as const).map(([t, label, Icon]) => (
                 <button key={t} type="button" className="tool" aria-pressed={tool === t} aria-label={t === "eraser" ? `Eraser, ${eraserPart ? "part of a stroke" : "whole strokes"}` : label.split(":")[0]} title={label} onClick={() => pick(t)}>
@@ -883,6 +903,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                 viewBox={`0 0 ${SKETCH_WIDTH} ${height}`}
                 style={{ height: height * scale }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={hideHover}>
                 {paper && <g dangerouslySetInnerHTML={{ __html: paperMarkup(paper, SKETCH_WIDTH, height, "kp-sheet-paper") }} />}
+                <g dangerouslySetInnerHTML={{ __html: grainMarkup("kp-sheet-grain", SKETCH_WIDTH, height) }} />
                 {drawn}
                 {box && (
                   <g ref={liftG}>
@@ -921,6 +942,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
               )}
             </div>
             {showStats && <p className="pen-stats small" aria-live="off">{statsText || "Draw to see the pen's readings."}</p>}
+          </div>
             <div className="sketch-foot">
               <button type="button" className="btn ghost sm" onClick={() => setHeight((h) => h + GROW_BY)}>More room</button>
               <div className="seg zoom-seg" role="group" aria-label="Zoom">
@@ -935,9 +957,10 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                   </button>
                 ))}
               </div>
-              <div className="seg" role="group" aria-label="How much the Pencil's pressure changes the width" title="Off: even lines; strong: pressing harder draws much wider">
+              <div className="seg" role="group" aria-label={`How much the Pencil's pressure changes the ${isPen(tool) ? tool : "pen"}'s width`}
+                title={isPen(tool) ? `For the ${tool === "fountain" ? "fountain pen" : tool}. Off: an even line; strong: pressing harder draws much wider` : "Pick a pen to set its pressure"}>
                 {PRESSURE_LEVELS.map((v) => (
-                  <button key={v} type="button" aria-pressed={pressure === v} onClick={() => { setPressure(v); localStorage.setItem(PRESSURE_KEY, v); }}>
+                  <button key={v} type="button" aria-pressed={isPen(tool) && pressure === v} disabled={!isPen(tool)} onClick={() => setPressure(v)}>
                     {v === "off" ? "Pressure: off" : v === "normal" ? "Normal" : "Strong"}
                   </button>
                 ))}
@@ -946,7 +969,6 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                 onClick={() => setShowStats((v) => { localStorage.setItem(STATS_KEY, v ? "0" : "1"); setStatsText(""); return !v; })}>Pen readings</button>
               <span className="muted small">{tool === "lasso" ? "Draw a loop around strokes, then drag them. Tap outside to let go." : finger ? "Fingers draw. Tap the hand so only the Pencil does." : "The Pencil draws; fingers scroll."}</span>
             </div>
-          </div>
         </>
       )}
     </dialog>

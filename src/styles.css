@@ -123,7 +123,9 @@
   --glass: rgba(37, 38, 42, .76); --glass-line: rgba(255, 255, 255, .07); --grid: #33343A; --axis: #46474E;
 }
 /* Graphite: Bear's Red Graphite, its exact colours (light: bear.app's own CSS and its Mac screenshot; dark: screenshots of
-   Bear's dark theme) and its dark sidebar. Contrast is Bear's, not this app's 4.5:1: the red is 4.0:1 on white, #888 3.5:1. */
+   Bear's dark theme) and its dark sidebar. Contrast is Bear's, not this app's 4.5:1: the red is 4.0:1 on white, #888 3.5:1.
+   Except dark's text and panels (2026-12-02: the Aa panel and the drawing tools were barely readable with Bear's #666769
+   on #535355): ink #D4D6D8, muted #A6A8AB (4.6:1 on the panels, 5.4:1 on surface-2) and panels (--raised) #3C3D40. */
 :root[data-accent="graphite"] {
   --accent: #DD4C4F; --accent-2: #DD4C4F; --accent-soft: #FBEDED; --on-accent: #FFFFFF; --toast-action: #DD4C4F;
   --bg: #F3F5F7; --surface: #FFFFFF; --surface-2: #E4E5E6; --raised: #FFFFFF; --ink: #444444; --muted: #888888;
@@ -134,7 +136,7 @@
 }
 :root[data-theme="dark"][data-accent="graphite"] {
   --accent: #DD4C4F; --accent-2: #DD4C4F; --accent-soft: #3B2628; --on-accent: #FFFFFF; --toast-action: #DD4C4F;
-  --bg: #1F2022; --surface: #232325; --surface-2: #2F3032; --raised: #535355; --ink: #BCC0C3; --muted: #666769;
+  --bg: #1F2022; --surface: #232325; --surface-2: #2F3032; --raised: #3C3D40; --ink: #D4D6D8; --muted: #A6A8AB;
   --line: #393A3C; --track: #2F3032; --toast-bg: #E2E2E4; --toast-ink: #1F2022;
   --glass: rgba(31, 32, 34, .76); --glass-line: rgba(255, 255, 255, .06); --grid: #2C2D2F; --axis: #393A3C;
   --side-bg: #292A2C; --side-sel: #535355; --side-sel-ink: #E2E2E4; --side-ink: #ACADAF; --side-muted: #959597; --side-edge: #2C2D2F;
@@ -1237,7 +1239,6 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .sketch-scroll {
   flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding-bottom: env(safe-area-inset-bottom);
 }
 .sketch-surface {
   display: block; width: 100%;
@@ -1258,7 +1259,13 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
   border-radius: 999px; background: var(--raised); box-shadow: var(--shadow-lg);
   white-space: nowrap;
 }
-.sketch-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 14px 16px 20px; }
+.sketch-foot {
+  flex: none; display: flex; align-items: center; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain;
+  padding: 8px max(12px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  border-top: 1px solid var(--line); background: var(--bg); white-space: nowrap; scrollbar-width: none;
+}
+.sketch-foot::-webkit-scrollbar { display: none; }
+.sketch-foot > * { flex: none; }
 .pen-stats {
   position: sticky; bottom: 8px; z-index: 2; width: fit-content; max-width: calc(100% - 32px); margin: 8px 16px 0;
   padding: 6px 12px; border-radius: 10px; background: var(--raised); box-shadow: var(--shadow-chip);
@@ -1269,7 +1276,6 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
   .sketch-scroll { padding: 20px 24px; background: var(--bg); }
   .sketch-page { max-width: 1000px; margin: 0 auto; }
   .sketch-surface { border-radius: var(--radius-sm); box-shadow: var(--shadow); }
-  .sketch-foot { max-width: 1000px; margin: 0 auto; padding-left: 0; }
 }
 
 /* ---------- Recipes ---------- */

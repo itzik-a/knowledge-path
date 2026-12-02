@@ -120,6 +120,9 @@ export const IconHand = (p: P) => (
 export const IconFountain = (p: P) => (
   <svg {...base(p)}><path d="M12 3c2.6 2.4 4.6 5.2 5.4 8.6L12 21l-5.4-9.4C7.4 8.2 9.4 5.4 12 3Z" /><path d="M12 13.5V21" /><circle cx="12" cy="11.5" r="1.4" /></svg>
 );
+export const IconPencil = (p: P) => (
+  <svg {...base(p)}><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4.5 1.5L5 15Z" /><path d="m14.5 5.5 3 3" /><path d="m5 15 4 4" /></svg>
+);
 export const IconRuler = (p: P) => (
   <svg {...base(p)}><path d="m3.5 15.5 12-12 5 5-12 12Z" /><path d="m7.5 11.5 2 2M10.5 8.5l1.5 1.5M13.5 5.5l2 2M5.5 13.5 7 15" /></svg>
 );

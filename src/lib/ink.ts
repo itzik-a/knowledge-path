@@ -4,13 +4,19 @@
 import { getStroke, type StrokeOptions } from "perfect-freehand";
 import { outlineToPath } from "../../shared/sketch.ts";
 
-/** ballpoint: near-constant width (writing, maths); fountain: the width follows the pressure; highlighter: flat and wide */
-export type Brush = "ballpoint" | "fountain" | "highlighter";
-export const BRUSHES: Brush[] = ["ballpoint", "fountain", "highlighter"];
+/** ballpoint: near-constant width (writing, maths); fountain: the width follows the pressure; pencil: thin graphite
+    with a grain (a mask, shared/sketch.ts grainMarkup), the width following the pressure; highlighter: flat and wide */
+export type Brush = "ballpoint" | "fountain" | "pencil" | "highlighter";
+export const BRUSHES: Brush[] = ["ballpoint", "fountain", "pencil", "highlighter"];
+/** the pens the pressure setting applies to, and where each starts (per device after that) */
+export type Pen = "ballpoint" | "fountain" | "pencil";
+export const PENS: Pen[] = ["ballpoint", "fountain", "pencil"];
+export const DEFAULT_PRESSURE: Record<Pen, PressureLevel> = { ballpoint: "normal", fountain: "strong", pencil: "normal" };
 /** fine / medium / thick, in page units (1000 across) */
 export const BRUSH_SIZES: Record<Brush, readonly [number, number, number]> = {
   ballpoint: [3, 4.5, 8],
   fountain: [3.5, 6, 11],
+  pencil: [2, 3.2, 5.5],
   highlighter: [20, 30, 44],
 };
 
@@ -31,6 +37,7 @@ export const pressureCurve = (p: number, level: PressureLevel = "normal") =>
 export function thinningFor(brush: Brush, sim: boolean, level: PressureLevel = "normal"): number {
   if (brush === "highlighter" || level === "off") return 0;
   if (brush === "ballpoint") return level === "strong" ? (sim ? 0.25 : 0.35) : sim ? 0.1 : 0.15;
+  if (brush === "pencil") return level === "strong" ? (sim ? 0.55 : 0.75) : sim ? 0.4 : 0.6;
   return level === "strong" ? (sim ? 0.6 : 0.75) : sim ? 0.45 : 0.55;
 }
 
