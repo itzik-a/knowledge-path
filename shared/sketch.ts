@@ -11,7 +11,13 @@
 
    Paper (optional): `data-paper="lined|grid|dots"` and `data-gap="34"` on the <svg>, and one line after it with a
    <pattern> (only <line> / <circle>, never <path>, which would read as a stroke) filling a <rect>, so Obsidian shows
-   the paper too. No attribute: plain paper, as every sketch before paper was. */
+   the paper too. No attribute: plain paper, as every sketch before paper was.
+
+   The points (PLAN.md §18, milestone 80): a stroke drawn since keeps what it was drawn from, so it can be cut by
+   the partial eraser and drawn again: `data-pts` (each point's x and y in tenths of a unit and its pressure in
+   %, as integers, the first absolute and the rest the change from the one before), `data-brush`, `data-size`,
+   `data-sl` (perfect-freehand's streamline) and `data-sim="1"` (pressure made up: a finger or the mouse).
+   Obsidian ignores data- attributes; a stroke without them is drawn as stored and erased whole. */
 
 export const SKETCH_FOLDER = "Sketches";
 export const SKETCH_WIDTH = 1000;
@@ -28,7 +34,55 @@ export interface Stroke {
   fill: string;
   /** below 1: a highlighter stroke */
   opacity?: number;
+  /** what it was drawn from (strokes drawn before milestone 80 have none) */
+  ink?: StrokeInk;
 }
+
+export const BRUSH_NAMES = ["ballpoint", "fountain", "highlighter"] as const;
+export interface StrokeInk {
+  brush: (typeof BRUSH_NAMES)[number];
+  size: number;
+  /** perfect-freehand's streamline */
+  sl: number;
+  /** pressure made up from the speed (a finger or the mouse) */
+  sim?: boolean;
+  /** [x, y, pressure] */
+  pts: number[][];
+}
+
+/** Points as `data-pts`: tenths and %, integers, the first absolute and the rest as changes. */
+export function encodePts(pts: number[][]): string {
+  let px = 0, py = 0, pp = 0;
+  return pts.map(([x, y, p = 0.5], i) => {
+    const X = Math.round(x * 10), Y = Math.round(y * 10), P = Math.round(p * 100);
+    const out = i ? `${X - px},${Y - py},${P - pp}` : `${X},${Y},${P}`;
+    px = X; py = Y; pp = P;
+    return out;
+  }).join(" ");
+}
+const SAFE_PTS = /^-?\d+,-?\d+,-?\d+(?: -?\d+,-?\d+,-?\d+)*$/;
+export function decodePts(text: string): number[][] | null {
+  if (!SAFE_PTS.test(text)) return null;
+  let X = 0, Y = 0, P = 0;
+  return text.split(" ").map((t) => {
+    const [a, b, c] = t.split(",").map(Number);
+    X += a; Y += b; P += c;
+    return [X / 10, Y / 10, P / 100];
+  });
+}
+
+/** A stroke's ink from untrusted attributes, or undefined if anything is off. */
+function inkFrom(tag: string): StrokeInk | undefined {
+  const brush = attr(tag, "data-brush"), size = Number(attr(tag, "data-size")), sl = Number(attr(tag, "data-sl") ?? "0.3");
+  const pts = decodePts(attr(tag, "data-pts") ?? "");
+  if (!pts || !pts.length || !(BRUSH_NAMES as readonly string[]).includes(brush ?? "")) return undefined;
+  if (!(size > 0 && size <= 200) || !(sl >= 0 && sl < 1)) return undefined;
+  return { brush: brush as StrokeInk["brush"], size, sl, ...(attr(tag, "data-sim") === "1" ? { sim: true } : {}), pts };
+}
+const inkAttrs = (k?: StrokeInk) =>
+  k && (BRUSH_NAMES as readonly string[]).includes(k.brush) && k.size > 0 && k.pts.length
+    ? ` data-brush="${k.brush}" data-size="${Math.round(k.size * 100) / 100}" data-sl="${Math.round(k.sl * 100) / 100}"${k.sim ? ` data-sim="1"` : ""} data-pts="${encodePts(k.pts)}"`
+    : "";
 
 export type PaperKind = "lined" | "grid" | "dots";
 export interface Paper { kind: PaperKind; gap: number }
@@ -89,7 +143,8 @@ export function parseSketch(svg: string): Sketch | null {
     const fill = attr(m[0], "fill") ?? INK;
     if (!d || !SAFE_D.test(d) || !SAFE_FILL.test(fill)) continue;
     const op = Number(attr(m[0], "fill-opacity"));
-    strokes.push(op > 0 && op < 1 ? { d, fill, opacity: op } : { d, fill });
+    const ink = inkFrom(m[0]);
+    strokes.push({ d, fill, ...(op > 0 && op < 1 ? { opacity: op } : {}), ...(ink ? { ink } : {}) });
   }
   return paper ? { width, height, strokes, paper } : { width, height, strokes };
 }
@@ -101,7 +156,7 @@ export function serializeSketch(s: Sketch): string {
   const w = Math.round(s.width), h = Math.round(s.height);
   const lines = layered(s.strokes)
     .filter((k) => SAFE_D.test(k.d) && SAFE_FILL.test(k.fill))
-    .map((k) => `<path fill="${k.fill}"${k.opacity != null ? ` fill-opacity="${k.opacity}"` : ""} d="${k.d}"/>`);
+    .map((k) => `<path fill="${k.fill}"${k.opacity != null ? ` fill-opacity="${k.opacity}"` : ""}${inkAttrs(k.ink)} d="${k.d}"/>`);
   const paper = s.paper ? ` data-paper="${s.paper.kind}" data-gap="${s.paper.gap}"` : "";
   const head = `<svg xmlns="http://www.w3.org/2000/svg" data-sketch="${SKETCH_MARK}"${paper} viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">`;
   return [head, ...(s.paper ? [paperMarkup(s.paper, w, h, "kp-paper")] : []), ...lines, "</svg>", ""].join("\n");
@@ -221,7 +276,16 @@ export function inLasso(d: string, loop: number[][]): boolean {
 export function moveStroke(s: Stroke, dx: number, dy: number): Stroke {
   let i = 0;
   const d = s.d.replace(/-?\d+(?:\.\d+)?/g, (n) => r1(Number(n) + (i++ % 2 === 0 ? dx : dy)));
-  return { ...s, d };
+  return s.ink ? { ...s, d, ink: { ...s.ink, pts: s.ink.pts.map(([x, y, p]) => [x + dx, y + dy, p]) } } : { ...s, d };
+}
+
+/** The same stroke scaled by k from (ox, oy): its outline, points and width (so no drawing again is needed). */
+export function scaleStroke(s: Stroke, ox: number, oy: number, k: number): Stroke {
+  let i = 0;
+  const d = s.d.replace(/-?\d+(?:\.\d+)?/g, (n) => { const o = i++ % 2 === 0 ? ox : oy; return r1(o + (Number(n) - o) * k); });
+  return s.ink
+    ? { ...s, d, ink: { ...s.ink, size: s.ink.size * k, pts: s.ink.pts.map(([x, y, p]) => [ox + (x - ox) * k, oy + (y - oy) * k, p]) } }
+    : { ...s, d };
 }
 
 export interface Box { x: number; y: number; w: number; h: number }

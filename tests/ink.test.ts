@@ -67,3 +67,25 @@ describe("filling in sparse readings", async () => {
     expect(densify([[1, 1, 0.5]])).toEqual([[1, 1, 0.5]]);
   });
 });
+
+describe("the partial eraser", async () => {
+  const { cutPoints } = await import("../src/lib/ink.ts");
+  const line = Array.from({ length: 11 }, (_, i) => [i * 10, 0, 0.5]); // 0 … 100 along y = 0
+  it("cuts a stroke in two where the eraser crossed it", () => {
+    const pieces = cutPoints(line, [[50, 2]], 5)!;
+    expect(pieces).toHaveLength(2);
+    expect(pieces[0][0]).toEqual([0, 0, 0.5]);
+    expect(Math.max(...pieces[0].map((p) => p[0]))).toBeLessThan(46);
+    expect(Math.min(...pieces[1].map((p) => p[0]))).toBeGreaterThan(54);
+    expect(pieces[1][pieces[1].length - 1]).toEqual([100, 0, 0.5]);
+  });
+  it("leaves a stroke it didn't touch, and removes one it covered", () => {
+    expect(cutPoints(line, [[50, 30]], 5)).toBeNull();
+    expect(cutPoints([[0, 0, 0.5], [1, 0, 0.5]], [[0.5, 0]], 5)).toEqual([]);
+  });
+  it("trims an end", () => {
+    const pieces = cutPoints(line, [[100, 0]], 12)!;
+    expect(pieces).toHaveLength(1);
+    expect(Math.max(...pieces[0].map((p) => p[0]))).toBeLessThan(89);
+  });
+});

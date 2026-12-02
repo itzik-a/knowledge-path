@@ -88,3 +88,24 @@ export class PointFilter {
     return [this.x, this.y];
   }
 }
+
+/** The partial eraser: the pieces of a stroke left after taking out every point within `r` of the eraser's
+    readings (`at`), or null when nothing was hit. The stroke is filled in first (densify), so a cut lands where
+    the eraser touched rather than at the nearest kept reading; a piece needs two points to stay. */
+export function cutPoints(pts: number[][], at: number[][], r: number): number[][][] | null {
+  const dense = densify(pts, 1.5);
+  const r2 = r * r;
+  let hit = false;
+  const pieces: number[][][] = [];
+  let run: number[][] = [];
+  for (const p of dense) {
+    if (at.some(([x, y]) => (p[0] - x) ** 2 + (p[1] - y) ** 2 <= r2)) {
+      hit = true;
+      if (run.length > 1) pieces.push(run);
+      run = [];
+    } else run.push(p);
+  }
+  if (!hit) return null;
+  if (run.length > 1) pieces.push(run);
+  return pieces;
+}

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   appendEmbed, HIGHLIGHT, INK, isSketchPath, mergeSketch, outlineToPath, parseSketch, removeEmbed, serializeSketch, sketchEmbeds,
-  sketchMarkup, sketchName, strokeBottom, toPaper, trimmedHeight, type Stroke,
+  decodePts, encodePts, moveStroke, scaleStroke, sketchMarkup, sketchName, strokeBottom, toPaper, trimmedHeight, type Stroke,
 } from "../shared/sketch.ts";
 import { isSynced } from "../shared/vault.ts";
 import { conflictPath } from "../src/lib/vaultsync.ts";
@@ -137,5 +137,40 @@ describe("paper", () => {
     expect(parseSketch(mergeSketch(base, mine, theirs)!)!.paper).toEqual({ kind: "lined", gap: 34 });
     expect(parseSketch(mergeSketch(base, theirs, mine)!)!.paper).toEqual({ kind: "lined", gap: 34 });
     expect(parseSketch(mergeSketch(base, theirs, theirs)!)!.paper).toBeUndefined();
+  });
+});
+
+describe("the points a stroke was drawn from", () => {
+  const pts = [[10.04, 20, 0.5], [12.3, 19.95, 0.62], [15, 18.5, 0.6]];
+  const inked: Stroke = { d: "M10,10 Q20,20 30,30 Z", fill: INK, ink: { brush: "fountain", size: 6, sl: 0.3, pts } };
+  it("encode as integer changes and come back to a tenth", () => {
+    const text = encodePts(pts);
+    expect(text).toBe("100,200,50 23,0,12 27,-15,-2");
+    expect(decodePts(text)).toEqual([[10, 20, 0.5], [12.3, 20, 0.62], [15, 18.5, 0.6]]);
+    expect(decodePts("1,2,3 x")).toBeNull();
+    expect(decodePts("")).toBeNull();
+  });
+  it("round-trip through the file, and a stroke without them reads as before", () => {
+    const text = svg([a, inked]);
+    expect(text).toContain('data-brush="fountain" data-size="6" data-sl="0.3" data-pts="100,200,50 23,0,12 27,-15,-2"');
+    const back = parseSketch(text)!;
+    expect(back.strokes[0]).toEqual(a);
+    expect(back.strokes[1].ink).toEqual({ brush: "fountain", size: 6, sl: 0.3, pts: [[10, 20, 0.5], [12.3, 20, 0.62], [15, 18.5, 0.6]] });
+    const sim = parseSketch(svg([{ ...inked, ink: { ...inked.ink!, sim: true } }]))!;
+    expect(sim.strokes[0].ink!.sim).toBe(true);
+  });
+  it("drops ink it can't trust, keeping the stroke", () => {
+    const bad = svg([inked]).replace('data-brush="fountain"', 'data-brush="spray"');
+    expect(parseSketch(bad)!.strokes[0]).toEqual({ d: inked.d, fill: INK });
+    const evil = svg([inked]).replace(/data-pts="[^"]*"/, 'data-pts="1,2,3&quot;onload=x"');
+    expect(parseSketch(evil)!.strokes[0].ink).toBeUndefined();
+  });
+  it("move and scale with the stroke", () => {
+    expect(moveStroke(inked, 5, -5).ink!.pts[0]).toEqual([15.04, 15, 0.5]);
+    const s = scaleStroke(inked, 10, 10, 2);
+    expect(s.d).toBe("M10,10 Q30,30 50,50 Z");
+    expect(s.ink!.size).toBe(12);
+    expect(s.ink!.pts[1].map((v) => +v.toFixed(6))).toEqual([14.6, 29.9, 0.62]);
+    expect(scaleStroke(a, 0, 0, 0.5).d).toBe("M5,5 Q10,10 15,15 T20,20 25,25 Z");
   });
 });

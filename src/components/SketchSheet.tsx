@@ -18,15 +18,21 @@
    pen, once per frame. Pen readings (the foot) shows readings a second, whether coalesced and predicted
    readings arrive, and the time a frame takes. The last tool, ink and sizes are kept per device.
 
+   Points (milestone 80): every new stroke keeps the points it was drawn from (`Stroke.ink`, data-pts in the
+   file). Tapping the eraser again switches it between whole strokes and part of a stroke (cuts strokes that have
+   points, `cutPoints`, and draws the pieces again; a stroke from before goes whole). A lasso selection can be
+   recoloured (the bar above it) and resized from its corner handle (`scaleStroke`).
+
    Paper: plain, lined, grid or dots (PLAN.md §18), chosen per sketch from the paper button; a new sketch starts
    on the default (synced, `sketchPaper` in .hub/settings.json). The saved height is whole rows. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
   boundsOf, HIGHLIGHT, HIGHLIGHT_OPACITY, INK, inLasso, layered, moveStroke, PAPER_GAPS, PAPER_KINDS, paperMarkup, parseSketch,
-  PEN_COLORS, samePaper, SKETCH_WIDTH, trimmedHeight, type Paper, type PaperKind, type Stroke,
+  PEN_COLORS, samePaper, scaleStroke, SKETCH_WIDTH, trimmedHeight, type Paper, type PaperKind, type Stroke, type StrokeInk,
 } from "../../shared/sketch.ts";
 import { confirmAsk } from "../lib/confirm";
-import { BRUSH_SIZES, PointFilter, pressureCurve, renderInk, SIM_STEADY, STEADY, type Brush, type InkPoint, type Steady, type SteadyLevel } from "../lib/ink";
+import { showToast } from "../lib/toast";
+import { BRUSH_SIZES, cutPoints, PointFilter, pressureCurve, renderInk, SIM_STEADY, STEADY, type Brush, type InkPoint, type Steady, type SteadyLevel } from "../lib/ink";
 import { deleteSketch, saveSketch } from "../state/sketches";
 import { setSketchPaper, sketchPaperOf, useSettings } from "../state/settings";
 import { readFile } from "../state/store";
@@ -37,6 +43,11 @@ const isBrush = (t: Tool): t is Brush => t === "ballpoint" || t === "fountain" |
 const inks = (t: Tool) => t === "ballpoint" || t === "fountain";
 const COLOR_NAMES: Record<string, string> = { [INK]: "Ink", "#2A78D6": "Blue", "#E34948": "Red", "#1BAF7A": "Green" };
 const ERASE_R = 10;
+/** the partial eraser's radius: fine / medium / thick (page units) */
+const ERASER_SIZES = [6, 14, 28];
+const r1 = (n: number) => Math.round(n * 10) / 10;
+/** A stroke's outline drawn again from its points (a piece the partial eraser left). */
+const inkPath = (k: StrokeInk, pts: number[][]) => renderInk(pts, k.brush, k.size, !!k.sim, true, { ...STEADY.normal, streamline: k.sl });
 /** how much each new Pencil pressure reading counts (the rest is the running average) */
 const PRESSURE_EASE = 0.4;
 /** a stroke being drawn freezes its start into a piece once this many points haven't been frozen */
@@ -53,16 +64,17 @@ const STEADY_KEY = "knowledgePath.penSteady";
 const loadSteady = (): SteadyLevel => { const v = localStorage.getItem(STEADY_KEY); return v === "less" || v === "more" ? v : "normal"; };
 
 /** The last tool, ink and size per brush, per device. */
-interface ToolPrefs { tool: Tool; color: string; sizes: Record<Brush, number> }
+interface ToolPrefs { tool: Tool; color: string; sizes: Record<Brush, number>; eraserPart: boolean; eraserSize: number }
 function loadPrefs(): ToolPrefs {
-  const def: ToolPrefs = { tool: "ballpoint", color: INK, sizes: { ballpoint: 1, fountain: 1, highlighter: 1 } };
+  const def: ToolPrefs = { tool: "ballpoint", color: INK, sizes: { ballpoint: 1, fountain: 1, highlighter: 1 }, eraserPart: false, eraserSize: 1 };
   try {
     const j = JSON.parse(localStorage.getItem(TOOLS_KEY) ?? "{}") as Partial<ToolPrefs>;
     const tool = (["ballpoint", "fountain", "highlighter", "eraser", "lasso"] as Tool[]).includes(j.tool as Tool) ? j.tool! : def.tool;
     const color = (PEN_COLORS as readonly string[]).includes(j.color ?? "") ? j.color! : def.color;
     const sizes = { ...def.sizes };
     for (const b of Object.keys(sizes) as Brush[]) { const v = j.sizes?.[b]; if (v === 0 || v === 1 || v === 2) sizes[b] = v; }
-    return { tool: tool === "lasso" ? "ballpoint" : tool, color, sizes };
+    const eraserSize = j.eraserSize === 0 || j.eraserSize === 2 ? j.eraserSize : 1;
+    return { tool: tool === "lasso" ? "ballpoint" : tool, color, sizes, eraserPart: j.eraserPart === true, eraserSize };
   } catch { return def; }
 }
 
@@ -88,8 +100,11 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   const [tool, setTool] = useState<Tool>(prefs0.tool);
   const [color, setColor] = useState<string>(prefs0.color);
   const [sizes, setSizes] = useState<Record<Brush, number>>(prefs0.sizes);
-  const sizeIx = isBrush(tool) ? sizes[tool] : 1;
-  useEffect(() => { localStorage.setItem(TOOLS_KEY, JSON.stringify({ tool, color, sizes })); }, [tool, color, sizes]);
+  const [eraserPart, setEraserPart] = useState(prefs0.eraserPart);
+  const [eraserSize, setEraserSize] = useState(prefs0.eraserSize);
+  const sizeIx = isBrush(tool) ? sizes[tool] : tool === "eraser" && eraserPart ? eraserSize : 1;
+  const sized = isBrush(tool) || (tool === "eraser" && eraserPart);
+  useEffect(() => { localStorage.setItem(TOOLS_KEY, JSON.stringify({ tool, color, sizes, eraserPart, eraserSize })); }, [tool, color, sizes, eraserPart, eraserSize]);
   const [steady, setSteady] = useState<SteadyLevel>(loadSteady);
   const [showStats, setShowStats] = useState(() => localStorage.getItem(STATS_KEY) === "1");
   const [statsText, setStatsText] = useState("");
@@ -107,7 +122,8 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   const scroller = useRef<HTMLDivElement>(null);
   const surface = useRef<SVGSVGElement>(null);
   const live = useRef<Live | null>(null);
-  const erasing = useRef<{ id: number; before: Stroke[]; now: Stroke[]; queue: number[][]; last?: number[] } | null>(null);
+  const erasing = useRef<{ id: number; before: Stroke[]; now: Stroke[]; queue: number[][]; last?: number[]; part: boolean; r: number } | null>(null);
+  const resizing = useRef<{ id: number; ox: number; oy: number; vx: number; vy: number; k: number } | null>(null);
   const lassoing = useRef<{ id: number; points: number[][] } | null>(null);
   const moving = useRef<{ id: number; x: number; y: number; dx: number; dy: number } | null>(null);
   const frame = useRef(0);
@@ -179,7 +195,15 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     setSel(new Set());
     setStrokes(next);
   }
-  function pick(t: Tool) { setTool(t); setSel(new Set()); }
+  function pick(t: Tool) {
+    // the eraser again: whole strokes ⇄ part of a stroke
+    if (t === "eraser" && tool === "eraser") {
+      setEraserPart((p) => { showToast(p ? "Eraser: whole strokes" : "Eraser: part of a stroke"); return !p; });
+      return;
+    }
+    setTool(t);
+    setSel(new Set());
+  }
 
   const selected = useMemo(() => strokes.filter((s) => sel.has(s)), [strokes, sel]);
   const box = useMemo(() => boundsOf(selected), [selected]);
@@ -189,6 +213,15 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     change(strokes.filter((s) => !sel.has(s)));
     setSel(new Set());
   }
+  /** Give the selection's ink strokes another colour (highlighter strokes keep theirs). */
+  function recolorSelected(c: string) {
+    const next = new Set<Stroke>();
+    change(strokes.map((s) => { if (!sel.has(s)) return s; const n = s.opacity == null ? { ...s, fill: c } : s; next.add(n); return n; }));
+    setSel(next);
+  }
+  // the resize handle: at the selection's bottom-right corner, a fixed size on screen
+  const handleAt = box ? [box.x + box.w + SEL_PAD, box.y + box.h + SEL_PAD] : null;
+  const onHandle = (x: number, y: number) => !!handleAt && Math.hypot(x - handleAt[0], y - handleAt[1]) <= 26 / scale;
 
   // ── pointer input ──
   const at = (e: { clientX: number; clientY: number }) => {
@@ -200,16 +233,20 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
 
   const geo = useMemo(() => new Map<Stroke, { p: Path2D; x0: number; y0: number; x1: number; y1: number }>(), []);
   const hitCtx = useMemo(() => document.createElement("canvas").getContext("2d")!, []);
-  function hits(s: Stroke, x: number, y: number) {
+  function geoOf(s: Stroke) {
     let g = geo.get(s);
     if (!g) {
       const b = boundsOf([s]) ?? { x: 0, y: 0, w: 0, h: 0 };
       g = { p: new Path2D(s.d), x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h };
       geo.set(s, g);
     }
-    if (x < g.x0 - ERASE_R || x > g.x1 + ERASE_R || y < g.y0 - ERASE_R || y > g.y1 + ERASE_R) return false;
-    hitCtx.lineWidth = ERASE_R * 2;
-    return hitCtx.isPointInPath(g.p, x, y) || hitCtx.isPointInStroke(g.p, x, y);
+    return g;
+  }
+  const near = (s: Stroke, x: number, y: number, r: number) => { const g = geoOf(s); return x >= g.x0 - r && x <= g.x1 + r && y >= g.y0 - r && y <= g.y1 + r; };
+  function hits(s: Stroke, x: number, y: number, r = ERASE_R) {
+    if (!near(s, x, y, r)) return false;
+    hitCtx.lineWidth = r * 2;
+    return hitCtx.isPointInPath(geoOf(s).p, x, y) || hitCtx.isPointInStroke(geoOf(s).p, x, y);
   }
   /** Erase along the readings that came in since the last frame (and the gaps between them). */
   function eraseQueued() {
@@ -219,15 +256,32 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     for (const q of e.queue) {
       const from = e.last;
       if (from) {
-        const n = Math.floor(Math.hypot(q[0] - from[0], q[1] - from[1]) / ERASE_R);
+        const n = Math.floor(Math.hypot(q[0] - from[0], q[1] - from[1]) / (e.part ? Math.max(2, e.r / 2) : ERASE_R));
         for (let i = 1; i <= n; i++) pts.push([from[0] + ((q[0] - from[0]) * i) / (n + 1), from[1] + ((q[1] - from[1]) * i) / (n + 1)]);
       }
       pts.push(q);
       e.last = q;
     }
     e.queue = [];
-    const keep = e.now.filter((s) => !pts.some(([x, y]) => hits(s, x, y)));
-    if (keep.length !== e.now.length) { e.now = keep; setStrokes(keep); }
+    if (!e.part) {
+      const keep = e.now.filter((s) => !pts.some(([x, y]) => hits(s, x, y)));
+      if (keep.length !== e.now.length) { e.now = keep; setStrokes(keep); }
+      return;
+    }
+    // part of a stroke: cut the strokes that have points, take whole the ones that don't
+    let changed = false;
+    const next: Stroke[] = [];
+    for (const s of e.now) {
+      const pad = e.r + (s.ink?.size ?? 0);
+      const close = pts.filter(([x, y]) => near(s, x, y, pad));
+      if (!close.length) { next.push(s); continue; }
+      if (!s.ink) { if (close.some(([x, y]) => hits(s, x, y, e.r))) changed = true; else next.push(s); continue; }
+      const pieces = cutPoints(s.ink.pts, close, e.r + s.ink.size / 2);
+      if (!pieces) { next.push(s); continue; }
+      changed = true;
+      for (const pc of pieces) { const d = inkPath(s.ink, pc); if (d) next.push({ ...s, d, ink: { ...s.ink, pts: pc } }); }
+    }
+    if (changed) { e.now = next; setStrokes(next); }
   }
 
   /** Add a reading to the stroke: through the filter, dropped if it's too close to the last kept point (except
@@ -268,13 +322,15 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     }
     if (lz) loopEl.current?.setAttribute("points", lz.points.map((p) => `${Math.round(p[0])},${Math.round(p[1])}`).join(" "));
     if (mv) liftG.current?.setAttribute("transform", `translate(${mv.dx} ${mv.dy})`);
+    const rs = resizing.current;
+    if (rs) liftG.current?.setAttribute("transform", `translate(${rs.ox} ${rs.oy}) scale(${rs.k}) translate(${-rs.ox} ${-rs.oy})`);
     eraseQueued();
     if (l) { const st = stats.current; st.frames++; st.frameMs += performance.now() - t0; }
   }
   const schedule = () => { if (!frame.current) frame.current = requestAnimationFrame(renderLive); };
 
   function onDown(e: RPointerEvent<SVGSVGElement>) {
-    if (live.current || erasing.current || lassoing.current || moving.current) return;
+    if (live.current || erasing.current || lassoing.current || moving.current || resizing.current) return;
     if (e.pointerType === "pen" && localStorage.getItem(PENCIL_KEY) !== "1") { localStorage.setItem(PENCIL_KEY, "1"); setFinger(false); }
     if (e.pointerType === "touch" && !finger) return; // fingers scroll
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -283,12 +339,17 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     rect.current = surface.current!.getBoundingClientRect();
     const [x, y] = at(e);
     if (tool === "eraser") {
-      erasing.current = { id: e.pointerId, before: strokes, now: strokes, queue: [[x, y]] };
+      erasing.current = { id: e.pointerId, before: strokes, now: strokes, queue: [[x, y]], part: eraserPart, r: eraserPart ? ERASER_SIZES[eraserSize] : ERASE_R };
       schedule();
       return;
     }
     if (tool === "lasso") {
       // on the selection: move it; anywhere else: a new loop
+      // the corner handle: resize from the box's top-left
+      if (sel.size && box && handleAt && onHandle(x, y)) {
+        resizing.current = { id: e.pointerId, ox: box.x, oy: box.y, vx: handleAt[0] - box.x, vy: handleAt[1] - box.y, k: 1 };
+        return;
+      }
       if (sel.size && inBox(x, y)) { moving.current = { id: e.pointerId, x, y, dx: 0, dy: 0 }; return; }
       setSel(new Set());
       lassoing.current = { id: e.pointerId, points: [[x, y]] };
@@ -313,11 +374,21 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   }
 
   function onMove(e: RPointerEvent<SVGSVGElement>) {
-    const l = live.current, er = erasing.current, lz = lassoing.current, mv = moving.current;
+    const l = live.current, er = erasing.current, lz = lassoing.current, mv = moving.current, rs = resizing.current;
     const mine = (o: { id: number } | null) => !!o && o.id === e.pointerId;
+    if (rs && mine(rs) && box) {
+      const [x, y] = at(e);
+      // along the box's diagonal; at least a fifth, at most 5×, and still on the page
+      const k = ((x - rs.ox) * rs.vx + (y - rs.oy) * rs.vy) / (rs.vx * rs.vx + rs.vy * rs.vy);
+      rs.k = Math.min(Math.max(0.2, k), 5, box.w > 0 ? (SKETCH_WIDTH - rs.ox) / box.w : 5);
+      if (!dragging) setDragging(true);
+      growIfNear(rs.oy + box.h * rs.k);
+      schedule();
+      return;
+    }
     if (!mine(l) && !mine(er) && !mine(lz) && !mine(mv)) {
       // hovering (mouse, trackpad or a hovering Pencil): show that the selection can be grabbed
-      if (tool === "lasso" && sel.size) { const [x, y] = at(e); const over = inBox(x, y); if (over !== overSel) setOverSel(over); }
+      if (tool === "lasso" && sel.size) { const [x, y] = at(e); const over = inBox(x, y) || onHandle(x, y); if (over !== overSel) setOverSel(over); }
       return;
     }
     if (mv && box) {
@@ -359,6 +430,19 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
       setSel(new Set(strokes.filter((s) => inLasso(s.d, lz.points))));
       return;
     }
+    const rs = resizing.current;
+    if (rs && rs.id === e.pointerId) {
+      resizing.current = null;
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+      liftG.current?.setAttribute("transform", "");
+      setDragging(false);
+      if (Math.abs(rs.k - 1) < 0.01) return;
+      const scaled = new Set<Stroke>();
+      change(strokes.map((s) => { if (!sel.has(s)) return s; const m = scaleStroke(s, rs.ox, rs.oy, rs.k); scaled.add(m); return m; }));
+      setSel(scaled);
+      return;
+    }
     if (mv && mv.id === e.pointerId) {
       moving.current = null;
       cancelAnimationFrame(frame.current);
@@ -389,7 +473,8 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     const d = renderInk(l.points, l.brush, l.size, l.sim, true, l.steady);
     if (!d) { livePath.current?.setAttribute("d", ""); clearPieces(); return; }
     // the live path and pieces are cleared once the finished stroke is on screen (no flicker in between)
-    change([...strokes, l.brush === "highlighter" ? { d, fill: l.color, opacity: HIGHLIGHT_OPACITY } : { d, fill: l.color }]);
+    const ink: StrokeInk = { brush: l.brush, size: l.size, sl: l.steady.streamline, ...(l.sim ? { sim: true } : {}), pts: l.points.map(([px, py, pp]) => [r1(px), r1(py), Math.round(pp * 100) / 100]) };
+    change([...strokes, l.brush === "highlighter" ? { d, fill: l.color, opacity: HIGHLIGHT_OPACITY, ink } : { d, fill: l.color, ink }]);
   }
 
   useLayoutEffect(() => { if (!live.current) { livePath.current?.setAttribute("d", ""); clearPieces(); } }, [strokes]);
@@ -462,8 +547,13 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
         <>
           <div className="sketch-tools" role="toolbar" aria-label="Drawing tools">
             <div className="tool-group" role="group" aria-label="Tool">
-              {([["ballpoint", "Ballpoint: even lines, for writing", IconSketch], ["fountain", "Fountain pen: follows the pressure", IconFountain], ["highlighter", "Highlighter", IconHighlighter], ["eraser", "Eraser", IconEraser], ["lasso", "Lasso: select strokes to move", IconLasso]] as const).map(([t, label, Icon]) => (
-                <button key={t} type="button" className="tool" aria-pressed={tool === t} aria-label={label.split(":")[0]} title={label} onClick={() => pick(t)}><Icon /></button>
+              {([["ballpoint", "Ballpoint: even lines, for writing", IconSketch], ["fountain", "Fountain pen: follows the pressure", IconFountain], ["highlighter", "Highlighter", IconHighlighter],
+                ["eraser", eraserPart ? "Eraser: part of a stroke (tap again for whole strokes)" : "Eraser: whole strokes (tap again for part of a stroke)", IconEraser],
+                ["lasso", "Lasso: select strokes to move, resize or recolour", IconLasso]] as const).map(([t, label, Icon]) => (
+                <button key={t} type="button" className="tool" aria-pressed={tool === t} aria-label={t === "eraser" ? `Eraser, ${eraserPart ? "part of a stroke" : "whole strokes"}` : label.split(":")[0]} title={label} onClick={() => pick(t)}>
+                  <Icon />
+                  {t === "eraser" && eraserPart && <span className="tool-badge" aria-hidden="true" />}
+                </button>
               ))}
             </div>
             {/* every group stays put (dimmed when it doesn't apply), so the page never shifts under the Pencil */}
@@ -477,9 +567,9 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
             </div>
             <div className="tool-group" role="group" aria-label="Size">
                 {[0, 1, 2].map((i) => (
-                  <button key={i} type="button" className="tool" aria-pressed={isBrush(tool) && sizeIx === i} aria-label={["Fine", "Medium", "Thick"][i]} title={["Fine", "Medium", "Thick"][i]}
-                    disabled={!isBrush(tool)} onClick={() => isBrush(tool) && setSizes((z) => ({ ...z, [tool]: i }))}>
-                    <span className={`size-dot${tool === "highlighter" ? " marker" : ""}`}
+                  <button key={i} type="button" className="tool" aria-pressed={sized && sizeIx === i} aria-label={["Fine", "Medium", "Thick"][i]} title={["Fine", "Medium", "Thick"][i]}
+                    disabled={!sized} onClick={() => { if (isBrush(tool)) setSizes((z) => ({ ...z, [tool]: i })); else setEraserSize(i); }}>
+                    <span className={`size-dot${tool === "highlighter" ? " marker" : tool === "eraser" ? " ring" : ""}`}
                       style={tool === "highlighter" ? { height: 5 + i * 4 } : { width: 4 + i * 4, height: 4 + i * 4 }} />
                   </button>
                 ))}
@@ -507,6 +597,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                   <g ref={liftG}>
                     <rect className="sel-box" x={box.x - SEL_PAD} y={box.y - SEL_PAD} width={box.w + SEL_PAD * 2} height={box.h + SEL_PAD * 2} rx={10} />
                     {lifted}
+                    {handleAt && <circle className="sel-handle" cx={handleAt[0]} cy={handleAt[1]} r={9 / scale} />}
                   </g>
                 )}
                 <polygon ref={loopEl} className="lasso-loop" points="" />
@@ -515,10 +606,15 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
               </svg>
               {box && !dragging && (
                 <div className="sel-actions" style={{
-                  left: Math.min(Math.max((box.x + box.w / 2) * scale, 120), SKETCH_WIDTH * scale - 120), // stays on the page
+                  left: Math.min(Math.max((box.x + box.w / 2) * scale, 170), SKETCH_WIDTH * scale - 170), // stays on the page
                   top: Math.max(4, (box.y - SEL_PAD) * scale - 52),
                 }}>
-                  <span className="small">{selected.length} {selected.length === 1 ? "stroke" : "strokes"} · drag to move</span>
+                  <span className="small" title="Drag to move; the corner handle resizes">{selected.length} selected</span>
+                  {selected.some((k) => k.opacity == null) && PEN_COLORS.map((c) => (
+                    <button key={c} type="button" className="tool" aria-label={`Make them ${COLOR_NAMES[c].toLowerCase()}`} title={COLOR_NAMES[c]} onClick={() => recolorSelected(c)}>
+                      <span className={`ink-dot sm${c === INK ? " ink" : ""}`} style={c === INK ? undefined : { background: c }} />
+                    </button>
+                  ))}
                   <button type="button" className="tool danger" onClick={deleteSelected} aria-label="Delete the selected strokes" title="Delete (⌫)"><IconTrash /></button>
                 </div>
               )}
