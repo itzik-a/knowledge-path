@@ -40,7 +40,8 @@
    over the swatch); the colour chosen stays there, per device, and the lasso bar has it too. Pressure (the
    foot, per device and per pen; the fountain pen starts strong, the others normal): off (an even line), normal,
    strong (`thinningFor`, `pressureCurve`); each stroke keeps its thinning (`data-th`) so it draws the same when
-   cut or redrawn. The pencil: thin graphite, its width following the pressure, with a grain (a mask,
+   cut or redrawn. Pinned colours (milestone 84): picking a colour offers to pin it (a toast); pinned ones sit after
+   the fixed four, synced (`sketchColors`); tapping a selected pinned colour offers to unpin it. The pencil: thin graphite, its width following the pressure, with a grain (a mask,
    `grainMarkup`). The foot is a bar below the page (not in the scroll), one row that scrolls sideways.
 
    Paper: plain, lined, grid or dots (PLAN.md §18), chosen per sketch from the paper button; a new sketch starts
@@ -54,7 +55,7 @@ import { confirmAsk } from "../lib/confirm";
 import { showToast } from "../lib/toast";
 import { BRUSH_SIZES, cutPoints, DEFAULT_PRESSURE, PENS, PRESSURE_LEVELS, thinningFor, type Pen, type PressureLevel, fromRuler, recognizeShape, RULER_LEN, RULER_W, rulerEdge, shapePoints, snapAngle, snapShape, toRuler, type Ruler, type Shape, PointFilter, pressureCurve, renderInk, SIM_STEADY, STEADY, type Brush, type InkPoint, type Steady, type SteadyLevel } from "../lib/ink";
 import { deleteSketch, saveSketch } from "../state/sketches";
-import { setSketchPaper, sketchPaperOf, useSettings } from "../state/settings";
+import { MAX_PINNED_COLORS, pinSketchColor, setSketchPaper, sketchColorsOf, sketchPaperOf, unpinSketchColor, useSettings } from "../state/settings";
 import { readFile } from "../state/store";
 import { IconEraser, IconFountain, IconHand, IconHighlighter, IconLasso, IconPaper, IconPencil, IconRedo, IconRuler, IconSketch, IconTrash, IconUndo } from "./Icons";
 
@@ -147,6 +148,18 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   const [color, setColor] = useState<string>(prefs0.color);
   const [sizes, setSizes] = useState<Record<Brush, number>>(prefs0.sizes);
   const [custom, setCustom] = useState<string | undefined>(prefs0.custom);
+  const pinned = sketchColorsOf(useSettings()).filter((c) => !(PEN_COLORS as readonly string[]).some((p) => p.toLowerCase() === c));
+  /** a pinned colour tapped: pick it, or (already picked) offer to unpin it */
+  function tapPinned(c: string) {
+    if (inks(tool) && color.toLowerCase() === c) { showToast("Unpin this colour?", { label: "Unpin", run: () => unpinSketchColor(c) }); return; }
+    setColor(c);
+  }
+  /** a colour picked in the system's picker (the picker closed): offer to pin it */
+  function offerPin(c: string) {
+    const v = c.toLowerCase();
+    if (pinned.includes(v) || (PEN_COLORS as readonly string[]).some((p) => p.toLowerCase() === v)) return;
+    showToast(pinned.length >= MAX_PINNED_COLORS ? "Pin this colour? (the oldest pin goes)" : "Pin this colour on every device?", { label: "Pin", run: () => pinSketchColor(v) });
+  }
   const [eraserPart, setEraserPart] = useState(prefs0.eraserPart);
   const [eraserSize, setEraserSize] = useState(prefs0.eraserSize);
   const sizeIx = isBrush(tool) ? sizes[tool] : tool === "eraser" && eraserPart ? eraserSize : 1;
@@ -859,12 +872,18 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                     <span className={`ink-dot${c === INK ? " ink" : ""}`} style={c === INK ? undefined : { background: c }} />
                   </button>
                 ))}
+                {pinned.map((c) => (
+                  <button key={c} type="button" className="tool" aria-pressed={inks(tool) && color.toLowerCase() === c} aria-label={`Pinned colour ${c}`} title="Pinned colour (tap again to unpin)"
+                    disabled={!inks(tool)} onClick={() => tapPinned(c)}>
+                    <span className="ink-dot" style={{ background: c }} />
+                  </button>
+                ))}
                 {/* any colour: the system's picker; what was picked stays on this swatch */}
                 <span className={`tool color-pick${!inks(tool) ? " off" : ""}${inks(tool) && !!custom && color === custom ? " on" : ""}`} title="Any colour">
                   <span className={`ink-dot${custom ? "" : " rainbow"}`} style={custom ? { background: custom } : undefined} />
-                  <input type="color" aria-label="Any colour" disabled={!inks(tool)} value={custom ?? "#7b4fd0"}
-                    onClick={() => { if (custom) setColor(custom); }}
-                    onInput={(e) => { const v = e.currentTarget.value; if (HEX.test(v)) { setCustom(v); setColor(v); } }} />
+                  <ColorInput label="Any colour" disabled={!inks(tool)} value={custom ?? "#7b4fd0"}
+                    onOpen={() => { if (custom) setColor(custom); }}
+                    onPick={(v, done) => { setCustom(v); setColor(v); if (done) offerPin(v); }} />
                 </span>
             </div>
             <div className="tool-group" role="group" aria-label="Size">
@@ -929,12 +948,16 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                       <span className={`ink-dot sm${c === INK ? " ink" : ""}`} style={c === INK ? undefined : { background: c }} />
                     </button>
                   ))}
+                  {selected.some((k) => k.opacity == null) && pinned.map((c) => (
+                    <button key={c} type="button" className="tool" aria-label={`Make them ${c}`} title="Pinned colour" onClick={() => recolorSelected(c)}>
+                      <span className="ink-dot sm" style={{ background: c }} />
+                    </button>
+                  ))}
                   {selected.some((k) => k.opacity == null) && (
                     <span className="tool color-pick" title="Any colour">
                       <span className={`ink-dot sm${custom ? "" : " rainbow"}`} style={custom ? { background: custom } : undefined} />
-                      <input type="color" aria-label="Make them any colour" value={custom ?? "#7b4fd0"}
-                        onClick={() => { if (custom) recolorSelected(custom); }}
-                        onChange={(e) => { const v = e.currentTarget.value; if (HEX.test(v)) { setCustom(v); recolorSelected(v); } }} />
+                      <ColorInput label="Make them any colour" value={custom ?? "#7b4fd0"}
+                        onPick={(v, done) => { if (!done) return; setCustom(v); recolorSelected(v); offerPin(v); }} />
                     </span>
                   )}
                   <button type="button" className="tool danger" onClick={deleteSelected} aria-label="Delete the selected strokes" title="Delete (⌫)"><IconTrash /></button>
@@ -1049,4 +1072,23 @@ function RulerMark({ ruler }: { ruler: Ruler }) {
       <text className="ruler-angle" x={0} y={7} textAnchor="middle">{a > 180 ? a - 360 : a}°</text>
     </g>
   );
+}
+
+/** The system's colour picker, laid over a swatch: `onPick(colour, false)` while choosing (the input event),
+    `onPick(colour, true)` when it closes on a colour (the native change event; React's onChange is the input
+    event, which would make one undo step per drag in the picker). */
+function ColorInput({ label, value, disabled, onPick, onOpen }: { label: string; value: string; disabled?: boolean; onPick: (v: string, done: boolean) => void; onOpen?: () => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const pick = useRef(onPick);
+  pick.current = onPick;
+  useEffect(() => {
+    const el = ref.current!;
+    const ok = (v: string) => /^#[0-9a-f]{6}$/i.test(v);
+    const input = () => { if (ok(el.value)) pick.current(el.value, false); };
+    const change = () => { if (ok(el.value)) pick.current(el.value, true); };
+    el.addEventListener("input", input);
+    el.addEventListener("change", change);
+    return () => { el.removeEventListener("input", input); el.removeEventListener("change", change); };
+  }, []);
+  return <input ref={ref} type="color" aria-label={label} disabled={disabled} defaultValue={value} onClick={onOpen} />;
 }

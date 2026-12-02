@@ -3,7 +3,8 @@
    (false: ticked tasks stay where they are), `home` ({ order, hidden }: Home's cards, src/views/Home.tsx) and
    `summaries` ("ask": Claude summarises a saved link only when I tap Summarise; read by the enricher too) and
    `claudeModels` ({ explain?, recipe?, estimate? }: the model each device-key feature uses, src/lib/claude.ts) and
-   `sketchPaper` ({ kind, gap }: the paper a new sketch starts on; none = plain). */
+   `sketchPaper` ({ kind, gap }: the paper a new sketch starts on; none = plain) and `sketchColors` (pinned ink
+   colours in the drawing sheet, "#rrggbb", at most 6). */
 import { useSyncExternalStore } from "react";
 import { showToast } from "../lib/toast";
 import type { Index } from "../../shared/index.ts";
@@ -58,6 +59,21 @@ export function sketchPaperOf(s = readSettings()): Paper | undefined {
 }
 export const setSketchPaper = (p: Paper | undefined, name: string) =>
   changeSetting("sketchPaper", p ? { kind: p.kind, gap: p.gap } : undefined, `New sketches start on ${name}`);
+
+// pinned ink colours in the drawing sheet
+export const MAX_PINNED_COLORS = 6;
+export function sketchColorsOf(s = readSettings()): string[] {
+  const v = s.sketchColors;
+  return Array.isArray(v) ? [...new Set(v.filter((c): c is string => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c)).map((c) => c.toLowerCase()))].slice(0, MAX_PINNED_COLORS) : [];
+}
+export function pinSketchColor(c: string) {
+  const list = sketchColorsOf().filter((x) => x !== c.toLowerCase());
+  changeSetting("sketchColors", [...list, c.toLowerCase()].slice(-MAX_PINNED_COLORS), "Pinned the colour on every device");
+}
+export function unpinSketchColor(c: string) {
+  const list = sketchColorsOf().filter((x) => x !== c.toLowerCase());
+  changeSetting("sketchColors", list.length ? list : undefined, "Unpinned the colour");
+}
 
 // Home's cards
 export const HOME_CARDS: HomeCardInfo[] = [
