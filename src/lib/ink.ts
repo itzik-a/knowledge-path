@@ -17,8 +17,22 @@ export const BRUSH_SIZES: Record<Brush, readonly [number, number, number]> = {
 /** A point of a stroke: x, y in page units and the pressure 0–1. */
 export type InkPoint = [number, number, number];
 
-/** The Pencil's pressure as the ink sees it: light writing isn't hairline (a gentle curve up), never zero. */
-export const pressureCurve = (p: number) => Math.pow(Math.min(1, Math.max(0.02, p)), 0.7);
+/** How much the Pencil's pressure changes the width, per device: off (even lines from both pens), normal
+    (the ballpoint a little, the fountain pen a lot) or strong (both more, and a light touch draws thinner). */
+export type PressureLevel = "off" | "normal" | "strong";
+export const PRESSURE_LEVELS: PressureLevel[] = ["off", "normal", "strong"];
+
+/** The Pencil's pressure as the ink sees it, never zero. Normal lifts light pressure (a gentle curve up) so
+    light writing isn't hairline; strong keeps it straight, so the width follows the hand more. */
+export const pressureCurve = (p: number, level: PressureLevel = "normal") =>
+  Math.pow(Math.min(1, Math.max(0.02, p)), level === "strong" ? 1 : 0.7);
+
+/** perfect-freehand's thinning (how much the pressure narrows the line) for a pen at a pressure level. */
+export function thinningFor(brush: Brush, sim: boolean, level: PressureLevel = "normal"): number {
+  if (brush === "highlighter" || level === "off") return 0;
+  if (brush === "ballpoint") return level === "strong" ? (sim ? 0.25 : 0.35) : sim ? 0.1 : 0.15;
+  return level === "strong" ? (sim ? 0.6 : 0.75) : sim ? 0.45 : 0.55;
+}
 
 /** How steady the Pencil's line is made, per device (Less / Normal / More): the smallest step between kept
     points, perfect-freehand's streamline, and the One-Euro filter's cutoff and speed factor. More steadiness is
@@ -35,16 +49,17 @@ export const SIM_STEADY: Steady = { step: 2, streamline: 0.5, minCutoff: 4, beta
 
 /** perfect-freehand's options for a brush. `sim`: no real pressure (a finger or the mouse), so it's made up from
     the speed. */
-export function brushOptions(brush: Brush, size: number, sim: boolean, last = true, steady: Steady = sim ? SIM_STEADY : STEADY.normal): StrokeOptions {
+export function brushOptions(brush: Brush, size: number, sim: boolean, last = true, steady: Steady = sim ? SIM_STEADY : STEADY.normal, thinning = thinningFor(brush, sim)): StrokeOptions {
   const streamline = steady.streamline;
   if (brush === "highlighter") return { size, thinning: 0, smoothing: 0.6, streamline, simulatePressure: false, last };
-  const thinning = brush === "ballpoint" ? (sim ? 0.1 : 0.15) : sim ? 0.45 : 0.55;
+  // a pen at pressure off draws an even line, even from a finger (no width made up from the speed)
+  if (thinning === 0) return { size, thinning: 0, smoothing: 0.55, streamline, simulatePressure: false, last, start: { cap: true }, end: { cap: true } };
   return { size, thinning, smoothing: 0.55, streamline, simulatePressure: sim, last, start: { cap: true }, end: { cap: true } };
 }
 
 /** A stroke's outline as SVG path data ("" for nothing to draw). */
-export const renderInk = (points: InkPoint[] | number[][], brush: Brush, size: number, sim: boolean, last = true, steady?: Steady) =>
-  points.length ? outlineToPath(getStroke(densify(points), brushOptions(brush, size, sim, last, steady))) : "";
+export const renderInk = (points: InkPoint[] | number[][], brush: Brush, size: number, sim: boolean, last = true, steady?: Steady, thinning?: number) =>
+  points.length ? outlineToPath(getStroke(densify(points), brushOptions(brush, size, sim, last, steady, thinning))) : "";
 
 /** Points filled in along a Catmull-Rom curve wherever two are more than `gap` apart: perfect-freehand bends
     the outline at every point, so sparse readings (a fast stroke, 60 Hz without coalesced readings) would

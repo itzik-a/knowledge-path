@@ -16,7 +16,8 @@
    The points (PLAN.md §18, milestone 80): a stroke drawn since keeps what it was drawn from, so it can be cut by
    the partial eraser and drawn again: `data-pts` (each point's x and y in tenths of a unit and its pressure in
    %, as integers, the first absolute and the rest the change from the one before), `data-brush`, `data-size`,
-   `data-sl` (perfect-freehand's streamline) and `data-sim="1"` (pressure made up: a finger or the mouse).
+   `data-sl` (perfect-freehand's streamline), `data-th` (its thinning: how much pressure narrowed the line; none
+   = the brush's usual) and `data-sim="1"` (pressure made up: a finger or the mouse).
    Obsidian ignores data- attributes; a stroke without them is drawn as stored and erased whole. */
 
 export const SKETCH_FOLDER = "Sketches";
@@ -44,6 +45,8 @@ export interface StrokeInk {
   size: number;
   /** perfect-freehand's streamline */
   sl: number;
+  /** perfect-freehand's thinning, when it isn't the brush's usual (the pressure setting) */
+  th?: number;
   /** pressure made up from the speed (a finger or the mouse) */
   sim?: boolean;
   /** [x, y, pressure] */
@@ -77,11 +80,13 @@ function inkFrom(tag: string): StrokeInk | undefined {
   const pts = decodePts(attr(tag, "data-pts") ?? "");
   if (!pts || !pts.length || !(BRUSH_NAMES as readonly string[]).includes(brush ?? "")) return undefined;
   if (!(size > 0 && size <= 200) || !(sl >= 0 && sl < 1)) return undefined;
-  return { brush: brush as StrokeInk["brush"], size, sl, ...(attr(tag, "data-sim") === "1" ? { sim: true } : {}), pts };
+  const thText = attr(tag, "data-th"), th = Number(thText);
+  const thOk = thText != null && thText !== "" && th >= 0 && th < 1;
+  return { brush: brush as StrokeInk["brush"], size, sl, ...(thOk ? { th } : {}), ...(attr(tag, "data-sim") === "1" ? { sim: true } : {}), pts };
 }
 const inkAttrs = (k?: StrokeInk) =>
   k && (BRUSH_NAMES as readonly string[]).includes(k.brush) && k.size > 0 && k.pts.length
-    ? ` data-brush="${k.brush}" data-size="${Math.round(k.size * 100) / 100}" data-sl="${Math.round(k.sl * 100) / 100}"${k.sim ? ` data-sim="1"` : ""} data-pts="${encodePts(k.pts)}"`
+    ? ` data-brush="${k.brush}" data-size="${Math.round(k.size * 100) / 100}" data-sl="${Math.round(k.sl * 100) / 100}"${k.th != null && k.th >= 0 && k.th < 1 ? ` data-th="${Math.round(k.th * 100) / 100}"` : ""}${k.sim ? ` data-sim="1"` : ""} data-pts="${encodePts(k.pts)}"`
     : "";
 
 export type PaperKind = "lined" | "grid" | "dots";

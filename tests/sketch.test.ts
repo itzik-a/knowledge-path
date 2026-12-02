@@ -158,6 +158,10 @@ describe("the points a stroke was drawn from", () => {
     expect(back.strokes[1].ink).toEqual({ brush: "fountain", size: 6, sl: 0.3, pts: [[10, 20, 0.5], [12.3, 20, 0.62], [15, 18.5, 0.6]] });
     const sim = parseSketch(svg([{ ...inked, ink: { ...inked.ink!, sim: true } }]))!;
     expect(sim.strokes[0].ink!.sim).toBe(true);
+    const th = svg([{ ...inked, ink: { ...inked.ink!, th: 0 } }]);
+    expect(th).toContain('data-th="0"');
+    expect(parseSketch(th)!.strokes[0].ink!.th).toBe(0);
+    expect(parseSketch(th.replace('data-th="0"', 'data-th="7"'))!.strokes[0].ink!.th).toBeUndefined();
   });
   it("drops ink it can't trust, keeping the stroke", () => {
     const bad = svg([inked]).replace('data-brush="fountain"', 'data-brush="spray"');

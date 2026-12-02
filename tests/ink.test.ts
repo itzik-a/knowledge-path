@@ -1,6 +1,6 @@
 /* Ink for the drawing sheet: the pressure curve, the One-Euro filter, brushes and outlines. */
 import { describe, expect, it } from "vitest";
-import { brushOptions, PointFilter, pressureCurve, renderInk, type InkPoint } from "../src/lib/ink.ts";
+import { brushOptions, PointFilter, pressureCurve, renderInk, thinningFor, type InkPoint } from "../src/lib/ink.ts";
 
 describe("pressure", () => {
   it("lifts light pressure, never reaches zero, keeps full", () => {
@@ -154,5 +154,26 @@ describe("the ruler", async () => {
     expect(snapAngle(40)).toBe(40);
     expect(snapAngle(361)).toBe(0);
     expect(snapAngle(-179)).toBe(180);
+  });
+});
+
+describe("the pressure setting", () => {
+  it("off: even lines from both pens; strong: more than normal", () => {
+    expect(thinningFor("fountain", false, "off")).toBe(0);
+    expect(thinningFor("ballpoint", false, "off")).toBe(0);
+    expect(thinningFor("ballpoint", false, "strong")).toBeGreaterThan(thinningFor("ballpoint", false, "normal"));
+    expect(thinningFor("fountain", false, "strong")).toBeGreaterThan(thinningFor("fountain", false, "normal"));
+    expect(thinningFor("highlighter", false, "strong")).toBe(0);
+    expect(brushOptions("fountain", 6, true, true, undefined, 0).simulatePressure).toBe(false);
+  });
+  it("strong follows a light touch more closely", () => {
+    expect(pressureCurve(0.2, "strong")).toBeCloseTo(0.2);
+    expect(pressureCurve(0.2, "normal")).toBeGreaterThan(0.3);
+  });
+  it("a thinner line where the Pencil pressed lighter", () => {
+    const pts = (p: number) => Array.from({ length: 30 }, (_, i) => [i * 4, 0, i < 15 ? p : 1]);
+    const width = (d: string, x: number) => { const ys = [...d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [+m[1], +m[2]]).filter(([px]) => Math.abs(px - x) < 3).map(([, y]) => y); return Math.max(...ys) - Math.min(...ys); };
+    const d = renderInk(pts(0.1), "fountain", 10, false, true, undefined, thinningFor("fountain", false, "strong"));
+    expect(width(d, 20)).toBeLessThan(width(d, 100) * 0.6);
   });
 });

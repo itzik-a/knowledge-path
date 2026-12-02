@@ -36,6 +36,11 @@
    mouse) move it, two fingers turn it (15° steps pull it in, `snapAngle`), the scroll wheel turns it on the
    Mac; a stroke started along an edge is held to that edge (`rulerEdge`), half a stroke outside it.
 
+   Any colour: the colour group's last swatch opens the system's colour picker (a native <input type=color>
+   over the swatch); the colour chosen stays there, per device, and the lasso bar has it too. Pressure (the
+   foot, per device): off (both pens even), normal, strong (`thinningFor`, `pressureCurve`); each stroke keeps
+   its thinning (`data-th`) so it draws the same when cut or redrawn.
+
    Paper: plain, lined, grid or dots (PLAN.md §18), chosen per sketch from the paper button; a new sketch starts
    on the default (synced, `sketchPaper` in .hub/settings.json). The saved height is whole rows. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
@@ -45,7 +50,7 @@ import {
 } from "../../shared/sketch.ts";
 import { confirmAsk } from "../lib/confirm";
 import { showToast } from "../lib/toast";
-import { BRUSH_SIZES, cutPoints, fromRuler, recognizeShape, RULER_LEN, RULER_W, rulerEdge, shapePoints, snapAngle, snapShape, toRuler, type Ruler, type Shape, PointFilter, pressureCurve, renderInk, SIM_STEADY, STEADY, type Brush, type InkPoint, type Steady, type SteadyLevel } from "../lib/ink";
+import { BRUSH_SIZES, cutPoints, PRESSURE_LEVELS, thinningFor, type PressureLevel, fromRuler, recognizeShape, RULER_LEN, RULER_W, rulerEdge, shapePoints, snapAngle, snapShape, toRuler, type Ruler, type Shape, PointFilter, pressureCurve, renderInk, SIM_STEADY, STEADY, type Brush, type InkPoint, type Steady, type SteadyLevel } from "../lib/ink";
 import { deleteSketch, saveSketch } from "../state/sketches";
 import { setSketchPaper, sketchPaperOf, useSettings } from "../state/settings";
 import { readFile } from "../state/store";
@@ -60,7 +65,8 @@ const ERASE_R = 10;
 const ERASER_SIZES = [6, 14, 28];
 const r1 = (n: number) => Math.round(n * 10) / 10;
 /** A stroke's outline drawn again from its points (a piece the partial eraser left). */
-const inkPath = (k: StrokeInk, pts: number[][]) => renderInk(pts, k.brush, k.size, !!k.sim, true, { ...STEADY.normal, streamline: k.sl });
+const inkPath = (k: StrokeInk, pts: number[][]) => renderInk(pts, k.brush, k.size, !!k.sim, true, { ...STEADY.normal, streamline: k.sl }, k.th);
+const HEX = /^#[0-9a-f]{6}$/i;
 /** how much each new Pencil pressure reading counts (the rest is the running average) */
 const PRESSURE_EASE = 0.4;
 /** a stroke being drawn freezes its start into a piece once this many points haven't been frozen */
@@ -80,24 +86,27 @@ const TOOLS_KEY = "knowledgePath.sketchTools";
 const STATS_KEY = "knowledgePath.penStats";
 const STEADY_KEY = "knowledgePath.penSteady";
 const loadSteady = (): SteadyLevel => { const v = localStorage.getItem(STEADY_KEY); return v === "less" || v === "more" ? v : "normal"; };
+const PRESSURE_KEY = "knowledgePath.penPressure";
+const loadPressure = (): PressureLevel => { const v = localStorage.getItem(PRESSURE_KEY); return v === "off" || v === "strong" ? v : "normal"; };
 
 /** The last tool, ink and size per brush, per device. */
-interface ToolPrefs { tool: Tool; color: string; sizes: Record<Brush, number>; eraserPart: boolean; eraserSize: number }
+interface ToolPrefs { tool: Tool; color: string; sizes: Record<Brush, number>; eraserPart: boolean; eraserSize: number; custom?: string }
 function loadPrefs(): ToolPrefs {
   const def: ToolPrefs = { tool: "ballpoint", color: INK, sizes: { ballpoint: 1, fountain: 1, highlighter: 1 }, eraserPart: false, eraserSize: 1 };
   try {
     const j = JSON.parse(localStorage.getItem(TOOLS_KEY) ?? "{}") as Partial<ToolPrefs>;
     const tool = (["ballpoint", "fountain", "highlighter", "eraser", "lasso"] as Tool[]).includes(j.tool as Tool) ? j.tool! : def.tool;
-    const color = (PEN_COLORS as readonly string[]).includes(j.color ?? "") ? j.color! : def.color;
+    const color = (PEN_COLORS as readonly string[]).includes(j.color ?? "") || HEX.test(j.color ?? "") ? j.color! : def.color;
+    const custom = HEX.test(j.custom ?? "") ? j.custom : undefined;
     const sizes = { ...def.sizes };
     for (const b of Object.keys(sizes) as Brush[]) { const v = j.sizes?.[b]; if (v === 0 || v === 1 || v === 2) sizes[b] = v; }
     const eraserSize = j.eraserSize === 0 || j.eraserSize === 2 ? j.eraserSize : 1;
-    return { tool: tool === "lasso" ? "ballpoint" : tool, color, sizes, eraserPart: j.eraserPart === true, eraserSize };
+    return { tool: tool === "lasso" ? "ballpoint" : tool, color, sizes, eraserPart: j.eraserPart === true, eraserSize, custom };
   } catch { return def; }
 }
 
 interface Live {
-  id: number; brush: Brush; size: number; color: string; sim: boolean; steady: Steady;
+  id: number; brush: Brush; size: number; color: string; sim: boolean; steady: Steady; thinning: number; pressureLevel: PressureLevel;
   /** started by a finger (a second finger landing cancels it: it was a gesture) */
   touch: boolean;
   /** what the stroke became after a hold */
@@ -126,12 +135,14 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   const [tool, setTool] = useState<Tool>(prefs0.tool);
   const [color, setColor] = useState<string>(prefs0.color);
   const [sizes, setSizes] = useState<Record<Brush, number>>(prefs0.sizes);
+  const [custom, setCustom] = useState<string | undefined>(prefs0.custom);
   const [eraserPart, setEraserPart] = useState(prefs0.eraserPart);
   const [eraserSize, setEraserSize] = useState(prefs0.eraserSize);
   const sizeIx = isBrush(tool) ? sizes[tool] : tool === "eraser" && eraserPart ? eraserSize : 1;
   const sized = isBrush(tool) || (tool === "eraser" && eraserPart);
-  useEffect(() => { localStorage.setItem(TOOLS_KEY, JSON.stringify({ tool, color, sizes, eraserPart, eraserSize })); }, [tool, color, sizes, eraserPart, eraserSize]);
+  useEffect(() => { localStorage.setItem(TOOLS_KEY, JSON.stringify({ tool, color, sizes, eraserPart, eraserSize, custom })); }, [tool, color, sizes, eraserPart, eraserSize, custom]);
   const [steady, setSteady] = useState<SteadyLevel>(loadSteady);
+  const [pressure, setPressure] = useState<PressureLevel>(loadPressure);
   const [showStats, setShowStats] = useState(() => localStorage.getItem(STATS_KEY) === "1");
   const [statsText, setStatsText] = useState("");
   const stats = useRef<Stats>(newStats());
@@ -460,7 +471,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   /** Add a reading to the stroke: through the filter, dropped if it's too close to the last kept point (except
       the lift's, which is always kept); pressure curved and smoothed (a lift's reading, always 0, is skipped). */
   function addPoint(l: Live, rx: number, ry: number, raw: number, t: number, final = false) {
-    if (!l.sim && !final) l.pressure += (pressureCurve(raw) - l.pressure) * PRESSURE_EASE;
+    if (!l.sim && !final) l.pressure += (pressureCurve(raw, l.pressureLevel) - l.pressure) * PRESSURE_EASE;
     let [x, y] = l.filter.next(rx, ry, t);
     const r = rulerRef.current;
     if (l.edge != null && r) [x, y] = fromRuler(r, toRuler(r, x, y)[0], l.edge);
@@ -502,7 +513,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   function freeze(l: Live) {
     if (l.brush === "highlighter" || l.shape || l.points.length - l.frozen < FREEZE_AT) return;
     const end = l.points.length - 8;
-    const d = renderInk(l.points.slice(l.frozen, end), l.brush, l.size, l.sim, true, l.steady);
+    const d = renderInk(l.points.slice(l.frozen, end), l.brush, l.size, l.sim, true, l.steady, l.thinning);
     const g = frozenG.current;
     if (d && g) {
       const piece = document.createElementNS("http://www.w3.org/2000/svg", "path");
@@ -533,7 +544,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     if (l) {
       freeze(l);
       const pts = l.shape ? shapePoints(l.shape, l.sim ? 0.5 : l.pressure) : l.ahead.length ? [...l.points.slice(l.frozen), ...l.ahead] : l.points.slice(l.frozen);
-      livePath.current?.setAttribute("d", renderInk(pts, l.brush, l.size, l.sim, false, l.steady));
+      livePath.current?.setAttribute("d", renderInk(pts, l.brush, l.size, l.sim, false, l.steady, l.thinning));
     }
     if (lz) loopEl.current?.setAttribute("points", lz.points.map((p) => `${Math.round(p[0])},${Math.round(p[1])}`).join(" "));
     if (mv) liftG.current?.setAttribute("transform", `translate(${mv.dx} ${mv.dy})`);
@@ -584,14 +595,14 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     }
     if (!isBrush(tool)) return;
     const sim = e.pointerType !== "pen";
-    const p0 = sim ? 0.5 : pressureCurve(e.pressure);
+    const p0 = sim ? 0.5 : pressureCurve(e.pressure, pressure);
     const st = sim ? SIM_STEADY : STEADY[steady];
     const filter = new PointFilter(st.minCutoff, st.beta);
     filter.next(x, y, e.timeStamp);
     const size0 = BRUSH_SIZES[tool][sizeIx];
     const edge = ruler ? rulerEdge(ruler, x, y, size0 / 2) ?? undefined : undefined;
     const [sx, sy] = edge != null && ruler ? fromRuler(ruler, toRuler(ruler, x, y)[0], edge) : [x, y];
-    const l: Live = { id: e.pointerId, touch: e.pointerType === "touch", edge, holdAt: [e.clientX, e.clientY], hold: 0, brush: tool, sim, steady: st, points: [[sx, sy, p0]], pressure: p0, filter, frozen: 0, ahead: [], size: size0, color: tool === "highlighter" ? HIGHLIGHT : color };
+    const l: Live = { id: e.pointerId, thinning: thinningFor(tool, sim, pressure), pressureLevel: pressure, touch: e.pointerType === "touch", edge, holdAt: [e.clientX, e.clientY], hold: 0, brush: tool, sim, steady: st, points: [[sx, sy, p0]], pressure: p0, filter, frozen: 0, ahead: [], size: size0, color: tool === "highlighter" ? HIGHLIGHT : color };
     live.current = l;
     if (edge == null) l.hold = window.setTimeout(() => tryShape(l), HOLD_MS);
     clearPieces();
@@ -728,10 +739,11 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     const [x, y] = at(e);
     if (!l.shape) addPoint(l, x, y, 0, e.timeStamp, true);
     if (l.shape) l.points = shapePoints(l.shape, l.sim ? 0.5 : l.pressure) as InkPoint[];
-    const d = renderInk(l.points, l.brush, l.size, l.sim, true, l.steady);
+    const d = renderInk(l.points, l.brush, l.size, l.sim, true, l.steady, l.thinning);
     if (!d) { livePath.current?.setAttribute("d", ""); clearPieces(); return; }
     // the live path and pieces are cleared once the finished stroke is on screen (no flicker in between)
-    const ink: StrokeInk = { brush: l.brush, size: l.size, sl: l.steady.streamline, ...(l.sim ? { sim: true } : {}), pts: l.points.map(([px, py, pp]) => [r1(px), r1(py), Math.round(pp * 100) / 100]) };
+    const usual = thinningFor(l.brush, l.sim);
+    const ink: StrokeInk = { brush: l.brush, size: l.size, sl: l.steady.streamline, ...(l.thinning !== usual ? { th: l.thinning } : {}), ...(l.sim ? { sim: true } : {}), pts: l.points.map(([px, py, pp]) => [r1(px), r1(py), Math.round(pp * 100) / 100]) };
     change([...strokes, l.brush === "highlighter" ? { d, fill: l.color, opacity: HIGHLIGHT_OPACITY, ink } : { d, fill: l.color, ink }]);
   }
 
@@ -827,6 +839,13 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                     <span className={`ink-dot${c === INK ? " ink" : ""}`} style={c === INK ? undefined : { background: c }} />
                   </button>
                 ))}
+                {/* any colour: the system's picker; what was picked stays on this swatch */}
+                <span className={`tool color-pick${!inks(tool) ? " off" : ""}${inks(tool) && !!custom && color === custom ? " on" : ""}`} title="Any colour">
+                  <span className={`ink-dot${custom ? "" : " rainbow"}`} style={custom ? { background: custom } : undefined} />
+                  <input type="color" aria-label="Any colour" disabled={!inks(tool)} value={custom ?? "#7b4fd0"}
+                    onClick={() => { if (custom) setColor(custom); }}
+                    onInput={(e) => { const v = e.currentTarget.value; if (HEX.test(v)) { setCustom(v); setColor(v); } }} />
+                </span>
             </div>
             <div className="tool-group" role="group" aria-label="Size">
                 {[0, 1, 2].map((i) => (
@@ -889,6 +908,14 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                       <span className={`ink-dot sm${c === INK ? " ink" : ""}`} style={c === INK ? undefined : { background: c }} />
                     </button>
                   ))}
+                  {selected.some((k) => k.opacity == null) && (
+                    <span className="tool color-pick" title="Any colour">
+                      <span className={`ink-dot sm${custom ? "" : " rainbow"}`} style={custom ? { background: custom } : undefined} />
+                      <input type="color" aria-label="Make them any colour" value={custom ?? "#7b4fd0"}
+                        onClick={() => { if (custom) recolorSelected(custom); }}
+                        onChange={(e) => { const v = e.currentTarget.value; if (HEX.test(v)) { setCustom(v); recolorSelected(v); } }} />
+                    </span>
+                  )}
                   <button type="button" className="tool danger" onClick={deleteSelected} aria-label="Delete the selected strokes" title="Delete (⌫)"><IconTrash /></button>
                 </div>
               )}
@@ -905,6 +932,13 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                 {(["less", "normal", "more"] as const).map((v) => (
                   <button key={v} type="button" aria-pressed={steady === v} onClick={() => { setSteady(v); localStorage.setItem(STEADY_KEY, v); }}>
                     {v === "less" ? "Steady: less" : v === "normal" ? "Normal" : "More"}
+                  </button>
+                ))}
+              </div>
+              <div className="seg" role="group" aria-label="How much the Pencil's pressure changes the width" title="Off: even lines; strong: pressing harder draws much wider">
+                {PRESSURE_LEVELS.map((v) => (
+                  <button key={v} type="button" aria-pressed={pressure === v} onClick={() => { setPressure(v); localStorage.setItem(PRESSURE_KEY, v); }}>
+                    {v === "off" ? "Pressure: off" : v === "normal" ? "Normal" : "Strong"}
                   </button>
                 ))}
               </div>
