@@ -109,17 +109,19 @@ export function serializeSketch(s: Sketch): string {
 
 const r1 = (n: number) => String(Math.round(n * 10) / 10);
 
-/** An outline polygon (from perfect-freehand) as smooth SVG path data: quadratic curves through the midpoints. */
+/** An outline polygon (from perfect-freehand) as smooth SVG path data: a quadratic curve to each midpoint with
+    the outline point as its control. Each curve names its control point: the shorter `T` (a reflected control,
+    as in perfect-freehand's README) is only right when the points are evenly spaced, and scallops the edge when
+    they aren't. */
 export function outlineToPath(points: number[][]): string {
   const n = points.length;
   if (n < 2) return "";
   const mid = (a: number[], b: number[]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   const pt = (p: number[]) => `${r1(p[0])},${r1(p[1])}`;
   if (n < 4) return `M${pt(points[0])} ${points.slice(1).map((p) => `L${pt(p)}`).join(" ")} Z`;
-  const out = [`M${pt(points[0])}`, `Q${pt(points[1])} ${pt(mid(points[1], points[2]))}`, "T"];
-  const t: string[] = [];
-  for (let i = 2; i < n - 1; i++) t.push(pt(mid(points[i], points[i + 1])));
-  return `${out.join(" ")}${t.join(" ")} Z`;
+  const out = [`M${pt(points[0])}`];
+  for (let i = 1; i < n - 1; i++) out.push(`Q${pt(points[i])} ${pt(mid(points[i], points[i + 1]))}`);
+  return `${out.join(" ")} Z`;
 }
 
 /** The lowest point of a stroke (the largest y), to trim the empty space below a drawing. */

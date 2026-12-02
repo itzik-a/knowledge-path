@@ -1243,6 +1243,11 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
   white-space: nowrap;
 }
 .sketch-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 14px 16px 20px; }
+.pen-stats {
+  position: sticky; bottom: 8px; z-index: 2; width: fit-content; max-width: calc(100% - 32px); margin: 8px 16px 0;
+  padding: 6px 12px; border-radius: 10px; background: var(--raised); box-shadow: var(--shadow-chip);
+  font-variant-numeric: tabular-nums; color: var(--muted);
+}
 .sketch-note { margin: 16px; }
 @media (min-width: 768px) {
   .sketch-scroll { padding: 20px 24px; background: var(--bg); }

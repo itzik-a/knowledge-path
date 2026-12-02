@@ -1,4 +1,5 @@
-/* Drawing a sketch, full screen: pen (its width follows the Apple Pencil's pressure), highlighter,
+/* Drawing a sketch, full screen: ballpoint (near-constant width) and fountain pen (its width follows the Apple
+   Pencil's pressure), highlighter,
    eraser (it takes whole strokes), lasso (draw a loop around strokes, then drag them somewhere else, or
    delete them), four ink colours, three sizes, undo and redo.
 
@@ -7,58 +8,92 @@
    or trackpad draws on the Mac. The page is 1000 units wide whatever the screen, and gets longer as you
    draw near the bottom; it's saved trimmed to the drawing.
 
-   Speed: the Pencil reports ~240 points a second. Points closer than MIN_STEP to the last one are dropped
-   and its pressure is smoothed (raw, both make wobbly outlines and heavy strokes). The stroke being drawn,
-   the lasso loop and a dragged selection are drawn straight into the SVG, once per frame, without
-   re-rendering React; the eraser tests only strokes whose box is near the pen, once per frame.
+   Feel (PLAN.md §18): the Pencil reports up to ~240 readings a second (coalesced events). Each goes through a
+   One-Euro filter (src/lib/ink.ts: steady when slow, no lag when fast); points closer than MIN_STEP are
+   dropped; the pressure goes through a curve and a short running average, and the lift's pressure (always 0)
+   is ignored. Predicted readings (getPredictedEvents, where there are any) draw a short tail ahead of the pen,
+   never kept. The stroke being drawn, the lasso loop and a dragged selection are written straight into the SVG
+   once per frame without React; a long stroke's start is frozen into pieces (FREEZE_AT) so a frame redraws only
+   its end, and the whole stroke is drawn once at the lift. The eraser tests only strokes whose box is near the
+   pen, once per frame. Pen readings (the foot) shows readings a second, whether coalesced and predicted
+   readings arrive, and the time a frame takes. The last tool, ink and sizes are kept per device.
 
    Paper: plain, lined, grid or dots (PLAN.md §18), chosen per sketch from the paper button; a new sketch starts
    on the default (synced, `sketchPaper` in .hub/settings.json). The saved height is whole rows. */
-import { getStroke, type StrokeOptions } from "perfect-freehand";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
-  boundsOf, HIGHLIGHT, HIGHLIGHT_OPACITY, INK, inLasso, layered, moveStroke, outlineToPath, PAPER_GAPS, PAPER_KINDS, paperMarkup, parseSketch,
+  boundsOf, HIGHLIGHT, HIGHLIGHT_OPACITY, INK, inLasso, layered, moveStroke, PAPER_GAPS, PAPER_KINDS, paperMarkup, parseSketch,
   PEN_COLORS, samePaper, SKETCH_WIDTH, trimmedHeight, type Paper, type PaperKind, type Stroke,
 } from "../../shared/sketch.ts";
 import { confirmAsk } from "../lib/confirm";
+import { BRUSH_SIZES, PointFilter, pressureCurve, renderInk, SIM_STEADY, STEADY, type Brush, type InkPoint, type Steady, type SteadyLevel } from "../lib/ink";
 import { deleteSketch, saveSketch } from "../state/sketches";
 import { setSketchPaper, sketchPaperOf, useSettings } from "../state/settings";
 import { readFile } from "../state/store";
-import { IconEraser, IconHand, IconHighlighter, IconLasso, IconPaper, IconRedo, IconSketch, IconTrash, IconUndo } from "./Icons";
+import { IconEraser, IconFountain, IconHand, IconHighlighter, IconLasso, IconPaper, IconRedo, IconSketch, IconTrash, IconUndo } from "./Icons";
 
-type Tool = "pen" | "highlighter" | "eraser" | "lasso";
-type InkTool = "pen" | "highlighter";
-const SIZES: Record<InkTool, number[]> = { pen: [3.5, 6, 11], highlighter: [20, 30, 44] };
+type Tool = Brush | "eraser" | "lasso";
+const isBrush = (t: Tool): t is Brush => t === "ballpoint" || t === "fountain" || t === "highlighter";
+const inks = (t: Tool) => t === "ballpoint" || t === "fountain";
 const COLOR_NAMES: Record<string, string> = { [INK]: "Ink", "#2A78D6": "Blue", "#E34948": "Red", "#1BAF7A": "Green" };
 const ERASE_R = 10;
-/** the smallest step between two kept points of a stroke (page units; about 2.5 px on an iPad) */
-const MIN_STEP = 3;
-/** how much each new Pencil position counts (a running average: slow strokes move a pixel at a time,
-    and the raw staircase shows as ripples along the edge); about 12 ms of lag at 240 readings a second */
-const POSITION_EASE = 0.35;
 /** how much each new Pencil pressure reading counts (the rest is the running average) */
-const PRESSURE_EASE = 0.3;
+const PRESSURE_EASE = 0.4;
+/** a stroke being drawn freezes its start into a piece once this many points haven't been frozen */
+const FREEZE_AT = 120;
+/** predicted readings drawn ahead of the pen, at most */
+const PREDICT = 3;
 /** room around a selection that still grabs it (in page units) */
 const SEL_PAD = 14;
 const GROW_AT = 260, GROW_BY = 700;
 const PENCIL_KEY = "knowledgePath.pencil";
+const TOOLS_KEY = "knowledgePath.sketchTools";
+const STATS_KEY = "knowledgePath.penStats";
+const STEADY_KEY = "knowledgePath.penSteady";
+const loadSteady = (): SteadyLevel => { const v = localStorage.getItem(STEADY_KEY); return v === "less" || v === "more" ? v : "normal"; };
 
-function strokeOptions(tool: InkTool, size: number, pen: boolean, last: boolean): StrokeOptions {
-  return tool === "highlighter"
-    ? { size, thinning: 0, smoothing: 0.6, streamline: 0.6, simulatePressure: false, last }
-    : { size, thinning: pen ? 0.5 : 0.45, smoothing: 0.6, streamline: 0.5, simulatePressure: !pen, last, start: { cap: true }, end: { cap: true } };
+/** The last tool, ink and size per brush, per device. */
+interface ToolPrefs { tool: Tool; color: string; sizes: Record<Brush, number> }
+function loadPrefs(): ToolPrefs {
+  const def: ToolPrefs = { tool: "ballpoint", color: INK, sizes: { ballpoint: 1, fountain: 1, highlighter: 1 } };
+  try {
+    const j = JSON.parse(localStorage.getItem(TOOLS_KEY) ?? "{}") as Partial<ToolPrefs>;
+    const tool = (["ballpoint", "fountain", "highlighter", "eraser", "lasso"] as Tool[]).includes(j.tool as Tool) ? j.tool! : def.tool;
+    const color = (PEN_COLORS as readonly string[]).includes(j.color ?? "") ? j.color! : def.color;
+    const sizes = { ...def.sizes };
+    for (const b of Object.keys(sizes) as Brush[]) { const v = j.sizes?.[b]; if (v === 0 || v === 1 || v === 2) sizes[b] = v; }
+    return { tool: tool === "lasso" ? "ballpoint" : tool, color, sizes };
+  } catch { return def; }
 }
 
-interface Live { id: number; tool: InkTool; size: number; color: string; pen: boolean; points: number[][]; pressure: number; sx: number; sy: number }
+interface Live {
+  id: number; brush: Brush; size: number; color: string; sim: boolean; steady: Steady;
+  points: InkPoint[]; pressure: number; filter: PointFilter;
+  /** points before this index are drawn in frozen pieces */
+  frozen: number;
+  /** predicted readings, drawn after the points this frame only */
+  ahead: InkPoint[];
+}
+
+/** what Pen readings counts */
+interface Stats { since: number; readings: number; events: number; predicted: number; frames: number; frameMs: number }
+const newStats = (): Stats => ({ since: performance.now(), readings: 0, events: 0, predicted: 0, frames: 0, frameMs: 0 });
 
 export function SketchSheet({ path, note, onClose }: { path?: string; note?: string; onClose: () => void }) {
   const initial = useMemo(() => (path ? parseSketch(readFile(path) ?? "") : null), [path]);
   const [strokes, setStrokes] = useState<Stroke[]>(() => initial?.strokes ?? []);
   const [paper, setPaper] = useState<Paper | undefined>(() => (path ? initial?.paper : sketchPaperOf()));
   const hist = useRef<{ undo: Stroke[][]; redo: Stroke[][] }>({ undo: [], redo: [] });
-  const [tool, setTool] = useState<Tool>("pen");
-  const [color, setColor] = useState<string>(INK);
-  const [sizeIx, setSizeIx] = useState(1);
+  const prefs0 = useMemo(loadPrefs, []);
+  const [tool, setTool] = useState<Tool>(prefs0.tool);
+  const [color, setColor] = useState<string>(prefs0.color);
+  const [sizes, setSizes] = useState<Record<Brush, number>>(prefs0.sizes);
+  const sizeIx = isBrush(tool) ? sizes[tool] : 1;
+  useEffect(() => { localStorage.setItem(TOOLS_KEY, JSON.stringify({ tool, color, sizes })); }, [tool, color, sizes]);
+  const [steady, setSteady] = useState<SteadyLevel>(loadSteady);
+  const [showStats, setShowStats] = useState(() => localStorage.getItem(STATS_KEY) === "1");
+  const [statsText, setStatsText] = useState("");
+  const stats = useRef<Stats>(newStats());
   const [finger, setFinger] = useState(() => localStorage.getItem(PENCIL_KEY) !== "1");
   const [height, setHeight] = useState(() => (initial?.height ?? 0) + GROW_BY);
   const [scale, setScale] = useState(1);
@@ -78,6 +113,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   const frame = useRef(0);
   // drawn into directly, once per frame
   const livePath = useRef<SVGPathElement>(null);
+  const frozenG = useRef<SVGGElement>(null);
   const loopEl = useRef<SVGPolygonElement>(null);
   const liftG = useRef<SVGGElement>(null);
   const rect = useRef<DOMRect | null>(null);
@@ -194,26 +230,46 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     if (keep.length !== e.now.length) { e.now = keep; setStrokes(keep); }
   }
 
-  /** Add a reading to the stroke: dropped if it's too close to the last kept point; pressure smoothed. */
-  function addPoint(l: Live, rx: number, ry: number, raw: number, final = false) {
-    if (l.pen) l.pressure += (Math.max(0.05, raw) - l.pressure) * PRESSURE_EASE;
-    // the running average of the position; the last point is where the pen actually lifted
-    l.sx += (rx - l.sx) * POSITION_EASE;
-    l.sy += (ry - l.sy) * POSITION_EASE;
-    const x = final ? rx : l.sx, y = final ? ry : l.sy;
+  /** Add a reading to the stroke: through the filter, dropped if it's too close to the last kept point (except
+      the lift's, which is always kept); pressure curved and smoothed (a lift's reading, always 0, is skipped). */
+  function addPoint(l: Live, rx: number, ry: number, raw: number, t: number, final = false) {
+    if (!l.sim && !final) l.pressure += (pressureCurve(raw) - l.pressure) * PRESSURE_EASE;
+    const [x, y] = l.filter.next(rx, ry, t);
     const last = l.points[l.points.length - 1];
-    if (last && !final && Math.hypot(x - last[0], y - last[1]) < MIN_STEP) return;
-    if (last && final && x === last[0] && y === last[1]) return;
-    l.points.push([x, y, l.pen ? l.pressure : 0.5]);
+    if (last && Math.hypot(x - last[0], y - last[1]) < (final ? 0.05 : l.steady.step)) return;
+    l.points.push([x, y, l.sim ? 0.5 : l.pressure]);
   }
+
+  /** Freeze the start of a long stroke into a piece, so each frame draws only its end. Pieces overlap by two
+      points and have round ends, so the joins don't show (not the highlighter's: see-through ink would). */
+  function freeze(l: Live) {
+    if (l.brush === "highlighter" || l.points.length - l.frozen < FREEZE_AT) return;
+    const end = l.points.length - 8;
+    const d = renderInk(l.points.slice(l.frozen, end), l.brush, l.size, l.sim, true, l.steady);
+    const g = frozenG.current;
+    if (d && g) {
+      const piece = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      piece.setAttribute("d", d);
+      piece.setAttribute("fill", l.color === INK ? "currentColor" : l.color);
+      g.appendChild(piece);
+    }
+    l.frozen = end - 2;
+  }
+  const clearPieces = () => frozenG.current?.replaceChildren();
 
   function renderLive() {
     frame.current = 0;
+    const t0 = performance.now();
     const l = live.current, lz = lassoing.current, mv = moving.current;
-    if (l) livePath.current?.setAttribute("d", outlineToPath(getStroke(l.points, strokeOptions(l.tool, l.size, l.pen, false))));
+    if (l) {
+      freeze(l);
+      const pts = l.ahead.length ? [...l.points.slice(l.frozen), ...l.ahead] : l.points.slice(l.frozen);
+      livePath.current?.setAttribute("d", renderInk(pts, l.brush, l.size, l.sim, false, l.steady));
+    }
     if (lz) loopEl.current?.setAttribute("points", lz.points.map((p) => `${Math.round(p[0])},${Math.round(p[1])}`).join(" "));
     if (mv) liftG.current?.setAttribute("transform", `translate(${mv.dx} ${mv.dy})`);
     eraseQueued();
+    if (l) { const st = stats.current; st.frames++; st.frameMs += performance.now() - t0; }
   }
   const schedule = () => { if (!frame.current) frame.current = requestAnimationFrame(renderLive); };
 
@@ -239,14 +295,19 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
       loopEl.current?.setAttribute("points", "");
       return;
     }
-    const pen = e.pointerType === "pen";
-    const p0 = pen ? Math.max(0.05, e.pressure) : 0.5;
-    const l: Live = { id: e.pointerId, tool, pen, points: [[x, y, p0]], pressure: p0, sx: x, sy: y, size: SIZES[tool][sizeIx], color: tool === "highlighter" ? HIGHLIGHT : color };
+    if (!isBrush(tool)) return;
+    const sim = e.pointerType !== "pen";
+    const p0 = sim ? 0.5 : pressureCurve(e.pressure);
+    const st = sim ? SIM_STEADY : STEADY[steady];
+    const filter = new PointFilter(st.minCutoff, st.beta);
+    filter.next(x, y, e.timeStamp);
+    const l: Live = { id: e.pointerId, brush: tool, sim, steady: st, points: [[x, y, p0]], pressure: p0, filter, frozen: 0, ahead: [], size: BRUSH_SIZES[tool][sizeIx], color: tool === "highlighter" ? HIGHLIGHT : color };
     live.current = l;
+    clearPieces();
     const el = livePath.current;
     if (el) {
       el.setAttribute("fill", l.color === INK ? "currentColor" : l.color);
-      if (l.tool === "highlighter") el.setAttribute("fill-opacity", String(HIGHLIGHT_OPACITY)); else el.removeAttribute("fill-opacity");
+      if (l.brush === "highlighter") el.setAttribute("fill-opacity", String(HIGHLIGHT_OPACITY)); else el.removeAttribute("fill-opacity");
     }
     renderLive();
   }
@@ -273,10 +334,19 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     for (const ev of evs.length ? evs : [e.nativeEvent]) {
       const [x, y] = at(ev);
       if (er) { er.queue.push([x, y]); continue; }
-      if (lz) { const q = lz.points[lz.points.length - 1]; if (Math.hypot(x - q[0], y - q[1]) >= MIN_STEP * 2) lz.points.push([x, y]); continue; }
-      addPoint(l!, x, y, ev.pressure);
+      if (lz) { const q = lz.points[lz.points.length - 1]; if (Math.hypot(x - q[0], y - q[1]) >= 6) lz.points.push([x, y]); continue; }
+      addPoint(l!, x, y, ev.pressure, ev.timeStamp);
     }
-    if (l) growIfNear(l.points[l.points.length - 1][1]);
+    if (l) {
+      const st = stats.current;
+      st.events++;
+      st.readings += evs.length || 1;
+      // a short tail where the pen is about to be, redrawn each frame
+      const pred = e.nativeEvent.getPredictedEvents?.() ?? [];
+      if (pred.length) st.predicted++;
+      l.ahead = pred.slice(0, PREDICT).map((p) => { const [x, y] = at(p); return [x, y, l.sim ? 0.5 : l.pressure] as InkPoint; });
+      growIfNear(l.points[l.points.length - 1][1]);
+    }
     schedule();
   }
 
@@ -313,16 +383,29 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     live.current = null;
     cancelAnimationFrame(frame.current);
     frame.current = 0;
-    if (e.type === "pointercancel" && l.points.length < 3) { livePath.current?.setAttribute("d", ""); return; }
+    if (e.type === "pointercancel" && l.points.length < 3) { livePath.current?.setAttribute("d", ""); clearPieces(); return; }
     const [x, y] = at(e);
-    addPoint(l, x, y, e.pressure, true);
-    const d = outlineToPath(getStroke(l.points, strokeOptions(l.tool, l.size, l.pen, true)));
-    if (!d) { livePath.current?.setAttribute("d", ""); return; }
-    // the live path is cleared once the finished stroke is on screen (no flicker in between)
-    change([...strokes, l.tool === "highlighter" ? { d, fill: l.color, opacity: HIGHLIGHT_OPACITY } : { d, fill: l.color }]);
+    addPoint(l, x, y, 0, e.timeStamp, true);
+    const d = renderInk(l.points, l.brush, l.size, l.sim, true, l.steady);
+    if (!d) { livePath.current?.setAttribute("d", ""); clearPieces(); return; }
+    // the live path and pieces are cleared once the finished stroke is on screen (no flicker in between)
+    change([...strokes, l.brush === "highlighter" ? { d, fill: l.color, opacity: HIGHLIGHT_OPACITY } : { d, fill: l.color }]);
   }
 
-  useLayoutEffect(() => { if (!live.current) livePath.current?.setAttribute("d", ""); }, [strokes]);
+  useLayoutEffect(() => { if (!live.current) { livePath.current?.setAttribute("d", ""); clearPieces(); } }, [strokes]);
+
+  // Pen readings: twice a second while it's shown
+  useEffect(() => {
+    if (!showStats) return;
+    stats.current = newStats();
+    const tick = setInterval(() => {
+      const st = stats.current, secs = (performance.now() - st.since) / 1000;
+      if (!st.events) return;
+      setStatsText(`${Math.round(st.readings / secs)} readings/s · ${Math.round(st.events / secs)} events/s · ${(st.readings / st.events).toFixed(1)} per event · predicted ${st.predicted ? "yes" : "no"} · frame ${(st.frameMs / Math.max(1, st.frames)).toFixed(2)} ms`);
+      if (secs > 3) stats.current = newStats();
+    }, 500);
+    return () => clearInterval(tick);
+  }, [showStats]);
 
   // ── leaving ──
   async function cancel() {
@@ -379,23 +462,23 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
         <>
           <div className="sketch-tools" role="toolbar" aria-label="Drawing tools">
             <div className="tool-group" role="group" aria-label="Tool">
-              {([["pen", "Pen", IconSketch], ["highlighter", "Highlighter", IconHighlighter], ["eraser", "Eraser", IconEraser], ["lasso", "Lasso: select strokes to move", IconLasso]] as const).map(([t, label, Icon]) => (
+              {([["ballpoint", "Ballpoint: even lines, for writing", IconSketch], ["fountain", "Fountain pen: follows the pressure", IconFountain], ["highlighter", "Highlighter", IconHighlighter], ["eraser", "Eraser", IconEraser], ["lasso", "Lasso: select strokes to move", IconLasso]] as const).map(([t, label, Icon]) => (
                 <button key={t} type="button" className="tool" aria-pressed={tool === t} aria-label={label.split(":")[0]} title={label} onClick={() => pick(t)}><Icon /></button>
               ))}
             </div>
             {/* every group stays put (dimmed when it doesn't apply), so the page never shifts under the Pencil */}
             <div className="tool-group" role="group" aria-label="Colour">
                 {PEN_COLORS.map((c) => (
-                  <button key={c} type="button" className="tool" aria-pressed={tool === "pen" && color === c} aria-label={COLOR_NAMES[c]} title={COLOR_NAMES[c]}
-                    disabled={tool !== "pen"} onClick={() => setColor(c)}>
+                  <button key={c} type="button" className="tool" aria-pressed={inks(tool) && color === c} aria-label={COLOR_NAMES[c]} title={COLOR_NAMES[c]}
+                    disabled={!inks(tool)} onClick={() => setColor(c)}>
                     <span className={`ink-dot${c === INK ? " ink" : ""}`} style={c === INK ? undefined : { background: c }} />
                   </button>
                 ))}
             </div>
             <div className="tool-group" role="group" aria-label="Size">
                 {[0, 1, 2].map((i) => (
-                  <button key={i} type="button" className="tool" aria-pressed={(tool === "pen" || tool === "highlighter") && sizeIx === i} aria-label={["Fine", "Medium", "Thick"][i]} title={["Fine", "Medium", "Thick"][i]}
-                    disabled={tool !== "pen" && tool !== "highlighter"} onClick={() => setSizeIx(i)}>
+                  <button key={i} type="button" className="tool" aria-pressed={isBrush(tool) && sizeIx === i} aria-label={["Fine", "Medium", "Thick"][i]} title={["Fine", "Medium", "Thick"][i]}
+                    disabled={!isBrush(tool)} onClick={() => isBrush(tool) && setSizes((z) => ({ ...z, [tool]: i }))}>
                     <span className={`size-dot${tool === "highlighter" ? " marker" : ""}`}
                       style={tool === "highlighter" ? { height: 5 + i * 4 } : { width: 4 + i * 4, height: 4 + i * 4 }} />
                   </button>
@@ -427,6 +510,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                   </g>
                 )}
                 <polygon ref={loopEl} className="lasso-loop" points="" />
+                <g ref={frozenG} />
                 <path ref={livePath} d="" />
               </svg>
               {box && !dragging && (
@@ -439,8 +523,18 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                 </div>
               )}
             </div>
+            {showStats && <p className="pen-stats small" aria-live="off">{statsText || "Draw to see the pen's readings."}</p>}
             <div className="sketch-foot">
               <button type="button" className="btn ghost sm" onClick={() => setHeight((h) => h + GROW_BY)}>More room</button>
+              <div className="seg" role="group" aria-label="How steady the Pencil's line is" title="Steadier: smoother edges, a little further behind the pen">
+                {(["less", "normal", "more"] as const).map((v) => (
+                  <button key={v} type="button" aria-pressed={steady === v} onClick={() => { setSteady(v); localStorage.setItem(STEADY_KEY, v); }}>
+                    {v === "less" ? "Steady: less" : v === "normal" ? "Normal" : "More"}
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="btn ghost sm" aria-pressed={showStats}
+                onClick={() => setShowStats((v) => { localStorage.setItem(STATS_KEY, v ? "0" : "1"); setStatsText(""); return !v; })}>Pen readings</button>
               <span className="muted small">{tool === "lasso" ? "Draw a loop around strokes, then drag them. Tap outside to let go." : finger ? "Fingers draw. Tap the hand so only the Pencil does." : "The Pencil draws; fingers scroll."}</span>
             </div>
           </div>

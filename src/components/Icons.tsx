@@ -117,6 +117,9 @@ export const IconRedo = (p: P) => (
 export const IconHand = (p: P) => (
   <svg {...base(p)}><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5V4a1.5 1.5 0 0 1 3 0v7m0-5.5a1.5 1.5 0 0 1 3 0V12m0-3.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.2a6 6 0 0 1-4.7-2.3L4.3 14.4a1.6 1.6 0 0 1 2.5-2Z" /></svg>
 );
+export const IconFountain = (p: P) => (
+  <svg {...base(p)}><path d="M12 3c2.6 2.4 4.6 5.2 5.4 8.6L12 21l-5.4-9.4C7.4 8.2 9.4 5.4 12 3Z" /><path d="M12 13.5V21" /><circle cx="12" cy="11.5" r="1.4" /></svg>
+);
 export const IconPaper = (p: P) => (
   <svg {...base(p)}><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></svg>
 );

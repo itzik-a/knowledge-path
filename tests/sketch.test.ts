@@ -47,7 +47,7 @@ describe("sketch files", () => {
 
   it("outline to path data, and the height trimmed to the drawing", () => {
     const d = outlineToPath([[0, 0], [10, 5], [20, 10], [30, 15.04], [40, 20]]);
-    expect(d).toMatch(/^M0,0 Q10,5 15,7\.5 T25,12\.5 35,17\.5 Z$/);
+    expect(d).toBe("M0,0 Q10,5 15,7.5 Q20,10 25,12.5 Q30,15 35,17.5 Z"); // every curve names its control point (no T)
     expect(outlineToPath([[1, 1]])).toBe("");
     expect(strokeBottom(b.d)).toBe(230);
     expect(trimmedHeight([a, b])).toBe(270);
