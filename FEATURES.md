@@ -1,0 +1,209 @@
+# Knowledge Path: features
+
+A personal knowledge hub that runs as an installable web app on the MacBook, iPhone and iPad (with Apple Pencil). Everything (topics, saved material, notes, journal, habits, recipes and more) lives in a private GitHub repo of Markdown files, the **vault**, which also opens in Obsidian. This document lists what the app does, grouped by area. For how it's built see [CLAUDE.md](CLAUDE.md); for concepts and decisions see [PLAN.md](PLAN.md).
+
+---
+
+## Contents
+
+1. [The app and the vault](#1-the-app-and-the-vault)
+2. [Topics, the Library and the Inbox](#2-topics-the-library-and-the-inbox)
+3. [Notes, the journal and the editor](#3-notes-the-journal-and-the-editor)
+4. [Drawing with the Apple Pencil](#4-drawing-with-the-apple-pencil)
+5. [Reading, highlights and flashcards](#5-reading-highlights-and-flashcards)
+6. [Books and PDFs](#6-books-and-pdfs)
+7. [Study paths and roadmaps](#7-study-paths-and-roadmaps)
+8. [People](#8-people)
+9. [Links between things: graph, mentions, related](#9-links-between-things-graph-mentions-related)
+10. [The feed](#10-the-feed)
+11. [Habits and timers](#11-habits-and-timers)
+12. [Recipes, cooking and the shopping list](#12-recipes-cooking-and-the-shopping-list)
+13. [Nutrition](#13-nutrition)
+14. [Anime](#14-anime)
+15. [Training](#15-training)
+16. [Finance](#16-finance)
+17. [Claude in the app](#17-claude-in-the-app)
+18. [Privacy and locked notes](#18-privacy-and-locked-notes)
+19. [Organising: search, pins, select mode](#19-organising-search-pins-select-mode)
+20. [Home, appearance and settings](#20-home-appearance-and-settings)
+
+---
+
+## 1. The app and the vault
+
+- **Installable web app (PWA)** on the iPhone, iPad and Mac Home Screen / Dock; works **offline** (a service worker caches the app; the whole vault is kept on the device in IndexedDB).
+- **Layout**: on the iPhone a top bar, four tabs (**Home · Topics · Library · Notes**) and a **+** button; from 768 px a sidebar that scrolls as one, with foldable More, Pinned, Training and Finance sections, and can narrow to a rail of icons (⌘\\).
+- **Sync with GitHub**: on start, on focus, every 2 minutes, shortly after changes and on leaving. Only changed files download; each device's changes go up as one commit. A file changed on two devices is merged line by line; if the same lines changed, a `(conflict <date>)` copy is kept beside it, so nothing is lost. Habit logs, recipe "cooked" logs, the anime list, flashcards, sketches and app data merge item by item without conflict copies. A status pill shows the sync state.
+- **Obsidian-compatible**: plain Markdown and YAML frontmatter, `[[links]]`, `#tags`, callouts, footnotes, `![[embeds]]`, aliases, templates. App-only data lives in `.hub/`.
+- **Hebrew and English** throughout: per-line text direction in notes, right-to-left lists, Hebrew-aware search, Hebrew recipe headings, ingredients and foods.
+- **Capture from anywhere**: the + sheet (link, note, recipe, PDF), a Mac bookmarklet, an iOS Shortcut, and the share sheet (`#capture?url=…`).
+- **Created and updated dates** are stamped on notes and saved links and shown under the title and on rows.
+- **External links** open in a new tab (in Chrome on the iPhone and iPad Home Screen app).
+- **Shortcuts sheet** (`?`) lists every key and editor command.
+
+## 2. Topics, the Library and the Inbox
+
+- **Topics**: nestable subjects (folders make subtopics), each with an icon, a colour and an overview note. A topic page gathers its subtopics, saved links by status, notes, journal entries that mention it, study paths, recipes, people and **Explore** (Claude's suggestions of what to read next).
+- An item belongs to a topic through its `topics:` property, a link to the topic's note, or the topic's tag, so journal entries and loose notes get filed just by linking.
+- **Saved links (resources)**: articles, videos, books, podcasts, papers, courses, sites. Each has status (saved · up next · in progress · done), progress, rating, author, topics, summary, my notes and highlights.
+- **The enricher** (a GitHub Action in the vault) fills in new links: title, author, image, site, the readable article text, and with a Claude key a summary and suggested topics. Summaries can be automatic or on request only. iOS Shortcut captures are renamed to their real title.
+- **Videos**: YouTube (incl. Shorts, live, start times) and Vimeo links show a card that loads a privacy-friendly player only on tap.
+- **Library**: every saved link, filtered by status, type and topic, sorted by date, title, author or recently updated.
+- **Inbox**: items with no topic yet, with suggested topics one tap away, or "Keep without a topic". A second tab holds the **Feed** (§10).
+
+## 3. Notes, the journal and the editor
+
+- **Notes** by folder, a **Journal** with a calendar (one file per day), a **Tags** tab (every tag with its count and page) and the **Graph** tab.
+- **The editor** (CodeMirror): per-line direction, `[[` and `#` completion (aliases too), Markdown shortcuts (⌘B ⌘I ⌘K, ⌘↩ toggles a task, ⌘⌥1–3 headings, ⌥↑/⌥↓ moves list items), wrap-on-type for `*` `_` `=` `~` `` ` ``.
+- **Slash commands**: `/todo`, `/h1`–`/h3`, lists, quotes, callouts, tables, code, dividers, `/footnote`, `/today` `/yesterday` `/tomorrow`, `/sketch`, `/dictate`, `/ask`, `/shortcuts`, and one per template.
+- **Keyboard bar** above the iPhone/iPad on-screen keyboard, which also shows the completion menu.
+- **Find and replace** (⌘F), an **outline** of headings, a **word count** with reading time.
+- **Paste a URL over text** to make a link; a bare URL offers "Save as link".
+- **Dictation** through the browser's speech recognition (Hebrew when the line is Hebrew).
+- **Templates** in `Templates/` with `{{title}}`, `{{date}}`, `{{time}}` and formatted dates; built-in starters are offered.
+- **Rendering**: `==highlights==`, Obsidian callouts, footnotes, embedded notes (`![[Note]]`, `![[Note#Heading]]`), clickable task boxes, hidden block ids.
+- **Checklists sink** like Apple Notes: a ticked item moves below the unticked ones (can be turned off).
+
+## 4. Drawing with the Apple Pencil
+
+- **Sketches** are plain SVG files in `Sketches/`, embedded in notes as `![[Sketch ….svg]]` (Obsidian shows them as images). Tap one in a note to keep drawing.
+- **Tools**: ballpoint, fountain pen, pencil (with graphite grain and **tilt shading**), highlighter, stroke eraser and partial eraser, lasso, text boxes, images.
+- **Feel**: pressure-sensitive width, smoothing with three "Steady" levels, predicted strokes for low latency, pressure strength per pen.
+- **Colours**: four inks, any colour from the system picker, and pinned colours shared across devices.
+- **Lasso**: move, resize, rotate, recolour, copy / cut / paste / duplicate (also into another sketch), delete; **To text** turns selected handwriting into a text box.
+- **Shapes**: hold the pen at the end of a stroke to snap it to a line, circle, ellipse or rectangle (snapped to the grid on grid and dot paper).
+- **Ruler**: move with a finger, rotate with two, angles snap to 15°.
+- **Paper**: blank, lined, grid, dots or music staff, in three spacings; a default for new sketches.
+- **Zoom and gestures**: pinch to zoom and pan (1–4×), two-finger tap undo, three-finger redo, trackpad pinch and ⌘+/⌘− on the Mac.
+- **Handwriting reading**: Claude reads each sketch quietly after Done so its words are found by search (optional, from the device's own key).
+- Two devices drawing on the same sketch merge stroke by stroke.
+
+## 5. Reading, highlights and flashcards
+
+- **Article reader** for a saved link's text; **select a passage → Highlight** (with a comment), also in book chapters and PDFs.
+- **Aa reading panel**: theme, font (System, New York, Iowan, Rounded), size, line spacing, justified text and page width, per device.
+- **Listen**: read any article, chapter, note, journal entry or summary aloud with the device's own voices (Hebrew and English chosen per paragraph); the paragraph being read is marked; a dock plays across pages with speed, skip and "pick up where I stopped".
+- **Find on page** (⌘F) with highlighted matches; a search result opens with its words found.
+- **Flashcards**: turn any highlight into a card; `==words==` become a cloze. Spaced repetition with FSRS, a due count in the sidebar and on Home, cards that follow edited highlights.
+
+## 6. Books and PDFs
+
+- **Books from the Rudolf Steiner Archive**: "Make it a book" on an rsarchive.org link imports every chapter as a note (paragraph numbers, footnotes, dates, places, translator, German original), with a contents card, previous/next navigation and highlights that cite the paragraph. Nothing from rsarchive.org is sent to Claude.
+- **EPUB on request**: the enricher builds an EPUB and the app hands it to Books or Files (never kept in the vault).
+- **PDFs**: add a PDF as a saved link; it's stored in the vault (up to 20 MB, larger ones stay on the device) and read in a built-in reader with zoom, selectable text, highlights marked on the page, and "p. N" links back from each highlight.
+
+## 7. Study paths and roadmaps
+
+- **Study paths**: ordered checklists of saved links, notes and tasks, with progress bars; a page listing In progress / Not started / Done.
+- **Roadmaps**: a path with `##` headings becomes stages, each with its own count and a "Now:" link to the current stage.
+- Make a path (or add to one) from any selection of items.
+
+## 8. People
+
+- **A note per person** in `People/`: born / died (BC dates too), other names (aliases that `[[links]]` resolve to), role, picture, topics.
+- **People page**: by era or name, a topic filter, find by name or role, and a **timeline** of lives on one axis (long empty stretches compressed).
+- **Who wrote what**: saved links' authors are matched to people (handling "Last, First", co-authors), so a person page lists their **Works**, what's **About them**, and where they're **Mentioned in**; an author line offers **+ Person** for a new name.
+- **Claude profiles** on request: a short profile with dates, aliases, role, topics and links into the vault, plus a **To read** list of sources to save.
+
+## 9. Links between things: graph, mentions, related
+
+- **Graph view**: every note and link on a force-directed canvas, coloured by topic or kind; optional tags, unresolved links and people; pan, zoom, drag; a **local graph** around any page.
+- **Linked from** (backlinks) on every page.
+- **Unlinked mentions**: places where a page's name or alias is written without a link (Hebrew prefixes understood), with Link and Link all; also mentions inside saved articles.
+- **Find links in this note**: link every page a note names, in one step.
+- **Related**: pages that share links, topics, tags, authors or words, with the reasons shown.
+
+## 10. The feed
+
+- **Sources** (RSS sites, Google News searches) and **feed topics** to score against, all set up in the app.
+- A **collector** runs in GitHub Actions on a schedule (times of day you choose, plus 3-hourly reading passes) or on **Run now**: Claude Haiku scores items per topic, groups same-story items and writes summaries in the source's language.
+- **Feed tab in the Inbox**: by day or by score, topic chips, each entry with its points and sources; **Keep** (becomes a saved link with its summary, under topics you pick, with suggestions), **Dismiss**, 👍 / 👎.
+- **Settings**: run history and cost, monthly spend, source health, thresholds, days to keep, filtered-out items.
+- The feed's data lives on its own branch, so the vault's history never holds it.
+
+## 11. Habits and timers
+
+- **Habits**: daily, N times a week, or whenever; with an optional amount and unit; streaks, this week, the last 30 days, a heatmap and a log.
+- **Timed habits** (e.g. a fast): Start asks for a length (12–48 h, other, open-ended; now or earlier), a ring shows progress, End logs the hours.
+- **Meditation-style session timer** for habits counted in minutes: full-screen, settling time, singing-bowl bells (they ring even with the iPhone's silent switch on), pause, end and log; the screen stays on and sessions add up through the day.
+- A habit can have **its own card on Home**.
+- Logs from two devices merge without conflicts.
+
+## 12. Recipes, cooking and the shopping list
+
+- **Recipes** with servings, times, grouped ingredients, numbered steps, notes, rating, tags and a **Cooked** log; Hebrew or English.
+- **Import** from a link (the enricher reads the page's recipe), from pasted text, or start from a name; turn a saved link into a recipe with **Make it a recipe**.
+- **Scaling** by servings or ×, with proper fractions.
+- **Units**: metric by default (cups → grams by ingredient, °F → °C, inches → cm), or as written.
+- **Cook mode**: full screen, tick off ingredients, one step at a time in big type (swipe or arrows), tap a time in a step to start a timer, several timers at once that ring and vibrate, the screen kept awake, Done logs the day.
+- **Shopping list**: add a recipe's ingredients at the chosen scale; items sorted into aisles (English and Hebrew), duplicates added up, tick off, clear with Undo, edit as text.
+- **Ask Claude for a recipe** from what you have or want; save it, ask for another idea, or change the request.
+- **Nutrition per serving** card on each recipe, with Log a serving.
+
+## 13. Nutrition
+
+- **A food log per day** (locked/encrypted from the start), by meal, in plain lines like `100 g tofu` or `200 גרם חזה עוף`, or a serving of a recipe.
+- **7,283 foods** from USDA's SR Legacy database plus 354 common foods with English and Hebrew names; your own foods from a label.
+- **Targets** from the National Academies' DRIs for your sex and age, protein by body weight, optional calories; supplements counted on days their habit is ticked.
+- **Day and 7-day views**: protein and calories, macros, and every vitamin and mineral with over-limit / low / getting there / met, and which foods supplied it.
+- **Adjust amounts** with steppers and multipliers; fix unmatched foods.
+- **Look up a product** on Open Food Facts (name or barcode), from a **label photo**, or by having Claude find it on the web.
+- **Claude's estimate** turns a free-text meal into lines to check.
+- A Home card shows today's protein and calories and what's low this week.
+
+## 14. Anime
+
+- One note, `Anime.md`, with **Watching**, **Want to watch** and **Watched** lists (episodes, rating, date finished, notes).
+- **AniList** integration: covers, episode counts, genres, studio, score, synopsis, and airing times ("2 new episodes", "Ep 15 tomorrow 17:30"); English, Romaji or Japanese titles.
+- **+1** an episode from the page or Home's **Watching** card; the last episode asks "Finished?" with a rating.
+- Drag to order Want to watch; sort Watched by date or rating.
+- **Import** from an AniList username or a MyAnimeList export, safely repeatable.
+
+## 15. Training
+
+The former Workout Path app, built in:
+
+- **Today**, workouts, routines, an exercise library (with notes as vault notes), history per session and per exercise.
+- A full-screen **workout player** with timers and beeps that mix with music; a **Resume** bar if you leave mid-workout.
+- **Garmin watch** app kept in sync through a gist, and Send to Garmin Connect.
+- A Home card with today's or the next workout per followed routine.
+- Data stored in the vault (`.hub/workout/`) and merged item by item across devices.
+
+## 16. Finance
+
+The former Finance Path app, built in, and kept **out of the vault**:
+
+- **PIN lock** (locks on start, after 5 minutes away, and after 10 wrong tries forgets the device's copy); data encrypted on the device and synced to an encrypted gist.
+- **Overview**: net worth over time (net of loans), this month, upcoming payments.
+- **Cash flow**: transactions by day or category, categories, recurring items, purchases in payments, search, a 12-month chart.
+- **Investments**: sources with balance history and projections.
+- **Loans**: fixed or prime-linked (Shpitzer), with schedules and payments added to cash flow automatically.
+- **10-year projection** with contributions, fees, inflation and low/high runs; ILS and USD with a daily exchange rate.
+- Encrypted backup files; a Home card that hides amounts until you choose to show them.
+
+## 17. Claude in the app
+
+Two routes, each used for what fits it:
+
+- **From the device, with its own key** (never stored in the vault): **Explain** a selected passage (Explain / Define / Context / Ask, streamed; keep it in the note or as a highlight comment), **Ask Claude for a recipe**, Nutrition's **meal estimate** and **food lookup**, and **handwriting** reading. The model per feature (Haiku / Sonnet / Opus) is chosen once for all devices, and the month's spend from each device is shown.
+- **Through the vault's GitHub Action**: summaries and suggested topics for saved links, recipe extraction, **Explore** for a topic, **/ask** in a note (the answer replaces a waiting callout), **person profiles**, the feed's triage and summaries.
+
+## 18. Privacy and locked notes
+
+- **Lock** any note or journal entry: its body is encrypted (AES-256-GCM, compatible with Obsidian's Meld Encrypt plugin) before it leaves the device, its file gets a neutral name so the title is hidden too, and its sketches are encrypted as well.
+- One passphrase per device unlocks them; without it, locked notes stay sealed and are never sent in the clear.
+- The food log is always locked; Finance never touches the vault.
+
+## 19. Organising: search, pins, select mode
+
+- **Search** (⌘K): instant, Hebrew-aware, ranks people by name, includes book chapters' full text and sketches' words.
+- **Pins**: pin any item and tags; they show on Home, in the sidebar and at the top of Notes.
+- **Select mode** in the Library, Notes, Journal, Recipes and the Inbox: delete, set status, add or remove a topic, make a study path, pin, lock, move to a folder, copy as links, all with one Undo.
+- **Undo** toasts after every change; deletions always ask first.
+
+## 20. Home, appearance and settings
+
+- **Home**: today's journal, in progress and up next, a highlight to revisit, habits, Training, Finance, Nutrition, Watching, recipes to cook again, flashcards due, feed to review, pinned items. Cards fold per device; which ones show and their order is one choice for all devices.
+- **Themes**: System, Light, Dark and Sepia per device; **accents** (Plum, Blue, Teal, Green, Amber, Indigo, Crimson, Graphite) shared across devices, with matching tab icons.
+- **Vault & settings**: vault and sync, locked notes, Claude, appearance, Home layout, checklists, save from other apps, backup.
+- **Robust updates**: parts that load on demand recover gracefully when a new version is deployed while the app is open.

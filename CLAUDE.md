@@ -1,6 +1,6 @@
 # Knowledge Path
 
-A personal knowledge hub (React, built with Vite, hosted on GitHub Pages), used on a MacBook, an iPhone and an iPad with an Apple Pencil (installed to the Home Screen): topics of interest, the resources collected for each, study paths and highlights, and my notes and journal filed under the same topics. The data is a private GitHub repo of Markdown files (the vault, `itzik-a/knowledge-vault`) that also opens in Obsidian. See `PLAN.md` for the concepts, milestones and decisions.
+A personal knowledge hub (React, built with Vite, hosted on GitHub Pages), used on a MacBook, an iPhone and an iPad with an Apple Pencil (installed to the Home Screen): topics of interest, the resources collected for each, study paths and highlights, and my notes and journal filed under the same topics. The data is a private GitHub repo of Markdown files (the vault, `itzik-a/knowledge-vault`) that also opens in Obsidian. See `PLAN.md` for the concepts, milestones and decisions. `FEATURES.md` lists what the app does, by area, for a reader: when a feature is added or changes, update it there too.
 
 ## How it's built
 
