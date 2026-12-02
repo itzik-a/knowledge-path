@@ -177,3 +177,19 @@ describe("the pressure setting", () => {
     expect(width(d, 20)).toBeLessThan(width(d, 100) * 0.6);
   });
 });
+
+describe("tilt", async () => {
+  const { tiltOf, shadeSize, SHADE_AT } = await import("../src/lib/ink.ts");
+  it("reads the lean from the altitude, or from tiltX / tiltY", () => {
+    expect(tiltOf({ altitudeAngle: Math.PI / 2 })).toBe(0);
+    expect(tiltOf({ altitudeAngle: Math.PI / 4 })).toBeCloseTo(0.5);
+    expect(tiltOf({ tiltX: 0, tiltY: 0 })).toBe(0);
+    expect(tiltOf({ tiltX: 45, tiltY: 0 })).toBeCloseTo(0.5);
+    expect(tiltOf({ tiltX: 80, tiltY: 0 })).toBeGreaterThan(0.85);
+    expect(tiltOf({})).toBe(0);
+  });
+  it("shades wider the flatter it lies", () => {
+    expect(shadeSize(2, SHADE_AT)).toBe(5);
+    expect(shadeSize(2, 1)).toBe(15);
+  });
+});

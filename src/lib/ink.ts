@@ -87,6 +87,20 @@ export function densify(points: number[][], gap = 2): number[][] {
   return out;
 }
 
+/** How far the Pencil leans: 0 upright … 1 flat on the glass. From `altitudeAngle` (π/2 upright) where the
+    browser has it, else from `tiltX` / `tiltY` (degrees from upright along each axis); a mouse or finger is 0. */
+export function tiltOf(e: { altitudeAngle?: number; tiltX?: number; tiltY?: number }): number {
+  if (typeof e.altitudeAngle === "number" && e.altitudeAngle > 0) return Math.min(1, Math.max(0, 1 - e.altitudeAngle / (Math.PI / 2)));
+  const tx = ((e.tiltX ?? 0) * Math.PI) / 180, ty = ((e.tiltY ?? 0) * Math.PI) / 180;
+  if (!tx && !ty) return 0;
+  const alt = Math.atan(1 / Math.hypot(Math.tan(tx), Math.tan(ty)));
+  return Math.min(1, Math.max(0, 1 - alt / (Math.PI / 2)));
+}
+/** the pencil shades (a wide, soft stroke) when it leans at least this far (about 45°) */
+export const SHADE_AT = 0.5;
+/** a shading stroke's width: from 2.5× the pencil's size at SHADE_AT to 7.5× laid flat */
+export const shadeSize = (size: number, tilt: number) => size * (2.5 + 5 * Math.min(1, Math.max(0, (tilt - SHADE_AT) / (1 - SHADE_AT))));
+
 const alpha = (cutoff: number, dt: number) => 1 / (1 + 1 / (2 * Math.PI * cutoff * dt));
 
 /** The One-Euro filter (Casiez et al. 2012) on a 2-D position: at low speed a low cutoff takes out the jitter,

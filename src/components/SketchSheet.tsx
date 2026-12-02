@@ -42,7 +42,8 @@
    strong (`thinningFor`, `pressureCurve`); each stroke keeps its thinning (`data-th`) so it draws the same when
    cut or redrawn. Pinned colours (milestone 84): picking a colour offers to pin it (a toast); pinned ones sit after
    the fixed four, synced (`sketchColors`); tapping a selected pinned colour offers to unpin it. The pencil: thin graphite, its width following the pressure, with a grain (a mask,
-   `grainMarkup`). The foot is a bar below the page (not in the scroll), one row that scrolls sideways.
+   `grainMarkup`); laid on its side (`tiltOf` ≥ SHADE_AT, milestone 85) it shades: a stroke 2.5–7.5× as wide
+   with little pressure thinning and a lighter grain (`soft`). The foot is a bar below the page (not in the scroll), one row that scrolls sideways.
 
    Paper: plain, lined, grid or dots (PLAN.md §18), chosen per sketch from the paper button; a new sketch starts
    on the default (synced, `sketchPaper` in .hub/settings.json). The saved height is whole rows. */
@@ -53,7 +54,7 @@ import {
 } from "../../shared/sketch.ts";
 import { confirmAsk } from "../lib/confirm";
 import { showToast } from "../lib/toast";
-import { BRUSH_SIZES, cutPoints, DEFAULT_PRESSURE, PENS, PRESSURE_LEVELS, thinningFor, type Pen, type PressureLevel, fromRuler, recognizeShape, RULER_LEN, RULER_W, rulerEdge, shapePoints, snapAngle, snapShape, toRuler, type Ruler, type Shape, PointFilter, pressureCurve, renderInk, SIM_STEADY, STEADY, type Brush, type InkPoint, type Steady, type SteadyLevel } from "../lib/ink";
+import { BRUSH_SIZES, SHADE_AT, shadeSize, tiltOf, cutPoints, DEFAULT_PRESSURE, PENS, PRESSURE_LEVELS, thinningFor, type Pen, type PressureLevel, fromRuler, recognizeShape, RULER_LEN, RULER_W, rulerEdge, shapePoints, snapAngle, snapShape, toRuler, type Ruler, type Shape, PointFilter, pressureCurve, renderInk, SIM_STEADY, STEADY, type Brush, type InkPoint, type Steady, type SteadyLevel } from "../lib/ink";
 import { deleteSketch, saveSketch } from "../state/sketches";
 import { MAX_PINNED_COLORS, pinSketchColor, setSketchPaper, sketchColorsOf, sketchPaperOf, unpinSketchColor, useSettings } from "../state/settings";
 import { readFile } from "../state/store";
@@ -119,6 +120,8 @@ function loadPrefs(): ToolPrefs {
 
 interface Live {
   id: number; brush: Brush; size: number; color: string; sim: boolean; steady: Steady; thinning: number; pressureLevel: PressureLevel;
+  /** a pencil shading on its side */
+  soft: boolean;
   /** started by a finger (a second finger landing cancels it: it was a gesture) */
   touch: boolean;
   /** what the stroke became after a hold */
@@ -135,8 +138,8 @@ interface Live {
 }
 
 /** what Pen readings counts */
-interface Stats { since: number; readings: number; events: number; predicted: number; frames: number; frameMs: number }
-const newStats = (): Stats => ({ since: performance.now(), readings: 0, events: 0, predicted: 0, frames: 0, frameMs: 0 });
+interface Stats { since: number; readings: number; events: number; predicted: number; frames: number; frameMs: number; tilt: number }
+const newStats = (): Stats => ({ since: performance.now(), readings: 0, events: 0, predicted: 0, frames: 0, frameMs: 0, tilt: -1 });
 
 export function SketchSheet({ path, note, onClose }: { path?: string; note?: string; onClose: () => void }) {
   const initial = useMemo(() => (path ? parseSketch(readFile(path) ?? "") : null), [path]);
@@ -550,7 +553,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
       const piece = document.createElementNS("http://www.w3.org/2000/svg", "path");
       piece.setAttribute("d", d);
       piece.setAttribute("fill", l.color === INK ? "currentColor" : l.color);
-      if (l.brush === "pencil") piece.setAttribute("mask", "url(#kp-sheet-grain)");
+      if (l.brush === "pencil") piece.setAttribute("mask", l.soft ? "url(#kp-sheet-grain-soft)" : "url(#kp-sheet-grain)");
       g.appendChild(piece);
     }
     l.frozen = end - 2;
@@ -631,17 +634,20 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     const st = sim ? SIM_STEADY : STEADY[steady];
     const filter = new PointFilter(st.minCutoff, st.beta);
     filter.next(x, y, e.timeStamp);
-    const size0 = BRUSH_SIZES[tool][sizeIx];
+    // the pencil on its side shades
+    const tilt = e.pointerType === "pen" ? tiltOf(e.nativeEvent) : 0;
+    const soft = tool === "pencil" && tilt >= SHADE_AT;
+    const size0 = soft ? shadeSize(BRUSH_SIZES.pencil[sizeIx], tilt) : BRUSH_SIZES[tool][sizeIx];
     const edge = ruler ? rulerEdge(ruler, x, y, size0 / 2) ?? undefined : undefined;
     const [sx, sy] = edge != null && ruler ? fromRuler(ruler, toRuler(ruler, x, y)[0], edge) : [x, y];
-    const l: Live = { id: e.pointerId, thinning: thinningFor(tool, sim, pressure), pressureLevel: pressure, touch: e.pointerType === "touch", edge, holdAt: [e.clientX, e.clientY], hold: 0, brush: tool, sim, steady: st, points: [[sx, sy, p0]], pressure: p0, filter, frozen: 0, ahead: [], size: size0, color: tool === "highlighter" ? HIGHLIGHT : color };
+    const l: Live = { id: e.pointerId, soft, thinning: soft ? 0.25 : thinningFor(tool, sim, pressure), pressureLevel: pressure, touch: e.pointerType === "touch", edge, holdAt: [e.clientX, e.clientY], hold: 0, brush: tool, sim, steady: st, points: [[sx, sy, p0]], pressure: p0, filter, frozen: 0, ahead: [], size: size0, color: tool === "highlighter" ? HIGHLIGHT : color };
     live.current = l;
     if (edge == null) l.hold = window.setTimeout(() => tryShape(l), HOLD_MS);
     clearPieces();
     const el = livePath.current;
     if (el) {
       el.setAttribute("fill", l.color === INK ? "currentColor" : l.color);
-      if (l.brush === "pencil") el.setAttribute("mask", "url(#kp-sheet-grain)"); else el.removeAttribute("mask");
+      if (l.brush === "pencil") el.setAttribute("mask", l.soft ? "url(#kp-sheet-grain-soft)" : "url(#kp-sheet-grain)"); else el.removeAttribute("mask");
       if (l.brush === "highlighter") el.setAttribute("fill-opacity", String(HIGHLIGHT_OPACITY)); else el.removeAttribute("fill-opacity");
     }
     renderLive();
@@ -703,6 +709,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     if (l) {
       const st = stats.current;
       st.events++;
+      if (e.pointerType === "pen") { const t = tiltOf(e.nativeEvent); if (t > 0 || st.tilt < 0) st.tilt = t > 0 ? t : st.tilt; }
       st.readings += evs.length || 1;
       // a short tail where the pen is about to be, redrawn each frame
       const pred = e.nativeEvent.getPredictedEvents?.() ?? [];
@@ -776,7 +783,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     if (!d) { livePath.current?.setAttribute("d", ""); clearPieces(); return; }
     // the live path and pieces are cleared once the finished stroke is on screen (no flicker in between)
     const usual = thinningFor(l.brush, l.sim);
-    const ink: StrokeInk = { brush: l.brush, size: l.size, sl: l.steady.streamline, ...(l.thinning !== usual ? { th: l.thinning } : {}), ...(l.sim ? { sim: true } : {}), pts: l.points.map(([px, py, pp]) => [r1(px), r1(py), Math.round(pp * 100) / 100]) };
+    const ink: StrokeInk = { brush: l.brush, size: l.size, sl: l.steady.streamline, ...(l.thinning !== usual ? { th: l.thinning } : {}), ...(l.sim ? { sim: true } : {}), ...(l.soft ? { soft: true } : {}), pts: l.points.map(([px, py, pp]) => [r1(px), r1(py), Math.round(pp * 100) / 100]) };
     change([...strokes, l.brush === "highlighter" ? { d, fill: l.color, opacity: HIGHLIGHT_OPACITY, ink } : { d, fill: l.color, ink }]);
   }
 
@@ -789,7 +796,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     const tick = setInterval(() => {
       const st = stats.current, secs = (performance.now() - st.since) / 1000;
       if (!st.events) return;
-      setStatsText(`${Math.round(st.readings / secs)} readings/s · ${Math.round(st.events / secs)} events/s · ${(st.readings / st.events).toFixed(1)} per event · predicted ${st.predicted ? "yes" : "no"} · frame ${(st.frameMs / Math.max(1, st.frames)).toFixed(2)} ms`);
+      setStatsText(`${Math.round(st.readings / secs)} readings/s · ${Math.round(st.events / secs)} events/s · ${(st.readings / st.events).toFixed(1)} per event · predicted ${st.predicted ? "yes" : "no"} · tilt ${st.tilt < 0 ? "none" : `${Math.round(st.tilt * 90)}°`} · frame ${(st.frameMs / Math.max(1, st.frames)).toFixed(2)} ms`);
       if (secs > 3) stats.current = newStats();
     }, 500);
     return () => clearInterval(tick);
@@ -835,7 +842,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     return () => window.removeEventListener("keydown", k);
   });
 
-  const ink = (s: Stroke, i: number) => <path key={i} d={s.d} fill={s.fill === INK ? "currentColor" : s.fill} fillOpacity={s.opacity} mask={s.ink?.brush === "pencil" ? "url(#kp-sheet-grain)" : undefined} />;
+  const ink = (s: Stroke, i: number) => <path key={i} d={s.d} fill={s.fill === INK ? "currentColor" : s.fill} fillOpacity={s.opacity} mask={s.ink?.brush === "pencil" ? (s.ink.soft ? "url(#kp-sheet-grain-soft)" : "url(#kp-sheet-grain)") : undefined} />;
   const drawn = useMemo(() => layered(strokes.filter((s) => !sel.has(s))).map(ink), [strokes, sel]);
   const lifted = useMemo(() => layered(selected).map(ink), [selected]);
   const notOurs = !!path && !initial;
@@ -922,7 +929,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                 viewBox={`0 0 ${SKETCH_WIDTH} ${height}`}
                 style={{ height: height * scale }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={hideHover}>
                 {paper && <g dangerouslySetInnerHTML={{ __html: paperMarkup(paper, SKETCH_WIDTH, height, "kp-sheet-paper") }} />}
-                <g dangerouslySetInnerHTML={{ __html: grainMarkup("kp-sheet-grain", SKETCH_WIDTH, height) }} />
+                <g dangerouslySetInnerHTML={{ __html: grainMarkup("kp-sheet-grain", SKETCH_WIDTH, height) + grainMarkup("kp-sheet-grain-soft", SKETCH_WIDTH, height, true) }} />
                 {drawn}
                 {box && (
                   <g ref={liftG}>

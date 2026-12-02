@@ -203,5 +203,10 @@ describe("pencil strokes", () => {
     const id = /<mask id="([^"]+)"/.exec(html)![1];
     expect(html).toContain(`mask="url(#${id})"`);
     expect(html).not.toContain("<path fill=\"#fff\""); // the grain is rects, never strokes
+    const soft = serializeSketch({ width: 1000, height: 300, strokes: [{ ...pencil, ink: { ...pencil.ink!, soft: true } }] });
+    expect(soft).toContain('<mask id="kp-grain-soft"');
+    expect(soft).toContain('mask="url(#kp-grain-soft)"');
+    expect(soft).not.toContain('<mask id="kp-grain"');
+    expect(parseSketch(soft)!.strokes[0].ink!.soft).toBe(true);
   });
 });
