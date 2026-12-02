@@ -2,11 +2,13 @@
    Only values that differ from the default are written. Keys: `accent` (src/state/appearance.ts), `sinkChecked`
    (false: ticked tasks stay where they are), `home` ({ order, hidden }: Home's cards, src/views/Home.tsx) and
    `summaries` ("ask": Claude summarises a saved link only when I tap Summarise; read by the enricher too) and
-   `claudeModels` ({ explain?, recipe?, estimate? }: the model each device-key feature uses, src/lib/claude.ts). */
+   `claudeModels` ({ explain?, recipe?, estimate? }: the model each device-key feature uses, src/lib/claude.ts) and
+   `sketchPaper` ({ kind, gap }: the paper a new sketch starts on; none = plain). */
 import { useSyncExternalStore } from "react";
 import { showToast } from "../lib/toast";
 import type { Index } from "../../shared/index.ts";
 import { summariesAuto } from "../../shared/vault.ts";
+import { toPaper, type Paper } from "../../shared/sketch.ts";
 import { readFile, subscribe, writeFile } from "./store";
 
 export const SETTINGS_PATH = ".hub/settings.json";
@@ -48,6 +50,14 @@ export const setSinkChecked = (on: boolean) =>
 export const useSummariesAuto = () => summariesAuto(useSettings());
 export const setSummariesAuto = (auto: boolean) =>
   changeSetting("summaries", auto ? undefined : "ask", auto ? "Every new link gets a summary" : "Links get a summary only when you ask");
+
+// the paper a new sketch starts on
+export function sketchPaperOf(s = readSettings()): Paper | undefined {
+  const v = s.sketchPaper as { kind?: unknown; gap?: unknown } | undefined;
+  return v && typeof v === "object" ? toPaper(v.kind, v.gap) : undefined;
+}
+export const setSketchPaper = (p: Paper | undefined, name: string) =>
+  changeSetting("sketchPaper", p ? { kind: p.kind, gap: p.gap } : undefined, `New sketches start on ${name}`);
 
 // Home's cards
 export const HOME_CARDS: HomeCardInfo[] = [

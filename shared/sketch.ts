@@ -7,7 +7,11 @@
      <path fill="#FFD60A" fill-opacity="0.35" d="M…Z"/>     highlighter strokes first, so they sit under the ink
      <path fill="#1C1C1E" d="M…Z"/>                          each stroke is a filled outline (its width follows the pressure)
      </svg>
-   Coordinates are in a 1000-unit-wide space whatever the screen; the height grows with the drawing. */
+   Coordinates are in a 1000-unit-wide space whatever the screen; the height grows with the drawing.
+
+   Paper (optional): `data-paper="lined|grid|dots"` and `data-gap="34"` on the <svg>, and one line after it with a
+   <pattern> (only <line> / <circle>, never <path>, which would read as a stroke) filling a <rect>, so Obsidian shows
+   the paper too. No attribute: plain paper, as every sketch before paper was. */
 
 export const SKETCH_FOLDER = "Sketches";
 export const SKETCH_WIDTH = 1000;
@@ -26,7 +30,37 @@ export interface Stroke {
   opacity?: number;
 }
 
-export interface Sketch { width: number; height: number; strokes: Stroke[] }
+export type PaperKind = "lined" | "grid" | "dots";
+export interface Paper { kind: PaperKind; gap: number }
+export const PAPER_KINDS: PaperKind[] = ["lined", "grid", "dots"];
+/** narrow / medium / wide, in page units (1000 across) */
+export const PAPER_GAPS: Record<PaperKind, readonly [number, number, number]> = { lined: [28, 34, 42], grid: [20, 25, 32], dots: [20, 25, 32] };
+/** the paper's colour in the file (Obsidian, other viewers): grey that reads on light and dark; the app colours it from the theme */
+export const PAPER_INK = "#8E8E93";
+
+export interface Sketch { width: number; height: number; strokes: Stroke[]; paper?: Paper }
+
+/** A paper from untrusted values (a file, settings): a known kind and a sane gap, else undefined (plain). */
+export function toPaper(kind: unknown, gap: unknown): Paper | undefined {
+  if (typeof kind !== "string" || !(PAPER_KINDS as string[]).includes(kind)) return undefined;
+  const k = kind as PaperKind;
+  const g = Number(gap);
+  return { kind: k, gap: Number.isFinite(g) && g >= 8 && g <= 120 ? Math.round(g * 10) / 10 : PAPER_GAPS[k][1] };
+}
+
+export const samePaper = (a?: Paper, b?: Paper) => (a?.kind ?? "") === (b?.kind ?? "") && (!a || a.gap === b?.gap);
+
+/** The paper as SVG: a pattern (its id given, so several sketches can share a page) and a rect it fills.
+    Lines sit on multiples of the gap (rows for lined paper, the grid's lines and the dots' centres). */
+export function paperMarkup(p: Paper, width: number, height: number, id: string): string {
+  const g = p.gap, a = `stroke="${PAPER_INK}" stroke-opacity="0.4" stroke-width="1"`;
+  const tile = p.kind === "lined"
+    ? `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${width}" height="${g}"><line class="paper-ink" x1="0" y1="${g - 0.5}" x2="${width}" y2="${g - 0.5}" ${a}/></pattern>`
+    : p.kind === "grid"
+      ? `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${g}" height="${g}"><line class="paper-ink" x1="0" y1="${g - 0.5}" x2="${g}" y2="${g - 0.5}" ${a}/><line class="paper-ink" x1="${g - 0.5}" y1="0" x2="${g - 0.5}" y2="${g}" ${a}/></pattern>`
+      : `<pattern id="${id}" patternUnits="userSpaceOnUse" x="${-g / 2}" y="${-g / 2}" width="${g}" height="${g}"><circle class="paper-dot" cx="${g / 2}" cy="${g / 2}" r="1.8" fill="${PAPER_INK}" fill-opacity="0.6"/></pattern>`;
+  return `<defs>${tile}</defs><rect class="sketch-paper" x="0" y="0" width="${Math.round(width)}" height="${Math.round(height)}" fill="url(#${id})"/>`;
+}
 
 export const isSketchPath = (path: string) => /\.svg$/i.test(path);
 
@@ -48,6 +82,7 @@ export function parseSketch(svg: string): Sketch | null {
   const vb = (attr(open, "viewBox") ?? "").trim().split(/[\s,]+/).map(Number);
   const width = vb.length === 4 && vb[2] > 0 ? vb[2] : SKETCH_WIDTH;
   const height = vb.length === 4 && vb[3] > 0 ? vb[3] : Math.round(width * 0.6);
+  const paper = toPaper(attr(open, "data-paper"), attr(open, "data-gap"));
   const strokes: Stroke[] = [];
   for (const m of svg.matchAll(/<path\b[^>]*>/g)) {
     const d = attr(m[0], "d");
@@ -56,7 +91,7 @@ export function parseSketch(svg: string): Sketch | null {
     const op = Number(attr(m[0], "fill-opacity"));
     strokes.push(op > 0 && op < 1 ? { d, fill, opacity: op } : { d, fill });
   }
-  return { width, height, strokes };
+  return paper ? { width, height, strokes, paper } : { width, height, strokes };
 }
 
 /** Highlighter strokes first (under the ink), each group in the order drawn. */
@@ -67,7 +102,9 @@ export function serializeSketch(s: Sketch): string {
   const lines = layered(s.strokes)
     .filter((k) => SAFE_D.test(k.d) && SAFE_FILL.test(k.fill))
     .map((k) => `<path fill="${k.fill}"${k.opacity != null ? ` fill-opacity="${k.opacity}"` : ""} d="${k.d}"/>`);
-  return [`<svg xmlns="http://www.w3.org/2000/svg" data-sketch="${SKETCH_MARK}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">`, ...lines, "</svg>", ""].join("\n");
+  const paper = s.paper ? ` data-paper="${s.paper.kind}" data-gap="${s.paper.gap}"` : "";
+  const head = `<svg xmlns="http://www.w3.org/2000/svg" data-sketch="${SKETCH_MARK}"${paper} viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">`;
+  return [head, ...(s.paper ? [paperMarkup(s.paper, w, h, "kp-paper")] : []), ...lines, "</svg>", ""].join("\n");
 }
 
 const r1 = (n: number) => String(Math.round(n * 10) / 10);
@@ -93,10 +130,11 @@ export function strokeBottom(d: string): number {
   return max;
 }
 
-/** The height to save: just below the drawing, never less than a small strip. */
-export function trimmedHeight(strokes: Stroke[], min = 240, pad = 40): number {
+/** The height to save: just below the drawing, never less than a small strip; on paper, whole rows. */
+export function trimmedHeight(strokes: Stroke[], min = 240, pad = 40, row = 0): number {
   const bottom = strokes.reduce((m, s) => Math.max(m, strokeBottom(s.d)), 0);
-  return Math.max(min, Math.ceil(bottom + pad));
+  const h = Math.max(min, Math.ceil(bottom + pad));
+  return row > 0 ? Math.ceil(h / row - 1e-9) * row : h;
 }
 
 /** Embeds of sketches in a note body: the file names in ![[… .svg]]. */
@@ -128,8 +166,10 @@ export function sketchMarkup(s: Sketch, cls = "sketch-svg"): string {
     .filter((k) => SAFE_D.test(k.d) && SAFE_FILL.test(k.fill))
     .map((k) => `<path fill="${k.fill.toUpperCase() === INK ? "currentColor" : k.fill}"${k.opacity != null ? ` fill-opacity="${k.opacity}"` : ""} d="${k.d}"/>`)
     .join("");
-  return `<svg class="${cls}" viewBox="0 0 ${Math.round(s.width)} ${Math.round(s.height)}" aria-hidden="true">${paths}</svg>`;
+  const paper = s.paper ? paperMarkup(s.paper, s.width, s.height, `kp-paper-${++paperIds}`) : "";
+  return `<svg class="${cls}" viewBox="0 0 ${Math.round(s.width)} ${Math.round(s.height)}" aria-hidden="true">${paper}${paths}</svg>`;
 }
+let paperIds = 0;
 
 /** Two devices changed the same sketch: keep the strokes either one added, drop the ones either one
     erased. Null if any side isn't a sketch of ours (then it's merged as text). */
@@ -142,7 +182,9 @@ export function mergeSketch(base: string, mine: string, theirs: string): string 
   const inTheirs = new Set(t.strokes.map(key));
   const keepTheirs = t.strokes.filter((s) => inMine.has(key(s)) || !inBase.has(key(s)));
   const addedByMe = m.strokes.filter((s) => !inBase.has(key(s)) && !inTheirs.has(key(s)));
-  return serializeSketch({ width: t.width, height: Math.max(m.height, t.height), strokes: [...keepTheirs, ...addedByMe] });
+  // the paper: mine if I changed it, else theirs
+  const paper = samePaper(m.paper, b?.paper) ? t.paper : m.paper;
+  return serializeSketch({ width: t.width, height: Math.max(m.height, t.height), strokes: [...keepTheirs, ...addedByMe], paper });
 }
 
 // ── the lasso: select strokes inside a loop, move them ──

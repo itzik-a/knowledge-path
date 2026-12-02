@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   appendEmbed, HIGHLIGHT, INK, isSketchPath, mergeSketch, outlineToPath, parseSketch, removeEmbed, serializeSketch, sketchEmbeds,
-  sketchMarkup, sketchName, strokeBottom, trimmedHeight, type Stroke,
+  sketchMarkup, sketchName, strokeBottom, toPaper, trimmedHeight, type Stroke,
 } from "../shared/sketch.ts";
 import { isSynced } from "../shared/vault.ts";
 import { conflictPath } from "../src/lib/vaultsync.ts";
@@ -98,5 +98,44 @@ describe("the lasso", () => {
     expect(moveStroke(s, 0, 0)).toEqual(s);
     expect(boundsOf([s, b])).toEqual({ x: 10, y: -5, w: 120, h: 235 });
     expect(boundsOf([])).toBeNull();
+  });
+});
+
+describe("paper", () => {
+  it("is written on the <svg> and as a pattern, read back, and never read as strokes", () => {
+    const text = serializeSketch({ width: 1000, height: 400, strokes: [a], paper: { kind: "grid", gap: 25 } });
+    const lines = text.trim().split("\n");
+    expect(lines[0]).toContain('data-paper="grid" data-gap="25"');
+    expect(lines[1]).toMatch(/^<defs><pattern id="kp-paper"[^]*<\/defs><rect class="sketch-paper"[^]*fill="url\(#kp-paper\)"\/>$/);
+    expect(lines[1]).not.toContain("<path");
+    const back = parseSketch(text)!;
+    expect(back.paper).toEqual({ kind: "grid", gap: 25 });
+    expect(back.strokes).toEqual([a]);
+    expect(parseSketch(svg([a]))!.paper).toBeUndefined(); // plain, like every sketch before paper
+  });
+  it("takes only known kinds and sane gaps", () => {
+    expect(toPaper("lined", "34")).toEqual({ kind: "lined", gap: 34 });
+    expect(toPaper("dots", "9999")).toEqual({ kind: "dots", gap: 25 });
+    expect(toPaper("url(x)", 20)).toBeUndefined();
+    expect(toPaper(undefined, 20)).toBeUndefined();
+  });
+  it("inline markup gives each sketch its own pattern id", () => {
+    const s = { width: 1000, height: 300, strokes: [a], paper: { kind: "lined" as const, gap: 34 } };
+    const one = sketchMarkup(s), two = sketchMarkup(s);
+    const id = (h: string) => /pattern id="([^"]+)"/.exec(h)![1];
+    expect(id(one)).not.toBe(id(two));
+    expect(one).toContain(`url(#${id(one)})`);
+  });
+  it("saves whole rows", () => {
+    expect(trimmedHeight([b], 240, 40, 34)).toBe(272); // 270 → 8 rows of 34
+    expect(trimmedHeight([b], 240, 40, 0)).toBe(270);
+  });
+  it("a merge keeps the side that changed the paper", () => {
+    const base = serializeSketch({ width: 1000, height: 400, strokes: [a] });
+    const mine = serializeSketch({ width: 1000, height: 400, strokes: [a], paper: { kind: "lined", gap: 34 } });
+    const theirs = serializeSketch({ width: 1000, height: 400, strokes: [a, b] });
+    expect(parseSketch(mergeSketch(base, mine, theirs)!)!.paper).toEqual({ kind: "lined", gap: 34 });
+    expect(parseSketch(mergeSketch(base, theirs, mine)!)!.paper).toEqual({ kind: "lined", gap: 34 });
+    expect(parseSketch(mergeSketch(base, theirs, theirs)!)!.paper).toBeUndefined();
   });
 });

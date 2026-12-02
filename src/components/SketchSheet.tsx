@@ -10,17 +10,21 @@
    Speed: the Pencil reports ~240 points a second. Points closer than MIN_STEP to the last one are dropped
    and its pressure is smoothed (raw, both make wobbly outlines and heavy strokes). The stroke being drawn,
    the lasso loop and a dragged selection are drawn straight into the SVG, once per frame, without
-   re-rendering React; the eraser tests only strokes whose box is near the pen, once per frame. */
+   re-rendering React; the eraser tests only strokes whose box is near the pen, once per frame.
+
+   Paper: plain, lined, grid or dots (PLAN.md §18), chosen per sketch from the paper button; a new sketch starts
+   on the default (synced, `sketchPaper` in .hub/settings.json). The saved height is whole rows. */
 import { getStroke, type StrokeOptions } from "perfect-freehand";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
-  boundsOf, HIGHLIGHT, HIGHLIGHT_OPACITY, INK, inLasso, layered, moveStroke, outlineToPath, parseSketch, PEN_COLORS, SKETCH_WIDTH,
-  trimmedHeight, type Stroke,
+  boundsOf, HIGHLIGHT, HIGHLIGHT_OPACITY, INK, inLasso, layered, moveStroke, outlineToPath, PAPER_GAPS, PAPER_KINDS, paperMarkup, parseSketch,
+  PEN_COLORS, samePaper, SKETCH_WIDTH, trimmedHeight, type Paper, type PaperKind, type Stroke,
 } from "../../shared/sketch.ts";
 import { confirmAsk } from "../lib/confirm";
 import { deleteSketch, saveSketch } from "../state/sketches";
+import { setSketchPaper, sketchPaperOf, useSettings } from "../state/settings";
 import { readFile } from "../state/store";
-import { IconEraser, IconHand, IconHighlighter, IconLasso, IconRedo, IconSketch, IconTrash, IconUndo } from "./Icons";
+import { IconEraser, IconHand, IconHighlighter, IconLasso, IconPaper, IconRedo, IconSketch, IconTrash, IconUndo } from "./Icons";
 
 type Tool = "pen" | "highlighter" | "eraser" | "lasso";
 type InkTool = "pen" | "highlighter";
@@ -50,6 +54,7 @@ interface Live { id: number; tool: InkTool; size: number; color: string; pen: bo
 export function SketchSheet({ path, note, onClose }: { path?: string; note?: string; onClose: () => void }) {
   const initial = useMemo(() => (path ? parseSketch(readFile(path) ?? "") : null), [path]);
   const [strokes, setStrokes] = useState<Stroke[]>(() => initial?.strokes ?? []);
+  const [paper, setPaper] = useState<Paper | undefined>(() => (path ? initial?.paper : sketchPaperOf()));
   const hist = useRef<{ undo: Stroke[][]; redo: Stroke[][] }>({ undo: [], redo: [] });
   const [tool, setTool] = useState<Tool>("pen");
   const [color, setColor] = useState<string>(INK);
@@ -333,7 +338,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
       } else if (!path) dlg.current?.close();
       return;
     }
-    saveSketch({ width: SKETCH_WIDTH, height: trimmedHeight(strokes), strokes }, { path, note });
+    saveSketch({ width: SKETCH_WIDTH, height: trimmedHeight(strokes, 240, 40, paper?.gap ?? 0), strokes, paper }, { path, note });
     dlg.current?.close();
   }
   async function remove() {
@@ -403,6 +408,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
             <div className="tool-group" role="group" aria-label="Options">
               <button type="button" className="tool" aria-pressed={finger} onClick={() => setFinger((f) => !f)}
                 aria-label="Draw with a finger" title={finger ? "Fingers draw (tap so only the Pencil draws)" : "Only the Pencil draws; fingers scroll"}><IconHand /></button>
+              <PaperPicker paper={paper} onChange={(p) => { setPaper(p); dirty.current = true; }} />
               {path && <button type="button" className="tool danger" onClick={() => void remove()} aria-label="Delete sketch" title="Delete sketch"><IconTrash /></button>}
             </div>
           </div>
@@ -412,6 +418,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
               <svg ref={surface} className={`sketch-surface${finger ? " finger" : ""}${tool === "lasso" ? " lasso" : ""}${overSel || moving.current ? " grab" : ""}`}
                 viewBox={`0 0 ${SKETCH_WIDTH} ${height}`}
                 style={{ height: height * scale }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+                {paper && <g dangerouslySetInnerHTML={{ __html: paperMarkup(paper, SKETCH_WIDTH, height, "kp-sheet-paper") }} />}
                 {drawn}
                 {box && (
                   <g ref={liftG}>
@@ -440,5 +447,61 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
         </>
       )}
     </dialog>
+  );
+}
+
+const PAPER_NAMES: Record<PaperKind | "plain", string> = { plain: "Plain", lined: "Lined", grid: "Grid", dots: "Dots" };
+const GAP_NAMES = ["Narrow", "Medium", "Wide"];
+const gapIxOf = (p?: Paper) => (p ? Math.max(0, PAPER_GAPS[p.kind].indexOf(p.gap)) : 1);
+/** "lined paper (medium)", for the default's toast */
+const paperName = (p?: Paper) => (p ? `${PAPER_NAMES[p.kind].toLowerCase()} paper (${GAP_NAMES[gapIxOf(p)].toLowerCase()})` : "plain paper");
+
+/** The paper button and its panel: the kind, the spacing, and making it the default for new sketches. */
+function PaperPicker({ paper, onChange }: { paper?: Paper; onChange: (p?: Paper) => void }) {
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState({ top: 0, left: 0 });
+  const ref = useRef<HTMLDivElement>(null);
+  const def = sketchPaperOf(useSettings());
+  // fixed under the button, kept on the screen (the toolbar wraps on the iPhone)
+  const toggle = (e: { currentTarget: HTMLElement }) => {
+    const r = e.currentTarget.getBoundingClientRect(), w = Math.min(288, innerWidth - 16);
+    setAt({ top: r.bottom + 8, left: Math.min(Math.max(8, r.right - w + 8), innerWidth - w - 8) });
+    setOpen((o) => !o);
+  };
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); setOpen(false); } };
+    document.addEventListener("pointerdown", off);
+    document.addEventListener("keydown", esc, true);
+    return () => { document.removeEventListener("pointerdown", off); document.removeEventListener("keydown", esc, true); };
+  }, [open]);
+  const gapIx = gapIxOf(paper);
+  return (
+    <div className="paper-pick" ref={ref}>
+      <button type="button" className="tool" aria-expanded={open} aria-label="Paper" title="Paper" onClick={toggle}><IconPaper /></button>
+      {open && (
+        <div className="paper-panel" role="group" aria-label="Paper" style={at}>
+          <div className="paper-kinds">
+            {(["plain", ...PAPER_KINDS] as const).map((k) => (
+              <button key={k} type="button" className="paper-kind" aria-pressed={(paper?.kind ?? "plain") === k}
+                onClick={() => onChange(k === "plain" ? undefined : { kind: k, gap: PAPER_GAPS[k][gapIx] })}>
+                <span className={`paper-swatch ${k}`} aria-hidden="true" />
+                {PAPER_NAMES[k]}
+              </button>
+            ))}
+          </div>
+          <div className="seg" role="group" aria-label="Spacing">
+            {GAP_NAMES.map((n, i) => (
+              <button key={n} type="button" aria-pressed={!!paper && gapIx === i} disabled={!paper}
+                onClick={() => paper && onChange({ kind: paper.kind, gap: PAPER_GAPS[paper.kind][i] })}>{n}</button>
+            ))}
+          </div>
+          {samePaper(paper, def)
+            ? <p className="muted small">New sketches start on this paper.</p>
+            : <button type="button" className="btn ghost sm" onClick={() => setSketchPaper(paper, paperName(paper))}>Make this the default</button>}
+        </div>
+      )}
+    </div>
   );
 }
