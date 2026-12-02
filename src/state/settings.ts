@@ -4,7 +4,8 @@
    `summaries` ("ask": Claude summarises a saved link only when I tap Summarise; read by the enricher too) and
    `claudeModels` ({ explain?, recipe?, estimate? }: the model each device-key feature uses, src/lib/claude.ts) and
    `sketchPaper` ({ kind, gap }: the paper a new sketch starts on; none = plain) and `sketchColors` (pinned ink
-   colours in the drawing sheet, "#rrggbb", at most 6). */
+   colours in the drawing sheet, "#rrggbb", at most 6) and `sketchReading` (false: sketches aren't read by Claude
+   on Done; reading needs this device's Claude key). */
 import { useSyncExternalStore } from "react";
 import { showToast } from "../lib/toast";
 import type { Index } from "../../shared/index.ts";
@@ -59,6 +60,12 @@ export function sketchPaperOf(s = readSettings()): Paper | undefined {
 }
 export const setSketchPaper = (p: Paper | undefined, name: string) =>
   changeSetting("sketchPaper", p ? { kind: p.kind, gap: p.gap } : undefined, `New sketches start on ${name}`);
+
+// sketches read by Claude on Done (with this device's key), so search finds their handwriting
+export const sketchReadingOn = (s = readSettings()) => s.sketchReading !== false;
+export const useSketchReading = () => sketchReadingOn(useSettings());
+export const setSketchReading = (on: boolean) =>
+  changeSetting("sketchReading", on ? undefined : false, on ? "Sketches are read for search" : "Sketches aren't read any more");
 
 // pinned ink colours in the drawing sheet
 export const MAX_PINNED_COLORS = 6;

@@ -765,3 +765,5 @@ From the list of tool ideas after §18, the user picked: text boxes, lasso copy 
 87. Lasso: copy, paste, duplicate, rotate.
 88. Images on the page.
 89. Handwriting to text, and sketches in search.
+
+Status 2026-12-03: 83–89 built and deployed, one commit each. Checked headless (Chrome; pen events with pressure and tilt, touch events; a stand-in for Anthropic's API, since there's no key in the session): staff paper, pinning and unpinning colours, shading at 70° tilt, text boxes (typing, editing, Hebrew right-aligned), turn / duplicate / copy / paste, an image added, written over and erased around, To text and a sketch's reading found by search. Found and fixed along the way: right-to-left SVG text anchors at "start" (its right side); React's onChange on a colour input is every drag (one undo step each), so the picker uses the native change event; the selection bar is measured to stay on the page. Not yet: the real iPad (keyboard/Scribble in text boxes, tilt from the Pencil, a photo from Photos) and a real Claude reading of real handwriting (needs the device key).

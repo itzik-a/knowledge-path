@@ -1268,7 +1268,7 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .lasso-loop { fill: var(--accent-soft); fill-opacity: .35; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
 .sel-box { fill: var(--accent-soft); fill-opacity: .18; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
 .sel-actions {
-  position: absolute; transform: translateX(-50%); z-index: 1;
+  position: absolute; z-index: 1;
   display: flex; align-items: center; gap: 2px; padding: 2px 2px 2px 14px;
   max-width: calc(100vw - 24px); overflow-x: auto; scrollbar-width: none;
   border-radius: 999px; background: var(--raised); box-shadow: var(--shadow-lg);
@@ -1276,6 +1276,7 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 }
 .sel-actions > * { flex: none; }
 .sel-actions::-webkit-scrollbar { display: none; }
+.sel-to-text { min-height: 36px; margin-inline: 2px; }
 .sel-turn-line { stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .sel-handle.turn { cursor: grab; }
 .sketch-foot {

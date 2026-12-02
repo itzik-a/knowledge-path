@@ -50,23 +50,30 @@
    sketch to another), duplicates (⌘D) and turns (the handle below the selection; 15° steps pull it in).
    Images (milestone 88): the image button (Photos, the camera or Files on the iPad), a pasted image or one dropped
    on the page goes in the middle of what's on screen, made at most 1600 px (JPEG, or PNG when small) and kept in
-   the SVG; the lasso moves and resizes it, the eraser never touches it. Laid on its side (`tiltOf` ≥ SHADE_AT, milestone 85) it shades: a stroke 2.5–7.5× as wide
+   the SVG; the lasso moves and resizes it, the eraser never touches it. Handwriting (milestone 89, Claude from this
+   device's key, src/lib/handwriting.ts): the lasso bar's To text turns the selected writing into a text box (⌘Z
+   brings the strokes back); after Done the sketch is read whole, quietly, and the text kept in its file for search
+   (unless turned off in settings, or the sketch is in a locked note). Laid on its side (`tiltOf` ≥ SHADE_AT, milestone 85) it shades: a stroke 2.5–7.5× as wide
    with little pressure thinning and a lighter grain (`soft`). The foot is a bar below the page (not in the scroll), one row that scrolls sideways.
 
    Paper: plain, lined, grid or dots (PLAN.md §18), chosen per sketch from the paper button; a new sketch starts
    on the default (synced, `sketchPaper` in .hub/settings.json). The saved height is whole rows. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
-  boundsOf, boxPath, grainMarkup, paperRow, TEXT_FONT, TEXT_LH, textLayout, HIGHLIGHT, HIGHLIGHT_OPACITY, INK, inLasso, layered, moveStroke, PAPER_GAPS, PAPER_KINDS, paperMarkup, parseSketch,
+  boundsOf, boxPath, inkKey, grainMarkup, paperRow, TEXT_FONT, TEXT_LH, textLayout, HIGHLIGHT, HIGHLIGHT_OPACITY, INK, inLasso, layered, moveStroke, PAPER_GAPS, PAPER_KINDS, paperMarkup, parseSketch,
   PEN_COLORS, rotateStroke, samePaper, scaleStroke, SKETCH_WIDTH, trimmedHeight, type Paper, type PaperKind, type Stroke, type StrokeInk,
 } from "../../shared/sketch.ts";
 import { confirmAsk } from "../lib/confirm";
 import { showToast } from "../lib/toast";
 import { textDir } from "../lib/dir";
 import { BRUSH_SIZES, SHADE_AT, shadeSize, tiltOf, cutPoints, DEFAULT_PRESSURE, PENS, PRESSURE_LEVELS, thinningFor, type Pen, type PressureLevel, fromRuler, recognizeShape, RULER_LEN, RULER_W, rulerEdge, shapePoints, snapAngle, snapShape, toRuler, type Ruler, type Shape, PointFilter, pressureCurve, renderInk, SIM_STEADY, STEADY, type Brush, type InkPoint, type Steady, type SteadyLevel } from "../lib/ink";
-import { deleteSketch, saveSketch } from "../state/sketches";
-import { MAX_PINNED_COLORS, pinSketchColor, setSketchPaper, sketchColorsOf, sketchPaperOf, unpinSketchColor, useSettings } from "../state/settings";
-import { readFile } from "../state/store";
+import { deleteSketch, lockedSketches, saveSketch } from "../state/sketches";
+import { readHandwriting, readSketchFile } from "../lib/handwriting";
+import { claudeKey } from "../lib/claude";
+import { openSheet } from "../lib/sheets";
+import { isPrivate } from "../../shared/private.ts";
+import { MAX_PINNED_COLORS, pinSketchColor, setSketchPaper, sketchColorsOf, sketchPaperOf, sketchReadingOn, unpinSketchColor, useSettings } from "../state/settings";
+import { readFile, writeFile } from "../state/store";
 import { IconEraser, IconFountain, IconHand, IconHighlighter, IconLasso, IconCopy, IconDuplicate, IconImage, IconPaper, IconPencil, IconRedo, IconRuler, IconText, IconSketch, IconTrash, IconUndo } from "./Icons";
 
 type Tool = Brush | "eraser" | "lasso" | "text";
@@ -266,6 +273,9 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   const resizing = useRef<{ id: number; ox: number; oy: number; vx: number; vy: number; k: number } | null>(null);
   const turning = useRef<{ id: number; cx: number; cy: number; a0: number; deg: number } | null>(null);
   const [clipCount, setClipCount] = useState(clipboard.length);
+  // the selection's bar: measured, so it sits over the selection and stays inside the page
+  const selBar = useRef<HTMLDivElement>(null);
+  const [selBarW, setSelBarW] = useState(0);
   const lassoing = useRef<{ id: number; points: number[][] } | null>(null);
   const moving = useRef<{ id: number; x: number; y: number; dx: number; dy: number } | null>(null);
   const frame = useRef(0);
@@ -598,6 +608,40 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     growIfNear(b.y + b.h + dy);
   }
   const duplicateSelected = () => placeCopies(selected);
+
+  /** The lasso's To text: Claude reads the selected writing; it becomes a text box where it was, in its colour and
+      about its size (⌘Z brings the strokes back). */
+  const [reading, setReading] = useState(false);
+  async function selectionToText() {
+    const written = selected.filter((s) => !s.image && !s.text && s.opacity == null);
+    if (!written.length) return;
+    if (!claudeKey()) { showToast("Reading handwriting needs a Claude key on this device", { label: "Add a key", run: () => openSheet({ kind: "claudeKey" }) }); return; }
+    setReading(true);
+    try {
+      const body = (await readHandwriting(written)).replace(/\s+$/, "");
+      if (!body.trim()) { showToast("No writing found there"); return; }
+      const b = boundsOf(written)!;
+      const lines = body.split("\n").length;
+      const size = Math.min(60, Math.max(14, b.h / lines / TEXT_LH));
+      const fills = new Map<string, number>();
+      for (const s of written) fills.set(s.fill, (fills.get(s.fill) ?? 0) + 1);
+      const fill = [...fills].sort((x, y) => y[1] - x[1])[0][0];
+      const rtl = textDir(body) === "rtl";
+      const w = Math.min(textWidth(body, size) + 2, SKETCH_WIDTH - b.x);
+      const item: Stroke = { d: boxPath(b.x, b.y, b.x + w, b.y + lines * TEXT_LH * size), fill, text: { body, size, ...(rtl ? { rtl: true } : {}) } };
+      const gone = new Set(written);
+      const now = strokesRef.current;
+      const at = now.findIndex((s) => gone.has(s));
+      const next = now.filter((s) => !gone.has(s));
+      next.splice(at < 0 ? next.length : Math.min(at, next.length), 0, item);
+      change(next, now);
+      setSel(new Set([item]));
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Couldn't read it");
+    } finally {
+      setReading(false);
+    }
+  }
   const paste = () => placeCopies(clipboard);
 
   // ── pointer input ──
@@ -992,6 +1036,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   }
 
   useLayoutEffect(() => { if (!live.current) { livePath.current?.setAttribute("d", ""); clearPieces(); } }, [strokes]);
+  useLayoutEffect(() => { const w = selBar.current?.offsetWidth ?? 0; if (w !== selBarW) setSelBarW(w); });
 
   // Pen readings: twice a second while it's shown
   useEffect(() => {
@@ -1020,8 +1065,13 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
       } else if (!path) dlg.current?.close();
       return;
     }
-    saveSketch({ width: SKETCH_WIDTH, height: trimmedHeight(strokes, 240, 40, paperRow(paper)), strokes, paper }, { path, note });
+    // a reading still matching the ink (only the paper changed, say) stays
+    const reading = initial?.reading?.of === inkKey(strokes) ? initial.reading : undefined;
+    const saved = saveSketch({ width: SKETCH_WIDTH, height: trimmedHeight(strokes, 240, 40, paperRow(paper)), strokes, paper, reading }, { path, note });
     dlg.current?.close();
+    // read the handwriting for search, quietly, after the sheet has closed
+    const locked = (note && isPrivate(readFile(note) ?? "")) || lockedSketches().has(saved);
+    if (!reading && sketchReadingOn() && claudeKey() && !locked) void readSketchFile(saved, readFile, writeFile);
   }
   async function remove() {
     if (!path || !(await confirmAsk({ title: "Delete this sketch?", body: "It's taken out of the note and deleted from the vault. You can undo for a few seconds after.", ok: "Delete" }))) return;
@@ -1174,8 +1224,8 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                 <path ref={livePath} d="" />
               </svg>
               {box && !dragging && (
-                <div className="sel-actions" style={{
-                  left: Math.min(Math.max((box.x + box.w / 2) * scale, 170), SKETCH_WIDTH * scale - 170), // stays on the page
+                <div ref={selBar} className="sel-actions" style={{
+                  left: Math.max(4, Math.min((box.x + box.w / 2) * scale - selBarW / 2, SKETCH_WIDTH * scale - selBarW - 4)),
                   top: Math.max(4, (box.y - SEL_PAD) * scale - 52),
                 }}>
                   <span className="small" title="Drag to move; the corner handle resizes, the one below turns">{selected.length} selected</span>
@@ -1195,6 +1245,11 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
                       <ColorInput label="Make them any colour" value={custom ?? "#7b4fd0"}
                         onPick={(v, done) => { if (!done) return; setCustom(v); recolorSelected(v); offerPin(v); }} />
                     </span>
+                  )}
+                  {selected.some((k) => !k.image && !k.text && k.opacity == null) && (
+                    <button type="button" className="btn ghost sm sel-to-text" onClick={() => void selectionToText()} disabled={reading} title="Turn the handwriting into text (Claude, from this device)">
+                      {reading ? "Reading…" : "To text"}
+                    </button>
                   )}
                   <button type="button" className="tool" onClick={() => copySelected()} aria-label="Copy" title="Copy (⌘C)"><IconCopy /></button>
                   <button type="button" className="tool" onClick={duplicateSelected} aria-label="Duplicate" title="Duplicate (⌘D)"><IconDuplicate /></button>

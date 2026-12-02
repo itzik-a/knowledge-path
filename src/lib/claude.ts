@@ -34,14 +34,15 @@ export const MODELS: { id: string; label: string; name: string; hint: string }[]
   { id: SONNET, label: "Sonnet", name: "Claude Sonnet", hint: "better answers, about 20× Haiku" },
   { id: OPUS, label: "Opus", name: "Claude Opus", hint: "the most capable, about 2× Sonnet" },
 ];
-export type ClaudeFeature = "explain" | "recipe" | "estimate" | "food";
+export type ClaudeFeature = "explain" | "recipe" | "estimate" | "food" | "handwriting";
 export const FEATURES: { id: ClaudeFeature; label: string }[] = [
   { id: "explain", label: "Explain" },
   { id: "recipe", label: "Recipes" },
   { id: "estimate", label: "Meal estimate" },
   { id: "food", label: "Food lookup" },
+  { id: "handwriting", label: "Handwriting" },
 ];
-const DEFAULT_MODEL: Record<ClaudeFeature, string> = { explain: SONNET, recipe: SONNET, estimate: HAIKU, food: SONNET };
+const DEFAULT_MODEL: Record<ClaudeFeature, string> = { explain: SONNET, recipe: SONNET, estimate: HAIKU, food: SONNET, handwriting: HAIKU };
 
 type Models = Partial<Record<ClaudeFeature, string>>;
 function modelsOf(s: Record<string, unknown>): Models {

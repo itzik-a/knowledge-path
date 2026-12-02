@@ -28,7 +28,11 @@
 
    Images (milestone 88) the same way: `<image data-d="M…Z" x y width height preserveAspectRatio="none"
    href="data:image/jpeg;base64,…"/>`, made small on the device, so they sync as text and Obsidian shows them.
-   Drawn first, under everything. */
+   Drawn first, under everything.
+
+   What the handwriting says (milestone 89), when Claude has read it: `<desc data-reading="<ink key>">the text</desc>`
+   (newlines as &#10;), right after the <svg>. The key is `inkKey` of the strokes it was read from, so a changed
+   sketch is read again. Search finds a note by its sketches' readings. */
 
 export const SKETCH_FOLDER = "Sketches";
 export const SKETCH_WIDTH = 1000;
@@ -71,7 +75,7 @@ const TEXT_BASE = 0.975;
 export const boxPath = (x0: number, y0: number, x1: number, y1: number) => `M${r1(x0)},${r1(y0)} L${r1(x1)},${r1(y0)} L${r1(x1)},${r1(y1)} L${r1(x0)},${r1(y1)} Z`;
 
 const escXml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const unescXml = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+const unescXml = (s: string) => s.replace(/&#10;/g, "\n").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
 
 /** Where a text box's lines go: the anchor x (left, or right for RTL) and each line's baseline. */
 export function textLayout(s: Stroke): { x: number; lines: { y: number; text: string }[] } | null {
@@ -174,7 +178,30 @@ export const paperRow = (p?: Paper) => (!p ? 0 : p.kind === "staff" ? p.gap * ST
 /** the paper's colour in the file (Obsidian, other viewers): grey that reads on light and dark; the app colours it from the theme */
 export const PAPER_INK = "#8E8E93";
 
-export interface Sketch { width: number; height: number; strokes: Stroke[]; paper?: Paper }
+export interface Sketch { width: number; height: number; strokes: Stroke[]; paper?: Paper; reading?: Reading }
+/** what Claude read in the sketch, and the `inkKey` of the strokes it read */
+export interface Reading { text: string; of: string }
+
+/** A short key for a sketch's ink and text (not images): changes when anything written changes. */
+export function inkKey(strokes: Stroke[]): string {
+  let h = 0x811c9dc5;
+  for (const s of strokes) {
+    if (s.image) continue;
+    const k = `${s.fill}|${s.d}|${s.text?.body ?? ""};`;
+    for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  }
+  return h.toString(16).padStart(8, "0");
+}
+/** The words in a sketch file for search: its reading and its text boxes, found without parsing the rest. */
+export function sketchWordsOf(svg: string): string {
+  const typed = [...svg.matchAll(/<tspan\b[^>]*>([\s\S]*?)<\/tspan>/g)].map((m) => unescXml(m[1].replace(/<[^>]*>/g, "")));
+  return [sketchReadingOf(svg), ...typed].filter((t) => t.trim()).join("\n");
+}
+/** A sketch file's reading, found without parsing the rest (for search). */
+export function sketchReadingOf(svg: string): string {
+  const m = /<desc\b[^>]*data-reading="[0-9a-f]*"[^>]*>([\s\S]*?)<\/desc>/.exec(svg);
+  return m ? unescXml(m[1].replace(/<[^>]*>/g, "")) : "";
+}
 
 /** A paper from untrusted values (a file, settings): a known kind and a sane gap, else undefined (plain). */
 export function toPaper(kind: unknown, gap: unknown): Paper | undefined {
@@ -246,7 +273,9 @@ export function parseSketch(svg: string): Sketch | null {
     const ink = inkFrom(m[0]);
     strokes.push({ d, fill, ...(op > 0 && op < 1 ? { opacity: op } : {}), ...(ink ? { ink } : {}) });
   }
-  return paper ? { width, height, strokes, paper } : { width, height, strokes };
+  const rd = /<desc\b[^>]*data-reading="([0-9a-f]*)"[^>]*>([\s\S]*?)<\/desc>/.exec(svg);
+  const reading = rd ? { text: unescXml(rd[2].replace(/<[^>]*>/g, "")), of: rd[1] } : undefined;
+  return { width, height, strokes, ...(paper ? { paper } : {}), ...(reading ? { reading } : {}) };
 }
 
 /** Images first, then highlighter strokes (under the ink), then the rest, each group in the order drawn. */
@@ -267,7 +296,8 @@ export function serializeSketch(s: Sketch): string {
     ...(s.strokes.some((k) => isPencil(k) && !k.ink?.soft) ? [grainMarkup("kp-grain", w, h)] : []),
     ...(s.strokes.some((k) => isPencil(k) && k.ink?.soft) ? [grainMarkup("kp-grain-soft", w, h, true)] : []),
   ];
-  return [head, ...(s.paper ? [paperMarkup(s.paper, w, h, "kp-paper")] : []), ...grain, ...lines, "</svg>", ""].join("\n");
+  const reading = s.reading && /^[0-9a-f]+$/.test(s.reading.of) ? [`<desc data-reading="${s.reading.of}">${escXml(s.reading.text).replace(/\n/g, "&#10;")}</desc>`] : [];
+  return [head, ...reading, ...(s.paper ? [paperMarkup(s.paper, w, h, "kp-paper")] : []), ...grain, ...lines, "</svg>", ""].join("\n");
 }
 
 const r1 = (n: number) => String(Math.round(n * 10) / 10);
@@ -352,7 +382,10 @@ export function mergeSketch(base: string, mine: string, theirs: string): string 
   const addedByMe = m.strokes.filter((s) => !inBase.has(key(s)) && !inTheirs.has(key(s)));
   // the paper: mine if I changed it, else theirs
   const paper = samePaper(m.paper, b?.paper) ? t.paper : m.paper;
-  return serializeSketch({ width: t.width, height: Math.max(m.height, t.height), strokes: [...keepTheirs, ...addedByMe], paper });
+  const strokes = [...keepTheirs, ...addedByMe], written = inkKey(strokes);
+  // a reading only if it was read from exactly these strokes
+  const reading = [m.reading, t.reading].find((r) => r?.of === written);
+  return serializeSketch({ width: t.width, height: Math.max(m.height, t.height), strokes, paper, reading });
 }
 
 // ── the lasso: select strokes inside a loop, move them ──
