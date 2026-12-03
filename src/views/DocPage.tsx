@@ -21,6 +21,7 @@ import { useSummariesAuto } from "../state/settings";
 import { videoOf } from "../../shared/video.ts";
 import { VideoCard } from "../components/VideoCard";
 import { readFile, useIndex, useVault } from "../state/store";
+import { uploadNow } from "../state/sync";
 import { isCard, readCards, setCard } from "../state/cards";
 import { mb, usePdfState, type PdfState } from "../state/pdfs";
 import { pageOf, pdfOf } from "../../shared/pdfs.ts";
@@ -168,7 +169,7 @@ function useEditing(empty: boolean) {
 function EditToggle({ editing, set, write }: { editing: boolean; set: (f: (x: boolean) => boolean) => void; write?: boolean }) {
   const label = editing ? "Done" : write ? "Write" : "Edit";
   return (
-    <button type="button" className={`icon-btn subtle${editing ? " on" : ""}`} aria-pressed={editing} aria-label={label} title={label} onClick={() => set((x) => !x)}>
+    <button type="button" className={`icon-btn subtle${editing ? " on" : ""}`} aria-pressed={editing} aria-label={label} title={label} onClick={() => { if (editing) uploadNow(); set((x) => !x); }}>
       {editing ? <IconCheck /> : <IconEdit />}
     </button>
   );

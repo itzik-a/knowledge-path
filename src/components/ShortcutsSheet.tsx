@@ -6,6 +6,7 @@ import { SLASH } from "./editor/slash";
 import { Sheet } from "./ui";
 
 const APP_KEYS: { keys: string; what: string }[] = [
+  { keys: "⌘S", what: "Save to the vault now (changes are kept on this device at once; leaving the app sends them too)" },
   { keys: "⌘K or /", what: "Search everything" },
   { keys: "⌘F", what: "Find on the page you're reading (while editing: find and replace)" },
   { keys: "↩ / ⇧↩", what: "In find: next / previous match (also ⌘G / ⌘⇧G)" },
@@ -17,6 +18,7 @@ const APP_KEYS: { keys: string; what: string }[] = [
   { keys: "⌘↩", what: "In a form with a big text box (Ask Claude): send" },
 ];
 const SKETCH_KEYS: { keys: string; what: string }[] = [
+  { keys: "⌘S", what: "Save the sketch and keep drawing" },
   { keys: "⌘Z / ⌘⇧Z", what: "Undo / redo a stroke" },
   { keys: "⌫", what: "Delete the lassoed strokes" },
   { keys: "⌘C / ⌘X / ⌘V", what: "Copy, cut, paste the lassoed strokes (also into another sketch)" },

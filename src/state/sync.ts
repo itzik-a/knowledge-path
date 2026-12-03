@@ -2,19 +2,27 @@
    only read and write that one repo. The sync itself is src/lib/vaultsync.ts; this file is the GitHub
    client, the schedule and the status pill.
 
-   When: on start, when the app comes back to the front, every 2 minutes while it's open (a 304 costs
-   nothing), 15 s after I stop changing things (at most 60 s after the first change), when I leave the
-   app, and on Sync now. localStorage "knowledgePath.vault" holds the token and repo; IndexedDB meta
-   "sync" holds the last head and tree. */
+   When (one person, one device at a time): every change is kept on the device at once (store.ts); it goes to the
+   vault on ⌘S, on leaving (the app hidden or closed, or on the Mac / iPad another app or window taking the focus),
+   on Done in a note's editor or the drawing sheet, on leaving a page, and at the latest 10 minutes after the first
+   unsent change. A change that asks the vault's Action for something (a request, a link to fill in) goes at once.
+   The vault is read on start, when the app comes back to the front, on Sync now, and every minute while the Action
+   owes an answer (`waitsOnVault`; a 304 costs nothing). Leaving with one small change sends it in one request the
+   browser finishes even when the app is suspended (`quickPush`, keepalive), since iOS gives a hidden app only a
+   moment. localStorage "knowledgePath.vault" holds the token and repo; IndexedDB meta "sync" holds the last head
+   and tree. */
 import { useSyncExternalStore } from "react";
 import { makeCodec } from "../../shared/private.ts";
 import { VAULT_README } from "../../shared/seed.ts";
 import { getPassphrase } from "../lib/passphrase";
 import { lockedSketches } from "./sketches";
 import { showToast } from "../lib/toast";
-import { Moved, syncOnce, type Head, type LocalStore, type Remote, type SyncState, type TreeEntry } from "../lib/vaultsync";
+import { asksTheVault, commitMessage, Moved, quickPushOf, syncOnce, waitsOnVault, type Head, type LocalStore, type Remote, type SyncState, type TreeEntry } from "../lib/vaultsync";
 import { getMeta, setMeta } from "./db";
-import { allRecords, applyRemote, getRecord, markSent, onLocalChange, settle, writeFile } from "./store";
+import { allRecords, applyRemote, flush, getRecord, markSent, onLocalChange, settle, writeFile } from "./store";
+import { isPrivate } from "../../shared/private.ts";
+import { isSketchPath } from "../../shared/sketch.ts";
+import { isSynced } from "../../shared/vault.ts";
 
 const LS = "knowledgePath.vault";
 const API = "https://api.github.com";
@@ -32,13 +40,13 @@ export function getConfig(): Config | null {
 
 // ── status ────────────────────────────────────────────────────
 export interface SyncStatus { kind: "off" | "ok" | "busy" | "pending" | "error" | "offline"; text: string; detail?: string; last?: number }
-let status: SyncStatus = getConfig() ? { kind: "ok", text: "Synced" } : { kind: "off", text: "On this device" };
+let status: SyncStatus = getConfig() ? { kind: "ok", text: "Saved" } : { kind: "off", text: "On this device" };
 const sl = new Set<() => void>();
 function setStatus(s: Partial<SyncStatus> & { kind: SyncStatus["kind"] }) {
   status = { last: status.last, ...s, text: s.text ?? TEXT[s.kind] };
   sl.forEach((l) => l());
 }
-const TEXT: Record<SyncStatus["kind"], string> = { off: "On this device", ok: "Synced", busy: "Syncing…", pending: "Saving soon", error: "Sync failed", offline: "Offline" };
+const TEXT: Record<SyncStatus["kind"], string> = { off: "On this device", ok: "Saved", busy: "Syncing…", pending: "Unsaved changes", error: "Sync failed", offline: "Offline" };
 export function useSyncStatus() {
   return useSyncExternalStore((l) => { sl.add(l); return () => { sl.delete(l); }; }, () => status);
 }
@@ -49,12 +57,14 @@ export class GitHubError extends Error {
   constructor(msg: string, status: number) { super(msg); this.status = status; }
 }
 
+const headersFor = (cfg: Config): Record<string, string> => ({
+  Authorization: `Bearer ${cfg.token}`,
+  Accept: "application/vnd.github+json",
+  "X-GitHub-Api-Version": "2022-11-28",
+});
+
 async function gh<T>(cfg: Config, path: string, init: RequestInit & { etag?: string } = {}): Promise<{ data: T; status: number; etag?: string }> {
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${cfg.token}`,
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
-  };
+  const headers = headersFor(cfg);
   if (init.body) headers["Content-Type"] = "application/json";
   if (init.etag) headers["If-None-Match"] = init.etag;
   let res: Response;
@@ -326,6 +336,8 @@ let running: Promise<void> | null = null;
 let again = false;
 let firstChange = 0;
 let pushTimer = 0;
+/** a sync went through in this session (the quick push needs the vault's state known) */
+let syncedOnce = false;
 /** Files in the vault the text sync doesn't carry (PDFs, pictures): path → sha. Kept in IndexedDB, because a
     sync that finds the vault unchanged doesn't read the file list again. */
 let lastOther: Record<string, string> = {};
@@ -351,6 +363,7 @@ export function syncNow(force = false): Promise<void> {
       await setMeta("sync", r.state);
       if (Object.keys(r.other).length || force) setOther(r.other);
       status.last = Date.now();
+      syncedOnce = true;
       if (r.held.length) setStatus({ kind: "pending", text: "Needs passphrase", detail: `${r.held.length === 1 ? "A locked note waits" : `${r.held.length} locked notes wait`} for your passphrase on this device before they go to the vault (Locked notes, below).` });
       else setStatus({ kind: allRecords().some((x) => x.dirty) ? "pending" : "ok" });
       if (r.conflicts.length) showToast(r.conflicts.length === 1 ? "Edited in two places: kept both copies" : `${r.conflicts.length} files edited in two places: kept both copies`);
@@ -369,26 +382,132 @@ export function syncNow(force = false): Promise<void> {
 /** Resolves when no sync is running. */
 export async function whenIdle() { while (running) await running.catch(() => {}); }
 
-/** A change was made here: push it soon. */
+/** Changes here not in the vault yet. */
+const unsent = () => allRecords().some((r) => r.dirty && isSynced(r.path));
+
+/** At the latest this long after the first unsent change, it goes out anyway (iOS may close the app before a
+    push on leaving finishes; then the change would wait for the next time the app opens). */
+const SAFETY_MS = 10 * 60_000;
+/** While the vault's Action owes an answer, check the vault this often. */
+const WAIT_POLL_MS = 60_000;
+
+/** A change was made here: it goes out with the next save, at the latest in 10 minutes; at once when it asks the
+    vault's Action for something. */
 function schedulePush() {
   if (!getConfig()) return;
-  const now = Date.now();
-  if (!firstChange) firstChange = now;
   if (status.kind === "ok") setStatus({ kind: "pending" });
+  if (allRecords().some(asksTheVault)) {
+    clearTimeout(pushTimer);
+    firstChange = 0;
+    pushTimer = window.setTimeout(() => void syncNow(), 1500);
+    return;
+  }
+  if (firstChange) return;
+  firstChange = Date.now();
   clearTimeout(pushTimer);
-  const wait = Math.max(0, Math.min(15_000, firstChange + 60_000 - now));
-  pushTimer = window.setTimeout(() => void syncNow(), wait);
+  pushTimer = window.setTimeout(() => void syncNow(), SAFETY_MS);
+}
+
+/** Send what's unsent now (Done, leaving a page). */
+export function uploadNow() {
+  if (getConfig() && unsent()) void syncNow();
+}
+
+/** ⌘S: everything is on the device already; send what's unsent to the vault and say how it went. Only uploads:
+    with nothing unsent it doesn't read the vault (to send, the sync does read what changed there, to merge it). */
+export async function saveNow() {
+  await flush();
+  if (!getConfig()) { showToast("Saved on this device"); return; }
+  if (!unsent()) { showToast("Everything's saved"); return; }
+  await syncNow();
+  await whenIdle();
+  if (status.kind === "ok") showToast("Saved to the vault");
+  else if (status.kind === "offline") showToast("Offline: saved on this device, it goes to the vault when you're back online");
+  else if (status.kind === "error") showToast(`Not saved to the vault: ${status.detail ?? status.text}`);
+  else if (status.detail) showToast(status.detail);
+}
+
+/** Leaving with one small change: one PUT to the contents API with `keepalive`, which the browser finishes even
+    if the app is suspended (a whole sync is 4–6 requests in a row). GitHub refuses it if the file changed in the
+    vault meanwhile (its sha), and then the next sync merges as usual. `sent` is set first, so a push that lands
+    unheard is known as mine. Returns false when it doesn't apply. */
+function quickPush(cfg: Config): boolean {
+  if (!syncedOnce || running) return false;
+  let locked: Set<string> | undefined;
+  const r = quickPushOf(allRecords(), (x) =>
+    !(x.path.endsWith(".md") && isPrivate(x.content)) && !(isSketchPath(x.path) && (locked ??= lockedSketches()).has(x.path)));
+  if (!r) return false;
+  const { path, content, rev } = r;
+  markSent([{ path, content }]);
+  const url = `${API}${repoPath(cfg)}/contents/${path.split("/").map(encodeURIComponent).join("/")}`;
+  const init: RequestInit = {
+    method: "PUT",
+    headers: { ...headersFor(cfg), "Content-Type": "application/json" },
+    body: JSON.stringify({ message: commitMessage([{ path, content }]), content: textToB64(content), branch: cfg.branch, ...(r.baseSha ? { sha: r.baseSha } : {}) }),
+    cache: "no-store",
+    keepalive: true,
+  };
+  clearTimeout(pushTimer);
+  firstChange = 0;
+  running = (async () => {
+    setStatus({ kind: "busy" });
+    try {
+      let res: Response;
+      try { res = await fetch(url, init); } catch { res = await fetch(url, { ...init, keepalive: false }); } // a browser that won't keepalive this
+      if (!res.ok) throw new Error(`GitHub ${res.status}`);
+      const j = (await res.json()) as { content?: { sha?: string } };
+      settle([{ path, rev, content, sha: j.content?.sha }]);
+      status.last = Date.now();
+      setStatus({ kind: unsent() ? "pending" : "ok" });
+    } catch {
+      setStatus({ kind: "pending" }); // still dirty: the next sync sends it (or finds it landed)
+    } finally {
+      running = null;
+      if (again) { again = false; void syncNow(); }
+    }
+  })();
+  return true;
+}
+
+/** The app is going away (hidden, closed): send what's unsent, the quick way when it can. */
+function leave() {
+  const cfg = getConfig();
+  if (!cfg || !unsent()) return;
+  if (!quickPush(cfg)) void syncNow();
 }
 
 export function startSync() {
   void getMeta<Record<string, string>>("other").then((o) => { if (o && !Object.keys(lastOther).length) { lastOther = o; syncListeners.forEach((l) => l()); } });
   onLocalChange(schedulePush);
   if (getConfig()) void syncNow();
-  setInterval(() => { if (getConfig() && document.visibilityState === "visible" && !running) void syncNow(); }, 120_000);
+  // the vault's Action owes an answer: look for it now and then
+  setInterval(() => { if (getConfig() && document.visibilityState === "visible" && !running && allRecords().some(waitsOnVault)) void syncNow(); }, WAIT_POLL_MS);
   document.addEventListener("visibilitychange", () => {
     if (!getConfig()) return;
     if (document.visibilityState === "visible") void syncNow();
-    else if (allRecords().some((r) => r.dirty)) void syncNow();
+    else leave();
   });
+  window.addEventListener("pagehide", leave);
+  // the Mac or iPad: another app or window took the focus (the page stays visible). A moment later, so that on the
+  // iPhone, where going to the background blurs first, the hidden page's quick push goes instead.
+  let blurTimer = 0;
+  window.addEventListener("blur", () => {
+    clearTimeout(blurTimer);
+    blurTimer = window.setTimeout(() => { if (document.visibilityState === "visible" && !document.hasFocus()) uploadNow(); }, 400);
+  });
+  // leaving a page (a note, a saved link…) after changing it
+  let lastPage = location.hash.split("?")[0];
+  window.addEventListener("hashchange", () => {
+    const page = location.hash.split("?")[0];
+    if (page !== lastPage && lastPage.startsWith("#doc/")) uploadNow();
+    lastPage = page;
+  });
+  // ⌘S, anywhere (also over the editor and the drawing sheet). After the page's own handlers, so the drawing
+  // sheet's ⌘S has written the sketch first.
+  window.addEventListener("keydown", (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "s") return;
+    e.preventDefault();
+    window.setTimeout(() => void saveNow(), 0);
+  }, true);
   window.addEventListener("online", () => { if (getConfig()) void syncNow(); });
 }

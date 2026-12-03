@@ -72,6 +72,7 @@ import { claudeKey } from "../lib/claude";
 import { openSheet } from "../lib/sheets";
 import { MAX_PINNED_COLORS, pinSketchColor, setSketchPaper, sketchColorsOf, sketchPaperOf, unpinSketchColor, useSettings } from "../state/settings";
 import { readFile } from "../state/store";
+import { uploadNow } from "../state/sync";
 import { IconEraser, IconFountain, IconHand, IconHighlighter, IconLasso, IconCopy, IconDuplicate, IconImage, IconPaper, IconPencil, IconRedo, IconRuler, IconText, IconSketch, IconTrash, IconUndo } from "./Icons";
 
 type Tool = Brush | "eraser" | "lasso" | "text";
@@ -190,8 +191,10 @@ interface Live {
 interface Stats { since: number; readings: number; events: number; predicted: number; frames: number; frameMs: number; tilt: number }
 const newStats = (): Stats => ({ since: performance.now(), readings: 0, events: 0, predicted: 0, frames: 0, frameMs: 0, tilt: -1 });
 
-export function SketchSheet({ path, note, onClose }: { path?: string; note?: string; onClose: () => void }) {
-  const initial = useMemo(() => (path ? parseSketch(readFile(path) ?? "") : null), [path]);
+export function SketchSheet({ path: opened, note, onClose }: { path?: string; note?: string; onClose: () => void }) {
+  const initial = useMemo(() => (opened ? parseSketch(readFile(opened) ?? "") : null), [opened]);
+  // the sketch's file: the one opened, or the one a new drawing got on ⌘S
+  const [path, setPath] = useState(opened);
   const [strokes, setStrokes] = useState<Stroke[]>(() => initial?.strokes ?? []);
   const strokesRef = useRef(strokes);
   strokesRef.current = strokes;
@@ -1065,6 +1068,13 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     }
     saveSketch({ width: SKETCH_WIDTH, height: trimmedHeight(strokes, 240, 40, paperRow(paper)), strokes, paper }, { path, note });
     dlg.current?.close();
+    uploadNow();
+  }
+  /** ⌘S: save and keep drawing (the app then sends it to the vault, src/state/sync.ts). */
+  function saveHere() {
+    if (!dirty.current || !strokes.length) return;
+    setPath(saveSketch({ width: SKETCH_WIDTH, height: trimmedHeight(strokes, 240, 40, paperRow(paper)), strokes, paper }, { path, note }));
+    dirty.current = false;
   }
   async function remove() {
     if (!path || !(await confirmAsk({ title: "Delete this sketch?", body: "It's taken out of the note and deleted from the vault. You can undo for a few seconds after.", ok: "Delete" }))) return;
@@ -1072,12 +1082,13 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
     dlg.current?.close();
   }
 
-  // ⌘Z / ⇧⌘Z on the Mac; Delete removes the selection
+  // ⌘Z / ⇧⌘Z on the Mac, ⌘S saves; Delete removes the selection
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.target as Element | null)?.closest?.("textarea, input")) return; // typing
       if ((e.key === "Backspace" || e.key === "Delete") && sel.size) { e.preventDefault(); deleteSelected(); return; }
       const cmd = e.metaKey || e.ctrlKey, key = e.key.toLowerCase();
+      if (cmd && key === "s" && !e.shiftKey && !e.altKey) { saveHere(); return; }
       if (cmd && (key === "c" || key === "x") && sel.size) { e.preventDefault(); copySelected(key === "x"); return; }
       if (cmd && key === "d" && sel.size) { e.preventDefault(); duplicateSelected(); return; }
       if (cmd && key === "v" && clipboard.length) { e.preventDefault(); paste(); return; }
@@ -1097,7 +1108,7 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
   const ink = (s: Stroke, i: number) => s.image ? <ImageItem key={i} s={s} /> : s.text ? <TextItem key={i} s={s} hidden={editing?.replacing === s} /> : <path key={i} d={s.d} fill={s.fill === INK ? "currentColor" : s.fill} fillOpacity={s.opacity} mask={s.ink?.brush === "pencil" ? (s.ink.soft ? "url(#kp-sheet-grain-soft)" : "url(#kp-sheet-grain)") : undefined} />;
   const drawn = useMemo(() => layered(strokes.filter((s) => !sel.has(s))).map(ink), [strokes, sel, editing]);
   const lifted = useMemo(() => layered(selected).map(ink), [selected]);
-  const notOurs = !!path && !initial;
+  const notOurs = !!opened && !initial;
 
   return (
     <dialog ref={dlg} className="sketch-dlg" aria-label={path ? "Sketch" : "New sketch"} onClose={onClose}

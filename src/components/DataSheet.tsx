@@ -304,10 +304,11 @@ function Connected() {
         <span className={`dot ${dotClass(s)}`} />
         <div>
           <b>{s.text}</b>
-          <span className="muted small">Last synced {s.last ? ago(s.last) : "not yet"} · <a href={`https://github.com/${cfg?.owner}/${cfg?.repo}`} target="_blank" rel="noopener">{cfg?.owner}/{cfg?.repo}</a></span>
+          <span className="muted small">Last saved to the vault {s.last ? ago(s.last) : "not yet"} · <a href={`https://github.com/${cfg?.owner}/${cfg?.repo}`} target="_blank" rel="noopener">{cfg?.owner}/{cfg?.repo}</a></span>
         </div>
       </div>
       {s.detail && s.kind !== "ok" && s.kind !== "busy" && <p className="small">{s.detail}</p>}
+      <p className="muted small">Changes are kept on this device as you make them. They go to the vault on ⌘S, when you leave the app or switch to another one, on Done, and at the latest 10 minutes after the first one. Asking Claude or saving a link sends it at once.</p>
       <div className="dlg-actions">
         <button type="button" className="btn primary" disabled={s.kind === "busy"} onClick={() => void syncNow(true)}>Sync now</button>
         <button type="button" className="btn ghost danger" onClick={async () => { if (await confirmAsk({ title: "Disconnect this device?", body: "It stops syncing. Everything stays here and in the vault.", ok: "Disconnect" })) void disconnect(); }}>
