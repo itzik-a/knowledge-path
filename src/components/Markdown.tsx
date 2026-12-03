@@ -1,6 +1,8 @@
 /* A note body rendered for reading. [[Links]] go to their page; a link to a note that doesn't exist yet
    creates it; ticking a checkbox changes the line in the file. */
-import { useMemo, type MouseEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
+import { cardsForReading } from "../../shared/cards.ts";
+import { applyFolds, foldClick } from "../lib/fold";
 import { resolve } from "../../shared/index.ts";
 import { isLockedName } from "../../shared/private.ts";
 import { renderMarkdown, sectionOf } from "../lib/markdown";
@@ -10,9 +12,11 @@ import { findSketch } from "../state/sketches";
 import { createNote } from "../state/actions";
 import { readFile, useIndex } from "../state/store";
 
-export function Markdown({ body, from, onToggle, className, empty }: { body: string; from?: string; onToggle?: (line: number) => void; className?: string; empty?: string }) {
+/** `fold`: the page's key for folding its sections by their headings (src/lib/fold.ts); a page's own body passes its path. */
+export function Markdown({ body, from, onToggle, className, empty, fold }: { body: string; from?: string; onToggle?: (line: number) => void; className?: string; empty?: string; fold?: string }) {
   const ix = useIndex();
-  const html = useMemo(() => renderMarkdown(body, {
+  const box = useRef<HTMLDivElement>(null);
+  const html = useMemo(() => renderMarkdown(fold ? cardsForReading(body) : body, {
     resolve: (t) => resolve(ix, t, from),
     title: (p) => { const d = ix.docs.get(p); return d && isLockedName(d.name) ? d.title : undefined; },
     sketch: (t) => { const p = findSketch(t); const svg = p ? readFile(p) : undefined; return p && svg != null ? { path: p, svg } : undefined; },
@@ -24,11 +28,13 @@ export function Markdown({ body, from, onToggle, className, empty }: { body: str
       return text == null ? undefined : { path: d.path, title: d.title, body: text };
     },
     self: from,
-  }), [body, ix, from]);
+  }), [body, ix, from, fold]);
+  useLayoutEffect(() => { if (fold) applyFolds(box.current, fold); }, [html, fold]);
   if (!body.trim()) return empty ? <p className="muted small">{empty}</p> : null;
 
   function onClick(e: MouseEvent<HTMLDivElement>) {
     const el = e.target as HTMLElement;
+    if (fold && box.current && foldClick(box.current, fold, el)) return;
     if (el instanceof HTMLInputElement && el.classList.contains("task-box")) {
       if (!onToggle) { e.preventDefault(); return; }
       onToggle(Number(el.dataset.line));
@@ -45,5 +51,5 @@ export function Markdown({ body, from, onToggle, className, empty }: { body: str
     }
   }
 
-  return <div className={`prose ${className ?? ""}`} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div ref={box} data-fold={fold} className={`prose ${className ?? ""}`} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
 }

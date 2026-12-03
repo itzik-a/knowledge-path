@@ -5,12 +5,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { clozeParts, isCloze, isNew, reviewQueue, type Card } from "../../shared/cards.ts";
 import { plainLinks } from "../../shared/books.ts";
-import { IconCards } from "../components/Icons";
+import { IconCards, IconChevronDown } from "../components/Icons";
 import { docHref } from "../lib/route";
 import { preview, Rating, spanText, type Grade } from "../lib/srs";
 import { showToast } from "../lib/toast";
 import { gradeCard, removeCard, useCards } from "../state/cards";
-import { Switch } from "../components/ui";
+import { Switch, useLocalState } from "../components/ui";
 import { medDate } from "../lib/dates";
 
 const GRADES: { g: Grade; label: string; key: string }[] = [
@@ -167,6 +167,8 @@ function FlashCard({ card, left, done, typing, onAnswer }: { card: Card; left: n
 
 /** Every card, by the file it's in, with when it's due; a card can be taken out. */
 function AllCards({ cards, now }: { cards: Card[]; now: number }) {
+  // folded at first, and questions only, so the answers aren't on screen under the card being reviewed
+  const [open, setOpen] = useLocalState("knowledgePath.allCardsOpen", false);
   const groups = useMemo(() => {
     const m = new Map<string, Card[]>();
     for (const c of cards) m.set(c.path, [...(m.get(c.path) ?? []), c]);
@@ -174,14 +176,18 @@ function AllCards({ cards, now }: { cards: Card[]; now: number }) {
   }, [cards]);
   return (
     <section className="card">
-      <h2>All cards <span className="muted">· {cards.length}</span></h2>
-      {groups.map(([path, cs]) => (
+      <h2 className="fc-all-head">
+        <button type="button" className="fold-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <IconChevronDown className="fold-chev" /> All cards <span className="muted">· {cards.length}</span>
+        </button>
+      </h2>
+      {open && groups.map(([path, cs]) => (
         <div key={path} className="fc-group">
           <a className="fc-group-head" href={docHref(path)} dir="auto">{cs[0].title}</a>
           <ul className="fc-list">
             {cs.map((c) => (
               <li key={c.key}>
-                <span className="grow clamp2" dir="auto">{c.qa ? `${c.qa.q} → ${c.qa.a}` : c.h.quote.replace(/==/g, "")}</span>
+                <span className="grow clamp2" dir="auto">{c.qa ? c.qa.q : c.h.quote.replace(/==[^=\n]+?==/g, "[…]")}</span>
                 <span className="muted small fc-due">{dueText(c, now)}</span>
                 <button type="button" className="icon-btn subtle on" aria-label={c.inPage ? "Remove the card from its page" : "Stop being a flashcard"} title={c.inPage ? "Remove the card from its page" : "Stop being a flashcard"} onClick={() => removeCard(c)}><IconCards /></button>
               </li>

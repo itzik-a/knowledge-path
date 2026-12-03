@@ -892,6 +892,30 @@ a.chip { color: var(--ink); }
 .explain-ask .text-input { flex: 1; min-width: 0; }
 .explain-idle { display: grid; gap: 8px; justify-items: start; }
 .explain-answer { padding: 2px 0; }
+/* ---------- Folding sections by their headings (lib/fold.ts) ---------- */
+.prose > .foldable { position: relative; cursor: pointer; }
+.fold-btn {
+  position: absolute; inset-inline-start: -19px; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; background: none;
+  color: var(--muted); cursor: pointer; opacity: .6; transition: opacity .15s;
+}
+.fold-btn::after { content: ""; position: absolute; inset: -12px -6px; } /* a bigger tap target */
+.fold-btn::before {
+  content: ""; width: 6px; height: 6px; margin-top: -3px;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .15s;
+}
+.folded > .fold-btn::before { transform: rotate(-45deg); margin-top: 0; }
+.folded[dir="rtl"] > .fold-btn::before, [dir="rtl"] .folded > .fold-btn::before { transform: rotate(135deg); }
+@media (hover: hover) {
+  .fold-btn { opacity: 0; }
+  .foldable:hover > .fold-btn, .folded > .fold-btn, .fold-btn:focus-visible { opacity: .7; }
+}
+.prose > .folded::after { content: " …"; color: var(--muted); font-weight: 400; }
+.fold-hid { display: none !important; }
+.fold-head { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.fold-head .fold-chev { color: var(--muted); transition: transform .15s; }
+.fold-head[aria-expanded="false"] .fold-chev { transform: rotate(-90deg); }
+.fc-all-head { margin: -10px 0; }
 /* ---------- Ask the vault (views/Ask.tsx) ---------- */
 .ask-page { display: grid; gap: 14px; }
 .ask-nokey { display: grid; gap: 10px; justify-items: start; }

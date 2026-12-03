@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildIndex, parseDoc, type Doc } from "../shared/index.ts";
-import { addPageCards, cardKey, cardLine, clozeParts, collectCards, isCloze, mergeCards, parseCardLine, parseCards, parsePageCards, qaKey, removePageCard, reviewQueue, withoutCards, writeCards, type CardRec } from "../shared/cards.ts";
+import { addPageCards, cardKey, cardsForReading, cardLine, clozeParts, collectCards, isCloze, mergeCards, parseCardLine, parseCards, parsePageCards, qaKey, removePageCard, reviewQueue, withoutCards, writeCards, type CardRec } from "../shared/cards.ts";
 
 const ix = (files: Record<string, string>) => buildIndex(new Map(Object.entries(files).map(([p, c]) => [p, parseDoc(p, c)] as [string, Doc])));
 const rec = (o: Partial<CardRec> = {}): CardRec => ({ src: "Resources/M.md", added: "2026-11-26", at: 1, ...o });
@@ -102,5 +102,15 @@ describe("cards written in a page (## Cards)", () => {
     expect(parsePageCards(removePageCard(two, qaKey("Q1"))).map((c) => c.q)).toEqual(["Q2"]);
     expect(removePageCard(removePageCard(two, qaKey("Q1")), qaKey("Q2"))).toBe("Text.\n\n## Highlights\n\n> q\n");
     expect(withoutCards(body)).toBe("Notes here.\n\n## Highlights\n\n> A quote");
+  });
+});
+
+describe("## Cards in the reading view", () => {
+  it("reads as a list, one line for one line", () => {
+    const b = "Intro\n\n## Cards\n\nWhy?::Because\nThe ==way==.\nplain\n\n## Next\nA::B";
+    const r = cardsForReading(b);
+    expect(r.split("\n")).toHaveLength(b.split("\n").length);
+    expect(r).toContain("- Why? → *Because*\n- The ==way==.\nplain");
+    expect(r.endsWith("A::B")).toBe(true);
   });
 });

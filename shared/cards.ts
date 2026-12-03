@@ -298,3 +298,17 @@ export function reviewQueue(cards: Card[], now: number, newLimit = Infinity): Ca
   const fresh = cards.filter((c) => isNew(c) && isDue(c, now)).sort((a, b) => a.rec.added.localeCompare(b.rec.added) || a.rec.at - b.rec.at).slice(0, newLimit);
   return [...due, ...fresh];
 }
+
+/** The body for the reading view: each `## Cards` line as a list item, "Question → Answer" (or the cloze), so the
+    section reads as a list. One line for one line, so line numbers (ticking checkboxes) still match. */
+export function cardsForReading(body: string): string {
+  const lines = body.split("\n");
+  const sec = cardSection(lines);
+  if (!sec) return body;
+  for (let i = sec[0]; i < sec[1]; i++) {
+    const c = parseCardLine(lines[i]);
+    if (!c) continue;
+    lines[i] = c.q != null ? `- ${c.q} → *${c.a}*` : `- ${c.cloze}`;
+  }
+  return lines.join("\n");
+}

@@ -40,5 +40,5 @@ export function NoteBody({ path, body, editing, placeholder, empty, autoFocus, h
       </Suspense>
     );
   }
-  return <Markdown body={hideHighlights ? withoutHighlights(body) : body} from={path} onToggle={(line) => toggleStep(path, line)} empty={empty} />;
+  return <Markdown body={hideHighlights ? withoutHighlights(body) : body} from={path} onToggle={(line) => toggleStep(path, line)} empty={empty} fold={path} />;
 }
