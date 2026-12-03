@@ -205,14 +205,17 @@ Two routes, each used for what fits it:
 
 ## 20. Home, appearance and settings
 
-- **Home**: today's journal, in progress and up next, a highlight to revisit, habits, Training, Finance, Nutrition, Watching, recipes to cook again, flashcards due, feed to review, pinned items. Cards fold per device; which ones show and their order is one choice for all devices.
+- **Home**: today's journal, in progress and up next, a highlight to revisit, habits, Training, Finance, Nutrition, Watching, recipes to cook again, flashcards due, feed to review, pinned items, reminders coming up. Cards fold per device; which ones show and their order is one choice for all devices.
 - **Themes**: System, Light, Dark and Sepia per device; **accents** (Plum, Blue, Teal, Green, Amber, Indigo, Crimson, Graphite) shared across devices, with matching tab icons.
 - **Vault & settings**: vault and sync, locked notes, Claude, reminders, appearance, Home layout, checklists, save from other apps, backup.
 - **Robust updates**: parts that load on demand recover gracefully when a new version is deployed while the app is open.
 
 ## 21. Reminders
 
-- **Notifications while the app is closed**, on the iPhone and iPad (the Home Screen app) and the Mac: a fast reaching the length chosen when it started (and halfway, if wanted), a habit not done by its reminder time on days it's still due, flashcards due once a day, and a cook or session timer ending on the device that started it.
+- **Notifications while the app is closed**, on the iPhone and iPad (the Home Screen app) and the Mac: a fast reaching the length chosen when it started (and halfway, if wanted), a habit not done by its reminder time on days it's still due, flashcards due once a day, a cook or session timer ending on the device that started it, and **your own reminders on notes**.
+- **A reminder on any page** (notes, saved links, journal days, people, study paths, recipes, topics, chapters): More → **Remind me…** with quick picks (later today, this evening, tomorrow morning, next Monday), a day and time, and a repeat (once, every day, week, month or year). The page shows 🔔 the next time under its title; a one-time reminder that has rung shows **Rang** with **Clear** until you clear it. It's kept in the note (`remind: 2026-12-08T09:00`, `repeat: weekly`), so Obsidian shows it too.
+- **New reminder** (+ → Reminder): a title, a time and details make a note with the reminder on it, waiting in the Inbox.
+- **Reminders page** (sidebar → More → Reminders, or from the settings): the ones to clear, then everything coming up; a **Reminders** card on Home for the next 7 days.
 - **Set per device**: each device turns reminders on with a tap and chooses which kinds it gets; the flashcard time and the least number of cards worth a reminder are one choice for all devices.
 - **The number of cards due** on the app's icon.
 - **Send a test**, now or in a minute (to lock the phone first); **Coming up** lists the next reminders for this device; other devices can be removed from any device.

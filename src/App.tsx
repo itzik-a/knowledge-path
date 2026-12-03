@@ -16,7 +16,7 @@ import { PersonSheet } from "./components/PersonSheet";
 import { RemindSheet } from "./components/NoteRemind";
 import { AnimeAddSheet, AnimeSheet } from "./components/AnimeSheet";
 import { AnimeImportSheet } from "./components/AnimeImport";
-import { IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconTopics, IconNutrition, IconTv } from "./components/Icons";
+import { IconBell, IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconTopics, IconNutrition, IconTv } from "./components/Icons";
 import { SearchDialog } from "./components/SearchDialog";
 import { Toast } from "./components/Toast";
 import { ListenDock } from "./components/Listen";
@@ -64,6 +64,7 @@ import { Notes, TagPage } from "./views/Notes";
 import { Anime } from "./views/Anime";
 import { Review, useDueCount } from "./views/Review";
 import { Topics } from "./views/Topics";
+import { RemindersPage, remindRows } from "./views/NoteReminders";
 import { useWaiting } from "./state/feed";
 import { TRAIN_SECTIONS, TrainSettingsIcon, trainHref, trainRoute } from "./workout/nav";
 import { useRun } from "./workout/state/run";
@@ -86,7 +87,7 @@ function tabOf(r: Route): Tab {
   if (r.view === "tag") return "notes";
   if (r.view === "inbox") return "library";
   if (r.view === "paths" || r.view === "people") return "topics";
-  return r.view === "capture" || r.view === "train" || r.view === "finance" || r.view === "habits" || r.view === "recipes" || r.view === "shopping" || r.view === "anime" || r.view === "nutrition" || r.view === "review" ? "home" : (r.view as Tab);
+  return r.view === "capture" || r.view === "train" || r.view === "finance" || r.view === "habits" || r.view === "recipes" || r.view === "shopping" || r.view === "anime" || r.view === "nutrition" || r.view === "review" || r.view === "reminders" ? "home" : (r.view as Tab);
 }
 
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -155,6 +156,8 @@ export function App() {
   const feedWaiting = useWaiting().length;
   const waiting = (ready ? inbox(ix).length : 0) + feedWaiting;
   const dueCards = useDueCount();
+  // one-time reminders that rang and wait to be cleared (PLAN.md §20)
+  const toClear = ready ? remindRows(ix).rung.length : 0;
   const pinned = ready ? pinnedDocs(ix) : [];
   const pinnedTags = usePinnedTags();
   // the sections the user folded or unfolded, away from how each starts (More starts folded, the rest open)
@@ -195,7 +198,7 @@ export function App() {
         <div className="side-scroll">
           <nav className="side-nav side-main" aria-label="Sections">
             {TABS.map(({ id, label, Icon }) => (
-              <a key={id} href={`#${id}`} title={sideSlim ? label : undefined} aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && route.view !== "anime" && !habitsOpen && !recipesOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" && !train && !fin ? "page" : undefined}><Icon /><span>{label}</span></a>
+              <a key={id} href={`#${id}`} title={sideSlim ? label : undefined} aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && route.view !== "anime" && !habitsOpen && !recipesOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" && route.view !== "reminders" && !train && !fin ? "page" : undefined}><Icon /><span>{label}</span></a>
             ))}
             <a href="#paths" title={sideSlim ? "Study paths" : undefined} aria-current={pathsOpen ? "page" : undefined}><IconPath /><span>Study paths</span></a>
             <a href="#people" title={sideSlim ? "People" : undefined} aria-current={peopleOpen ? "page" : undefined}><IconPeople /><span>People</span></a>
@@ -205,6 +208,7 @@ export function App() {
             items={[
               { key: "graph", on: graphOpen, link: <a href="#notes/graph" aria-current={graphOpen ? "page" : undefined}><IconGraph /><span>Graph</span></a> },
               { key: "review", on: route.view === "review", count: dueCards, link: <a href="#review" aria-current={route.view === "review" ? "page" : undefined}><IconCards /><span>Flashcards</span>{dueCards > 0 && <span className="badge">{dueCards}</span>}</a> },
+              { key: "reminders", on: route.view === "reminders", count: toClear, link: <a href="#reminders" aria-current={route.view === "reminders" ? "page" : undefined}><IconBell /><span>Reminders</span>{toClear > 0 && <span className="badge">{toClear}</span>}</a> },
               { key: "habits", on: habitsOpen, link: <a href="#habits" aria-current={habitsOpen ? "page" : undefined}><IconHabit /><span>Habits</span></a> },
               { key: "recipes", on: recipesOpen, link: <a href="#recipes" aria-current={recipesOpen ? "page" : undefined}><IconRecipe /><span>Recipes</span></a> },
               { key: "shopping", on: route.view === "shopping", link: <a href="#shopping" aria-current={route.view === "shopping" ? "page" : undefined}><IconCart /><span>Shopping list</span>{toBuy > 0 && <span className="badge">{toBuy}</span>}</a> },
@@ -282,6 +286,7 @@ export function App() {
           : route.view === "anime" ? <Anime sub={route.sub} />
           : route.view === "nutrition" ? <Boundary><Suspense fallback={null}><Nutrition sub={route.sub} /></Suspense></Boundary>
           : route.view === "review" ? <Review />
+          : route.view === "reminders" ? <RemindersPage />
           : route.view === "tag" && route.sub ? <TagPage tag={route.sub} />
           : route.view === "doc" && route.sub ? <DocPage path={route.sub} />
           : <Home />}

@@ -45,6 +45,6 @@ export function remindWhen(ms: number, now = Date.now()): string {
   if (day === today) return `today ${time}`;
   if (day === addDays(today, 1)) return `tomorrow ${time}`;
   if (day === addDays(today, -1)) return `yesterday ${time}`;
-  const opts: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short", ...(t.getFullYear() !== new Date(now).getFullYear() ? { year: "numeric" } : {}) };
-  return `${t.toLocaleDateString("en-GB", opts)}, ${time}`;
+  const year = t.getFullYear() !== new Date(now).getFullYear() ? ` ${t.getFullYear()}` : "";
+  return `${t.toLocaleDateString("en-GB", { weekday: "short" })} ${t.getDate()} ${t.toLocaleDateString("en-GB", { month: "short" })}${year}, ${time}`;
 }

@@ -96,6 +96,7 @@ export function unpinSketchColor(c: string) {
 // Home's cards
 export const HOME_CARDS: HomeCardInfo[] = [
   { id: "pinned", name: "Pinned" },
+  { id: "reminders", name: "Reminders" },
   { id: "feed", name: "Feed to review" },
   { id: "habits", name: "Habits" },
   { id: "train", name: "Training" },

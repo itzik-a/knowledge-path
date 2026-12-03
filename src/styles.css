@@ -1812,6 +1812,9 @@ button.recipe-card { position: relative; width: 100%; padding: 0; border: 0; fon
 .remind-line.rang .link-btn .inline-icon { color: var(--accent); }
 .remind-picks { gap: 8px; }
 .remind-picks .chip { min-height: 36px; }
+.remind-row { display: flex; align-items: center; gap: 8px; }
+.remind-row > .item-row { flex: 1; min-width: 0; }
+.remind-when { color: var(--accent); }
 /* bulk actions */
 .bulk-list { display: grid; gap: 2px; max-height: 55vh; overflow-y: auto; }
 .bulk-choice { text-align: start; padding: 12px 14px; min-height: 44px; border-radius: 10px; background: none; border: 0; color: var(--ink); font: inherit; cursor: pointer; }

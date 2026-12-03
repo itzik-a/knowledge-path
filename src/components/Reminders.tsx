@@ -9,6 +9,8 @@ import {
   turnOff, turnOn, updateDevice, usePushConfig, type PushConfig, type ReminderKind,
 } from "../lib/push";
 import { showToast } from "../lib/toast";
+import { go } from "../lib/route";
+import { closeSheetReq } from "../lib/sheets";
 import { comingUp, resyncReminders, syncReminders, useReminderState } from "../state/reminders";
 import { setCardReminder, useCardReminder } from "../state/settings";
 import { Field, Stepper, Switch } from "./ui";
@@ -124,6 +126,10 @@ function PushSettings({ cfg }: { cfg: PushConfig }) {
 
       {on && <Kinds cfg={cfg} />}
       <CardTime />
+      <div className="rem-block">
+        <span className="field-label">Reminders on notes</span>
+        <p className="muted small">Set one on any page (More → Remind me…) or with + → Reminder. <button type="button" className="text-btn" onClick={() => { closeSheetReq(); go("#reminders"); }}>See them all</button></p>
+      </div>
       {on && <ComingUp />}
       <OtherDevices self={cfg.device} />
 

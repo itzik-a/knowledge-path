@@ -771,7 +771,7 @@ From the list of tool ideas after §18, the user picked: text boxes, lasso copy 
 
 Status 2026-12-03: 83–89 built and deployed, one commit each. Checked headless (Chrome; pen events with pressure and tilt, touch events; a stand-in for Anthropic's API, since there's no key in the session): staff paper, pinning and unpinning colours, shading at 70° tilt, text boxes (typing, editing, Hebrew right-aligned), turn / duplicate / copy / paste, an image added, written over and erased around, To text and a sketch's reading found by search. Found and fixed along the way: right-to-left SVG text anchors at "start" (its right side); React's onChange on a colour input is every drag (one undo step each), so the picker uses the native change event; the selection bar is measured to stay on the page. Not yet: the real iPad (keyboard/Scribble in text boxes, tilt from the Pencil, a photo from Photos) and a real Claude reading of real handwriting (needs the device key).
 
-## 20. Reminders on notes (planned 2026-12-03)
+## 20. Reminders on notes (planned and built 2026-12-03)
 
 My own reminders, not only the app's (§17): a reminder on any note, or a quick one that makes its own note. A tap opens the note, so the details are where the reminder points. Decided with the user: one reminder per note with an optional repeat (daily, weekly, monthly, yearly are enough); quick reminders are notes in the Inbox; a one-time reminder that has rung stays on the note ("Rang …" with **Clear**) until I clear it, so the app never edits a note by itself.
 
@@ -787,3 +787,5 @@ My own reminders, not only the app's (§17): a reminder on any note, or a quick 
 90. The format and the schedule: `remind` / `repeat` read into the index, repeats (month ends, leap years, summer time), the `notes` kind (switched on once for devices already signed up), quoting and not touching `updated:`, tests.
 91. Setting one: the Remind me sheet, the line under the title (next time / Rang · Clear), Remind me… in every page's More menu, New reminder (a note in the Inbox).
 92. Seeing them: the Reminders page, the sidebar link, the Home card; FEATURES.md, CLAUDE.md, README.
+
+Status 2026-12-03: 90–92 built, one commit each. Checked: 19 new tests (reading `remind` / `repeat`, repeats across summer time, month ends and 29 February, the 14-day window long after the first time, the picker's quick picks and refusing a passed one-time time, the `notes` kind switched on once, a note reminder sealed for the devices that have it and gone when cleared, setting one not touching `updated:`); headless Chrome at phone and desktop widths, light and dark: + → Reminder, the line under the title, the sheet, the Reminders page and the Home card with one rung and two coming up. Not yet: a note reminder arriving on the real iPhone. The menu item is on topics too (the topic's own note), and on book chapters as a button when there's none yet.

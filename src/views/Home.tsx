@@ -10,7 +10,8 @@ import { shoppingLeft } from "./Shopping";
 import { SHOPPING_PATH } from "../../shared/shopping.ts";
 import { RecipeRow } from "../components/recipes";
 import { addDays } from "../lib/dates";
-import { IconCards, IconCart, IconChevronDown, IconHabit, IconPin, IconRecipe, IconJournal, IconNutrition, IconQuote, IconTv } from "../components/Icons";
+import { IconBell, IconCards, IconCart, IconChevronDown, IconHabit, IconPin, IconRecipe, IconJournal, IconNutrition, IconQuote, IconTv } from "../components/Icons";
+import { RemindList, useHomeReminders } from "./NoteReminders";
 import { showsIn } from "../../shared/anime.ts";
 import { behindOf, WatchingCard } from "../components/anime";
 import { useAnime, useAnimeTotals } from "../state/anime";
@@ -151,6 +152,7 @@ function CardsCard({ fold }: { fold: Fold }) {
 }
 
 export function Home() {
+  const reminders = useHomeReminders();
   const ix = useIndex();
   const today = todayISO();
   const entry = ix.docs.get(journalPath(today));
@@ -190,6 +192,13 @@ export function Home() {
   const feedWaiting = useWaiting();
 
   const cards: Record<string, ReactNode> = {
+    reminders: reminders.rows.length > 0 && (
+      <HomeCard id="reminders" fold={fold} count={reminders.rows.length} title={<span className="habit-card-title"><IconBell width={18} height={18} /> Reminders</span>}
+        link={<a className="link" href="#reminders">All</a>}>
+        <RemindList rows={reminders.rows.slice(0, 6)} />
+        {reminders.rows.length > 6 && <a className="link small" href="#reminders">and {reminders.rows.length - 6} more</a>}
+      </HomeCard>
+    ),
     pinned: (pinned.length > 0 || pinnedTags.length > 0) && (
       <HomeCard id="pinned" fold={fold} count={pinned.length + pinnedTags.length} title={<span className="pin-head"><IconPin width={18} height={18} /> Pinned</span>}>
         {pinned.length > 0 && <ul className="item-list pinned-list">{pinned.map((d) => <DocRow key={d.path} d={d} ix={ix} showTopics={false} />)}</ul>}
