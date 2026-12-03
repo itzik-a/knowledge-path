@@ -565,29 +565,6 @@ export function setTopicBody(id: string, body: string, opts: { lazy?: boolean } 
   if (t) setBodyOf(t.path, body, opts);
 }
 
-// ── explore requests (answered by the enricher in GitHub Actions) ─────
-/** The open Explore request files for a topic (normally one). */
-export function exploreRequests(topicId: string): { path: string; ask?: string; waiting?: string; error?: string }[] {
-  return allRecords().filter((r) => !r.deleted && r.path.startsWith(".hub/requests/") && r.path.endsWith(".json")).flatMap((r) => {
-    try {
-      const j = JSON.parse(r.content) as { topic?: string; ask?: string; waiting?: string; error?: string };
-      return j.topic === topicId ? [{ path: r.path, ask: j.ask, waiting: j.waiting, error: j.error }] : [];
-    } catch { return []; }
-  });
-}
-
-/** Withdraw a topic's Explore request. */
-export function cancelExplore(topicId: string) {
-  removeFiles(exploreRequests(topicId).map((r) => r.path));
-}
-
-/** Ask Claude about a topic (replacing an earlier request for it that's still open). */
-export function requestExplore(topicId: string, ask?: string) {
-  cancelExplore(topicId);
-  const id = `${Date.now().toString(36)}`;
-  writeFiles([{ path: `.hub/requests/${id}.json`, content: JSON.stringify({ kind: "explore", topic: topicId, ask: ask?.trim() || undefined, at: new Date().toISOString() }, null, 2) + "\n" }]);
-}
-
 /** Pin an item (`pinned:` the time, local, so the newest pin comes first) or unpin it; Undo puts back what was there.
     A locked note's frontmatter stays readable, so it can be pinned too. */
 export function setPinned(path: string, on: boolean) {

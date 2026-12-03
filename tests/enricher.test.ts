@@ -61,3 +61,28 @@ describe("recipes from a page's JSON-LD", () => {
     expect(recipeFromLd([ld({ "@type": "Recipe", name: "x" })])).toBeUndefined();
   });
 });
+
+describe("Explore prompt (asked from the device)", () => {
+  it("gives the topic chain, the overview, saved links with status, note titles but never a locked note", async () => {
+    const { buildIndex, parseDoc } = await import("../shared/index.ts");
+    const { exploreContext, explorePrompt } = await import("../shared/explore.ts");
+    const files: Record<string, string> = {
+      "Topics/Philosophy.md": "---\ntype: topic\n---\nMy overview of philosophy.\n",
+      "Topics/Philosophy/Stoicism.md": "---\ntype: topic\n---\n",
+      "Resources/Meditations.md": "---\nurl: https://x.org\nauthor: Marcus Aurelius\nstatus: in-progress\ntopics: [\"[[Stoicism]]\"]\n---\n",
+      "Notes/On fate.md": "---\ntopics: [\"[[Stoicism]]\"]\n---\nx\n",
+      "Notes/Secret.md": "---\ntopics: [\"[[Stoicism]]\"]\nprivate: true\n---\n%%🔐γ abc 🔐%%",
+    };
+    const ix = buildIndex(new Map(Object.entries(files).map(([p, c]) => [p, parseDoc(p, c)])));
+    const id = [...ix.topics.values()].find((t) => t.name === "Stoicism")!.id;
+    const ctx = exploreContext(ix, id);
+    expect(ctx).toContain("Topic: Philosophy › Stoicism");
+    expect(ctx).toContain("- Meditations (Marcus Aurelius) · ");
+    expect(ctx).toContain("· in-progress");
+    expect(ctx).toContain("- On fate");
+    expect(ctx).not.toContain("Secret");
+    expect(exploreContext(ix, "nope")).toBe("");
+    expect(explorePrompt(ctx, "  Why <now>? ")).toMatch(/<\/library>\n\nTheir question: Why ‹now›\?$/);
+    expect(explorePrompt(ctx)).toMatch(/No question this time: map the topic\.$/);
+  });
+});

@@ -24,13 +24,12 @@ import { BRANCH_PREFIX, MAX_AGE_DAYS, branchFor, buildEpub, deleteBranches, epub
 import { httpFetcher } from "./rsarchive/net.ts";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { buildIndex, itemsIn, parseDoc, type Doc } from "../shared/index.ts";
+import { buildIndex, parseDoc, type Doc } from "../shared/index.ts";
 import {
-  basename, explorePath, kindOf, guessType, HUB, isSynced, safeName, setBody, setFrontmatter, splitFrontmatter, summariesAuto, uniquePath, wantsSummary,
-  type ExploreResult,
+  basename, kindOf, guessType, HUB, isSynced, safeName, setBody, setFrontmatter, splitFrontmatter, summariesAuto, uniquePath, wantsSummary,
 } from "../shared/vault.ts";
 import { fillRecipe } from "../shared/recipes.ts";
-import { Declined, describe, explore, extractRecipe, spend } from "./claude.ts";
+import { Declined, describe, extractRecipe, spend } from "./claude.ts";
 import type { Imported } from "./recipe.ts";
 import { readPage, shortDescription } from "./extract.ts";
 import { pool } from "./net.ts";
@@ -289,27 +288,8 @@ async function main() {
       }
       continue;
     }
-    // the request stays, saying why it wasn't answered; the app shows that, with Try again (a fresh request) and Cancel
-    const hold = async (why: { waiting?: string; error?: string }) => {
-      const next = JSON.stringify({ kind: req.kind, topic: req.topic, ask: req.ask, at: req.at, ...why }, null, 2) + "\n";
-      if (next !== files.get(r)) await save(r, next);
-    };
-    if (req.kind !== "explore" || !req.topic || !index.topics.has(req.topic)) { await done(); continue; }
-    if (req.error) continue; // answered with an error already: waits for Try again or Cancel
-    if (!CLAUDE) { console.log(`  explore ${req.topic}: waiting for ANTHROPIC_API_KEY`); await hold({ waiting: "key" }); continue; }
-    try {
-      const res = await explore(exploreContext(req.topic), req.ask);
-      const out: ExploreResult = { topic: req.topic, at: new Date().toISOString(), ask: req.ask, ...res, answer: res.answer ?? undefined };
-      await save(explorePath(req.topic), JSON.stringify(out, null, 2) + "\n");
-      explored++;
-      console.log(`  ✓ explored ${req.topic}`);
-      await done();
-    } catch (e) {
-      const msg = e instanceof Declined ? "Claude declined to answer this one." : (e as Error).message.slice(0, 200);
-      errors.push(`Explore ${req.topic}: ${msg.slice(0, 120)}`);
-      console.warn(`  ✗ explore ${req.topic}: ${(e as Error).message}`);
-      await hold({ error: msg });
-    }
+    // anything else (Explore, /ask and profile requests from before they moved to the device, PLAN.md §21): removed
+    await done();
   }
 
   // EPUB branches whose request is gone (downloaded, cancelled, or a week old)
@@ -335,27 +315,7 @@ async function main() {
   console.log(`Done: ${enriched} filled in, ${recipesDone} recipes, ${booksDone} books, ${epubs} EPUBs, ${failed} failed, ${explored} explored, ${asked} asked,$${spend.usd.toFixed(4)}.`);
 
   /** What Claude sees about a topic: my overview, subtopics, what I've saved and its status, my notes' titles (not private ones). */
-  function exploreContext(id: string): string {
-    const t = index.topics.get(id)!;
-    const chain: string[] = [];
-    for (let x = index.topics.get(id); x; x = x.parent ? index.topics.get(x.parent) : undefined) chain.unshift(x.name);
-    const overview = splitFrontmatter(files.get(t.path) ?? "").body.trim();
-    const items = itemsIn(index, id);
-    const res = items.filter((d) => d.kind === "resource").slice(0, 120)
-      .map((d) => `- ${d.title}${d.resource!.author ? ` (${d.resource!.author})` : ""} · ${d.resource!.type} · ${d.resource!.status}${d.resource!.rating ? ` · rated ${d.resource!.rating}/5` : ""}`);
-    // private notes stay out of it altogether, titles included
-    const notes = items.filter((d) => (d.kind === "note" || d.kind === "path") && !d.private).slice(0, 60).map((d) => `- ${d.title}`);
-    const journal = items.filter((d) => d.kind === "journal" && !d.private).length;
-    return [
-      `Topic: ${chain.join(" › ")}`,
-      t.description ? `Description: ${t.description}` : "",
-      overview ? `Their overview:\n${overview.slice(0, 4000)}` : "",
-      t.children.length ? `Its subtopics: ${t.children.map((c) => index.topics.get(c)!.name).join(", ")}` : "",
-      res.length ? `Saved (${res.length}):\n${res.join("\n")}` : "Nothing saved yet.",
-      notes.length ? `Notes and study paths:\n${notes.join("\n")}` : "",
-      journal ? `Journal entries mentioning it: ${journal}` : "",
-    ].filter(Boolean).join("\n\n");
-  }
+
 }
 
 await main();

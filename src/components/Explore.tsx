@@ -1,16 +1,18 @@
-/* Explore a topic with Claude. Asking writes a request file into the vault; the vault's GitHub Action asks
-   Claude (Opus) and writes the answer to .hub/explore/<topic>.json, which arrives with the next sync.
-   While a request is out, this card syncs every 20 s. Suggested reads go into the library in one tap. */
-import { useEffect, useState, type FormEvent } from "react";
+/* Explore a topic with Claude (PLAN.md §21): asked from this device with its own key (src/state/explore.ts), as a job
+   the page can be left during; the answer goes to .hub/explore/<topic>.json, so every device shows it. Suggested
+   reads go into the library in one tap. */
+import { useState, type FormEvent } from "react";
 import type { Index, Topic } from "../../shared/index.ts";
 import { explorePath, type ExploreResult } from "../../shared/vault.ts";
 import { ago } from "../lib/dates";
 import { docHref, go } from "../lib/route";
 import { openSheet } from "../lib/sheets";
 import { showToast } from "../lib/toast";
-import { cancelExplore, createResource, exploreRequests, requestExplore } from "../state/actions";
+import { modelName, useClaudeKey, useModelFor } from "../lib/claude";
+import { createResource } from "../state/actions";
+import { stopJob, useJob, wordsSoFar } from "../state/claudeJobs";
+import { askExplore, exploreJob } from "../state/explore";
 import { readFile, useVault } from "../state/store";
-import { getConfig, syncNow } from "../state/sync";
 import { TYPE_EMOJI } from "./bits";
 import { IconPlus, IconSpark } from "./Icons";
 
@@ -19,28 +21,17 @@ export function Explore({ t, ix }: { t: Topic; ix: Index }) {
   const raw = readFile(explorePath(t.id));
   let res: ExploreResult | null = null;
   try { res = raw ? (JSON.parse(raw) as ExploreResult) : null; } catch { res = null; }
-  const req = exploreRequests(t.id)[0];
-  const held = req && (req.waiting || req.error) ? req : null;
-  const pending = !!req && !held;
+  const job = useJob(exploreJob(t.id));
+  const pending = !!job && !job.error;
   const [ask, setAsk] = useState("");
   const [asking, setAsking] = useState(false);
   const [open, setOpen] = useState(false);
-  const cfg = getConfig();
-  const connected = !!cfg;
-
-  useEffect(() => {
-    if (!pending || !connected) return;
-    const iv = setInterval(() => { if (document.visibilityState === "visible") void syncNow(); }, 20_000);
-    return () => clearInterval(iv);
-  }, [pending, connected]);
+  const key = useClaudeKey();
+  const model = useModelFor("explore");
 
   function send(e?: FormEvent) {
     e?.preventDefault();
-    requestExplore(t.id, ask);
-    setAsk("");
-    setAsking(false);
-    void syncNow();
-    showToast("Asked Claude: the answer arrives in a minute or two");
+    if (askExplore(t.id, ask)) { setAsk(""); setAsking(false); }
   }
 
   const have = new Set([...ix.docs.values()].filter((d) => d.kind === "resource").map((d) => d.title.toLowerCase()));
@@ -49,32 +40,28 @@ export function Explore({ t, ix }: { t: Topic; ix: Index }) {
     <section className="card explore">
       <div className="card-head">
         <h2><IconSpark /> Explore</h2>
-        {res && !req && <button type="button" className="btn ghost sm" onClick={() => setAsking((x) => !x)}>{asking ? "Cancel" : "Ask again"}</button>}
+        {res && !job && <button type="button" className="btn ghost sm" onClick={() => setAsking((x) => !x)}>{asking ? "Cancel" : "Ask again"}</button>}
       </div>
 
-      {held ? (
+      {job?.error ? (
         <div className="explore-held">
-          {held.waiting === "key" ? (
-            <p className="small">Explore needs Claude, and your vault doesn't have an Anthropic API key yet. Add it on GitHub as a secret named <code>ANTHROPIC_API_KEY</code>{cfg && <> (<a href={`https://github.com/${cfg.owner}/${cfg.repo}/settings/secrets/actions`} target="_blank" rel="noopener">the vault's Actions secrets</a>)</>}, then try again.</p>
-          ) : (
-            <p className="small" dir="auto">Claude couldn't answer: {held.error}</p>
-          )}
+          <p className="small" dir="auto">Claude couldn't answer: {job.error}</p>
           <div className="btn-row">
-            <button type="button" className="btn primary sm" onClick={() => { requestExplore(t.id, held.ask); void syncNow(); }}><IconSpark /> Try again</button>
-            <button type="button" className="btn ghost sm" onClick={() => cancelExplore(t.id)}>Cancel</button>
+            <button type="button" className="btn primary sm" onClick={() => askExplore(t.id, ask)}><IconSpark /> Try again</button>
+            <button type="button" className="btn ghost sm" onClick={() => stopJob(job.key)}>Dismiss</button>
           </div>
         </div>
       ) : pending ? (
-        <p className="muted small explore-wait"><span className="dot busy" /><span>Claude is looking into {t.name}… The answer arrives with a sync in a minute or two. <button type="button" className="text-btn" onClick={() => cancelExplore(t.id)}>Cancel</button></span></p>
+        <p className="muted small explore-wait"><span className="dot busy" /><span>Claude is looking into {t.name}{job.chars ? ` (${wordsSoFar(job.chars)})` : ""}. It takes a few minutes; keep the app open. <button type="button" className="text-btn" onClick={() => stopJob(job.key)}>Stop</button></span></p>
       ) : !res || asking ? (
-        connected ? (
+        key ? (
           <form className="form-grid" onSubmit={send}>
-            {!res && <p className="muted small">Ask Claude for a map of {t.name}: the big questions, key people{t.depth === 0 ? ", a timeline" : ""}, and what to read next given what you've saved.</p>}
+            {!res && <p className="muted small">Ask {modelName(model)} for a map of {t.name}: the big questions, key people{t.depth === 0 ? ", a timeline" : ""}, and what to read next given what you've saved. From this device, with its own key.</p>}
             <textarea className="text-input" dir="auto" rows={2} placeholder={`A question about ${t.name} (optional)`} value={ask} onChange={(e) => setAsk(e.target.value)} />
             <button type="submit" className="btn primary sm"><IconSpark /> {res ? "Ask" : `Explore ${t.name}`}</button>
           </form>
         ) : (
-          <p className="muted small">Explore asks Claude through your vault on GitHub. <button type="button" className="text-btn" onClick={() => openSheet({ kind: "data", section: "vault" })}>Connect the vault</button> first.</p>
+          <p className="muted small">Explore asks Claude from this device, with its own key. <button type="button" className="text-btn" onClick={() => openSheet({ kind: "claudeKey" })}>Add a Claude key</button> first.</p>
         )
       ) : null}
 
