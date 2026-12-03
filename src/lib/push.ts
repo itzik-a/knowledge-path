@@ -13,9 +13,15 @@ export const KINDS: { id: Exclude<ReminderKind, "badge">; label: string; hint: s
   { id: "halfway", label: "Halfway through a fast", hint: "Also at half the length." },
   { id: "habits", label: "Habits not done yet", hint: "At the time set on a habit (its Edit sheet), on days it's still due." },
   { id: "cards", label: "Flashcards", hint: "Once a day, when cards are due." },
+  { id: "notes", label: "Reminders on notes", hint: "The ones you set on a page (Remind me… in its menu) or with New reminder." },
   { id: "timers", label: "Cook and session timers", hint: "When a timer started on this device ends while the app is closed." },
 ];
-export const DEFAULT_KINDS: ReminderKind[] = ["fasts", "habits", "cards", "timers", "badge"];
+export const DEFAULT_KINDS: ReminderKind[] = ["fasts", "habits", "cards", "notes", "timers", "badge"];
+/** Every kind there is now. A device saved before a kind existed gets it if it's on by default (`known` says which
+    kinds the device has seen, so one switched off stays off). */
+const ALL_KINDS: ReminderKind[] = ["fasts", "halfway", "habits", "cards", "notes", "timers", "badge"];
+/** The kinds there were before `known` was kept (PLAN.md §17). */
+const FIRST_KINDS: ReminderKind[] = ["fasts", "halfway", "habits", "cards", "timers", "badge"];
 
 export interface PushConfig {
   /** the Worker's address for this app: https://push-worker.<account>.workers.dev/knowledge-path */
@@ -27,6 +33,8 @@ export interface PushConfig {
   kinds: ReminderKind[];
   /** the subscription it signed up with */
   endpoint?: string;
+  /** the kinds this device knew of when it last saved (see ALL_KINDS) */
+  known?: ReminderKind[];
 }
 
 const KEY = "knowledgePath.push";
@@ -37,10 +45,15 @@ function load(): PushConfig | null {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "null");
     if (!v || typeof v.url !== "string" || typeof v.key !== "string") return null;
-    return { kinds: DEFAULT_KINDS, ...v };
+    const c: PushConfig = { kinds: DEFAULT_KINDS, ...v };
+    const known = Array.isArray(c.known) ? c.known : FIRST_KINDS;
+    const added = DEFAULT_KINDS.filter((k) => !known.includes(k) && !c.kinds.includes(k));
+    // the Worker's record is brought in line by checkSignUp (its kinds differ now)
+    return { ...c, kinds: [...c.kinds, ...added], known: ALL_KINDS };
   } catch { return null; }
 }
 function save(next: PushConfig | null) {
+  if (next) next = { ...next, known: ALL_KINDS };
   cfg = next;
   try { if (next) localStorage.setItem(KEY, JSON.stringify(next)); else localStorage.removeItem(KEY); } catch { /* private mode */ }
   ls.forEach((l) => l());

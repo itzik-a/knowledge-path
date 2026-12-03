@@ -9,6 +9,7 @@ import { habitOf, parseLog, parseStamp, type Habit, type LogEntry } from "./habi
 import { parseRecipe, recipeOf, summarize, type Recipe, type RecipeSummary } from "./recipes.ts";
 import { isLockedName, sealedPayload } from "./private.ts";
 import { chapterOf, type ChapterInfo } from "./books.ts";
+import { remindOf, type NoteRemind } from "./reminders.ts";
 import { SHOPPING_PATH } from "./shopping.ts";
 import { ANIME_PATH } from "./anime.ts";
 import { isTemplatePath } from "./templates.ts";
@@ -52,6 +53,8 @@ export interface Doc {
   created?: string;
   /** `updated:`, the last change made in the app, local time "YYYY-MM-DDTHH:MM" */
   updated?: string;
+  /** `remind:` (+ `repeat:`): a reminder set on the page (PLAN.md §20); never on a habit */
+  remind?: NoteRemind;
 }
 
 const dayOf = (v: unknown): string | undefined => {
@@ -106,6 +109,7 @@ export function parseDoc(path: string, content: string, mtime = 0): Doc {
     private: fm.private === true || undefined, sealed: sealed || undefined,
     ...pinOf(kind, fm.pinned),
     created: dayOf(fm.created) ?? dayOf(fm.added), updated: parseStamp(fm.updated) ?? dayOf(fm.updated),
+    remind: remindOf(kind, fm),
     // a locked note's file name is neutral: its title is in its frontmatter (or its first line, or just "Locked note")
     title: fmTitle ?? (isLockedName(name) ? firstLine(body) || "Locked note" : name === "Untitled" ? firstLine(body) || name : name),
     links: kind === "hub" ? [] : extractLinks(body),

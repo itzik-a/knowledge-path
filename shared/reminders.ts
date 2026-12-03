@@ -4,14 +4,16 @@
 
    Each reminder has a `ref`, a plain identity (kind, what, which day) that src/state/reminders.ts turns into the
    Worker's id with a keyed hash, so the Worker never sees a habit's name. The ref's first part ("h", "f", "fh",
-   "c", "t") stays readable in the id, so a device can tell timer reminders (only ever its own) from the rest. */
-import { fmtHours, parseClock, stampTime, timerAim, weekOf, type Habit, type LogEntry } from "./habits.ts";
+   "c", "n", "t") stays readable in the id, so a device can tell timer reminders (only ever its own) from the rest.
+
+   Reminders on notes (PLAN.md §20): `remind: 2026-12-08T09:00` and an optional `repeat:` on any page but a habit. */
+import { fmtHours, parseClock, parseStamp, stampOf, stampTime, timerAim, weekOf, type Habit, type LogEntry } from "./habits.ts";
 import { todayISO } from "./vault.ts";
 
 /** How far ahead reminders are set (decided 2026-12-03: two weeks, so a device left closed keeps reminding). */
 export const AHEAD_DAYS = 14;
 
-export type ReminderKind = "fasts" | "halfway" | "habits" | "cards" | "timers" | "badge";
+export type ReminderKind = "fasts" | "halfway" | "habits" | "cards" | "notes" | "timers" | "badge";
 
 export interface Reminder {
   /** plain identity, hashed into the Worker's id */
@@ -46,9 +48,14 @@ export interface HabitIn { path: string; title: string; habit: Habit; log: LogEn
 export interface CookTimerIn { id: string; label: string; path: string; ends: number }
 export interface SitIn { path: string; title: string; started: number; ends: number; minutes: number }
 
+/** A page with a reminder: `title` and `body` as the notification shows them (the same on every device). */
+export interface NoteIn { path: string; title: string; body?: string; remind: NoteRemind }
+
 export interface ReminderInput {
   now: number;
   habits: HabitIn[];
+  /** pages with `remind:` (none given: none) */
+  notes?: NoteIn[];
   /** each flashcard's due time (ms; 0 for a card never reviewed, which is always due) */
   cardDue: number[];
   cards: CardPrefs;
@@ -129,6 +136,82 @@ export function cardReminders(cardDue: number[], prefs: CardPrefs, now: number):
   return out;
 }
 
+// ── Reminders on notes ────────────────────────────────────────
+
+export type Repeat = "daily" | "weekly" | "monthly" | "yearly";
+export const REPEATS: Repeat[] = ["daily", "weekly", "monthly", "yearly"];
+/** A page's reminder: the first time ("2026-12-08T09:00", local) and how it repeats. */
+export interface NoteRemind { at: string; repeat?: Repeat }
+
+/** `remind:` / `repeat:` from a page's frontmatter. Not on a habit (its `remind:` is a time of day) nor the app's own
+    files. A date alone means 09:00 that day. */
+export function remindOf(kind: string, fm: Record<string, unknown>): NoteRemind | undefined {
+  if (kind === "habit" || kind === "hub") return undefined;
+  const v = typeof fm.remind === "string" && /^\d{4}-\d{2}-\d{2}$/.test(fm.remind.trim()) ? `${fm.remind.trim()}T09:00` : fm.remind;
+  const at = parseStamp(v);
+  if (!at) return undefined;
+  const r = typeof fm.repeat === "string" ? fm.repeat.trim().toLowerCase() : "";
+  return (REPEATS as string[]).includes(r) ? { at, repeat: r as Repeat } : { at };
+}
+
+/** The `n`th time (0 = the first): a month or year without the day uses its last day (31 → 30 April, 29 Feb → 28). */
+export function occurrence(r: NoteRemind, n: number): number {
+  const t = stampTime(r.at);
+  const y = t.getFullYear(), m = t.getMonth(), d = t.getDate(), hh = t.getHours(), mm = t.getMinutes();
+  const clamp = (yy: number, mo: number) => new Date(yy, mo, Math.min(d, new Date(yy, mo + 1, 0).getDate()), hh, mm).getTime();
+  switch (r.repeat) {
+    case "daily": return new Date(y, m, d + n, hh, mm).getTime();
+    case "weekly": return new Date(y, m, d + 7 * n, hh, mm).getTime();
+    case "monthly": return clamp(y + Math.floor((m + n) / 12), (m + n) % 12);
+    case "yearly": return clamp(y + n, m);
+    default: return t.getTime();
+  }
+}
+
+/** A safe place to start counting: an occurrence index at or before the first one after `after`. */
+function firstIndex(r: NoteRemind, after: number): number {
+  const t = stampTime(r.at), a = new Date(after);
+  const span = after - t.getTime();
+  if (span <= 0) return 0;
+  switch (r.repeat) {
+    case "daily": return Math.max(0, Math.floor(span / 86_400_000) - 1);
+    case "weekly": return Math.max(0, Math.floor(span / 604_800_000) - 1);
+    case "monthly": return Math.max(0, (a.getFullYear() - t.getFullYear()) * 12 + a.getMonth() - t.getMonth() - 1);
+    case "yearly": return Math.max(0, a.getFullYear() - t.getFullYear() - 1);
+    default: return 0;
+  }
+}
+
+/** Its times after `after` up to `until` (both ms). */
+export function remindTimes(r: NoteRemind, after: number, until: number): number[] {
+  if (!r.repeat) { const at = occurrence(r, 0); return at > after && at <= until ? [at] : []; }
+  const out: number[] = [];
+  for (let n = firstIndex(r, after), i = 0; i < 2000; n++, i++) {
+    const at = occurrence(r, n);
+    if (at > until) break;
+    if (at > after) out.push(at);
+  }
+  return out;
+}
+
+/** The next time after `now`; none for a one-time reminder that has passed. */
+export function nextRemind(r: NoteRemind, now: number): number | undefined {
+  if (!r.repeat) { const at = occurrence(r, 0); return at > now ? at : undefined; }
+  return remindTimes(r, now, now + 400 * 86_400_000)[0];
+}
+
+/** A one-time reminder whose time has passed: it rang, and waits on the page to be cleared. */
+export const rang = (r: NoteRemind, now: number) => !r.repeat && occurrence(r, 0) <= now;
+
+/** Each time in the next 14 days, for every page with a reminder. */
+export function noteReminders(notes: NoteIn[], now: number, href: ReminderInput["href"]): Reminder[] {
+  const until = now + AHEAD_DAYS * 86_400_000;
+  return notes.flatMap((n) => remindTimes(n.remind, now, until).map((at) => ({
+    ref: `n|${n.path}|${stampOf(new Date(at))}`, kind: "notes" as const, at, title: n.title,
+    ...(n.body ? { body: n.body } : {}), open: href(n.path), ttl: 12 * 3600,
+  })));
+}
+
 /** This device's cook timers and session ending (pushed only to this device). */
 export function timerReminders(timers: CookTimerIn[], sit: SitIn | undefined, now: number, href: ReminderInput["href"]): Reminder[] {
   const out: Reminder[] = timers.filter((t) => t.ends > now).map((t) => ({
@@ -149,6 +232,7 @@ export function remindersFor(input: ReminderInput, kinds: Iterable<string>, self
     const cards = cardReminders(input.cardDue, input.cards, now);
     out.push(...(k.has("badge") ? cards : cards.map(({ badge: _, ...r }) => r)));
   }
+  if (k.has("notes")) out.push(...noteReminders(input.notes ?? [], now, input.href));
   if (self && k.has("timers")) out.push(...timerReminders(input.timers ?? [], input.sit, now, input.href));
   return out.sort((a, b) => a.at - b.at || a.ref.localeCompare(b.ref));
 }

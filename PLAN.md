@@ -770,3 +770,20 @@ From the list of tool ideas after §18, the user picked: text boxes, lasso copy 
 89. Handwriting to text, and sketches in search.
 
 Status 2026-12-03: 83–89 built and deployed, one commit each. Checked headless (Chrome; pen events with pressure and tilt, touch events; a stand-in for Anthropic's API, since there's no key in the session): staff paper, pinning and unpinning colours, shading at 70° tilt, text boxes (typing, editing, Hebrew right-aligned), turn / duplicate / copy / paste, an image added, written over and erased around, To text and a sketch's reading found by search. Found and fixed along the way: right-to-left SVG text anchors at "start" (its right side); React's onChange on a colour input is every drag (one undo step each), so the picker uses the native change event; the selection bar is measured to stay on the page. Not yet: the real iPad (keyboard/Scribble in text boxes, tilt from the Pencil, a photo from Photos) and a real Claude reading of real handwriting (needs the device key).
+
+## 20. Reminders on notes (planned 2026-12-03)
+
+My own reminders, not only the app's (§17): a reminder on any note, or a quick one that makes its own note. A tap opens the note, so the details are where the reminder points. Decided with the user: one reminder per note with an optional repeat (daily, weekly, monthly, yearly are enough); quick reminders are notes in the Inbox; a one-time reminder that has rung stays on the note ("Rang …" with **Clear**) until I clear it, so the app never edits a note by itself.
+
+### How
+- **In the file** (Obsidian shows and edits it as properties): `remind: 2026-12-08T09:00` (local time, the format `pinned:` and `updated:` use) and an optional `repeat: daily | weekly | monthly | yearly`. On every kind of page except habits (theirs is the daily `remind: "20:30"` of §17) and the app's own files. Setting or clearing a reminder doesn't change the note's `updated:` (like pinning).
+- **Repeats** count from the first time: weekly on the same weekday, monthly on the same day of the month (the last day in a shorter month: the 31st → 30 April, 28/29 February), yearly the same (29 February → 28 in other years).
+- **The schedule** (`shared/reminders.ts`, kind `notes`, a switch per device, on by default; devices signed up before it get it switched on once): each time in the next 14 days, `n|<path>|<time>`, titled with the note's title and its first line as the text; a locked note's says only "A locked note" (every device must work out the same text, and some don't have the passphrase). Sent for up to 12 hours late (the phone was off).
+- **On a page**: **Remind me…** in the More menu (notes, saved links, journal, study paths, people, recipes, topics) opens a sheet: quick picks (Later today, This evening, Tomorrow morning, Next Monday), a date, a time, the repeat, and Remove. A line under the title shows 🔔 the next time (and the repeat), or **Rang** with the time and **Clear** once a one-time reminder has passed; tapping the line opens the sheet.
+- **New reminder** in the + sheet: a title, a time, a repeat; makes `Notes/<title>.md` with no topic, so it waits in the Inbox like any new note.
+- **Reminders page** (`#reminders`, in the sidebar's More and from Vault & settings → Reminders): every note reminder, upcoming in time order, then the ones that rang and wait to be cleared. **Home** gets a Reminders card (the next 7 days and any waiting to be cleared; hidden when there are none; movable and hideable like the others).
+
+### Milestones
+90. The format and the schedule: `remind` / `repeat` read into the index, repeats (month ends, leap years, summer time), the `notes` kind (switched on once for devices already signed up), quoting and not touching `updated:`, tests.
+91. Setting one: the Remind me sheet, the line under the title (next time / Rang · Clear), Remind me… in every page's More menu, New reminder (a note in the Inbox).
+92. Seeing them: the Reminders page, the sidebar link, the Home card; FEATURES.md, CLAUDE.md, README.

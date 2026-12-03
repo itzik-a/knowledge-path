@@ -116,6 +116,19 @@ describe("the schedule on the Worker", () => {
     expect(Math.min(...held("me").filter((x) => x.id.startsWith("h.")).map((x) => x.at))).toBe(new Date("2026-12-04T20:30").getTime());
   });
 
+  it("a reminder on a note: to devices with notes on (switched on once here), gone when cleared", async () => {
+    s.writeFile("Notes/Call the bank.md", "---\nremind: 2026-12-05T09:00\n---\nAbout the loan.\n");
+    await r.syncReminders();
+    expect(worker.devices.find((d) => d.id === "me")!.kinds).toContain("notes");
+    const n = () => held("me").filter((x) => x.id.startsWith("n."));
+    expect(n()).toHaveLength(1);
+    expect(held("ipad").some((x) => x.id.startsWith("n."))).toBe(false);
+    expect(readPayload(new TextDecoder().decode(await openPush(fromB64url(n()[0].payload), me)))).toMatchObject({ title: "Call the bank", body: "About the loan.", navigate: "https://itzik-a.github.io/knowledge-path/#doc/Notes/Call%20the%20bank.md" });
+    s.writeFile("Notes/Call the bank.md", "---\nremind: 2026-12-01T09:00\n---\nAbout the loan.\n");
+    await r.syncReminders();
+    expect(n()).toEqual([]);
+  });
+
   it("moves a fast's reminder when it changes, and drops it when it ends", async () => {
     await r.syncReminders();
     const fast = () => held("me").filter((x) => x.id.startsWith("f."));

@@ -98,7 +98,7 @@ export function setFrontmatter(text: string, patch: Record<string, unknown>): st
     Created is `created:` (notes) or `added:` (saved links), a date. */
 const STAMPED = new Set(["note", "resource"]);
 /** Keys whose change alone isn't an update. */
-const QUIET = ["updated", "pinned", "inbox"];
+const QUIET = ["updated", "pinned", "inbox", "remind", "repeat"];
 
 /** The file as it should be written: with `updated: now` when this changes a note's or saved link's text (not only
     its pin or Inbox flag). A new file, a file whose stamp the caller changed itself (Undo puts the old one back) and

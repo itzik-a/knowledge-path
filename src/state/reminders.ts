@@ -7,7 +7,9 @@
    Whichever device ran last wins; after a sync they all hold the same vault, so they agree. */
 import { useSyncExternalStore } from "react";
 import { collectCards, reviewQueue } from "../../shared/cards.ts";
-import { contentOf, refPrefix, remindersFor, type Reminder, type ReminderInput } from "../../shared/reminders.ts";
+import { contentOf, refPrefix, remindersFor, type NoteIn, type Reminder, type ReminderInput } from "../../shared/reminders.ts";
+import type { Doc } from "../../shared/index.ts";
+import { isLockedName } from "../../shared/private.ts";
 import { b64url } from "../../shared/webpush.ts";
 import { docHref } from "../lib/route";
 import { getTimers, subscribeTimers } from "../lib/timers";
@@ -47,7 +49,19 @@ export function reminderInput(now = Date.now()): ReminderInput {
   const sit = s && s.paused == null && s.doneAt == null && s.total > 0
     ? { path: s.path, title: s.title, started: s.started, ends: s.started + s.pausedMs + s.settle + s.total, minutes: Math.round(s.total / 60_000) }
     : undefined;
-  return { now, habits, cardDue, cards: cardReminderOf(), timers, sit, href: docHref };
+  const notes = [...ix.docs.values()].flatMap((d) => noteIn(d) ?? []);
+  return { now, habits, notes, cardDue, cards: cardReminderOf(), timers, sit, href: docHref };
+}
+
+/** How a page's reminder reads: its title and first line. A locked note shows only what every device can read (some
+    have no passphrase), so all of them work out the same text. */
+export function noteIn(d: Doc): NoteIn | undefined {
+  if (!d.remind) return undefined;
+  const hidden = d.private && isLockedName(d.name) && !(typeof d.fm.title === "string" && d.fm.title.trim());
+  const title = hidden ? "A locked note" : d.kind === "journal" && d.date ? `Journal · ${d.date}` : d.title;
+  const line = d.private ? "" : d.excerpt.split("\n")[0].trim();
+  const body = line && line !== title ? (line.length > 140 ? `${line.slice(0, 139)}…` : line) : undefined;
+  return { path: d.path, title: title || "A note", ...(body ? { body } : {}), remind: d.remind };
 }
 
 // ── state for the settings page ───────────────────────────────
