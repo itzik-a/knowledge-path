@@ -26,6 +26,7 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 18. [Privacy and locked notes](#18-privacy-and-locked-notes)
 19. [Organising: search, pins, select mode](#19-organising-search-pins-select-mode)
 20. [Home, appearance and settings](#20-home-appearance-and-settings)
+21. [Reminders](#21-reminders)
 
 ---
 
@@ -127,6 +128,7 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 - **Timed habits** (e.g. a fast): Start asks for a length (12–48 h, other, open-ended; now or earlier), a ring shows progress, End logs the hours.
 - **Meditation-style session timer** for habits counted in minutes: full-screen, settling time, singing-bowl bells (they ring even with the iPhone's silent switch on), pause, end and log; the screen stays on and sessions add up through the day.
 - A habit can have **its own card on Home**.
+- A habit can have a **reminder time**: a notification on days it's still due (see [Reminders](#21-reminders)).
 - Logs from two devices merge without conflicts.
 
 ## 12. Recipes, cooking and the shopping list
@@ -205,5 +207,14 @@ Two routes, each used for what fits it:
 
 - **Home**: today's journal, in progress and up next, a highlight to revisit, habits, Training, Finance, Nutrition, Watching, recipes to cook again, flashcards due, feed to review, pinned items. Cards fold per device; which ones show and their order is one choice for all devices.
 - **Themes**: System, Light, Dark and Sepia per device; **accents** (Plum, Blue, Teal, Green, Amber, Indigo, Crimson, Graphite) shared across devices, with matching tab icons.
-- **Vault & settings**: vault and sync, locked notes, Claude, appearance, Home layout, checklists, save from other apps, backup.
+- **Vault & settings**: vault and sync, locked notes, Claude, reminders, appearance, Home layout, checklists, save from other apps, backup.
 - **Robust updates**: parts that load on demand recover gracefully when a new version is deployed while the app is open.
+
+## 21. Reminders
+
+- **Notifications while the app is closed**, on the iPhone and iPad (the Home Screen app) and the Mac: a fast reaching the length chosen when it started (and halfway, if wanted), a habit not done by its reminder time on days it's still due, flashcards due once a day, and a cook or session timer ending on the device that started it.
+- **Set per device**: each device turns reminders on with a tap and chooses which kinds it gets; the flashcard time and the least number of cards worth a reminder are one choice for all devices.
+- **The number of cards due** on the app's icon.
+- **Send a test**, now or in a minute (to lock the phone first); **Coming up** lists the next reminders for this device; other devices can be removed from any device.
+- **Private by design**: each reminder is encrypted on the device for the device it goes to, so the reminders server (your own Cloudflare Worker) and Apple's or Google's push services see only sealed bytes and when to send them.
+- The schedule reaches two weeks ahead and updates itself after a sync or a change (a tick, a fast, a review, a timer); a tap on a notification opens the habit, the review or the recipe.
