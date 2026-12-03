@@ -55,7 +55,9 @@ export type SheetReq =
   /** Explain a selected passage (components/Explain.tsx) */
   | { kind: "explain"; target: import("../components/Explain").ExplainTarget }
   /** Ask Claude for a recipe from what I describe (components/RecipeAskSheet.tsx) */
-  | { kind: "recipeAsk"; text?: string; topics?: string[] };
+  | { kind: "recipeAsk"; text?: string; topics?: string[] }
+  /** Make flashcards with Claude from a page (for a study path, a stage) (components/CardDraft.tsx) */
+  | { kind: "makeCards"; path: string; stage?: number };
 
 let cur: SheetReq | null = null;
 const ls = new Set<() => void>();

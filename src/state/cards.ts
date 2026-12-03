@@ -1,10 +1,11 @@
-/* Flashcards (shared/cards.ts): which highlights are cards, and their schedules, in .hub/cards.json. */
+/* Flashcards (shared/cards.ts): which highlights are cards, the cards written in pages' `## Cards`, and their
+   schedules, in .hub/cards.json. */
 import { useMemo } from "react";
-import { cardKey, CARDS_PATH, collectCards, parseCards, writeCards, type Card, type CardMap } from "../../shared/cards.ts";
-import { todayISO } from "../../shared/vault.ts";
+import { addPageCards, cardKey, CARDS_PATH, collectCards, parseCardLine, parseCards, parsePageCards, qaKey, removePageCard, writeCards, type Card, type CardMap } from "../../shared/cards.ts";
+import { setBody, splitFrontmatter, todayISO } from "../../shared/vault.ts";
 import { review, type Grade } from "../lib/srs";
 import { showToast } from "../lib/toast";
-import { getIndex, readFile, useIndex, writeFile } from "./store";
+import { getIndex, readFile, useIndex, writeFile, writeFiles } from "./store";
 
 export const readCards = (): CardMap => parseCards(readFile(CARDS_PATH));
 const save = (m: CardMap) => writeFile(CARDS_PATH, writeCards(m));
@@ -34,12 +35,22 @@ export function setCard(path: string, quote: string, on: boolean) {
 /** Answer a card: when it comes back, and how to take the answer back. */
 export function gradeCard(card: Card, grade: Grade): { due: number; undo: () => void } {
   const before = readCards();
-  const rec = before[card.key];
+  // a card from a page's `## Cards` has no record until its first review
+  const had = before[card.key];
+  const rec = had ?? (card.inPage ? card.rec : undefined);
   if (!rec) return { due: 0, undo: () => {} };
   const now = Date.now();
   const srs = review(rec.srs, grade, now);
   save({ ...before, [card.key]: { ...rec, src: card.path, at: now, srs } });
-  return { due: srs.due, undo: () => { const cur = readCards(); save({ ...cur, [card.key]: rec }); } };
+  return {
+    due: srs.due,
+    undo: () => {
+      const cur = { ...readCards() };
+      if (had) cur[card.key] = had;
+      else delete cur[card.key];
+      save(cur);
+    },
+  };
 }
 
 /** A highlight's text changed: its card follows (the schedule kept). */
@@ -62,4 +73,44 @@ export function forgetLostCards() {
   const next = { ...m };
   for (const k of lost) delete next[k];
   save(next);
+}
+
+/** Put cards in a page's `## Cards` section (they start as new, added today), with Undo. Returns how many were new. */
+export function addCardsToPage(path: string, lines: string[]): number {
+  const c = readFile(path);
+  if (c == null) return 0;
+  const body = splitFrontmatter(c).body;
+  const next = addPageCards(body, lines);
+  if (next === body) return 0;
+  const before = readFile(CARDS_PATH);
+  const m = readCards();
+  const now = Date.now();
+  for (const l of lines) {
+    const p = parseCardLine(l);
+    if (!p) continue;
+    const k = p.q != null ? qaKey(p.q) : cardKey(p.cloze!);
+    if (!(k in m)) m[k] = { src: path, added: todayISO(), at: now };
+  }
+  const n = parsePageCards(next).length - parsePageCards(body).length;
+  writeFiles([{ path, content: setBody(c, next) }, { path: CARDS_PATH, content: writeCards(m) }]);
+  showToast(`${n} ${n === 1 ? "card" : "cards"} added to the page`, {
+    label: "Undo",
+    run: () => writeFiles([{ path, content: c }, ...(before != null ? [{ path: CARDS_PATH, content: before }] : [])]),
+  });
+  return n;
+}
+
+/** Take a card out: a highlight stops being one; a card written in a page loses its line. With Undo. */
+export function removeCard(card: Card) {
+  if (!card.inPage) { setCard(card.path, card.h.quote, false); return; }
+  const c = readFile(card.path);
+  if (c == null) return;
+  const before = readFile(CARDS_PATH);
+  const m = readCards();
+  delete m[card.key];
+  writeFiles([{ path: card.path, content: setBody(c, removePageCard(splitFrontmatter(c).body, card.key)) }, { path: CARDS_PATH, content: writeCards(m) }]);
+  showToast("Card removed from the page", {
+    label: "Undo",
+    run: () => writeFiles([{ path: card.path, content: c }, ...(before != null ? [{ path: CARDS_PATH, content: before }] : [])]),
+  });
 }

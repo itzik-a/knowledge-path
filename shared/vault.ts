@@ -426,9 +426,12 @@ export function parseStages(body: string): { intro: string; stages: Stage[] } {
   const lines = body.split("\n");
   const heads = lines.flatMap((l, i) => (/^## +\S/.test(l) ? [i] : []));
   const textOf = (from: number, to: number) => lines.slice(from, to).filter((l) => !STEP_RE.exec(l)).join("\n").trim();
-  const stages = heads.map((h, k) => {
+  // `## Cards` and `## Highlights` end the stage before them but aren't stages
+  const notStage = (h: number) => /^##\s+(cards|highlights)\s*$/i.test(lines[h].trim());
+  const stages = heads.flatMap((h, k) => {
+    if (notStage(h)) return [];
     const end = heads[k + 1] ?? lines.length;
-    return { title: lines[h].replace(/^## +/, "").trim(), text: textOf(h + 1, end), steps: steps.filter((s) => s.line > h && s.line < end) };
+    return [{ title: lines[h].replace(/^## +/, "").trim(), text: textOf(h + 1, end), steps: steps.filter((s) => s.line > h && s.line < end) }];
   });
   if (!stages.some((s) => s.steps.length)) return { intro: textOf(0, lines.length), stages: [] };
   const before = steps.filter((s) => s.line < heads[0]);

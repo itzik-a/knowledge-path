@@ -1,14 +1,16 @@
-/* #review: flashcards from highlights (shared/cards.ts, src/state/cards.ts). The cards due now, one at a
-   time: the front (a cloze with its words hidden, or where it's from and my comment), Show, then how well I
-   remembered (Again / Hard / Good / Easy, FSRS picks when it comes back). Below, every card by source. */
-import { useEffect, useMemo, useState } from "react";
+/* #review: flashcards from highlights and from pages' `## Cards` (shared/cards.ts, src/state/cards.ts). The cards
+   due now, one at a time: the front (a cloze with its words hidden, a question, or where a passage is from and my
+   comment), Show, then how well I remembered (Again / Hard / Good / Easy, FSRS picks when it comes back). "Type the
+   answer" (this session) asks for a question's answer first, then shows both. Below, every card by source. */
+import { useEffect, useMemo, useRef, useState } from "react";
 import { clozeParts, isCloze, isNew, reviewQueue, type Card } from "../../shared/cards.ts";
 import { plainLinks } from "../../shared/books.ts";
 import { IconCards } from "../components/Icons";
 import { docHref } from "../lib/route";
 import { preview, Rating, spanText, type Grade } from "../lib/srs";
 import { showToast } from "../lib/toast";
-import { gradeCard, setCard, useCards } from "../state/cards";
+import { gradeCard, removeCard, useCards } from "../state/cards";
+import { Switch } from "../components/ui";
 import { medDate } from "../lib/dates";
 
 const GRADES: { g: Grade; label: string; key: string }[] = [
@@ -33,6 +35,8 @@ export function Review() {
   const [ahead, setAhead] = useState(false);
   const queue = useMemo(() => reviewQueue(cards, now + (ahead ? 30 * 60_000 : 0)), [cards, now, ahead]);
   const [done, setDone] = useState(0);
+  const [typing, setTyping] = useState(false);
+  const hasQa = useMemo(() => cards.some((c) => c.qa), [cards]);
   const card = queue[0];
   const soon = useMemo(() => cards.filter((c) => c.rec.srs && c.rec.srs.due > now && c.rec.srs.due <= now + 30 * 60_000).length, [cards, now]);
   // a card being learnt comes back within minutes: look again every 20 s
@@ -49,13 +53,14 @@ export function Review() {
     <>
       <div className="page-head row-head">
         <div>
-          <span className="eyebrow">From your highlights</span>
+          <span className="eyebrow">From your highlights and pages</span>
           <h1 className="display">Flashcards</h1>
         </div>
+        {hasQa && <label className="switch-row small"><Switch on={typing} onChange={setTyping} label="Type the answer" /> Type the answer</label>}
       </div>
 
       {card ? (
-        <FlashCard key={`${card.key}-${card.rec.at}`} card={card} left={queue.length} done={done} onAnswer={(g) => answer(card, g)} />
+        <FlashCard key={`${card.key}-${card.rec.at}`} card={card} left={queue.length} done={done} typing={typing} onAnswer={(g) => answer(card, g)} />
       ) : (
         <section className="card review-done">
           {cards.length ? (
@@ -70,6 +75,7 @@ export function Review() {
             <>
               <h2>No flashcards yet</h2>
               <p className="muted">Any highlight can be a card: press <IconCards width={16} height={16} className="inline-icon" /> beside it on its page. Mark words in it with <code>==…==</code> and the card hides them for you to recall; without marks, you recall the passage from where it's from and your comment.</p>
+              <p className="muted">Or let Claude write them: on a saved link, note, journal day, person or study path, More → Make flashcards with Claude. They go in the page's <code>## Cards</code> section, where you can write your own too: <code>Question::Answer</code>, or a sentence with <code>==hidden words==</code>.</p>
             </>
           )}
         </section>
@@ -85,9 +91,14 @@ function nextText(cards: Card[], now: number) {
   return next ? `The next one is due in ${spanText(next.rec.srs!.due - now)}.` : "";
 }
 
-function FlashCard({ card, left, done, onAnswer }: { card: Card; left: number; done: number; onAnswer: (g: Grade) => void }) {
+function FlashCard({ card, left, done, typing, onAnswer }: { card: Card; left: number; done: number; typing: boolean; onAnswer: (g: Grade) => void }) {
   const [shown, setShown] = useState(false);
-  const cloze = isCloze(card.h.quote);
+  const [typed, setTyped] = useState("");
+  const typeBox = useRef<HTMLInputElement>(null);
+  const qa = card.qa;
+  const cloze = !qa && isCloze(card.h.quote);
+  const typeIt = typing && !!qa;
+  useEffect(() => { if (typeIt && !shown) typeBox.current?.focus(); }, [typeIt, shown]);
   const times = useMemo(() => preview(card.rec.srs), [card]);
 
   useEffect(() => {
@@ -111,7 +122,18 @@ function FlashCard({ card, left, done, onAnswer }: { card: Card; left: number; d
         <span className="eyebrow">{isNew(card) ? "New" : "Review"} · {left} left{done ? ` · ${done} done` : ""}</span>
         <a className="link small clamp1" href={docHref(card.path)} dir="auto">{card.title}</a>
       </div>
-      {cloze ? (
+      {qa ? (
+        <div className="fc-front">
+          <p className="fc-question" dir="auto">{qa.q}</p>
+          {typeIt && !shown && (
+            <form className="fc-type" onSubmit={(e) => { e.preventDefault(); setShown(true); }}>
+              <input ref={typeBox} className="text-input" dir="auto" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Your answer" aria-label="Your answer" />
+            </form>
+          )}
+          {shown && typeIt && typed.trim() && <p className="muted small fc-typed" dir="auto">You wrote: {typed}</p>}
+          {shown && <p className="fc-answer" dir="auto">{qa.a}</p>}
+        </div>
+      ) : cloze ? (
         <blockquote className="fc-quote" dir="auto">
           {clozeParts(card.h.quote).map((p, i) => p.hidden
             ? (shown ? <mark key={i}>{p.text}</mark> : <span key={i} className="cloze-blank" aria-label="hidden words">{" ".repeat(Math.min(6, Math.max(2, Math.ceil(p.text.length / 4))))}</span>)
@@ -159,9 +181,9 @@ function AllCards({ cards, now }: { cards: Card[]; now: number }) {
           <ul className="fc-list">
             {cs.map((c) => (
               <li key={c.key}>
-                <span className="grow clamp2" dir="auto">{c.h.quote.replace(/==/g, "")}</span>
+                <span className="grow clamp2" dir="auto">{c.qa ? `${c.qa.q} → ${c.qa.a}` : c.h.quote.replace(/==/g, "")}</span>
                 <span className="muted small fc-due">{dueText(c, now)}</span>
-                <button type="button" className="icon-btn subtle on" aria-label="Stop being a flashcard" title="Stop being a flashcard" onClick={() => setCard(c.path, c.h.quote, false)}><IconCards /></button>
+                <button type="button" className="icon-btn subtle on" aria-label={c.inPage ? "Remove the card from its page" : "Stop being a flashcard"} title={c.inPage ? "Remove the card from its page" : "Stop being a flashcard"} onClick={() => removeCard(c)}><IconCards /></button>
               </li>
             ))}
           </ul>

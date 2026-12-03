@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildIndex, parseDoc, type Doc } from "../shared/index.ts";
-import { cardKey, clozeParts, collectCards, isCloze, mergeCards, parseCards, reviewQueue, writeCards, type CardRec } from "../shared/cards.ts";
+import { addPageCards, cardKey, cardLine, clozeParts, collectCards, isCloze, mergeCards, parseCardLine, parseCards, parsePageCards, qaKey, removePageCard, reviewQueue, withoutCards, writeCards, type CardRec } from "../shared/cards.ts";
 
 const ix = (files: Record<string, string>) => buildIndex(new Map(Object.entries(files).map(([p, c]) => [p, parseDoc(p, c)] as [string, Doc])));
 const rec = (o: Partial<CardRec> = {}): CardRec => ({ src: "Resources/M.md", added: "2026-11-26", at: 1, ...o });
@@ -55,5 +55,52 @@ describe("cards", () => {
       c("new2", rec({ added: "2026-11-27" })), c("new1", rec({ added: "2026-11-20" })), c("new3", rec({ added: "2026-11-28" })),
     ], 100, 2);
     expect(q.map((x) => x.key)).toEqual(["due1", "due2", "new1", "new2"]);
+  });
+});
+
+describe("cards written in a page (## Cards)", () => {
+  const body = "Notes here.\n\n## Cards\n\nWhat is up to us?::Our judgements\n- Who wrote it?:::Marcus\nThe ==obstacle== is the way.\nJust a line.\n\n## Highlights\n\n> A quote\n";
+
+  it("reads Q::A lines (with a list marker or :::) and clozes, not plain lines", () => {
+    const cs = parsePageCards(body);
+    expect(cs.map((c) => [c.q, c.a, c.cloze, c.line])).toEqual([
+      ["What is up to us?", "Our judgements", undefined, 4],
+      ["Who wrote it?", "Marcus", undefined, 5],
+      [undefined, undefined, "The ==obstacle== is the way.", 6],
+    ]);
+    expect(cs[0].key).toBe(qaKey("What is up to us?"));
+    expect(cs[2].key).toBe(cardKey("The obstacle is the way."));
+    expect(parseCardLine("See https://x.org")).toBeNull();
+    expect(parseCardLine("> quoted::no")).toBeNull();
+  });
+
+  it("collects them with no record (new, added the page's day) beside highlight cards; records of gone ones are lost", () => {
+    const i = ix({ "Notes/S.md": `---\ncreated: 2026-11-01\n---\n${body}` });
+    const recs = { [cardKey("A quote")]: rec({ src: "Notes/S.md" }), [qaKey("Who wrote it?")]: rec({ src: "Notes/S.md", srs: srs(5) }), gone: rec() };
+    const { cards, lost } = collectCards(i, recs);
+    expect(lost).toEqual(["gone"]);
+    expect(cards.map((c) => [c.h.quote, !!c.inPage, c.qa?.a])).toEqual([
+      ["A quote", false, undefined],
+      ["What is up to us?", true, "Our judgements"],
+      ["Who wrote it?", true, "Marcus"],
+      ["The ==obstacle== is the way.", true, undefined],
+    ]);
+    const fresh = cards.find((c) => c.qa?.q === "What is up to us?")!;
+    expect(fresh.rec).toEqual({ src: "Notes/S.md", added: "2026-11-01", at: 0 });
+    expect(cards.find((c) => c.qa?.q === "Who wrote it?")!.rec.srs?.due).toBe(5);
+    expect(reviewQueue(cards, 10).length).toBe(4);
+  });
+
+  it("adds lines before ## Highlights (or at the end), skipping ones already there; removes one", () => {
+    expect(cardLine({ q: "Why\nnow?", a: "Because:: so" })).toBe("Why now?::Because: so");
+    expect(cardLine({ cloze: "A ==b==  c" })).toBe("A ==b== c");
+    const one = addPageCards("Text.\n\n## Highlights\n\n> q\n", ["Q1::A1", "Q1::A2", "plain"]);
+    expect(one).toBe("Text.\n\n## Cards\n\nQ1::A1\n\n## Highlights\n\n> q\n");
+    const two = addPageCards(one, ["Q2::A2", "Q1::again"]);
+    expect(parsePageCards(two).map((c) => c.q)).toEqual(["Q1", "Q2"]);
+    expect(addPageCards("", ["Q::A"])).toBe("## Cards\n\nQ::A\n");
+    expect(parsePageCards(removePageCard(two, qaKey("Q1"))).map((c) => c.q)).toEqual(["Q2"]);
+    expect(removePageCard(removePageCard(two, qaKey("Q1")), qaKey("Q2"))).toBe("Text.\n\n## Highlights\n\n> q\n");
+    expect(withoutCards(body)).toBe("Notes here.\n\n## Highlights\n\n> A quote");
   });
 });

@@ -1703,6 +1703,18 @@ kbd {
 .cloze-blank { display: inline-block; min-width: 3em; border-bottom: 2px solid var(--accent); margin: 0 2px; white-space: pre; }
 .fc-front { display: grid; gap: 4px; padding: 6px 0; }
 .fc-cue { font-family: var(--font-display); font-size: 1.2rem; line-height: 1.5; }
+.fc-question { margin: 0; font-family: var(--font-display); font-size: 1.2rem; line-height: 1.5; unicode-bidi: plaintext; }
+.fc-answer { margin: 6px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 1.05rem; line-height: 1.5; unicode-bidi: plaintext; }
+.fc-type { margin-top: 8px; }
+.fc-typed { margin: 6px 0 0; }
+/* Make flashcards (components/CardDraft.tsx) */
+.card-draft-opts { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.draft-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.draft-cards li { display: flex; gap: 10px; align-items: flex-start; }
+.draft-cards li > input[type="checkbox"] { margin-top: 12px; width: 18px; height: 18px; flex: none; }
+.draft-cards li.off .draft-card-body { opacity: .5; }
+.draft-card-body { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.draft-answer { font-size: .92rem; }
 .fc-show { justify-self: stretch; }
 .fc-kbd { display: none; }
 @media (hover: hover) and (pointer: fine) { .fc-kbd { display: inline-block; opacity: .7; font-size: .7rem; } }

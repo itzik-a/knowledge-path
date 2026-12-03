@@ -85,6 +85,7 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 - **Listen**: read any article, chapter, note, journal entry or summary aloud with the device's own voices (Hebrew and English chosen per paragraph); the paragraph being read is marked; a dock plays across pages with speed, skip and "pick up where I stopped".
 - **Find on page** (⌘F) with highlighted matches; a search result opens with its words found.
 - **Flashcards**: turn any highlight into a card; `==words==` become a cloze. Spaced repetition with FSRS, a due count in the sidebar and on Home, cards that follow edited highlights.
+- **Cards Claude writes**: More → **Make flashcards with Claude…** on a saved link, note, journal day, person or study path (one stage at a time, with what its steps link to): Claude drafts 5–15 question-and-answer and cloze cards, each with the passage it rests on; tick and edit, then they go into the page's `## Cards` section as plain Markdown (`Question::Answer`, the Obsidian Spaced Repetition format). Cards written there by hand count too. **Harder questions** uses Opus. In review, a question card shows its answer on Show; **Type the answer** asks for it first.
 
 ## 6. Books and PDFs
 

@@ -26,6 +26,7 @@ import { isCard, readCards, setCard } from "../state/cards";
 import { mb, usePdfState, type PdfState } from "../state/pdfs";
 import { pageOf, pdfOf } from "../../shared/pdfs.ts";
 import type { CardMap } from "../../shared/cards.ts";
+import { canMakeCards } from "../../shared/cardmaker.ts";
 import { amountText, habitIcon } from "../components/habits";
 import { HabitPage } from "./Habits";
 import { RecipePage } from "./Recipes";
@@ -223,6 +224,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
             r.url ? { label: "Copy link", run: () => void navigator.clipboard?.writeText(r.url!) } : null,
             r.url ? { label: "Fetch details again", run: () => patchResource(d.path, { enrich: "pending", enrichError: undefined }) } : null,
             canSummarise ? { label: r.summary ? "Summarise again with Claude" : "Summarise with Claude", run: () => requestSummary(d.path) } : null,
+            cardsItem(d),
             canBook ? { label: book.state === "ready" || book.state === "failed" ? "Fetch the book again" : "Make it a book", run: () => makeBook(d.path) } : null,
             canBook ? { label: "Download as EPUB", run: () => requestEpub(r.url!, d.title) } : null,
             canBook ? null : { label: "Make it a recipe", run: toRecipe },
@@ -559,6 +561,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
             <Menu label="More" icon={<IconMore />} items={[
               !d.sealed && findItem,
               !d.sealed && findLinksItem(d.path),
+              cardsItem(d),
               remindItem(d),
               inboxItem(d),
               { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#notes"); } },
@@ -580,6 +583,8 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
 
 /** More → Find links in this note: the pages it names without linking them. */
 const findLinksItem = (path: string) => ({ label: "Find links in this note", run: () => openSheet({ kind: "mentions", path }) });
+/** Make flashcards with Claude (not from locked-and-sealed pages or rsarchive.org links). */
+const cardsItem = (d: Doc, stage?: number) => (canMakeCards(d) ? { label: "Make flashcards with Claude…", run: () => openSheet({ kind: "makeCards", path: d.path, stage }) } : null);
 
 // ── person ────────────────────────────────────────────────────
 function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
@@ -628,6 +633,7 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
               { label: "Edit details", run: details },
               !d.sealed && findLinksItem(d.path),
               { label: "Add a sketch", run: () => openSheet({ kind: "sketch", note: d.path }) },
+              cardsItem(d),
               remindItem(d),
               { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#people"); } },
             ]} />
@@ -764,7 +770,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
             {!d?.sealed && !editing && body.trim() && <ListenButton root={bodyBox} listenKey={path} title={longDate(date)} href={docHref(path)} />}
             {!d?.sealed && <ReadingButton />}
             {!d?.sealed && <EditToggle editing={editing} set={setEditing} write={!body.trim()} />}
-            {d && <Menu label="More" icon={<IconMore />} items={[!d.sealed && findItem, !d.sealed && findLinksItem(path), remindItem(d), { label: "Delete this entry", danger: true, run: () => void deleteDocs([path], `the entry for ${longDate(date)}`) }]} />}
+            {d && <Menu label="More" icon={<IconMore />} items={[!d.sealed && findItem, !d.sealed && findLinksItem(path), cardsItem(d), remindItem(d), { label: "Delete this entry", danger: true, run: () => void deleteDocs([path], `the entry for ${longDate(date)}`) }]} />}
           </div>
         </div>
         {d && <Topics ix={ix} d={d} />}
@@ -823,6 +829,7 @@ function PathPage({ d, ix }: { d: Doc; ix: Index }) {
             pinItem(d),
             remindItem(d),
             { label: editing ? "Show steps" : "Edit steps", run: () => setEditing((x) => !x) },
+            cardsItem(d, cur >= 0 ? cur : undefined),
             { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#topics"); } },
           ]} />
         </div>

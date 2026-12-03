@@ -124,6 +124,12 @@ describe("study paths", () => {
     expect(currentStage(parseStages(toggleStep(toggleStep(b, 8), 4)).stages)).toBe(0);
   });
 
+  it("doesn't take ## Cards or ## Highlights for a stage", () => {
+    const b = "## One\n- [ ] A\n\n## Cards\nWhat?::That\n\n## Two\n- [ ] B\n\n## Highlights\n> quote\n";
+    const { stages } = parseStages(b);
+    expect(stages.map((s) => [s.title, s.text])).toEqual([["One", ""], ["Two", ""]]);
+  });
+
   it("a path without stage headings stays one list", () => {
     const flat = parseStages("Intro\n- [ ] [[A]]\n- [ ] B\n");
     expect(flat.stages).toEqual([]);
