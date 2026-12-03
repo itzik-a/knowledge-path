@@ -77,9 +77,9 @@ describe("flashcard reminders", () => {
     const dues = [0, at("2026-12-03T12:00"), at("2026-12-04T08:00"), at("2026-12-20T08:00")];
     const r = cardReminders(dues, { at: "09:00", min: 1 }, now);
     // today's 09:00 has passed
-    expect(r[0]).toMatchObject({ ref: "c|2026-12-04", body: "3 cards to review", badge: 3, open: "#review" });
+    expect(r[0]).toMatchObject({ ref: "c|2026-12-04", body: "3 cards to review", badge: 1, open: "#review" });
     expect(r).toHaveLength(AHEAD_DAYS - 1);
-    expect(r.at(-1)!.badge).toBe(3); // the 20th is beyond two weeks
+    expect(r.at(-1)!.badge).toBe(1); // a 1, not the count (the 20th is beyond two weeks)
   });
   it("only when at least the minimum are due", () => {
     expect(cardReminders([0], { at: "09:00", min: 2 }, now)).toEqual([]);

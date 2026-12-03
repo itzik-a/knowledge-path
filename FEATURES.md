@@ -219,7 +219,7 @@ Two routes, each used for what fits it:
 - **New reminder** (+ → Reminder): a title, a time and details make a note with the reminder on it, waiting in the Inbox.
 - **Reminders page** (sidebar → More → Reminders, or from the settings): the ones to clear, then everything coming up; a **Reminders** card on Home for the next 7 days.
 - **Set per device**: each device turns reminders on with a tap and chooses which kinds it gets; the flashcard time and the least number of cards worth a reminder are one choice for all devices.
-- **The number of cards due** on the app's icon.
+- **A 1 on the app's icon** while flashcards are due (not how many).
 - **Send a test**, now or in a minute (to lock the phone first); **Coming up** lists the next reminders for this device; other devices can be removed from any device.
 - **Private by design**: each reminder is encrypted on the device for the device it goes to, so the reminders server (your own Cloudflare Worker) and Apple's or Google's push services see only sealed bytes and when to send them.
 - The schedule reaches two weeks ahead and updates itself after a sync or a change (a tick, a fast, a review, a timer); a tap on a notification opens the habit, the review or the recipe.

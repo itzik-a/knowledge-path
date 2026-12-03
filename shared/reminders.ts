@@ -131,7 +131,7 @@ export function cardReminders(cardDue: number[], prefs: CardPrefs, now: number):
     if (at <= now) continue;
     const n = cardDue.filter((d) => d <= at).length;
     if (n < prefs.min || n === 0) continue;
-    out.push({ ref: `c|${day}`, kind: "cards", at, title: "Flashcards", body: `${n} card${n === 1 ? "" : "s"} to review`, open: "#review", badge: n, ttl: 6 * 3600 });
+    out.push({ ref: `c|${day}`, kind: "cards", at, title: "Flashcards", body: `${n} card${n === 1 ? "" : "s"} to review`, open: "#review", badge: 1, ttl: 6 * 3600 }); // the icon says "something to review", not how many
   }
   return out;
 }

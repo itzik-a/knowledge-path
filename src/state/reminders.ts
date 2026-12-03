@@ -174,12 +174,12 @@ export async function comingUp(): Promise<{ at: number; title: string; body?: st
 
 // ── the app's icon ────────────────────────────────────────────
 
-/** The number of cards due on the app's icon, on a device that has the badge on (and notifications allowed). */
+/** A 1 on the app's icon while any flashcard is due (not how many), on a device that has the badge on (and notifications allowed). */
 function updateBadge() {
   const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
   if (!nav.setAppBadge || permission() !== "granted") return;
   const c = getPushConfig();
-  const n = c?.device && c.kinds.includes("badge") ? reviewQueue(collectCards(getIndex(), readCards()).cards, Date.now()).length : 0;
+  const n = c?.device && c.kinds.includes("badge") && reviewQueue(collectCards(getIndex(), readCards()).cards, Date.now()).length > 0 ? 1 : 0;
   void (n > 0 ? nav.setAppBadge(n) : nav.clearAppBadge?.())?.catch(() => { /* not allowed here */ });
 }
 

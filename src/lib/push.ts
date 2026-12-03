@@ -7,7 +7,7 @@ import type { ReminderKind } from "../../shared/reminders.ts";
 
 export type { ReminderKind };
 /** What a device can ask to be reminded of (stored with its record on the Worker, so the other devices, which
-    work out its reminders too, see it). "badge": the flashcard count on the app's icon. */
+    work out its reminders too, see it). "badge": a 1 on the app's icon while flashcards are due. */
 export const KINDS: { id: Exclude<ReminderKind, "badge">; label: string; hint: string }[] = [
   { id: "fasts", label: "Fasts", hint: "When a fast reaches the length chosen when it started." },
   { id: "halfway", label: "Halfway through a fast", hint: "Also at half the length." },
