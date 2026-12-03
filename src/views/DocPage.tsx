@@ -40,7 +40,8 @@ import { bookOf, chaptersIn, isRsarchive, plainLinks, readingText, sectionsOf } 
 import { EpubButton, EpubStatus } from "../components/Epub";
 import { useHeldSelection } from "../lib/selection";
 import { ageOf, lifeText, nameKey, sourcesOf, workTopics } from "../../shared/people.ts";
-import { askProfile, cancelProfile, useProfileRequest } from "../state/people";
+import { askProfile, profileJob } from "../state/people";
+import { stopJob, useJob, wordsSoFar } from "../state/claudeJobs";
 import { showToast } from "../lib/toast";
 import { SelectBar, SelectButton, useSelection } from "../components/Select";
 import { AboutLine, AuthorLine } from "../components/people";
@@ -723,24 +724,24 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
 
 /** Claude's profile: offered on an empty page; while it's being written, a note saying so; a failure, with Try again. */
 function ProfileCard({ d }: { d: Doc }) {
-  const req = useProfileRequest(d.path);
-  if (req?.error) return (
+  const job = useJob(profileJob(d.path));
+  if (job?.error) return (
     <div className="card notice warn" role="status">
-      <p><strong>Claude couldn't write the profile:</strong> {req.error}</p>
-      <div className="btn-row"><button type="button" className="btn sm" onClick={() => { cancelProfile(req.path); void askProfile(d.path); }}>Try again</button><button type="button" className="btn ghost sm" onClick={() => cancelProfile(req.path)}>Dismiss</button></div>
+      <p><strong>Claude couldn't write the profile:</strong> {job.error}</p>
+      <div className="btn-row"><button type="button" className="btn sm" onClick={() => void askProfile(d.path)}>Try again</button><button type="button" className="btn ghost sm" onClick={() => stopJob(job.key)}>Dismiss</button></div>
     </div>
   );
-  if (req) return (
+  if (job) return (
     <div className="card notice profile-wait" role="status">
-      <p><IconSpark className="spin-slow" /> Claude is writing a profile of {d.title}. It shows up here a minute or two after the vault syncs.</p>
-      <div className="btn-row"><button type="button" className="btn ghost sm" onClick={() => cancelProfile(req.path)}>Cancel</button></div>
+      <p><IconSpark className="spin-slow" /> Claude is writing a profile of {d.title}{job.chars ? ` (${wordsSoFar(job.chars)})` : ""}. It goes on this page when it's done; keep the app open.</p>
+      <div className="btn-row"><button type="button" className="btn ghost sm" onClick={() => stopJob(job.key)}>Stop</button></div>
     </div>
   );
   if (d.body.trim()) return null;
   return (
     <section className="card profile-offer">
       <h2><IconSpark /> Write a profile with Claude</h2>
-      <p className="muted">Who they were, their ideas and works, how they compare, for and against, and sources, linked to what's already in your library. One request, only when you ask.</p>
+      <p className="muted">Who they were, their ideas and works, how they compare, for and against, and sources, linked to what's already in your library. One request from this device, only when you ask.</p>
       <button type="button" className="btn primary sm" onClick={() => void askProfile(d.path)}><IconSpark /> Write a profile</button>
     </section>
   );

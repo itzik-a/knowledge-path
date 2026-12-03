@@ -167,3 +167,25 @@ describe("a profile from Claude", () => {
     expect(withProfile("My line.\n", "## Who")).toBe("My line.\n\n## Who\n");
   });
 });
+
+describe("profile prompt (asked from the device)", () => {
+  it("lists topics, saved links with authors and other people, never a locked one or the person themself", async () => {
+    const { profileContext, profilePrompt, PROFILE_NOTE_CHARS } = await import("../shared/profile.ts");
+    const v = ix({
+      "Topics/Philosophy.md": "---\ntype: topic\n---\n",
+      "Resources/Ethics.md": "---\nurl: https://x.org\nauthor: Baruch Spinoza\n---\n",
+      "People/Baruch Spinoza.md": "---\nborn: 1632\n---\n",
+      "People/Hidden.md": "---\nprivate: true\n---\n%%🔐γ abc 🔐%%",
+      "People/Descartes.md": "",
+    });
+    const ctx = profileContext(v, "People/Baruch Spinoza.md");
+    expect(ctx).toContain("- Ethics (Baruch Spinoza)");
+    expect(ctx).toContain("- Descartes");
+    expect(ctx).not.toContain("Hidden");
+    expect(ctx).not.toMatch(/People with pages:[\s\S]*Baruch Spinoza/);
+    const p = profilePrompt("A <x>", "y".repeat(PROFILE_NOTE_CHARS + 50), ctx);
+    expect(p).toContain('<note title="A ‹x›">');
+    expect(p.endsWith("Write the profile of A ‹x›.")).toBe(true);
+    expect(p).not.toContain("y".repeat(PROFILE_NOTE_CHARS + 1));
+  });
+});

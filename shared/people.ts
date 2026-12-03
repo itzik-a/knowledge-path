@@ -267,12 +267,9 @@ export function axisOf(spans: { start: number; end: number }[]) {
 
 // ── a profile written by Claude, on request ───────────────────
 
-/* The app writes `.hub/requests/person-<id>.json` { kind: "person", note, name, at }; the vault's Action (the enricher)
-   has Claude Opus write a deep-dive profile into the note (its frontmatter filled where empty, its body added under
-   anything already written) and removes the request, or answers `error` in it. Never for a locked note. */
-export const PERSON_PREFIX = ".hub/requests/person-";
-export const personRequestPath = (id: string) => `${PERSON_PREFIX}${id}.json`;
-export interface PersonRequest { kind: "person"; note: string; name: string; at: string; error?: string }
+/* Claude writes a deep-dive profile from the device (src/state/people.ts, the prompt in shared/profile.ts); it goes
+   into the note: its frontmatter filled where empty, its body added under anything already written. Never for a
+   locked note. */
 
 /** What Claude returns for a profile, put into the note. */
 export interface Profile { born: string | null; died: string | null; aliases: string[]; role: string; topics: string[]; body: string }

@@ -30,8 +30,7 @@ import {
   type ExploreResult,
 } from "../shared/vault.ts";
 import { fillRecipe } from "../shared/recipes.ts";
-import { Declined, describe, explore, extractRecipe, profile, spend } from "./claude.ts";
-import { profilePatch, withProfile, type PersonRequest } from "../shared/people.ts";
+import { Declined, describe, explore, extractRecipe, spend } from "./claude.ts";
 import type { Imported } from "./recipe.ts";
 import { readPage, shortDescription } from "./extract.ts";
 import { pool } from "./net.ts";
@@ -290,33 +289,6 @@ async function main() {
       }
       continue;
     }
-    if (req.kind === "person") {
-      // a profile for a person's page: written into the note; the request goes, or stays with `error`
-      const a = req as unknown as PersonRequest;
-      const old = a.at && Date.now() - Date.parse(a.at) > MAX_AGE_DAYS * 86_400_000;
-      if (old || !a.note) { await done(); continue; }
-      if (a.error) continue;
-      const text = files.get(a.note);
-      const locked = text != null && splitFrontmatter(text).fm.private === true;
-      if (text == null || locked) { await save(r, JSON.stringify({ ...a, error: text == null ? "The page isn't in the vault (yet)." : "Locked notes aren't sent to Claude." }, null, 2) + "\n"); continue; }
-      if (!CLAUDE) { console.log(`  profile ${a.note}: waiting for ANTHROPIC_API_KEY`); continue; }
-      try {
-        const name = index.docs.get(a.note)?.title ?? a.name ?? basename(a.note);
-        const { fm, body } = splitFrontmatter(text);
-        const res = await profile(name, body, profileContext(a.note));
-        const patch = profilePatch(fm, res, (id) => { const t = index.topics.get(id); return t ? `[[${t.name}]]` : undefined; });
-        await save(a.note, setBody(setFrontmatter(text, patch), withProfile(body, res.body)));
-        asked++;
-        console.log(`  ✓ wrote a profile of ${name}`);
-        await done();
-      } catch (e) {
-        const msg = e instanceof Declined ? "Claude declined to write this one." : (e as Error).message.slice(0, 200);
-        errors.push(`Profile ${a.note}: ${msg.slice(0, 120)}`);
-        console.warn(`  ✗ profile ${a.note}: ${(e as Error).message}`);
-        await save(r, JSON.stringify({ ...a, error: msg }, null, 2) + "\n");
-      }
-      continue;
-    }
     // the request stays, saying why it wasn't answered; the app shows that, with Try again (a fresh request) and Cancel
     const hold = async (why: { waiting?: string; error?: string }) => {
       const next = JSON.stringify({ kind: req.kind, topic: req.topic, ask: req.ask, at: req.at, ...why }, null, 2) + "\n";
@@ -363,15 +335,6 @@ async function main() {
   console.log(`Done: ${enriched} filled in, ${recipesDone} recipes, ${booksDone} books, ${epubs} EPUBs, ${failed} failed, ${explored} explored, ${asked} asked,$${spend.usd.toFixed(4)}.`);
 
   /** What Claude sees about a topic: my overview, subtopics, what I've saved and its status, my notes' titles (not private ones). */
-  /** What a profile may link to: the library's topics, saved links (with authors) and other people, titles only. */
-  function profileContext(self: string): string {
-    const docs = [...index.docs.values()];
-    const res = docs.filter((d) => d.kind === "resource").slice(0, 600).map((d) => `- ${d.title}${d.resource!.author ? ` (${d.resource!.author})` : ""}`);
-    const people = docs.filter((d) => d.kind === "person" && d.path !== self && !d.private).map((d) => `- ${d.title}`);
-    const topics = index.topicOrder.map((id) => `- ${id}: ${index.topics.get(id)!.name}`);
-    return [`Topics (id: name):`, ...topics, ``, `Saved links (title, author):`, ...res, ``, `People with pages:`, ...people].join("\n");
-  }
-
   function exploreContext(id: string): string {
     const t = index.topics.get(id)!;
     const chain: string[] = [];
