@@ -22,6 +22,7 @@ import { DocTags, DocTopics, LinkedFrom, TitleInput } from "./DocPage";
 import { Suspense } from "react";
 import { lazyPart } from "../lib/lazy";
 import { Boundary } from "../components/Boundary";
+import { ReminderLine, remindItem } from "../components/NoteRemind";
 
 const RecipeNutritionCard = lazyPart(() => import("../components/nutrition/cards").then((m) => ({ default: m.RecipeNutritionCard })));
 
@@ -131,9 +132,11 @@ export function RecipePage({ d, ix }: { d: Doc; ix: Index }) {
             <span className="eyebrow">Recipe{r.site ? ` · ${r.site}` : ""}{r.author ? ` · ${r.author}` : ""}</span>
             <TitleInput d={d} />
             {(times || r.yield) && <p className="muted small" dir="auto">{[times, r.yield].filter(Boolean).join(" · ")}</p>}
+            <ReminderLine d={d} />
           </div>
           <Menu label="More" icon={<IconMore />} items={[
             pinItem(d),
+            remindItem(d),
             { label: "Edit details", run: () => setDetails(true) },
             { label: editing ? "Done editing" : "Edit the recipe", run: () => setEditing((x) => !x) },
             r.source ? { label: "Copy link", run: () => void navigator.clipboard?.writeText(r.source!) } : null,

@@ -12,6 +12,7 @@ import { docHref, go, graphHref, topicHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
 import { createNote, createPath, createPerson } from "../state/actions";
 import { useIndex } from "../state/store";
+import { ReminderLine, remindItem } from "../components/NoteRemind";
 
 const count = (docs: Doc[]) => ({
   resources: docs.filter((d) => d.kind === "resource").length,
@@ -128,6 +129,7 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
           <div className="grow">
             <h1 className="display" dir="auto">{t.name}</h1>
             {t.description && <p className="muted" dir="auto">{t.description}</p>}
+            {overview && <ReminderLine d={overview} />}
           </div>
           <div className="head-tools">
             {editing
@@ -137,6 +139,7 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
               { label: "Edit topic", run: () => openSheet({ kind: "topic", id: t.id }) },
               { label: "Add a subtopic", run: () => openSheet({ kind: "topic", parent: t.id }) },
               { label: "Show in graph", run: () => go(graphHref(t.path)) },
+              overview && remindItem(overview),
             ]} />
           </div>
         </div>

@@ -1,4 +1,4 @@
-/* Capture: paste a link or jot a note. Links become resources (the enricher fills in the details on
+/* Capture: paste a link, jot a note, or set a reminder (a note with `remind:`, PLAN.md §20). Links become resources (the enricher fills in the details on
    its next run); YouTube titles come right away from YouTube's own oEmbed (only the video URL is sent).
    Without a topic, it lands in the Inbox. Opened by the + button, ⌘N, or #capture?url=…&title=…&text=…
    (the iOS Shortcut and the bookmarklet). */
@@ -18,8 +18,11 @@ import { TopicPicker, TYPE_LABEL } from "./bits";
 import { IconLock, IconPdf, IconSpark, IconUnlock } from "./Icons";
 import { addPdf } from "../state/pdfs";
 import { Field, Seg, Select, Sheet, closeSheet } from "./ui";
+import { PushHint, RemindPicker, remindFrom, remindValueOf } from "./NoteRemind";
+import { nextRemind } from "../../shared/reminders.ts";
+import { remindWhen } from "../lib/dates";
 
-type Mode = "link" | "note" | "recipe";
+type Mode = "link" | "note" | "recipe" | "reminder";
 export interface CaptureInit { url?: string; title?: string; text?: string; topics?: string[]; mode?: Mode }
 
 const firstUrl = (s: string) => s.match(/https?:\/\/[^\s<>"]+/)?.[0];
@@ -53,6 +56,7 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
   const ix = useIndex();
   const templates = templatesOf(ix);
   const [tpl, setTpl] = useState("");
+  const [remind, setRemind] = useState(() => remindValueOf());
   const [err, setErr] = useState("");
   const form = useRef<HTMLFormElement>(null);
 
@@ -83,6 +87,19 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
 
   function save(e: FormEvent) {
     e.preventDefault();
+    if (mode === "reminder") {
+      // a note with the reminder on it: no topic, so it waits in the Inbox (or in the topics chosen)
+      const t = title.trim();
+      if (!t) { setErr("What should it remind you of?"); return; }
+      const r = remindFrom(remind);
+      if (typeof r === "string") { setErr(r); return; }
+      const body = note.trim();
+      const path = createNote({ title: t, body: body ? body + "\n" : "", topics, fm: { remind: r.at, repeat: r.repeat } });
+      const next = nextRemind(r, Date.now());
+      showToast(`Reminder set${next ? `: ${remindWhen(next)}` : ""}`, { label: "Open", run: () => go(docHref(path)) });
+      closeSheet(form.current);
+      return;
+    }
     if (mode === "recipe") {
       // a link (the enricher fills it in), pasted text (split here), or just a name (written by hand)
       const u = url.trim();
@@ -125,8 +142,16 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
       <form ref={form} className="form-grid" onSubmit={save}>
         <Seg<Mode | "habit"> className="full" label="What to add" value={mode}
           onChange={(m) => { if (m === "habit") { openSheet({ kind: "habit", topics }); return; } setMode(m); setErr(""); }}
-          options={[{ id: "note", label: "Note" }, { id: "link", label: "Link" }, { id: "recipe", label: "Recipe" }, { id: "habit", label: "Habit" }]} />
-        {mode === "link" ? (
+          options={[{ id: "note", label: "Note" }, { id: "link", label: "Link" }, { id: "recipe", label: "Recipe" }, { id: "habit", label: "Habit" }, { id: "reminder", label: "Reminder" }]} />
+        {mode === "reminder" ? (
+          <>
+            <Field label="Remind me to">
+              <input className="text-input" dir="auto" data-autofocus placeholder="e.g. Call the bank" value={title} onChange={(e) => { setTitle(e.target.value); setErr(""); }} />
+            </Field>
+            <RemindPicker value={remind} onChange={(v) => { setRemind(v); setErr(""); }} />
+            <PushHint />
+          </>
+        ) : mode === "link" ? (
           <>
             <Field label="Link">
               <input className="text-input" type="url" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="https://…" data-autofocus={!startUrl || undefined}
@@ -192,8 +217,8 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
           <TopicPicker value={topics} onChange={setTopics} />
         </div>
         {mode !== "recipe" && (
-          <Field label={mode === "link" ? "Why I saved it" : "Note"}>
-            <textarea className="text-input" dir="auto" rows={mode === "note" ? 6 : 3} placeholder={mode === "link" ? "Optional" : "Write it down…"} data-autofocus={(mode === "note" && !init.text) || undefined}
+          <Field label={mode === "link" ? "Why I saved it" : mode === "reminder" ? "Details" : "Note"}>
+            <textarea className="text-input" dir="auto" rows={mode === "note" ? 6 : 3} placeholder={mode === "link" ? "Optional" : mode === "reminder" ? "Optional: the first line shows in the notification" : "Write it down…"} data-autofocus={(mode === "note" && !init.text) || undefined}
               value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
         )}
@@ -204,7 +229,7 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
           </div>
         )}
         {err && <p className="form-error" role="alert">{err}</p>}
-        <button className="btn primary" type="submit">{mode === "recipe" ? (url.trim() || recipeText.trim() ? "Save the recipe" : "Write the recipe") : mode === "link" ? "Save" : priv ? "Save locked note" : "Save note"}</button>
+        <button className="btn primary" type="submit">{mode === "reminder" ? "Set reminder" : mode === "recipe" ? (url.trim() || recipeText.trim() ? "Save the recipe" : "Write the recipe") : mode === "link" ? "Save" : priv ? "Save locked note" : "Save note"}</button>
       </form>
     </Sheet>
   );

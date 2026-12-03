@@ -37,3 +37,14 @@ export function whenText(v: string, opts: { time?: boolean } = {}): string {
   if (day === addDays(today, -1)) return time ? `yesterday ${time}` : "yesterday";
   return opts.time && time ? `${medDate(day)}, ${time}` : medDate(day);
 }
+
+/** A reminder's time: "today 09:00", "tomorrow 09:00", "Mon 8 Dec, 09:00" (with the year when it isn't this one). */
+export function remindWhen(ms: number, now = Date.now()): string {
+  const t = new Date(ms), day = iso(t), today = iso(new Date(now));
+  const time = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+  if (day === today) return `today ${time}`;
+  if (day === addDays(today, 1)) return `tomorrow ${time}`;
+  if (day === addDays(today, -1)) return `yesterday ${time}`;
+  const opts: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short", ...(t.getFullYear() !== new Date(now).getFullYear() ? { year: "numeric" } : {}) };
+  return `${t.toLocaleDateString("en-GB", opts)}, ${time}`;
+}

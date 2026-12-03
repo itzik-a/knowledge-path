@@ -98,3 +98,29 @@ describe("in the file", () => {
     expect(withUpdated("Notes/A.md", after, setFrontmatter(after, { remind: undefined, repeat: undefined }), "2026-12-03T12:00")).not.toContain("2026-12-03T12:00");
   });
 });
+
+describe("the picker", async () => {
+  const { quickPicks, remindFrom, repeatText } = await import("../src/components/NoteRemind.tsx");
+  it("quick picks from the time of day", () => {
+    expect(quickPicks(new Date(2026, 11, 3, 10, 20))).toEqual([ // a Thursday morning
+      { label: "Later today (13:00)", at: "2026-12-03T13:00" },
+      { label: "This evening (19:00)", at: "2026-12-03T19:00" },
+      { label: "Tomorrow morning (09:00)", at: "2026-12-04T09:00" },
+      { label: "Next Monday (09:00)", at: "2026-12-07T09:00" },
+    ]);
+    expect(quickPicks(new Date(2026, 11, 7, 20, 0)).map((p) => p.at)).toEqual(["2026-12-08T09:00", "2026-12-14T09:00"]); // a Monday evening
+  });
+  it("a one-time reminder must be ahead; a repeating one may start in the past", () => {
+    const now = at("2026-12-03T12:00");
+    expect(remindFrom({ date: "2026-12-03", time: "11:00", repeat: "" }, now)).toMatch(/passed/);
+    expect(remindFrom({ date: "2026-12-03", time: "11:00", repeat: "weekly" }, now)).toEqual({ at: "2026-12-03T11:00", repeat: "weekly" });
+    expect(remindFrom({ date: "2026-12-03", time: "13:00", repeat: "" }, now)).toEqual({ at: "2026-12-03T13:00" });
+    expect(remindFrom({ date: "", time: "13:00", repeat: "" }, now)).toMatch(/Choose/);
+  });
+  it("says how it repeats", () => {
+    expect(repeatText({ at: "2026-12-07T09:00", repeat: "weekly" })).toBe("every Monday");
+    expect(repeatText({ at: "2026-12-22T09:00", repeat: "monthly" })).toBe("every month on the 22nd");
+    expect(repeatText({ at: "2026-12-11T09:00", repeat: "monthly" })).toBe("every month on the 11th");
+    expect(repeatText({ at: "2027-02-14T09:00", repeat: "yearly" })).toBe("every year on 14 February");
+  });
+});

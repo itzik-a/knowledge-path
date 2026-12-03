@@ -12,6 +12,7 @@ import { ReadingButton } from "../components/ReadingPanel";
 import { OutlineButton } from "../components/editor/outline";
 import { ResourceSheet } from "../components/ResourceSheet";
 import { Menu, Seg } from "../components/ui";
+import { ReminderLine, remindItem } from "../components/NoteRemind";
 import { addDays, longDate, medDate } from "../lib/dates";
 import { back, docHref, go, graphHref, tagHref, topicHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
@@ -209,10 +210,12 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
             <AuthorLine ix={ix} d={d} extra={r.year} />
             <AboutLine ix={ix} d={d} />
             <DocDates d={d} />
+            <ReminderLine d={d} />
           </div>
           <Menu label="More" icon={<IconMore />} items={[
             findItem,
             pinItem(d),
+            remindItem(d),
             inboxItem(d),
             { label: "Show in graph", run: () => go(graphHref(d.path)) },
             { label: "Edit details", run: () => setDetails(true) },
@@ -413,9 +416,11 @@ function ChapterPage({ d, ix }: { d: Doc; ix: Index }) {
         </span>
         <h1 className="display" dir="auto">{d.title}</h1>
         {(meta || info.translator) && <p className="muted" dir="auto">{[meta, info.translator ? `Translated by ${info.translator}` : ""].filter(Boolean).join(" · ")}</p>}
+        <ReminderLine d={d} />
         <div className="btn-row">
           {info.source && <a className="btn ghost sm" href={info.source} target="_blank" rel="noopener">rsarchive.org <IconExternal /></a>}
           {info.german && <a className="btn ghost sm" href={info.german} target="_blank" rel="noopener">German original <IconExternal /></a>}
+          {!d.remind && <button type="button" className="btn ghost sm" onClick={remindItem(d).run}>Remind me…</button>}
         </div>
       </section>
       <section className="card reader">
@@ -538,6 +543,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
             <span className="eyebrow">{folder || "Vault"}{d.private && <PrivateBadge />}</span>
             <TitleInput d={d} />
             <DocDates d={d} />
+            <ReminderLine d={d} />
             {typeof d.fm.exercise === "string" && <a className="link" href={`#train/exercises/${encodeURIComponent(d.fm.exercise)}`}>The exercise in Training</a>}
           </div>
           <div className="head-tools">
@@ -552,6 +558,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
             <Menu label="More" icon={<IconMore />} items={[
               !d.sealed && findItem,
               !d.sealed && findLinksItem(d.path),
+              remindItem(d),
               inboxItem(d),
               { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#notes"); } },
             ]} />
@@ -605,6 +612,7 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
             )}
             {d.aliases.length > 0 && <p className="muted small" dir="auto">Also known as {d.aliases.join(", ")}</p>}
             {!life && !p.role && <button type="button" className="link-btn small" onClick={details}>Add life dates, role and other names</button>}
+            <ReminderLine d={d} />
           </div>
           <div className="head-tools">
             {!d.sealed && <PrivateButton path={d.path} on={!!d.private} />}
@@ -619,6 +627,7 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
               { label: "Edit details", run: details },
               !d.sealed && findLinksItem(d.path),
               { label: "Add a sketch", run: () => openSheet({ kind: "sketch", note: d.path }) },
+              remindItem(d),
               { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#people"); } },
             ]} />
           </div>
@@ -743,6 +752,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
           <div className="grow">
             <span className="eyebrow">{date === today ? "Today" : date === addDays(today, -1) ? "Yesterday" : "Journal"}{d?.private && <PrivateBadge />}</span>
             <h1 className="display">{longDate(date)}</h1>
+            {d && <ReminderLine d={d} />}
           </div>
           <div className="head-tools">
             {!d?.sealed && <PrivateButton path={path} on={!!d?.private} />}
@@ -753,7 +763,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
             {!d?.sealed && !editing && body.trim() && <ListenButton root={bodyBox} listenKey={path} title={longDate(date)} href={docHref(path)} />}
             {!d?.sealed && <ReadingButton />}
             {!d?.sealed && <EditToggle editing={editing} set={setEditing} write={!body.trim()} />}
-            {d && <Menu label="More" icon={<IconMore />} items={[!d.sealed && findItem, !d.sealed && findLinksItem(path), { label: "Delete this entry", danger: true, run: () => void deleteDocs([path], `the entry for ${longDate(date)}`) }]} />}
+            {d && <Menu label="More" icon={<IconMore />} items={[!d.sealed && findItem, !d.sealed && findLinksItem(path), remindItem(d), { label: "Delete this entry", danger: true, run: () => void deleteDocs([path], `the entry for ${longDate(date)}`) }]} />}
           </div>
         </div>
         {d && <Topics ix={ix} d={d} />}
@@ -805,10 +815,12 @@ function PathPage({ d, ix }: { d: Doc; ix: Index }) {
             <span className="eyebrow">{stages.length ? "Roadmap" : "Study path"}</span>
             <TitleInput d={d} />
             {desc && <p className="muted" dir="auto">{desc}</p>}
+            <ReminderLine d={d} />
           </div>
           <Menu label="More" icon={<IconMore />} items={[
             findItem,
             pinItem(d),
+            remindItem(d),
             { label: editing ? "Show steps" : "Edit steps", run: () => setEditing((x) => !x) },
             { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#topics"); } },
           ]} />

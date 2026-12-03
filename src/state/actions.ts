@@ -613,3 +613,13 @@ export const inboxItem = (d: { path: string; fm: Record<string, unknown> }) =>
 
 /** "Pin" / "Unpin" for a page's More menu. */
 export const pinItem = (d: { path: string; pinned?: boolean }) => ({ label: d.pinned ? "Unpin" : "Pin", run: () => setPinned(d.path, !d.pinned) });
+
+/** Set a page's reminder (`remind:` / `repeat:`, PLAN.md §20) or clear it (null); with Undo. */
+export function setReminder(path: string, r: { at: string; repeat?: string } | null, said?: string) {
+  const c = readFile(path);
+  if (c == null) return;
+  const fm = splitFrontmatter(c).fm;
+  const was = { remind: fm.remind ?? undefined, repeat: fm.repeat ?? undefined };
+  patch(path, { remind: r?.at, repeat: r?.repeat });
+  showToast(said ?? (r ? "Reminder set" : "Reminder cleared"), { label: "Undo", run: () => patch(path, was) });
+}
