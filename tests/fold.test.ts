@@ -10,7 +10,7 @@ function page(html: string) {
   Object.assign(globalThis, { document, getSelection: () => "", window: Object.assign(window, { getSelection: () => "" }), HTMLElement: window.HTMLElement });
   return document.getElementById("p") as unknown as HTMLElement;
 }
-const hidden = (root: HTMLElement) => Array.from(root.children).filter((c) => c.classList.contains("fold-hid")).map((c) => c.textContent);
+const hidden = (root: HTMLElement) => Array.from(root.children).filter((c) => c.classList.contains("hf-hid")).map((c) => c.textContent);
 
 describe("folding sections", () => {
   beforeEach(() => store.clear());
@@ -20,8 +20,8 @@ describe("folding sections", () => {
     const root = page(html);
     applyFolds(root, "Notes/A.md");
     expect(hidden(root)).toEqual(["q"]);
-    expect(root.querySelectorAll(".fold-btn").length).toBe(4);
-    foldClick(root, "Notes/A.md", root.querySelector("h2 .fold-btn") as HTMLElement);
+    expect(root.querySelectorAll(".hf-btn").length).toBe(4);
+    foldClick(root, "Notes/A.md", root.querySelector("h2 .hf-btn") as HTMLElement);
     expect(hidden(root)).toEqual(["a", "Sub", "b", "q"]);
     // kept for the page: a new render folds the same
     const again = page(html);
@@ -32,9 +32,9 @@ describe("folding sections", () => {
   it("opens Cards when I open it, and find opens a fold around a match", () => {
     const root = page(html);
     applyFolds(root, "Notes/A.md");
-    foldClick(root, "Notes/A.md", root.children[4].querySelector(".fold-btn") as HTMLElement);
+    foldClick(root, "Notes/A.md", root.children[4].querySelector(".hf-btn") as HTMLElement);
     expect(hidden(root)).toEqual([]);
-    foldClick(root, "Notes/A.md", root.children[2].querySelector(".fold-btn") as HTMLElement); // Sub
+    foldClick(root, "Notes/A.md", root.children[2].querySelector(".hf-btn") as HTMLElement); // Sub
     expect(hidden(root)).toEqual(["b"]);
     unfoldAround(root.children[3].firstChild!);
     expect(hidden(root)).toEqual([]);

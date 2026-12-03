@@ -38,14 +38,14 @@ function layout(root: HTMLElement, key: string) {
   for (const el of Array.from(root.children) as HTMLElement[]) {
     const lv = levelOf(el);
     if (lv && lv <= foldAt) {
-      el.classList.remove("fold-hid");
+      el.classList.remove("hf-hid");
       const folded = isFolded(key, textOf(el), all);
-      el.classList.toggle("folded", folded);
-      el.querySelector(":scope > .fold-btn")?.setAttribute("aria-expanded", String(!folded));
+      el.classList.toggle("hf-folded", folded);
+      el.querySelector(":scope > .hf-btn")?.setAttribute("aria-expanded", String(!folded));
       foldAt = folded ? lv : Infinity;
       continue;
     }
-    el.classList.toggle("fold-hid", foldAt !== Infinity);
+    el.classList.toggle("hf-hid", foldAt !== Infinity);
   }
 }
 
@@ -53,13 +53,13 @@ function layout(root: HTMLElement, key: string) {
 export function applyFolds(root: HTMLElement | null, key: string) {
   if (!root) return;
   for (const h of Array.from(root.children) as HTMLElement[]) {
-    if (!levelOf(h) || h.querySelector(":scope > .fold-btn")) continue;
+    if (!levelOf(h) || h.querySelector(":scope > .hf-btn")) continue;
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "fold-btn";
+    b.className = "hf-btn";
     b.setAttribute("aria-label", `Fold “${textOf(h)}”`);
-    h.classList.add("foldable");
-    h.prepend(b);
+    h.classList.add("hf-able");
+    h.append(b);
   }
   layout(root, key);
 }
@@ -70,7 +70,7 @@ export function foldClick(root: HTMLElement, key: string, target: HTMLElement): 
   const h = target.closest<HTMLElement>("h1, h2, h3, h4, h5, h6");
   if (!h || h.parentElement !== root) return false;
   // on the heading's text, only a tap that didn't select anything
-  if (!target.closest(".fold-btn") && String(window.getSelection() ?? "")) return false;
+  if (!target.closest(".hf-btn") && String(window.getSelection() ?? "")) return false;
   const name = textOf(h);
   setFolded(key, name, !isFolded(key, name));
   layout(root, key);
@@ -80,13 +80,13 @@ export function foldClick(root: HTMLElement, key: string, target: HTMLElement): 
 /** Open the folds hiding a node (Find on page went there). */
 export function unfoldAround(node: Node) {
   const el = node instanceof HTMLElement ? node : node.parentElement;
-  const hid = el?.closest<HTMLElement>(".fold-hid");
+  const hid = el?.closest<HTMLElement>(".hf-hid");
   if (!hid) return;
   const root = hid.parentElement as HTMLElement | null;
   const key = root?.dataset.fold;
   if (!root || !key) return;
   // every folded heading above it, from the nearest out, until it shows
-  for (let s = hid.previousElementSibling as HTMLElement | null; s && hid.classList.contains("fold-hid"); s = s.previousElementSibling as HTMLElement | null) {
-    if (levelOf(s) && s.classList.contains("folded")) { setFolded(key, textOf(s), false); layout(root, key); }
+  for (let s = hid.previousElementSibling as HTMLElement | null; s && hid.classList.contains("hf-hid"); s = s.previousElementSibling as HTMLElement | null) {
+    if (levelOf(s) && s.classList.contains("hf-folded")) { setFolded(key, textOf(s), false); layout(root, key); }
   }
 }

@@ -76,7 +76,7 @@ export function findRanges(root: Element, q: string): Range[] {
     r.setStart(m.nodes[i], Math.min(a - m.starts[i], m.nodes[i].length));
     r.setEnd(m.nodes[j], Math.min(b - m.starts[j], m.nodes[j].length));
     // a match in a closed <details> or a folded section counts: going to it opens it
-    if (r.getClientRects().length || inClosedDetails(m.nodes[i]) || !!m.nodes[i].parentElement?.closest(".fold-hid")) out.push(r);
+    if (r.getClientRects().length || inClosedDetails(m.nodes[i]) || !!m.nodes[i].parentElement?.closest(".hf-hid")) out.push(r);
   }
   return out;
 }
