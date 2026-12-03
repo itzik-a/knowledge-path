@@ -227,7 +227,7 @@ Feed Path's collector and review moved here and its repo was archived. What ship
 33. **More source types**: podcasts (RSS + transcript), Reddit, newsletters by email, pages without RSS (watched for changes).
 
 
-## 11. Training (Workout Path moving in; planned 2026-11-28, not built)
+## 11. Training (Workout Path moved in; planned and built 2026-11-28, retired 2026-12-03)
 
 Workout Path becomes a **Training** section of the hub, the way Feed Path became the Feed. Everything it does comes along: the catalog, the builder, routines, Today, history and progress, the player, Garmin Connect and the Forerunner watch app. Once it's in daily use, the workout-path repo is archived.
 
@@ -269,6 +269,8 @@ The hub's vault token is fine-grained for the vault repo and can't reach the gis
 38. **Retire Workout Path**: after a week or so of real workouts (the player on the iPhone, a watch workout, a Garmin send): archive the repo and take down its Pages, like Feed Path. Workout Path's CLAUDE.md sections go into this CLAUDE.md, this section becomes "what shipped".
 
 Status 2026-11-28: 34 built. Checked: 292 tests (the files, the notes, the store against the vault, two devices merging the library and a year's workouts); a backup of five template workouts, a routine and 20 saved workouts imported through #train/settings and every Training page looked at on the Mac and iPhone widths, light and dark, a workout started and the Resume bar on other pages. Run in progress is `knowledgePath.train.run`. 35 built: the gist token per device (Workout Path's own, offered from the same browser), Bring in / Bring in changes again (a merge; the routines followed are both sides'), exercise notes shown with the hub's renderer and edited in its editor. Checked with a stubbed GitHub (finding the gist, a truncated file, a wrong token, one without the gist scope) and in the browser; not yet with the real gist. 36 built: the player full screen in the hub (keys, wake lock and sounds as in Workout Path; the audio session handed back on leaving; the hub's own keys off while it runs), the Resume bar, Home's Training card (Start from it opens the player). Not yet tried on a real iPhone. 37 built: Switch over (brings in once more, `switchedAt`, `workout-path-moved.json` in the gist) and Undo; Workout Path's last release reads that file and shows "Moved to Knowledge Hub", writing nothing; the hub writes the watch files from devices with the gist token (only what changed, a minute apart at most); the watch app's source moved to `watch/`. Checked against a fake gist (switch, nothing-changed, a rename, undo) and the Moved screen in Workout Path's build. Not yet: the real gist, the watch after a switch-over, a Garmin send from the hub. 38 waits for a week or so of real workouts.
+
+38 done 2026-12-03 (at my request): the switch-over had already happened (`workout-path-moved.json` was in the gist, so Workout Path writes nothing), so its Pages were taken down and the repo archived. Its CLAUDE.md sections are in this CLAUDE.md ("Training inside"), including the watch app's build notes.
 
 ### Follow-ups
 - A line in the day's journal entry for each saved workout ("Leg Flexibility A · 22 min"), behind a switch (not now, 2026-11-28).
