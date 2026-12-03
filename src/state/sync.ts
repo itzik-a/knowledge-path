@@ -167,31 +167,6 @@ export async function fetchBranchText(path: string, branch: string, etag?: strin
   return { text: await res.text(), etag: res.headers.get("etag") ?? undefined };
 }
 
-/** A file outside the text sync, as text (the feed's schedule workflow); undefined when it isn't there. */
-export async function readVaultText(path: string): Promise<string | undefined> {
-  const cfg = getConfig();
-  if (!cfg) return undefined;
-  const r = await fetchBranchText(path, cfg.branch);
-  return r ? r.text : undefined;
-}
-
-/** Write (or, with null, delete) a workflow file in the vault: the feed's schedule. Its sha is always fetched fresh
-    (another device may have rewritten it). Needs the token's Workflows permission: GitHub answers 403 or 404 without. */
-export async function setWorkflowFile(path: string, text: string | null, message: string): Promise<void> {
-  const cfg = getConfig();
-  if (!cfg) throw new GitHubError("Connect the vault first (Vault & settings)", 0);
-  const url = `${repoPath(cfg)}/contents/${path.split("/").map(encodeURIComponent).join("/")}`;
-  let sha: string | undefined;
-  try { sha = (await gh<{ sha: string }>(cfg, `${url}?ref=${encodeURIComponent(cfg.branch)}`)).data.sha; }
-  catch (e) { if (!(e instanceof GitHubError) || e.status !== 404) throw e; }
-  if (text == null) {
-    if (sha) await gh(cfg, url, { method: "DELETE", body: JSON.stringify({ message, sha, branch: cfg.branch }) });
-    return;
-  }
-  const content = await blobToB64(new Blob([text]));
-  await gh(cfg, url, { method: "PUT", body: JSON.stringify({ message, content, branch: cfg.branch, ...(sha ? { sha } : {}) }) });
-}
-
 export async function putVaultFile(path: string, blob: Blob, message: string): Promise<void> {
   const cfg = getConfig();
   if (!cfg) throw new GitHubError("Connect the vault first (Vault & settings)", 0);

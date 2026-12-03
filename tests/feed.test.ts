@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  addSpend, cronLines, keptNotes, localParts, spentThisMonth, mergeFeedMarks, mergeFeedSettings, nextSummary, parseFeedSettings, parseMarks,
-  scheduleWorkflow, seedFeedSettings, serializeMarks, serializeSettings, slotDue, waitingEntries, type Entry, type FeedFile,
+  addSpend, keptNotes, localParts, spentThisMonth, mergeFeedMarks, mergeFeedSettings, parseFeedSettings, parseMarks,
+  seedFeedSettings, serializeMarks, serializeSettings, waitingEntries, type Entry, type FeedFile,
   entryInTopic, excerptOf, headlineWords, langOf, sameHeadline, type Topic,
 } from "../shared/feed.ts";
 
@@ -40,50 +40,12 @@ describe("a feed without Claude (PLAN.md §21)", () => {
 const winter = (hhmm: string) => Date.parse(`2026-12-01T${hhmm}:00+02:00`);
 const summer = (hhmm: string) => Date.parse(`2026-07-01T${hhmm}:00+03:00`);
 
-describe("schedule", () => {
+describe("local time", () => {
   it("reads Israel's local time in both seasons", () => {
     expect(localParts(winter("09:30"))).toEqual({ date: "2026-12-01", min: 570 });
     expect(localParts(summer("09:30"))).toEqual({ date: "2026-07-01", min: 570 });
   });
 
-  it("lists each summary time at both offsets, and the 3-hourly reading", () => {
-    expect(cronLines({ on: true, times: ["09:30"], read: true })).toEqual(["30 6 * * *", "30 7 * * *", "45 */3 * * *"]);
-    expect(cronLines({ on: true, times: ["01:15"], read: false })).toEqual(["15 22 * * *", "15 23 * * *"]);
-  });
-
-  it("runs a summary time once a day, from its time until 3 hours after", () => {
-    const times = ["09:30", "18:00"];
-    expect(slotDue(winter("09:29"), times, [])).toBeUndefined();
-    expect(slotDue(winter("09:30"), times, [])).toBe("09:30");
-    expect(slotDue(summer("10:40"), times, [])).toBe("09:30"); // GitHub started it an hour late
-    expect(slotDue(winter("12:31"), times, [])).toBeUndefined(); // too late: the next one is 18:00
-    expect(slotDue(winter("18:05"), times, [])).toBe("18:00");
-    const ran = [{ at: winter("09:41"), slot: "09:30" }];
-    expect(slotDue(winter("10:30"), times, ran)).toBeUndefined();
-    expect(slotDue(Date.parse("2026-12-02T09:35:00+02:00"), times, ran)).toBe("09:30"); // the next day
-  });
-
-  it("the other season's cron line falls outside the slot", () => {
-    // 09:30 in winter: the summer line (06:30 UTC) is 08:30 local, too early; the winter one (07:30 UTC) is on time.
-    expect(slotDue(Date.parse("2026-12-01T06:30:00Z"), ["09:30"], [])).toBeUndefined();
-    expect(slotDue(Date.parse("2026-12-01T07:30:00Z"), ["09:30"], [])).toBe("09:30");
-  });
-
-  it("knows the next summary run", () => {
-    expect(nextSummary(winter("08:00"), { on: true, times: ["09:30"], read: true })).toBe(winter("09:30"));
-    expect(nextSummary(winter("10:00"), { on: true, times: ["09:30"], read: true })).toBe(Date.parse("2026-12-02T09:30:00+02:00"));
-    expect(nextSummary(summer("08:00"), { on: true, times: ["09:30"], read: true })).toBe(summer("09:30"));
-    expect(nextSummary(winter("08:00"), { on: false, times: ["09:30"], read: true })).toBeUndefined();
-  });
-
-  it("writes a workflow with those cron lines and the scheduled run", () => {
-    const y = scheduleWorkflow({ on: true, times: ["09:30"], read: false });
-    expect(y).toContain('- cron: "30 6 * * *"');
-    expect(y).toContain('- cron: "30 7 * * *"');
-    expect(y).not.toContain("*/3");
-    expect(y).toContain("node .app/feed/run.ts --vault . --scheduled");
-    expect(y).toContain("group: feed");
-  });
 });
 
 describe("settings", () => {

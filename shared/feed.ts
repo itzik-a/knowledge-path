@@ -20,8 +20,6 @@ export const FEED_REQUEST_PREFIX = "feed-";
 export const FEED_BRANCH = "feed";
 export const FEED_FILE = "feed.json";
 export const STATE_FILE = "collector.json";
-/** The workflow the app writes into the vault while automatic runs are on (and deletes when they're turned off). */
-export const SCHEDULE_WORKFLOW_PATH = ".github/workflows/feed-schedule.yml";
 export const FEED_TZ = "Asia/Jerusalem";
 
 export const isFeedSettingsPath = (p: string) => p === FEED_SETTINGS_PATH;
@@ -419,7 +417,7 @@ export function keptNotes(e: Entry): string {
   return out.join("\n\n");
 }
 
-// ── when automatic runs happen ──────────────────────────────────
+// ── Israel's local time ──────────────────────────────────
 
 const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: FEED_TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
@@ -427,92 +425,4 @@ const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: FEED_TZ, year: "numeric
 export function localParts(t: number): { date: string; min: number } {
   const p = Object.fromEntries(fmt.formatToParts(new Date(t)).map((x) => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute) };
-}
-const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-/** a summary time still counts as due this long after it (GitHub starts scheduled runs late, sometimes by an hour) */
-const LATE = 180;
-
-/** The summary time due at `now`: the latest one at or before now (local time, within 3 hours), unless it ran today. */
-export function slotDue(now: number, times: string[], runs: Pick<RunInfo, "at" | "slot">[]): string | undefined {
-  const here = localParts(now);
-  const t = [...times].sort().reverse().find((x) => here.min >= toMin(x) && here.min < toMin(x) + LATE);
-  if (!t) return undefined;
-  return runs.some((r) => r.slot === t && localParts(r.at).date === here.date) ? undefined : t;
-}
-
-/** Cron lines (UTC) for the settings: each summary time at both of Israel's offsets (UTC+2 in winter, UTC+3 in
-    summer; the collector runs only the one that matches local time), and the 3-hourly reading. */
-export function cronLines(auto: AutoRuns): string[] {
-  const out = new Set<string>();
-  for (const t of auto.times) {
-    const h = Number(t.slice(0, 2)), m = Number(t.slice(3, 5));
-    for (const off of [3, 2]) out.add(`${m} ${(h - off + 24) % 24} * * *`);
-  }
-  if (auto.read) out.add("45 */3 * * *");
-  return [...out];
-}
-
-/** The next summary run after `now` (approximate: GitHub can start it some minutes late). */
-export function nextSummary(now: number, auto: AutoRuns): number | undefined {
-  if (!auto.on || !auto.times.length) return undefined;
-  let best: number | undefined;
-  const d = new Date(now);
-  for (let day = 0; day <= 2; day++) {
-    for (const t of auto.times) {
-      for (const off of [3, 2]) {
-        const at = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + day, Number(t.slice(0, 2)) - off, Number(t.slice(3, 5)));
-        if (at > now && localParts(at).min === toMin(t) && (best == null || at < best)) best = at;
-      }
-    }
-  }
-  return best;
-}
-
-/** The steps every Feed workflow shares: the vault, the app's code, Node, then the collector with `args`. */
-export function workflowSteps(args: string): string {
-  return `    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
-        with:
-          repository: itzik-a/knowledge-path
-          path: .app
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .app/.nvmrc
-          cache: npm
-          cache-dependency-path: .app/package-lock.json
-      - run: npm ci --prefix .app --no-audit --no-fund
-      - name: Read, score and summarize the feed
-        run: node .app/feed/run.ts --vault . ${args}
-        env:
-          ANTHROPIC_API_KEY: \${{ secrets.ANTHROPIC_API_KEY }}
-`;
-}
-
-/** The scheduled workflow the app writes into the vault while automatic runs are on. */
-export function scheduleWorkflow(auto: AutoRuns): string {
-  const crons = cronLines(auto).map((c) => `    - cron: "${c}"`).join("\n");
-  return `name: Feed (automatic)
-
-# Written by Knowledge Path while the feed's automatic runs are on (Inbox → Feed → Settings); turning them off
-# deletes it. Edit the times there, not here: the app rewrites this file.
-# Summary runs at ${auto.times.join(", ")} Israel time${auto.read ? ", and reading the sources every 3 hours between them" : ""}.
-# Cron is in UTC and Israel changes its clocks, so each time is listed at both offsets; the collector runs only the
-# one that matches local time. The feed goes to the vault's \`feed\` branch, never to main.
-on:
-  schedule:
-${crons}
-
-permissions:
-  contents: write
-
-concurrency:
-  group: feed
-  cancel-in-progress: false
-
-jobs:
-  feed:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-${workflowSteps("--scheduled")}`;
 }
