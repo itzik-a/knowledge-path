@@ -118,10 +118,10 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 
 ## 10. The feed
 
-- **Sources** (RSS sites, Google News searches) and **feed topics** to score against, all set up in the app.
-- A **collector** runs in GitHub Actions on a schedule (times of day you choose, plus 3-hourly reading passes) or on **Run now**: Claude Haiku scores items per topic, groups same-story items and writes summaries in the source's language.
-- **Feed tab in the Inbox**: by day or by score, topic chips, each entry with its points and sources; **Keep** (becomes a saved link with its summary, under topics you pick, with suggestions), **Dismiss**, 👍 / 👎.
-- **Settings**: run history and cost, monthly spend, source health, thresholds, days to keep, filtered-out items.
+- **Sources** (RSS sites, YouTube channels, Google News searches) and **feed topics** that group them, all set up in the app.
+- A **collector** runs in GitHub Actions on **Run now**, without Claude: each new item becomes an entry with its headline and the feed's own excerpt, under the feed topics its source covers; the same article from two feeds, and near-identical headlines, become one entry with every source.
+- **Feed tab in the Inbox**: by day, topic chips, each entry with its sources; **Keep** (becomes a saved link with its summary, under topics you pick, with suggestions), **Dismiss**, 👍 / 👎.
+- **Settings**: run history, source health, days to keep, feed topics with how many sources cover each.
 - The feed's data lives on its own branch, so the vault's history never holds it.
 
 ## 11. Habits and timers
@@ -187,11 +187,10 @@ The former Finance Path app, built in, and kept **out of the vault**:
 
 ## 17. Claude in the app
 
-Two routes, each used for what fits it:
+Always from the device, with its own key; the vault's GitHub Action never calls Claude.
 
 - **Ask the vault** (`#ask`: the sidebar, ✦ in the phone's top bar, ⌘K → "Ask Claude: …" or ⌘↩, ✦ on a topic page): a question answered from my notes, journal, saved links (summaries and saved articles too), people, study paths and recipes, with numbered citations that open the page at the passage and a Sources list. Claude searches and reads on its own (the steps show while it works), cost and model under each answer. Follow-ups in a thread; the last 50 threads stay on the device. **Save as note** (Notes/Asked/, with footnotes and the shared topics) or **Add to note**; suggested questions; **Also the web**; **Include locked notes** (that thread isn't kept). Food days, habits, Finance and Training data, templates and rsarchive.org text are never sent.
-- **From the device, with its own key** (never stored in the vault): **Ask the vault**, **Explain** a selected passage (Explain / Define / Context / Ask, streamed; keep it in the note or as a highlight comment), **Ask Claude for a recipe**, Nutrition's **meal estimate** and **food lookup**, and the lasso's handwriting **To text**. The model per feature (Haiku / Sonnet / Opus; Sonnet for Ask the vault unless changed) is chosen once for all devices, and the month's spend from each device is shown.
-- **Through the vault's GitHub Action**: summaries and suggested topics for saved links, recipe extraction, **Explore** for a topic, **/ask** in a note (the answer replaces a waiting callout), **person profiles**, the feed's triage and summaries.
+- **From the device, with its own key** (never stored in the vault): **Ask the vault**, **/ask** in a note (streamed, then put where the cursor was), **Explain** a selected passage (Explain / Define / Context / Ask, streamed; keep it in the note or as a highlight comment), **Summarise** a saved link (only when asked: a summary and suggested topics from the page text the Action saved), **person profiles** and **Explore** for a topic (Opus by default; they run in the background, so you can leave the page, with a word count and Stop), **Read it with Claude** for a recipe page without recipe data, **Ask Claude for a recipe**, **flashcards** written by Claude, Nutrition's **meal estimate** and **food lookup**, and the lasso's handwriting **To text**. The model per feature (Haiku / Sonnet / Opus) is chosen once for all devices, and the month's spend from each device is shown.
 
 ## 18. Privacy and locked notes
 
