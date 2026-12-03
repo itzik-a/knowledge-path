@@ -790,3 +790,28 @@ My own reminders, not only the app's (§17): a reminder on any note, or a quick 
 92. Seeing them: the Reminders page, the sidebar link, the Home card; FEATURES.md, CLAUDE.md, README.
 
 Status 2026-12-03: 90–92 built, one commit each. Checked: 19 new tests (reading `remind` / `repeat`, repeats across summer time, month ends and 29 February, the 14-day window long after the first time, the picker's quick picks and refusing a passed one-time time, the `notes` kind switched on once, a note reminder sealed for the devices that have it and gone when cleared, setting one not touching `updated:`); headless Chrome at phone and desktop widths, light and dark: + → Reminder, the line under the title, the sheet, the Reminders page and the Home card with one rung and two coming up. Not yet: a note reminder arriving on the real iPhone. The menu item is on topics too (the topic's own note), and on book chapters as a button when there's none yet.
+
+## 21. Claude only from the device (planned 2026-12-03)
+
+Since §16 every new Claude feature asks Claude from the device with its own key (src/lib/claude.ts), never through the vault's Action. Four older ones still went through the Action and its `ANTHROPIC_API_KEY` secret: /ask in a note, person profiles, Explore, and link summaries (plus the recipe reader for pages without recipe data, and the feed's scoring and summaries). Decided with the user: move what I ask for to the device, keep link summaries **on request only**, run the feed **without Claude** and only when I tap Run now. Then the Action never calls Claude and the secret can go.
+
+The Action itself stays: it still reads saved pages, recipes, rsarchive.org books and EPUBs, and the feed's sources, because a browser can't fetch other sites (CORS). Moving that too would need a fetching proxy (e.g. a route on the push Worker); not in this plan.
+
+### How
+- **The same pattern for each**: the device's key, a model per feature in Vault & settings → Claude (the same on every device), each call's cost in this device's tally. Nothing is written to `.hub/requests/` any more for these; the answer is written into the vault directly when it arrives. Locked notes are never sent.
+- **Long answers** (a profile, Explore: Opus, a few minutes) run as a job outside the page (`src/state/claudeJobs.ts`), so I can leave the page and come back; the page shows "Claude is writing… N words" with Stop. If the app closes before it's done, nothing is written and it can be asked again.
+- **/ask in a note** (default Sonnet; it was Opus): the sheet shows the answer as it streams, then puts the `> [!info] Claude: …` callout where the cursor was (else at the end), with Undo.
+- **Profiles** (default Opus) and **Explore** (default Opus): the same prompts and context as the enricher's (moved to `shared/`), the same results (the profile in the note, `.hub/explore/<topic>.json`).
+- **Link summaries** (default Haiku): only on request (Summarise on a saved link); the "every new link" setting goes. Claude reads the article text the Action saved (`.hub/articles/`), else the title and description, at most 12,000 characters; it writes the summary, `summarized:`, and suggested topics when the link has none. Not rsarchive.org links.
+- **Recipes from a page without recipe data** (default Haiku): the Action saves the page's text for the recipe (`article:`) and marks it "no recipe data on the page"; the recipe page offers **Read it with Claude**, which fills in the recipe as written.
+- **The feed without Claude**: a run turns each new item into an entry: its headline, the feed's own excerpt as the line under it, the feed topics from its source's hints, the same article from two sources as one entry, near-identical headlines joined. No scores, thresholds, "Top" sort, filtered list or costs; feed topics now only group sources. Only Run now: automatic runs (the schedule workflow, reading passes) are removed. Old entries with Claude summaries still show as they were.
+- **The enricher** loses Claude altogether (`enricher/claude.ts`, the ask / person / explore requests, the summary step, the cost in its status); the workflows lose the secret. The user removes `ANTHROPIC_API_KEY` from the vault's secrets.
+
+### Milestones
+93. /ask in a note from the device.
+94. Person profiles from the device (with the job runner).
+95. Explore from the device.
+96. Link summaries on request from the device; the "every new link" setting removed.
+97. Recipes from a page without recipe data: the page text saved by the Action, Read it with Claude on the device.
+98. The feed without Claude, Run now only.
+99. The enricher and workflows without Claude; the vault's workflows updated; FEATURES.md, CLAUDE.md, README.
