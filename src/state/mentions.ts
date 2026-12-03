@@ -2,7 +2,7 @@
    change reads the file as it is now and finds the mentions again, so a stale list never writes the wrong place;
    each action is one write with one Undo. */
 import { setBody, splitFrontmatter } from "../../shared/vault.ts";
-import { allNames, findMentions, isMentionSource, linkedFrom, linkMentions, linkNameOf, makeMatcher, namesOf, type Mention } from "../../shared/mentions.ts";
+import { allNames, findMentions, isMentionSource, linkedFrom, linkMentions, linkNameOf, matcherIn, namesOf, type Mention } from "../../shared/mentions.ts";
 import { showToast } from "../lib/toast";
 import { getIndex, readFile, writeFiles } from "./store";
 
@@ -28,8 +28,9 @@ function linked(src: string, pick: (ms: Mention[]) => Mention[], mentions: (body
 }
 
 const ofTarget = (target: string) => {
-  const t = getIndex().docs.get(target);
-  const m = makeMatcher(t ? namesOf(t) : []);
+  const ix = getIndex();
+  const t = ix.docs.get(target);
+  const m = matcherIn(ix, t ? namesOf(t) : []);
   return (body: string) => findMentions(body, m);
 };
 
@@ -54,7 +55,7 @@ export function linkNamesInNote(path: string, start?: number) {
   if (!d || !isMentionSource(d)) return 0;
   const skip = linkedFrom(ix, d);
   skip.add(path);
-  const m = makeMatcher(allNames(ix).filter((x) => !skip.has(x.target)));
+  const m = matcherIn(ix, allNames(ix).filter((x) => !skip.has(x.target)));
   let n = 0;
   const c = linked(path, (ms) => {
     if (start != null) return ms.filter((x) => x.start === start);

@@ -5,7 +5,9 @@
    ש, כ: "בסטואה" mentions "סטואה", linked as ב[[סטואה]]). Not inside code, links, URLs, tags, comments, callout
    headers or a "## Highlights" section (linking inside a quote would change its flashcard). A one-word Latin name,
    a short name (under 4 letters) or a common word counts only when written with the title's capitals ("Control",
-   not "control"); short and common Hebrew words not at all (no capitals to tell them apart).
+   not "control"); and when the vault also has that word in lowercase (an ordinary word, like "test", unlike "Marcus"),
+   not as the first word of a sentence, line, list item or heading either, where any word has a capital ("Test the
+   rate" doesn't mention a note called "Test"). Short and common Hebrew words not at all (no capitals to tell apart).
    Matching walks the text's words once and tries the longest name first at each word, so many names cost little.
 
    Related items are scored by what two pages share (links, linking pages, topics, tags, an author) plus how high the
@@ -28,7 +30,7 @@ const COMMON = new Set([
 ]);
 
 export interface MentionName { name: string; target: string }
-interface Entry { words: string[]; target: string; name: string; strict: boolean; hebrew: boolean }
+interface Entry { words: string[]; target: string; name: string; strict: boolean; hebrew: boolean; plain: boolean }
 export interface Matcher { byFirst: Map<string, Entry[]>; maxWords: number }
 export interface Mention { start: number; end: number; text: string; target: string; name: string }
 
@@ -36,7 +38,8 @@ const fold = (w: string) => w.normalize("NFC").replace(VOWELS, "").toLowerCase()
 const WORD = /[\p{L}\p{M}\p{N}]+/gu;
 const wordsOf = (s: string) => [...s.matchAll(WORD)].map((m) => fold(m[0]));
 
-export function makeMatcher(names: MentionName[]): Matcher {
+/** `plain(word)`: the word is also written in lowercase (an ordinary word); see the top of the file. */
+export function makeMatcher(names: MentionName[], plain: (word: string) => boolean = () => false): Matcher {
   const byFirst = new Map<string, Entry[]>();
   let maxWords = 1;
   const seen = new Set<string>();
@@ -51,7 +54,8 @@ export function makeMatcher(names: MentionName[]): Matcher {
     const k = words.join(" ") + "\0" + target;
     if (seen.has(k)) continue;
     seen.add(k);
-    const e: Entry = { words, target, name: name.trim(), strict, hebrew };
+    const t = name.trim();
+    const e: Entry = { words, target, name: t, strict, hebrew, plain: strict && !hebrew && words.length === 1 && t.slice(1) === t.slice(1).toLowerCase() && plain(words[0]) };
     const list = byFirst.get(words[0]) ?? [];
     list.push(e);
     byFirst.set(words[0], list);
@@ -119,6 +123,8 @@ export function findMentions(body: string, m: Matcher): Mention[] {
           // only with the name's own capitals
           const written = toks.slice(i, i + n).map((t) => t.raw).join(" ");
           if (written !== wordsOfRaw(e.name).join(" ")) continue;
+          // an ordinary word: a capital any sentence would have proves nothing
+          if (e.plain && sentenceStart(body, tok.start)) continue;
         } else if (e.strict) continue;
         // a mention must end at a word's end: the next character isn't a letter (the tokens make sure of that)
         hit = { e, n, cut: f.cut };
@@ -147,6 +153,14 @@ function rawCut(raw: string, cut: number): number {
 }
 
 const wordsOfRaw = (s: string) => [...s.matchAll(WORD)].map((x) => x[0]);
+
+/** Whether a word at `at` begins a sentence: first on its line (after a list, heading, quote or task marker) or after
+    . ! ? … (and a closing quote or bracket). */
+function sentenceStart(body: string, at: number): boolean {
+  const before = body.slice(body.lastIndexOf("\n", at - 1) + 1, at);
+  if (/^\s*(?:(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?|#{1,6}\s+|>\s*)*["“‘'(*_]*$/.test(before)) return true;
+  return /[.!?…]["”’')*_]*\s+["“‘'(*_]*$/.test(before);
+}
 
 /** The [[link]] that replaces a mention: [[Name]] when the text is the name as written, else [[Name|text]]; `\|` in a table row. */
 export function linkFor(linkName: string, text: string, inTable = false): string {
@@ -183,6 +197,24 @@ export const isMentionSource = (d: Doc) => SOURCE_KINDS.has(d.kind) && !d.sealed
 /** Pages that can be mentioned: not journal days, chapters, habits, locked notes or templates. */
 export const isMentionTarget = (d: Doc) => TARGET_KINDS.has(d.kind) && !d.private && !isLockedName(d.name) && !isTemplatePath(d.path);
 
+/** Every Latin word the vault's text has in lowercase: ordinary words, not names (worked out once per index). */
+const plainCache = new WeakMap<Index, Set<string>>();
+export function plainWords(ix: Index): Set<string> {
+  let s = plainCache.get(ix);
+  if (!s) {
+    s = new Set();
+    for (const d of ix.docs.values()) {
+      if (!isMentionSource(d) || !d.body) continue;
+      for (const m of d.body.matchAll(/(?<![\p{L}\p{N}])[a-z]{2,}(?![\p{L}\p{N}])/gu)) s.add(m[0]);
+    }
+    plainCache.set(ix, s);
+  }
+  return s;
+}
+
+/** A matcher for these names in this vault (ordinary words told apart, see the top of the file). */
+export const matcherIn = (ix: Index, names: MentionName[]) => makeMatcher(names, (w) => plainWords(ix).has(w));
+
 /** A page's names: its title and its aliases. */
 export const namesOf = (d: Doc): MentionName[] => [d.title, ...d.aliases].filter(Boolean).map((name) => ({ name, target: d.path }));
 
@@ -206,7 +238,7 @@ export interface MentionRow { doc: Doc; mentions: Mention[] }
 export function unlinkedMentions(ix: Index, path: string): MentionRow[] {
   const t = ix.docs.get(path);
   if (!t || !isMentionTarget(t)) return [];
-  const m = makeMatcher(namesOf(t));
+  const m = matcherIn(ix, namesOf(t));
   const linking = new Set(ix.backlinks.get(path) ?? []);
   const rows: MentionRow[] = [];
   for (const d of ix.docs.values()) {
@@ -223,7 +255,7 @@ export function mentionsIn(ix: Index, path: string, every: MentionName[]): Menti
   if (!d || !isMentionSource(d)) return [];
   const skip = linkedFrom(ix, d);
   skip.add(path);
-  const m = makeMatcher(every.filter((n) => !skip.has(n.target)));
+  const m = matcherIn(ix, every.filter((n) => !skip.has(n.target)));
   return findMentions(d.body, m);
 }
 

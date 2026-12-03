@@ -2,7 +2,7 @@
    (PLAN.md §16, milestone 59; matching in shared/mentions.ts, the changes in src/state/mentions.ts). */
 import { useMemo, useRef, useState } from "react";
 import type { Doc, Index } from "../../shared/index.ts";
-import { allNames, findMentions, makeMatcher, mentionsIn, namesOf, relatedQuery, relatedTo, unlinkedMentions, type Mention } from "../../shared/mentions.ts";
+import { allNames, findMentions, matcherIn, mentionsIn, namesOf, relatedQuery, relatedTo, unlinkedMentions, type Mention } from "../../shared/mentions.ts";
 import { docHref } from "../lib/route";
 import { search } from "../lib/search";
 import { linkMentionIn, linkMentionsEverywhere, linkNamesInNote } from "../state/mentions";
@@ -83,7 +83,7 @@ export function UnlinkedMentions({ ix, path }: { ix: Index; path: string }) {
 function articleMentions(ix: Index, path: string): { doc: Doc; text: string; m: Mention }[] {
   const t = ix.docs.get(path);
   if (!t) return [];
-  const matcher = makeMatcher(namesOf(t));
+  const matcher = matcherIn(ix, namesOf(t));
   if (!matcher.byFirst.size) return [];
   const out: { doc: Doc; text: string; m: Mention }[] = [];
   for (const d of ix.docs.values()) {

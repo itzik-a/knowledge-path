@@ -37,6 +37,17 @@ describe("findMentions", () => {
   it("counts short names and common words only with the title's capitals", () => {
     expect(names("love is all, but Love is a note. AI and ai.")).toEqual(["Love→Love.md", "AI→AI.md"]);
   });
+  it("an ordinary word (also written in lowercase) doesn't count by its first capital at the start of a sentence, line, list item or heading", () => {
+    const t = makeMatcher([{ name: "Test", target: "Notes/Test.md" }, { name: "Marcus", target: "Notes/Marcus.md" }, { name: "AI", target: "Notes/AI.md" }], (w) => ["test", "ai"].includes(w));
+    const found = (body: string) => findMentions(body, t).map((x) => x.text);
+    expect(found("Test the new rate.")).toEqual([]);
+    expect(found("Done. Test it again! Test? (Test")).toEqual([]);
+    expect(found("- [ ] Test the bins\n## Test\n> Test\n1. **Test**")).toEqual([]);
+    expect(found("ran the Test today")).toEqual(["Test"]);
+    expect(found("[[Other]] Test")).toEqual(["Test"]);
+    // a name (never in lowercase) and a name with more capitals count anywhere
+    expect(found("Marcus is quoted. AI is here.")).toEqual(["Marcus", "AI"]);
+  });
   it("skips code, links, URLs, tags, comments, callout headers and highlights", () => {
     const body = [
       "`Stoicism` and [[Stoicism]] and [the Stoicism page](https://x.org/Stoicism)",
@@ -76,6 +87,10 @@ describe("in the vault", () => {
     "Notes/Locked.md": "---\nprivate: true\n---\nMarcus",
     "Resources/Meditations.md": "---\ntype: book\nauthor: Marcus Aurelius\n---\n",
     "Resources/Letters.md": "---\ntype: book\nauthor: Seneca\n---\nMarcus is quoted. ## Highlights",
+  });
+  it("knows ordinary words from the vault's lowercase ones", () => {
+    const w = ix({ "Notes/Test.md": "---\nremind: 2026-12-08T09:00\n---\n", "Notes/Bank.md": "Test the rate; a test is due.", "Notes/Loan.md": "Ask about the Test results." });
+    expect(unlinkedMentions(w, "Notes/Test.md").map((r) => r.doc.path)).toEqual(["Notes/Loan.md"]);
   });
   it("lists unlinked mentions, not files that already link", () => {
     const rows = unlinkedMentions(v, "People/Marcus Aurelius.md");
