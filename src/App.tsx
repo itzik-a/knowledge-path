@@ -1,4 +1,4 @@
-import { Fragment, Suspense, useEffect, useState, type ComponentType, type ReactNode, type SVGProps } from "react";
+import { Fragment, Suspense, useEffect, useState, type ComponentType, type MouseEvent, type ReactNode, type SVGProps } from "react";
 import { lazyPart, reopenSheet } from "./lib/lazy";
 import { Boundary } from "./components/Boundary";
 import { inbox, pinnedDocs } from "../shared/index.ts";
@@ -340,11 +340,20 @@ export function App() {
 
       <nav className="tabbar" aria-label="Sections">
         {TABS.map(({ id, label, Icon }) => (
-          <a key={id} href={`#${id}`} aria-current={tab === id ? "page" : undefined}><Icon /><span>{label}</span></a>
+          <a key={id} href={`#${id}`} aria-current={tab === id ? "page" : undefined} onClick={(e) => tabTap(e, id)}><Icon /><span>{label}</span></a>
         ))}
       </nav>
     </div>
   );
+}
+
+/** A tab tapped (the iPhone's tab bar), like Instagram's: the page it opens starts at the top (the route change does
+    that), and tapping the tab I'm already on scrolls back up to the top. */
+function tabTap(e: MouseEvent<HTMLAnchorElement>, id: string) {
+  const here = location.hash.slice(1) || "home";
+  if (here !== id) return;
+  e.preventDefault();
+  window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 
 interface SideFold { flipped: string[]; toggle: (id: string) => void }
