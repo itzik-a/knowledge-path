@@ -7,6 +7,7 @@ import { Sheet } from "./ui";
 
 const APP_KEYS: { keys: string; what: string }[] = [
   { keys: "⌘S", what: "Save to the vault now (changes are kept on this device at once; leaving the app sends them too)" },
+  { keys: "⌘⇧S", what: "Sync: bring in what changed in the vault (and send what's unsaved)" },
   { keys: "⌘K or /", what: "Search everything" },
   { keys: "⌘F", what: "Find on the page you're reading (while editing: find and replace)" },
   { keys: "↩ / ⇧↩", what: "In find: next / previous match (also ⌘G / ⌘⇧G)" },

@@ -308,7 +308,7 @@ function Connected() {
         </div>
       </div>
       {s.detail && s.kind !== "ok" && s.kind !== "busy" && <p className="small">{s.detail}</p>}
-      <p className="muted small">Changes are kept on this device as you make them. They go to the vault on ⌘S, when you leave the app or switch to another one, on Done, and at the latest 10 minutes after the first one. Asking Claude or saving a link sends it at once.</p>
+      <p className="muted small">Changes are kept on this device as you make them. They go to the vault on ⌘S, when you leave the app or switch to another one, on Done, and at the latest 10 minutes after the first one. Asking Claude or saving a link sends it at once. ⌘⇧S (or Sync now) brings in what changed in the vault.</p>
       <div className="dlg-actions">
         <button type="button" className="btn primary" disabled={s.kind === "busy"} onClick={() => void syncNow(true)}>Sync now</button>
         <button type="button" className="btn ghost danger" onClick={async () => { if (await confirmAsk({ title: "Disconnect this device?", body: "It stops syncing. Everything stays here and in the vault.", ok: "Disconnect" })) void disconnect(); }}>

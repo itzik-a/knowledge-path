@@ -6,7 +6,7 @@
    vault on ⌘S, on leaving (the app hidden or closed, or on the Mac / iPad another app or window taking the focus),
    on Done in a note's editor or the drawing sheet, on leaving a page, and at the latest 10 minutes after the first
    unsent change. A change that asks the vault's Action for something (a request, a link to fill in) goes at once.
-   The vault is read on start, when the app comes back to the front, on Sync now, and every minute while the Action
+   The vault is read on start, when the app comes back to the front, on Sync now and ⌘⇧S, and every minute while the Action
    owes an answer (`waitsOnVault`; a 304 costs nothing). Leaving with one small change sends it in one request the
    browser finishes even when the app is suspended (`quickPush`, keepalive), since iOS gives a hidden app only a
    moment. localStorage "knowledgePath.vault" holds the token and repo; IndexedDB meta "sync" holds the last head
@@ -338,6 +338,8 @@ let firstChange = 0;
 let pushTimer = 0;
 /** a sync went through in this session (the quick push needs the vault's state known) */
 let syncedOnce = false;
+/** files brought in from the vault, counted for ⌘⇧S's toast */
+let pulledCount = 0;
 /** Files in the vault the text sync doesn't carry (PDFs, pictures): path → sha. Kept in IndexedDB, because a
     sync that finds the vault unchanged doesn't read the file list again. */
 let lastOther: Record<string, string> = {};
@@ -364,6 +366,7 @@ export function syncNow(force = false): Promise<void> {
       if (Object.keys(r.other).length || force) setOther(r.other);
       status.last = Date.now();
       syncedOnce = true;
+      pulledCount += r.pulled;
       if (r.held.length) setStatus({ kind: "pending", text: "Needs passphrase", detail: `${r.held.length === 1 ? "A locked note waits" : `${r.held.length} locked notes wait`} for your passphrase on this device before they go to the vault (Locked notes, below).` });
       else setStatus({ kind: allRecords().some((x) => x.dirty) ? "pending" : "ok" });
       if (r.conflicts.length) showToast(r.conflicts.length === 1 ? "Edited in two places: kept both copies" : `${r.conflicts.length} files edited in two places: kept both copies`);
@@ -425,6 +428,20 @@ export async function saveNow() {
   else if (status.kind === "offline") showToast("Offline: saved on this device, it goes to the vault when you're back online");
   else if (status.kind === "error") showToast(`Not saved to the vault: ${status.detail ?? status.text}`);
   else if (status.detail) showToast(status.detail);
+}
+
+/** ⌘⇧S: read the vault now (and send what's unsent, as every sync does), and say what came in. */
+export async function pullNow() {
+  if (!getConfig()) { showToast("No vault is connected on this device"); return; }
+  await whenIdle(); // a sync already running may have read the vault before the change I'm after
+  pulledCount = 0;
+  await syncNow();
+  await whenIdle();
+  if (status.kind === "ok" || status.kind === "pending") {
+    const n = pulledCount;
+    showToast(n ? `Brought in ${n === 1 ? "1 change" : `${n} changes`} from the vault` : status.detail ?? "Up to date with the vault");
+  } else if (status.kind === "offline") showToast("Offline: can't reach the vault");
+  else if (status.kind === "error") showToast(`Couldn't sync: ${status.detail ?? status.text}`);
 }
 
 /** Leaving with one small change: one PUT to the contents API with `keepalive`, which the browser finishes even
@@ -502,12 +519,13 @@ export function startSync() {
     if (page !== lastPage && lastPage.startsWith("#doc/")) uploadNow();
     lastPage = page;
   });
-  // ⌘S, anywhere (also over the editor and the drawing sheet). After the page's own handlers, so the drawing
-  // sheet's ⌘S has written the sketch first.
+  // ⌘S saves, ⌘⇧S syncs (reads the vault), anywhere (also over the editor and the drawing sheet). After the page's
+  // own handlers, so the drawing sheet's ⌘S has written the sketch first.
   window.addEventListener("keydown", (e) => {
-    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "s") return;
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== "s") return;
     e.preventDefault();
-    window.setTimeout(() => void saveNow(), 0);
+    const shift = e.shiftKey;
+    window.setTimeout(() => void (shift ? pullNow() : saveNow()), 0);
   }, true);
   window.addEventListener("online", () => { if (getConfig()) void syncNow(); });
 }
