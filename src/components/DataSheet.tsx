@@ -22,7 +22,6 @@ import { homeCards, resetHome, setHomeOrder, setHomeCardShown, setSinkChecked, u
 import { PrivateForm } from "./PrivateNotes";
 import { Sheet, Switch, closeSheet } from "./ui";
 import { useFeed } from "../state/feed";
-import { spentThisMonth } from "../../shared/feed.ts";
 
 const dotClass = (s: SyncStatus) => (s.kind === "ok" ? "ok" : s.kind === "busy" ? "busy" : s.kind === "pending" ? "pending" : s.kind === "error" ? "err" : "");
 
@@ -349,13 +348,13 @@ function EnricherSection() {
   );
 }
 
-/** The feed's collector beside the link filling: when it last ran and what Claude cost this month (Israel time). */
+/** The feed's collector beside the link filling: when it last ran (it reads the sources on Run now, no Claude). */
 function FeedUsage() {
   const { feed } = useFeed();
   const last = feed?.runs[0];
   return (
     <p className="small">
-      Feed: {last ? <>last run {ago(last.at)}{last.added ? ` · ${last.added} new` : ""} · this month ${spentThisMonth(feed).toFixed(2)}</> : "it hasn't run yet"}
+      Feed: {last ? <>last run {ago(last.at)}{last.added ? ` · ${last.added} new` : ""}</> : "it hasn't run yet"}
       {" · "}<a className="link" href="#inbox/feed/settings" onClick={(e) => closeSheet(e.currentTarget)}>Feed settings</a>
     </p>
   );

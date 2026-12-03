@@ -127,6 +127,8 @@ export interface Entry {
   lang: string;
   topics: TopicScore[];
   score: number;
+  /** made without Claude (PLAN.md §21): the headline and the feed's excerpt, topics from the source's hints, no scores */
+  plain?: boolean;
   /** every source that covered it, the first one summarized first */
   sources: EntrySource[];
   image?: string;
@@ -371,6 +373,42 @@ export const spentThisMonth = (feed: Pick<FeedFile, "spend"> | null | undefined,
 /** Entries still waiting for a decision (not kept or dismissed), newest first. */
 export const waitingEntries = (feed: FeedFile, marks: FeedMarks) =>
   feed.entries.filter((e) => !marks[e.id]?.s).sort((a, b) => b.publishedAt - a.publishedAt);
+
+// ── a feed without Claude (PLAN.md §21) ─────────────────────────
+
+/** An entry belongs under a feed topic: a plain one when its source hints that topic; one Claude scored (before
+    §21) when it reached the topic's threshold. */
+export const entryInTopic = (e: Entry, t: Topic) =>
+  e.topics.some((x) => x.topic === t.id && (e.plain || x.score >= t.minScore));
+
+const STOP = new Set(["the", "and", "for", "with", "from", "that", "this", "into", "over", "after", "says", "said", "will", "have", "has", "are", "was", "were", "its", "their", "about", "what", "how", "why", "new", "של", "על", "את", "עם", "לא", "גם", "זה", "כי", "אחרי"]);
+/** The words of a headline that say something (lower case, 3+ letters, no common words). */
+export function headlineWords(title: string): Set<string> {
+  return new Set((title.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => w.length >= 3 && !STOP.has(w)));
+}
+/** Two headlines that are near-identical (the same story from two feeds, or a re-published item): at least 4
+    telling words each, and most of them shared. Not a judge of "the same story" in different words. */
+export function sameHeadline(a: string, b: string): boolean {
+  const x = headlineWords(a), y = headlineWords(b);
+  if (x.size < 4 || y.size < 4) return false;
+  let both = 0;
+  for (const w of x) if (y.has(w)) both++;
+  return both / (x.size + y.size - both) >= 0.6;
+}
+
+/** The line under a plain entry's headline: the feed's own excerpt, cut at a sentence near 280 characters; empty when
+    it only repeats the headline. */
+export function excerptOf(snippet: string, title: string): string {
+  const s = snippet.replace(/\s+/g, " ").trim();
+  if (!s || s.toLowerCase() === title.toLowerCase().trim()) return "";
+  if (s.length <= 280) return s;
+  const cut = s.slice(0, 280);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "), cut.lastIndexOf("! "));
+  return end > 120 ? cut.slice(0, end + 1) : `${cut.replace(/\s+\S*$/, "")}…`;
+}
+
+/** Hebrew (or another right-to-left script) in a headline: its language for the entry. */
+export const langOf = (text: string) => (/[֐-׿]/.test(text) ? "he" : /[؀-ۿ]/.test(text) ? "ar" : "en");
 
 /** The text a kept entry's saved link starts with: the summary's points, why it matters, and every source. */
 export function keptNotes(e: Entry): string {

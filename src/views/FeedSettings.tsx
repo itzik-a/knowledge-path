@@ -1,9 +1,9 @@
-/* Feed settings (#inbox/feed/settings): running the collector (Run now, the last runs and what they cost, automatic
-   runs), days to keep unreviewed entries, the feed topics with their thresholds, the sources with how their last
-   read went, and what was filtered out (to tune thresholds). Everything here is .hub/feed/settings.json in the vault,
-   except what the collector reports (the feed branch). */
+/* Feed settings (#inbox/feed/settings): running the collector (Run now and the last runs; no Claude and no automatic
+   runs since PLAN.md §21), days to keep unreviewed entries, the feed topics (which group the sources), and the sources
+   with how their last read went. Everything here is .hub/feed/settings.json in the vault, except what the collector
+   reports (the feed branch). */
 import { useState, type FormEvent } from "react";
-import { costUsd, spentThisMonth, type Edition, type Source, type SourceHealth, type SourceKind } from "../../shared/feed.ts";
+import { entryInTopic, type Edition, type Source, type SourceHealth, type SourceKind } from "../../shared/feed.ts";
 import { IconBack, IconVideo } from "../components/Icons";
 import { Seg, Sheet, Stepper, Switch, closeSheet } from "../components/ui";
 import {
@@ -11,7 +11,6 @@ import {
   useFeed, useFeedSettings,
 } from "../state/feed";
 import { showToast } from "../lib/toast";
-import { AutoRunsCard } from "./FeedAuto";
 import { RunButton, ago } from "./Feed";
 
 const GROUPS: { kind: SourceKind; label: string }[] = [
@@ -35,7 +34,6 @@ export function FeedSettingsPage() {
   const settings = useFeedSettings();
   const { feed } = useFeed();
   const runs = feed?.runs ?? [];
-  const spent = spentThisMonth(feed);
   return (
     <>
       <a className="back" href="#inbox/feed"><IconBack /> Feed</a>
@@ -47,23 +45,20 @@ export function FeedSettingsPage() {
           <RunButton />
         </div>
         <p className="muted small">
-          A run reads every source, has Claude (Haiku) score what's new against your feed topics, and summarizes what passes. Run now takes 2–4 minutes; it never sends anything anywhere.
-          {feed && <> Claude cost ${spent.toFixed(2)} this month.</>}
+          A run reads every source and adds what's new: each headline with its feed's own excerpt, under the feed topics its source covers, near-identical headlines joined. No Claude; it takes a minute or two on GitHub.
         </p>
         {runs.length > 0 && (
           <ul className="run-list">
             {runs.slice(0, 8).map((r) => (
               <li key={r.at}>
                 <span>{new Date(r.at).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} <span className="muted small">· {KIND[r.kind ?? ""] ?? "run"}{r.slot ? ` ${r.slot}` : ""}</span></span>
-                <span className="muted small">{r.added} new · {r.merged} joined a story · {r.dropped} filtered{r.tokens ? ` · $${costUsd(r.tokens).toFixed(3)}` : ""}{r.errors.length ? ` · ${r.errors.length} errors` : ""}</span>
+                <span className="muted small">{r.added} new · {r.merged} joined a story{r.dropped ? ` · ${r.dropped} filtered` : ""}{r.errors.length ? ` · ${r.errors.length} errors` : ""}</span>
                 {r.errors.length > 0 && <details className="small"><summary className="muted">Errors</summary><ul>{r.errors.map((e, i) => <li key={i} className="muted">{e}</li>)}</ul></details>}
               </li>
             ))}
           </ul>
         )}
       </section>
-
-      <AutoRunsCard />
 
       <section className="card" aria-labelledby="fs-keep">
         <h2 id="fs-keep">Keeping</h2>
@@ -74,23 +69,6 @@ export function FeedSettingsPage() {
       <Topics />
       <Sources />
 
-      {feed && feed.filtered.length > 0 && (
-        <details className="card year-table">
-          <summary><h2>Filtered out</h2><span className="muted small">{feed.filtered.length} in 2 days</span></summary>
-          <p className="muted small">Headlines that scored under every topic's threshold. If good ones land here, lower that topic's threshold.</p>
-          <ul className="filtered-list">
-            {feed.filtered.slice(0, 120).map((f, i) => {
-              const t = settings.topics.find((x) => x.id === f.topic);
-              return (
-                <li key={i}>
-                  <a href={/^https?:/i.test(f.url) ? f.url : undefined} target="_blank" rel="noopener noreferrer" dir="auto">{f.title}</a>
-                  <span className="muted small">{f.sourceName} · {t ? `${t.name} ${f.score}` : `best ${f.score}`}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </details>
-      )}
     </>
   );
 }
@@ -108,21 +86,18 @@ function Topics() {
         <h2 id="fs-topics">Feed topics</h2>
         <button type="button" className="btn ghost sm" onClick={() => setAdding(true)}>New topic</button>
       </div>
-      <p className="muted small">What the feed is about, in your words (not your knowledge-base topics). Every new item is scored 0–100 for each; it reaches the feed when it meets a topic's threshold. 30 related but routine · 50 worth a look · 70 important · 85 a major development.</p>
+      <p className="muted small">They group the feed (not your knowledge-base topics): an item goes under the feed topics its source is usually about (in the source's settings). A topic turned off hides nothing; it just isn't offered as a filter.</p>
       {topics.map((t) => {
-        const inFeed = feed?.entries.filter((e) => e.createdAt >= since && e.topics.some((x) => x.topic === t.id && x.score >= t.minScore)).length ?? 0;
-        const out = feed?.filtered.filter((f) => f.topic === t.id).length ?? 0;
+        const inFeed = feed?.entries.filter((e) => e.createdAt >= since && entryInTopic(e, t)).length ?? 0;
+        const sources = settings.sources.filter((x) => !x.deletedAt && x.enabled && x.topics?.includes(t.id)).length;
         return (
           <article key={t.id} className={`card feed-topic${t.enabled ? "" : " off"}`}>
             <div className="card-head">
               <h3 dir="auto">{t.name}</h3>
               <Switch on={t.enabled} label={`${t.name} on`} onChange={(on) => editTopic(t.id, (x) => { x.enabled = on; })} />
             </div>
-            <p className="muted small" dir="auto">{t.description}</p>
-            <div className="feed-topic-foot">
-              <Stepper label="Threshold" value={t.minScore} min={20} max={95} step={5} onChange={(v) => editTopic(t.id, (x) => { x.minScore = v; })} />
-              {feed && <p className="small muted">{inFeed} in the feed from the last day · {out} filtered out in 2 days</p>}
-            </div>
+            {t.description && <p className="muted small" dir="auto">{t.description}</p>}
+            <p className="small muted">{sources ? `${sources} source${sources === 1 ? "" : "s"}` : "No source is about it yet"}{feed ? ` · ${inFeed} in the feed from the last day` : ""}</p>
             <button type="button" className="text-btn" onClick={() => setEditing(t.id)}>Edit</button>
           </article>
         );
@@ -138,15 +113,14 @@ function TopicSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const [name, setName] = useState(t?.name ?? "");
   const [desc, setDesc] = useState(t?.description ?? "");
   if (!t) return null;
-  const save = () => { if (name.trim() !== t.name || desc.trim() !== t.description) editTopic(t.id, (x) => { x.name = name.trim() || x.name; x.description = desc.trim() || x.description; }); };
+  const save = () => { if (name.trim() !== t.name || desc.trim() !== t.description) editTopic(t.id, (x) => { x.name = name.trim() || x.name; x.description = desc.trim(); }); };
   return (
     <Sheet title={t.name} onClose={() => { save(); onClose(); }}>
       <div className="form-grid">
         <label className="field"><span className="field-label">Name</span><input className="text-input" value={name} onChange={(e) => setName(e.target.value)} dir="auto" /></label>
         <label className="field">
-          <span className="field-label">What you care about</span>
-          <textarea className="text-input" rows={5} value={desc} onChange={(e) => setDesc(e.target.value)} dir="auto" />
-          <span className="muted small">Claude reads this to score items. Say what to prefer and what to leave out.</span>
+          <span className="field-label">Note (optional)</span>
+          <textarea className="text-input" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} dir="auto" />
         </label>
         <button type="button" className="btn ghost danger" onClick={(e) => { deleteTopic(t.id); closeSheet(e.currentTarget); }}>Remove topic</button>
       </div>
@@ -159,7 +133,7 @@ function NewTopicSheet({ onClose }: { onClose: () => void }) {
   const [desc, setDesc] = useState("");
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!name.trim() || !desc.trim()) return;
+    if (!name.trim()) return;
     addTopic(name, desc);
     closeSheet(e.currentTarget);
   }
@@ -168,11 +142,11 @@ function NewTopicSheet({ onClose }: { onClose: () => void }) {
       <form className="form-grid" onSubmit={submit}>
         <label className="field"><span className="field-label">Name</span><input className="text-input" value={name} onChange={(e) => setName(e.target.value)} dir="auto" data-autofocus /></label>
         <label className="field">
-          <span className="field-label">What you care about</span>
-          <textarea className="text-input" rows={4} value={desc} onChange={(e) => setDesc(e.target.value)} dir="auto" placeholder="e.g. New AI models and research results; skip funding rounds and product marketing." />
+          <span className="field-label">Note (optional)</span>
+          <textarea className="text-input" rows={3} value={desc} onChange={(e) => setDesc(e.target.value)} dir="auto" />
         </label>
-        <p className="muted small">A topic scores items from every source. To get items it needs, add sources that cover it (a site, a channel or a news search).</p>
-        <button className="btn primary" type="submit" disabled={!name.trim() || !desc.trim()}>Add topic</button>
+        <p className="muted small">Then mark the sources that cover it (a site, a channel or a news search): their items go under it.</p>
+        <button className="btn primary" type="submit" disabled={!name.trim()}>Add topic</button>
       </form>
     </Sheet>
   );
@@ -287,7 +261,7 @@ function SourceSheet({ id, onClose }: { id: string; onClose: () => void }) {
         <div className="field">
           <span className="field-label">Usually about</span>
           <FeedTopicChips value={s.topics ?? []} onChange={(v) => editSource(s.id, (x) => { x.topics = v; })} />
-          <span className="muted small">A hint for scoring. Items are still scored against every feed topic.</span>
+          <span className="muted small">Its items go under these feed topics.</span>
         </div>
         <label className="switch-row"><Switch on={s.enabled} label="Source on" onChange={(on) => editSource(s.id, (x) => { x.enabled = on; })} /><span>On</span></label>
         {h && <p className={`small ${h.ok ? "muted" : "form-error"}`}>{h.ok ? `Last read ${ago(h.lastRun)}: ${h.items} items in its feed, ${h.newItems} new.` : `Last read ${ago(h.lastRun)}: ${h.error}`}</p>}

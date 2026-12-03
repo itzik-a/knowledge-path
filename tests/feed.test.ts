@@ -2,7 +2,39 @@ import { describe, expect, it } from "vitest";
 import {
   addSpend, cronLines, keptNotes, localParts, spentThisMonth, mergeFeedMarks, mergeFeedSettings, nextSummary, parseFeedSettings, parseMarks,
   scheduleWorkflow, seedFeedSettings, serializeMarks, serializeSettings, slotDue, waitingEntries, type Entry, type FeedFile,
+  entryInTopic, excerptOf, headlineWords, langOf, sameHeadline, type Topic,
 } from "../shared/feed.ts";
+
+describe("a feed without Claude (PLAN.md §21)", () => {
+  const topic: Topic = { id: "israel", name: "Israeli news", description: "", minScore: 60, enabled: true, updatedAt: 0 };
+  const entry = (o: Partial<Entry>): Entry => ({ id: "e", title: "t", tldr: "", bullets: [], lang: "en", topics: [], score: 0, sources: [], publishedAt: 0, createdAt: 0, updatedAt: 0, ...o });
+  it("puts a plain entry under its source's topics, a scored one only past the threshold", () => {
+    expect(entryInTopic(entry({ plain: true, topics: [{ topic: "israel", score: 0 }] }), topic)).toBe(true);
+    expect(entryInTopic(entry({ plain: true, topics: [{ topic: "usa", score: 0 }] }), topic)).toBe(false);
+    expect(entryInTopic(entry({ topics: [{ topic: "israel", score: 40 }] }), topic)).toBe(false);
+    expect(entryInTopic(entry({ topics: [{ topic: "israel", score: 70 }] }), topic)).toBe(true);
+  });
+  it("joins near-identical headlines only, in English and Hebrew", () => {
+    expect(sameHeadline("Nvidia's Jensen Huang grilled by Senate over AI chip smuggling", "Jensen Huang grilled by Senate over Nvidia AI chip smuggling")).toBe(true);
+    expect(sameHeadline("Nvidia's Jensen Huang grilled by Senate over AI chip smuggling", "Trump signals limits to his support for Nvidia's Jensen Huang")).toBe(false);
+    expect(sameHeadline("ראשי הגוש נפגשו: איזנקוט ימתין לתשובת הרבנים", "איזנקוט ימתין לתשובת הרבנים, ראשי הגוש נפגשו")).toBe(true);
+    expect(sameHeadline("Big news today", "Big news today")).toBe(false); // too few telling words to judge
+    expect([...headlineWords("The Senate and the AI chips")]).toEqual(["senate", "chips"]);
+  });
+  it("uses the feed's excerpt, cut near 280 characters at a sentence, never one that repeats the headline", () => {
+    expect(excerptOf("  Same title ", "same title")).toBe("");
+    expect(excerptOf("Short   excerpt.", "x")).toBe("Short excerpt.");
+    const long = `${"A first sentence that runs on for a while. ".repeat(4)}${"word ".repeat(80)}`;
+    const cut = excerptOf(long, "x");
+    expect(cut.length).toBeLessThanOrEqual(281);
+    expect(cut.endsWith(".")).toBe(true);
+    expect(excerptOf("word ".repeat(100), "x").endsWith("…")).toBe(true);
+  });
+  it("reads the language from the headline's letters", () => {
+    expect(langOf("הסתיימה פגישת ראשי הגוש")).toBe("he");
+    expect(langOf("Dogs and people age alike")).toBe("en");
+  });
+});
 
 // Israel: UTC+2 in winter, UTC+3 in summer (2026: summer from 27 March to 25 October).
 const winter = (hhmm: string) => Date.parse(`2026-12-01T${hhmm}:00+02:00`);

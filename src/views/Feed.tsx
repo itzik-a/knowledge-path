@@ -1,9 +1,10 @@
 /* The Inbox's Feed tab (#inbox/feed): what the collector found, waiting for a decision. Nothing here is part of the
    knowledge base until it's kept: Keep makes it a saved link with the topics chosen (none: it waits in To file),
-   Dismiss sets it aside; both with Undo. Feed topic chips, Latest (by day) or Top (by score), select mode to keep or
-   dismiss several. Run now asks the vault's Feed workflow for a run; Settings is #inbox/feed/settings. */
+   Dismiss sets it aside; both with Undo. Feed topic chips, Latest (by day) or Top (by score, only while entries Claude
+   scored before PLAN.md §21 are waiting), select mode to keep or dismiss several. Run now asks the vault's Feed workflow
+   for a run (it reads the sources, no Claude); Settings is #inbox/feed/settings. */
 import { useMemo, useState } from "react";
-import type { Entry, EntrySource, FeedSettings, Topic } from "../../shared/feed.ts";
+import { entryInTopic as inTopic, type Entry, type EntrySource, type Topic } from "../../shared/feed.ts";
 import { TopicPicker } from "../components/bits";
 import { IconCheck, IconClose, IconExternal, IconRefresh, IconSliders, IconThumbDown, IconThumbUp, IconVideo } from "../components/Icons";
 import { Seg, Sheet, closeSheet, useSessionState } from "../components/ui";
@@ -32,15 +33,15 @@ const safeUrl = (u?: string) => (u && /^https?:\/\//i.test(u) ? u : undefined);
 const BASIS: Record<EntrySource["basis"], string> = { full: "", excerpt: "summary from the excerpt only", description: "from the video description", headline: "headline only" };
 const scoreClass = (s: number) => (s >= 85 ? "score hi" : s >= 70 ? "score mid" : "score");
 
-/** An entry belongs under a feed topic when it reached that topic's threshold. */
-const inTopic = (e: Entry, t: Topic) => e.topics.some((x) => x.topic === t.id && x.score >= t.minScore);
-
 export function FeedTab() {
   const { feed, status, error } = useFeed();
   const settings = useFeedSettings();
   const waiting = useWaiting();
   const [topicId, setTopicId] = useSessionState("knowledgePath.feedTopic", "");
-  const [sort, setSort] = useSessionState<"latest" | "top">("knowledgePath.feedSort", "latest");
+  const [sortPick, setSort] = useSessionState<"latest" | "top">("knowledgePath.feedSort", "latest");
+  // Top only means something while entries Claude scored (before §21) are waiting
+  const scored = waiting.some((e) => !e.plain);
+  const sort = scored ? sortPick : "latest";
   const [open, setOpen] = useState<string | null>(null);
   const [sel, setSel] = useState<Set<string> | null>(null);
   const [keeping, setKeeping] = useState<Entry[] | null>(null);
@@ -59,12 +60,12 @@ export function FeedTab() {
 
   return (
     <>
-      <FeedBar settings={settings} count={waiting.length} selecting={!!sel} onSelect={() => setSel(sel ? null : new Set())} canSelect={shown.length > 0} />
+      <FeedBar count={waiting.length} selecting={!!sel} onSelect={() => setSel(sel ? null : new Set())} canSelect={shown.length > 0} />
       {status === "error" && !feed && <div className="card note-card"><p className="small">Couldn't read the feed: {error}</p></div>}
       {status === "none" && (
         <div className="card empty">
           <h2>No feed yet</h2>
-          <p className="muted">Run now reads your sources, has Claude score and summarize what's new, and puts it here to review. Automatic runs are off until you turn them on in Settings.</p>
+          <p className="muted">Run now reads your sources and puts what's new here to review: each headline with its feed's own excerpt, under the feed topics its source covers.</p>
         </div>
       )}
       {feed && topics.length > 0 && (
@@ -76,7 +77,7 @@ export function FeedTab() {
               return <button key={t.id} type="button" className="chip" aria-pressed={topic?.id === t.id} onClick={() => setTopicId(topic?.id === t.id ? "" : t.id)}>{t.name} <span className="muted">{n}</span></button>;
             })}
           </div>
-          <Seg<"latest" | "top"> label="Order" value={sort} onChange={setSort} options={[{ id: "latest", label: "Latest" }, { id: "top", label: "Top" }]} />
+          {scored && <Seg<"latest" | "top"> label="Order" value={sort} onChange={setSort} options={[{ id: "latest", label: "Latest" }, { id: "top", label: "Top" }]} />}
         </div>
       )}
       {feed && !shown.length && (
@@ -107,7 +108,7 @@ export function FeedTab() {
 }
 
 /** Run now (with how it's going), Select, Settings, and when the feed last ran. */
-function FeedBar({ settings, count, selecting, onSelect, canSelect }: { settings: FeedSettings; count: number; selecting: boolean; onSelect: () => void; canSelect: boolean }) {
+function FeedBar({ count, selecting, onSelect, canSelect }: { count: number; selecting: boolean; onSelect: () => void; canSelect: boolean }) {
   const { feed } = useFeed();
   const running = useRunning();
   const last = feed?.runs[0];
@@ -116,12 +117,11 @@ function FeedBar({ settings, count, selecting, onSelect, canSelect }: { settings
       <p className="muted small">
         {running && !running.stale ? (
           <span className="feed-running"><span className="dot busy" />
-            {running.sent ? <>Running… usually 2–4 minutes{running.since ? `, asked ${ago(running.since)}` : ""}. You can close the app: it runs on GitHub.</> : "Sending the request to GitHub…"}
+            {running.sent ? <>Running… usually a minute or two{running.since ? `, asked ${ago(running.since)}` : ""}. You can close the app: it runs on GitHub.</> : "Sending the request to GitHub…"}
           </span>
         ) : running?.stale ? <span className="form-error">The run asked for {running.since ? ago(running.since) : "earlier"} didn't report back. See the vault's Actions on GitHub, or run it again.</span>
           : last ? <>Last run {ago(last.at)}{last.added ? `, ${last.added} new` : ""}{feed?.waiting ? ` · ${feed.waiting} items read since, for the next run` : ""}</>
           : feed ? "Not run yet" : ""}
-        {!running && !settings.auto.on && <> · automatic runs off</>}
         {count > 0 && <> · {count} to review</>}
       </p>
       <div className="head-actions">
@@ -162,7 +162,9 @@ function EntryCard({ entry, topics, keepDays, open, onToggle, selecting, selecte
       <button type="button" className="entry-toggle" aria-expanded={selecting ? undefined : open} aria-pressed={selecting ? selected : undefined} onClick={selecting ? onSelect : onToggle}>
         <span className="entry-meta">
           {selecting && <span className={`feed-pick${selected ? " on" : ""}`} aria-hidden="true">{selected && <IconCheck width={14} height={14} />}</span>}
-          {topic && <span className={scoreClass(top.score)} title={`${topic.name}: scored ${top.score} of 100`}>{topic.name} · {top.score}</span>}
+          {topic && (entry.plain
+            ? <span className="score" title={`${first?.sourceName ?? "Its source"} covers ${topic.name}`}>{topic.name}{entry.topics.length > 1 ? ` +${entry.topics.length - 1}` : ""}</span>
+            : <span className={scoreClass(top.score)} title={`${topic.name}: scored ${top.score} of 100`}>{topic.name} · {top.score}</span>)}
           <span className="entry-src">{first?.kind === "video" && <IconVideo />}{first?.sourceName}{others > 0 && ` +${others}`}</span>
           <span className="muted">· {ago(entry.publishedAt)}</span>
           {left <= 2 && <span className="muted">· {left <= 0 ? "goes today" : left === 1 ? "goes tomorrow" : "2 days left"}</span>}
@@ -194,12 +196,13 @@ function EntryCard({ entry, topics, keepDays, open, onToggle, selecting, selecte
                     <span className="src-name">{s.kind === "video" && <IconVideo />}{s.sourceName} <IconExternal width={14} height={14} /></span>
                     <span className="src-title" dir="auto">{s.title}</span>
                   </a>
-                  <span className="muted small">{ago(s.publishedAt)}{BASIS[s.basis] && ` · ${BASIS[s.basis]}`}</span>
+                  <span className="muted small">{ago(s.publishedAt)}{!entry.plain && BASIS[s.basis] && ` · ${BASIS[s.basis]}`}</span>
                 </li>
               ))}
             </ul>
           </div>
-          {entry.topics.length > 1 && <p className="muted small">Scores: {entry.topics.map((t) => `${topics.get(t.topic)?.name ?? t.topic} ${t.score}`).join(" · ")}</p>}
+          {entry.topics.length > 1 && entry.plain && <p className="muted small">Feed topics: {entry.topics.map((t) => topics.get(t.topic)?.name ?? t.topic).join(" · ")}</p>}
+          {entry.topics.length > 1 && !entry.plain && <p className="muted small">Scores: {entry.topics.map((t) => `${topics.get(t.topic)?.name ?? t.topic} ${t.score}`).join(" · ")}</p>}
         </div>
       )}
 
