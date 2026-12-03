@@ -26,10 +26,10 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promise
 import { join } from "node:path";
 import { buildIndex, parseDoc, type Doc } from "../shared/index.ts";
 import {
-  basename, kindOf, guessType, HUB, isSynced, safeName, setBody, setFrontmatter, splitFrontmatter, summariesAuto, uniquePath, wantsSummary,
+  basename, kindOf, guessType, HUB, isSynced, safeName, setBody, setFrontmatter, splitFrontmatter, uniquePath,
 } from "../shared/vault.ts";
 import { fillRecipe } from "../shared/recipes.ts";
-import { Declined, describe, extractRecipe, spend } from "./claude.ts";
+import { Declined, extractRecipe, spend } from "./claude.ts";
 import type { Imported } from "./recipe.ts";
 import { readPage, shortDescription } from "./extract.ts";
 import { pool } from "./net.ts";
@@ -69,34 +69,18 @@ async function main() {
   console.log(`Vault: ${files.size} files, ${topics.length} topics. Claude: ${CLAUDE ? "on" : "off"}.`);
 
   // ── 1. saved links ──────────────────────────────────────────
-  // Claude summaries for every new link, or (summaries: "ask" in the app's settings) only for links I tapped Summarise on
-  let hubSettings: Record<string, unknown> = {};
-  try { hubSettings = JSON.parse(files.get(`${HUB}/settings.json`) ?? "{}") as Record<string, unknown>; } catch { /* defaults */ }
-  const AUTO = summariesAuto(hubSettings);
-  console.log(`Summaries: ${AUTO ? "every new link" : "only when asked"}.`);
-  const pending = [...index.docs.values()]
-    .filter((d) => d.kind === "resource" && (d.fm.enrich === "pending" || (d.fm.summarize === "pending" && CLAUDE)))
-    .slice(0, MAX_PER_RUN);
+  // only the page's own details; Claude summaries are asked for from a device (PLAN.md §21)
+  const pending = [...index.docs.values()].filter((d) => d.kind === "resource" && d.fm.enrich === "pending").slice(0, MAX_PER_RUN);
   let enriched = 0, failed = 0;
   const errors: string[] = [];
   await pool(pending, 4, async (d) => {
     const url = d.resource?.url;
     let text = files.get(d.path)!;
-    if (!url) { await save(d.path, setFrontmatter(text, { enrich: undefined, summarize: undefined })); return; }
+    if (!url) { await save(d.path, setFrontmatter(text, { enrich: undefined })); return; }
     try {
       const page = await readPage(url);
-      let ai: Awaited<ReturnType<typeof describe>> | null = null;
-      // rsarchive.org asks that its text not be used as AI input (robots.txt Content-Signal): no Claude for it
-      const asked = d.fm.summarize === "pending";
-      // a link that came with its summary (kept from the feed) isn't summarized again unless asked
-      const askClaude = wantsSummary({ claude: CLAUDE, auto: AUTO && !d.fm.summary, asked, rsarchive: isRsarchive(url) });
-      if (askClaude && (page.text || page.title)) {
-        try { ai = await describe(topics, { url, title: page.title, site: page.site, author: page.author, text: page.text || page.title || "" }); }
-        catch (e) { if (!(e instanceof Declined)) throw e; console.warn(`  ${d.name}: ${(e as Error).message}`); }
-      }
       const fm = d.fm;
-      const title = (ai?.title || page.title || "").trim();
-      const hasTopics = d.topicRefs.length > 0 || index.topicsOf.has(d.path);
+      const title = (page.title || "").trim();
       let articlePath: string | undefined;
       // the new name (captured links), then the article file named after it
       let path = d.path;
@@ -110,23 +94,18 @@ async function main() {
       }
       text = setFrontmatter(text, {
         title: path !== d.path && safeName(title) !== title ? title : fm.title,
-        type: fm.provisional === true ? ai?.type ?? guessType(url) ?? fm.type : fm.type ?? ai?.type,
-        author: fm.author ?? ai?.author ?? page.author,
+        type: fm.provisional === true ? guessType(url) ?? fm.type : fm.type,
+        author: fm.author ?? page.author,
         site: fm.site ?? page.site,
         year: fm.year ?? page.year,
         image: fm.image ?? page.image,
-        // a summary I asked for replaces the page's own description
-        summary: (asked ? ai?.summary : undefined) ?? fm.summary ?? ai?.summary ?? (isRsarchive(url) && GENERIC_SUMMARY.test(page.description ?? "") ? undefined : shortDescription(page.description)),
-        suggestedTopics: !hasTopics && ai?.topics.length ? ai.topics.map((id) => `[[${id}]]`) : undefined,
+        summary: fm.summary ?? (isRsarchive(url) && GENERIC_SUMMARY.test(page.description ?? "") ? undefined : shortDescription(page.description)),
         article: articlePath ?? fm.article,
         recipe: page.recipe ? true : fm.recipe,
         enrich: "done",
         enrichError: undefined,
         provisional: undefined,
-        // asked without a key: it stays asked until there is one
-        summarize: asked && !CLAUDE ? "pending" : undefined,
-        // when Claude wrote the summary (the app's Summarise button shows only for links without one)
-        summarized: ai?.summary ? new Date().toISOString().slice(0, 10) : fm.summarized,
+        summarize: undefined, // an old Summarise request: asked from a device now
       });
       if (path !== d.path) {
         console.log(`  rename ${d.path} → ${path}`);
@@ -135,13 +114,13 @@ async function main() {
       }
       await save(path, text);
       enriched++;
-      console.log(`  ✓ ${basename(path)}${ai ? ` · ${ai.topics.join(", ") || "no topic"}` : ""}`);
+      console.log(`  ✓ ${basename(path)}`);
     } catch (e) {
       failed++;
       const msg = (e as Error).message.slice(0, 120);
       errors.push(`${d.name}: ${msg}`);
       console.warn(`  ✗ ${d.name}: ${msg}`);
-      await save(d.path, setFrontmatter(text, { enrich: "failed", enrichError: msg, provisional: undefined, summarize: undefined }));
+      await save(d.path, setFrontmatter(text, { enrich: "failed", enrichError: msg, provisional: undefined }));
     }
   });
 

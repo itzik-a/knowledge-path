@@ -18,7 +18,7 @@ import { allRecords, readFile, useIndex, useVault, writeFiles } from "../state/s
 import { DEFAULT_REPO, TOKEN_URL, checkRepo, connect, disconnect, getConfig, syncNow, useSyncStatus, type RepoCheck, type SyncStatus } from "../state/sync";
 import { IconBack, IconBell, IconCheckbox, IconDownload, IconExternal, IconGrip, IconHome, IconLink, IconNext, IconRefresh, IconSliders, IconSpark } from "./Icons";
 import { AccentPicker, THEMES, ThemePicker } from "./ThemePicker";
-import { homeCards, resetHome, setHomeOrder, setHomeCardShown, setSinkChecked, setSummariesAuto, useHomeLayout, useSinkChecked, useSummariesAuto } from "../state/settings";
+import { homeCards, resetHome, setHomeOrder, setHomeCardShown, setSinkChecked, useHomeLayout, useSinkChecked } from "../state/settings";
 import { PrivateForm } from "./PrivateNotes";
 import { Sheet, Switch, closeSheet } from "./ui";
 import { useFeed } from "../state/feed";
@@ -323,7 +323,6 @@ interface EnrichStatus { at?: string; enriched?: number; failed?: number; explor
 
 function EnricherSection() {
   useVault();
-  const autoSummaries = useSummariesAuto();
   const raw = readFile(".hub/status.json");
   let st: EnrichStatus | null = null;
   try { st = raw ? (JSON.parse(raw) as EnrichStatus) : null; } catch { st = null; }
@@ -332,13 +331,10 @@ function EnricherSection() {
     <section className="dlg-section" aria-labelledby="en-title">
       <h3 id="en-title">Filling in saved links</h3>
       <p className="muted small">
-        After a sync, a GitHub Action in the vault fetches each new link's title, author, image and readable text, and asks Claude
-        (Haiku) for a two-line summary and the topics it fits, from the first 12,000 characters of the page. It also answers Explore and /ask.
+        After a sync, a GitHub Action in the vault fetches each new link's title, author, image and readable text (a browser can't
+        read other sites). It never asks Claude: for a summary and the topics a link fits, tap Summarise on the link, which asks
+        Claude from this device with its own key.
       </p>
-      <label className="switch-row"><Switch on={autoSummaries} onChange={setSummariesAuto} label="Summarise every new link" /> Summarise every new link</label>
-      <p className="muted small">{autoSummaries
-        ? "Every saved link gets a Claude summary and suggested topics."
-        : "Links get their title and text only; tap Summarise on a link (or More → Summarise with Claude) when you want Claude's summary."}</p>
       {st ? (
         <p className="small">
           Links: last run {st.at ? ago(Date.parse(st.at)) : "—"}{st.enriched ? ` · filled in ${st.enriched}` : ""}{st.failed ? ` · ${st.failed} couldn't be read` : ""}

@@ -313,15 +313,6 @@ export function guessType(url: string): ResourceType | undefined {
   return "article";
 }
 
-/** Claude summaries of saved links (`summaries` in .hub/settings.json): for every new link (the default) or only
-    the ones I ask for ("ask": a link with `summarize: pending`). Read by the app and by the enricher. */
-export const summariesAuto = (settings: Record<string, unknown>) => settings.summaries !== "ask";
-
-/** Should the enricher ask Claude about this link? Never for rsarchive.org (its robots.txt asks for reference use only). */
-export function wantsSummary(o: { claude: boolean; auto: boolean; asked: boolean; rsarchive: boolean }): boolean {
-  return o.claude && !o.rsarchive && (o.auto || o.asked);
-}
-
 /** A readable placeholder title from a URL, until the enricher finds the real one. */
 export function titleFromUrl(url: string): string {
   try {

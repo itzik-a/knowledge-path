@@ -9,7 +9,6 @@
 import { useSyncExternalStore } from "react";
 import { showToast } from "../lib/toast";
 import type { Index } from "../../shared/index.ts";
-import { summariesAuto } from "../../shared/vault.ts";
 import { toPaper, type Paper } from "../../shared/sketch.ts";
 import { cardPrefs, DEFAULT_CARD_PREFS, type CardPrefs } from "../../shared/reminders.ts";
 import { readFile, subscribe, writeFile } from "./store";
@@ -50,9 +49,6 @@ export const setSinkChecked = (on: boolean) =>
   changeSetting("sinkChecked", on ? undefined : false, on ? "Ticked items move to the bottom" : "Ticked items stay in place");
 
 // Claude summaries of saved links: for every new link, or only when I ask (the enricher reads the same key)
-export const useSummariesAuto = () => summariesAuto(useSettings());
-export const setSummariesAuto = (auto: boolean) =>
-  changeSetting("summaries", auto ? undefined : "ask", auto ? "Every new link gets a summary" : "Links get a summary only when you ask");
 
 // the paper a new sketch starts on
 export function sketchPaperOf(s = readSettings()): Paper | undefined {

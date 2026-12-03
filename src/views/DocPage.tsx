@@ -19,8 +19,8 @@ import { ReminderLine, remindItem } from "../components/NoteRemind";
 import { addDays, longDate, medDate } from "../lib/dates";
 import { back, docHref, go, graphHref, tagHref, topicHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
-import { addChapterHighlight, addHighlight, createResource, deleteDocs, editHighlight, inboxItem, makeBook, makeRecipe, pinItem, requestEpub, requestSummary, patchResource, retitle, setPinned, setStatus, setTopics, toggleStep } from "../state/actions";
-import { useSummariesAuto } from "../state/settings";
+import { addChapterHighlight, addHighlight, createResource, deleteDocs, editHighlight, inboxItem, makeBook, makeRecipe, pinItem, requestEpub, patchResource, retitle, setPinned, setStatus, setTopics, toggleStep } from "../state/actions";
+import { summarise, summaryJob } from "../state/summary";
 import { videoOf } from "../../shared/video.ts";
 import { VideoCard } from "../components/VideoCard";
 import { readFile, useIndex, useVault } from "../state/store";
@@ -235,12 +235,11 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
   const book = bookOf(d.fm);
   const canBook = isRsarchive(r.url);
   const video = videoOf(r.url);
-  // Claude never reads rsarchive.org pages (its robots.txt); "Summarise" is for every other link
-  const canSummarise = !!r.url && !canBook && r.summarize !== "pending";
-  const autoSummaries = useSummariesAuto();
-  // a summary Claude wrote (`summarized:` date), not just the page's own description; links enriched before the
-  // setting existed had Claude summaries whenever they have one
-  const aiSummary = !!d.fm.summarized || (autoSummaries && !!r.summary);
+  // Claude never reads rsarchive.org pages (its robots.txt); "Summarise" is for every other link, from this device
+  const canSummarise = !!r.url && !canBook && r.enrich !== "pending";
+  const sumJob = useJob(summaryJob(d.path));
+  // a summary Claude wrote (`summarized:` date), not just the page's own description
+  const aiSummary = !!d.fm.summarized;
   const pdf = pdfOf(d.fm);
   const pdfState = usePdfState(pdf);
 
@@ -267,7 +266,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
             { label: "Edit details", run: () => setDetails(true) },
             r.url ? { label: "Copy link", run: () => void navigator.clipboard?.writeText(r.url!) } : null,
             r.url ? { label: "Fetch details again", run: () => patchResource(d.path, { enrich: "pending", enrichError: undefined }) } : null,
-            canSummarise ? { label: r.summary ? "Summarise again with Claude" : "Summarise with Claude", run: () => requestSummary(d.path) } : null,
+            canSummarise && !sumJob ? { label: aiSummary ? "Summarise again with Claude" : "Summarise with Claude", run: () => summarise(d.path) } : null,
             cardsItem(d),
             canBook ? { label: book.state === "ready" || book.state === "failed" ? "Fetch the book again" : "Make it a book", run: () => makeBook(d.path) } : null,
             canBook ? { label: "Download as EPUB", run: () => requestEpub(r.url!, d.title) } : null,
@@ -280,12 +279,13 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
           {r.url && <a className={`btn ${pdf ? "" : "primary "}sm`} href={r.url} target="_blank" rel="noopener">Open <IconExternal /></a>}
           {article && <button type="button" className="btn sm" aria-pressed={reading} onClick={() => setReading((x) => !x)}><IconRead /> {reading ? "Close reader" : "Read here"}</button>}
           <button type="button" className="btn ghost sm" onClick={() => setDetails(true)}><IconEdit /> Details</button>
-          {canSummarise && !autoSummaries && !aiSummary && <button type="button" className="btn ghost sm" onClick={() => requestSummary(d.path)}><IconSpark /> Summarise</button>}
+          {canSummarise && !aiSummary && !sumJob && <button type="button" className="btn ghost sm" onClick={() => summarise(d.path)}><IconSpark /> Summarise</button>}
         </div>
         {pdf && <PdfStatus state={pdfState} fm={d.fm} />}
         {r.enrich === "pending" && r.url && <p className="muted small">Fetching the details: they arrive after the next sync (a minute or two).</p>}
         {r.enrich === "failed" && <p className="muted small">Couldn't read the page{r.enrichError ? ` (${r.enrichError})` : ""}. Add the details by hand.</p>}
-        {r.summarize === "pending" && <p className="muted small">Claude is summarising it: the summary arrives after the next sync (a minute or two).</p>}
+        {sumJob && !sumJob.error && <p className="muted small" role="status"><IconSpark className="spin-slow" /> Claude is summarising it…</p>}
+        {sumJob?.error && <p className="small" role="alert"><span className="form-error">Couldn't summarise it: {sumJob.error}</span> <button type="button" className="text-btn" onClick={() => stopJob(sumJob.key)}>Dismiss</button></p>}
         {canBook && !book.state && (
           <div className="recipe-nudge">
             <span className="grow"><b>This is on the Rudolf Steiner Archive.</b> <span className="muted">Make it a book to read and highlight it here, chapter by chapter (the text goes in the vault), or just get the EPUB (nothing is kept).</span></span>

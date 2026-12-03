@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildIndex, inbox, itemsIn, parseDoc, pinnedDocs, resolve, type Doc } from "../shared/index.ts";
 import { SEED } from "../shared/seed.ts";
 import {
-  summariesAuto, wantsSummary, parseStages, currentStage, withUpdated, touchUpdated,
+  parseStages, currentStage, withUpdated, touchUpdated,
   addHighlight, excerpt, extractLinks, extractTags, guessType, kindOf, parseHighlights, parseSteps, renameLinks, replaceHighlight,
   safeName, setBody, setFrontmatter, splitFrontmatter, strList, titleFromUrl, toggleStep, uniquePath,
 } from "../shared/vault.ts";
@@ -261,27 +261,6 @@ describe("/ask callouts", () => {
   });
 });
 
-describe("Claude summaries of saved links", () => {
-  it("are on for every link unless the setting says ask", () => {
-    expect(summariesAuto({})).toBe(true);
-    expect(summariesAuto({ summaries: "ask" })).toBe(false);
-    expect(summariesAuto({ summaries: "auto" })).toBe(true);
-  });
-  it("go to Claude only when on or asked for, with a key, and never for rsarchive.org", () => {
-    const base = { claude: true, auto: true, asked: false, rsarchive: false };
-    expect(wantsSummary(base)).toBe(true);
-    expect(wantsSummary({ ...base, auto: false })).toBe(false);
-    expect(wantsSummary({ ...base, auto: false, asked: true })).toBe(true);
-    expect(wantsSummary({ ...base, claude: false, asked: true })).toBe(false);
-    expect(wantsSummary({ ...base, asked: true, rsarchive: true })).toBe(false);
-  });
-  it("read the Summarise request from the frontmatter", () => {
-    const d = parseDoc("Resources/A.md", "---\nurl: https://example.com\nsummarize: pending\n---\n");
-    expect(d.resource?.summarize).toBe("pending");
-    expect(parseDoc("Resources/B.md", "---\nurl: https://example.com\n---\n").resource?.summarize).toBeUndefined();
-  });
-});
-
 describe("created and updated", () => {
   const NOW = "2026-11-27T17:40";
   const note = "---\ntopics: [ \"[[Piano]]\" ]\ncreated: 2026-11-23\n---\nPieces\n";
@@ -323,5 +302,18 @@ describe("setFrontmatter: times of day", () => {
     expect(habitOf(splitFrontmatter(t).fm).remind).toBe("20:30");
     expect(setFrontmatter(t, { remind: undefined })).not.toContain("remind");
     expect(setFrontmatter("", { title: "Notes 20:30 later" })).toContain("title: Notes 20:30 later");
+  });
+});
+
+describe("link summaries (asked from the device)", () => {
+  it("read the saved article without its header, and cut the page to SUMMARY_CHARS", async () => {
+    const { articleText, summaryPrompt, SUMMARY_CHARS } = await import("../shared/summary.ts");
+    expect(articleText("# Why we sleep\n\nSource: <https://aeon.co/x>\n\nFirst paragraph.\n\nSecond.\n")).toBe("First paragraph.\n\nSecond.");
+    expect(articleText("Just text")).toBe("Just text");
+    const p = summaryPrompt([{ id: "philosophy", name: "Philosophy", description: "ideas" }, { id: "history", name: "History" }],
+      { url: "https://x.org/a", title: "A <b>", text: "z".repeat(SUMMARY_CHARS + 10) });
+    expect(p).toContain("- philosophy: ideas\n- history (History)");
+    expect(p).toContain('title="A ‹b›"');
+    expect(p).not.toContain("z".repeat(SUMMARY_CHARS + 1));
   });
 });
