@@ -5,10 +5,10 @@ import { peopleIn } from "../../shared/people.ts";
 import type { Status } from "../../shared/vault.ts";
 import { Breadcrumb, DocRow, PersonRow, STATUS_LABEL, topicColor } from "../components/bits";
 import { Explore } from "../components/Explore";
-import { IconEdit, IconMore, IconPath, IconPeople, IconPlus } from "../components/Icons";
+import { IconEdit, IconMore, IconPath, IconPeople, IconPlus, IconSpark } from "../components/Icons";
 import { NoteBody } from "../components/NoteBody";
 import { Menu, Switch, useSessionState } from "../components/ui";
-import { docHref, go, graphHref, topicHref } from "../lib/route";
+import { askHref, docHref, go, graphHref, topicHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
 import { createNote, createPath, createPerson } from "../state/actions";
 import { useIndex } from "../state/store";
@@ -135,6 +135,7 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
             {editing
               ? <button type="button" className="btn ghost sm" onClick={() => setEditing(false)}>Done</button>
               : <button type="button" className="icon-btn subtle" onClick={() => setEditing(true)} aria-label="Edit the overview" title="Edit the overview"><IconEdit /></button>}
+            <a className="icon-btn subtle" href={askHref(undefined, t.id)} aria-label={`Ask Claude about ${t.name}`} title={`Ask Claude about ${t.name}`}><IconSpark /></a>
             <Menu label="Topic options" icon={<IconMore />} items={[
               { label: "Edit topic", run: () => openSheet({ kind: "topic", id: t.id }) },
               { label: "Add a subtopic", run: () => openSheet({ kind: "topic", parent: t.id }) },

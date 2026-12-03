@@ -47,3 +47,12 @@ describe("list direction", () => {
     expect(renderMarkdown("- one\n- שתיים", { resolve: () => undefined })).toMatch(/^<ul>/);
   });
 });
+
+describe("citations", () => {
+  it("a link whose text is a number is a citation chip; others aren't", () => {
+    const h = renderMarkdown('Up to us [1](#doc/Notes/Control.md?find=up%20to "Control")[12](https://x.org "X").', env);
+    expect(h).toContain('<a href="#doc/Notes/Control.md?find=up%20to" title="Control" class="cite">1</a>');
+    expect(h).toMatch(/<a href="https:\/\/x.org" title="X" target="_blank" rel="noopener" class="cite">12<\/a>/);
+    expect(renderMarkdown("[page 1](#doc/a.md)", env)).not.toContain("cite");
+  });
+});

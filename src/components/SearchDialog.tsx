@@ -2,10 +2,10 @@
 import { lifeText } from "../../shared/people.ts";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { search, snippet } from "../lib/search";
-import { docHref, go, topicHref } from "../lib/route";
+import { askHref, docHref, go, topicHref } from "../lib/route";
 import { useIndex } from "../state/store";
 import { topicColor, TYPE_EMOJI } from "./bits";
-import { IconSearch } from "./Icons";
+import { IconSearch, IconSpark } from "./Icons";
 import { shortDate } from "../lib/dates";
 import { backdropClose } from "../lib/backdrop";
 
@@ -40,7 +40,9 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
         : snippet(d.body, q),
       icon: <span aria-hidden="true">{d.resource ? TYPE_EMOJI[d.resource.type] : d.kind === "journal" ? "📓" : d.kind === "path" ? "🧭" : d.kind === "habit" ? d.habit?.icon ?? "🔁" : d.kind === "recipe" ? "🍲" : d.kind === "person" ? "👤" : "📝"}</span>,
     }));
-    return [...topics, ...docs];
+    // last: ask Claude about it (Ask the vault); ⌘↩ jumps straight there
+    const ask: Hit = { key: "ask", href: askHref(q.trim()), title: `Ask Claude: ${q.trim()}`, sub: "An answer from your vault, with sources (⌘↩)", icon: <IconSpark /> };
+    return [...topics, ...docs, ask];
   }, [ix, q]);
 
   useEffect(() => { setSel(0); }, [q]);
@@ -49,6 +51,7 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
   function onKey(e: KeyboardEvent) {
     if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(hits.length - 1, s + 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
+    else if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && q.trim()) { e.preventDefault(); open(hits[hits.length - 1]); }
     else if (e.key === "Enter") { e.preventDefault(); open(hits[sel]); }
     // A search field takes Esc for itself (clearing it), so the dialog never sees it: close here.
     else if (e.key === "Escape") { e.preventDefault(); ref.current?.close(); }
@@ -75,7 +78,7 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
               </a>
             </li>
           ))}
-          {q.trim() && !hits.length && <li className="muted pad">Nothing found for “{q}”.</li>}
+          {q.trim() && hits.length === 1 && <li className="muted pad">Nothing found for “{q}”.</li>}
           {!q.trim() && <li className="muted small pad">Searches titles, authors, tags and the full text of every note, on this device.</li>}
         </ul>
       </div>

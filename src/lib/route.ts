@@ -1,10 +1,10 @@
 /* Hash routes:
-   #home · #reminders · #topics · #topics/<topic id> · #library · #notes · #notes/journal · #notes/tags · #notes/graph[?of=<path>] · #inbox · #paths · #people · #habits · #recipes · #shopping · #anime[/want|/watched] · #review · #tag/<tag>
+   #home · #ask[?q=…&topic=<id>] (Ask the vault) · #reminders · #topics · #topics/<topic id> · #library · #notes · #notes/journal · #notes/tags · #notes/graph[?of=<path>] · #inbox · #paths · #people · #habits · #recipes · #shopping · #anime[/want|/watched] · #review · #tag/<tag>
    #train[/…] (Training: src/workout/nav.ts) · #finance[/…] (Finance: src/finance/nav.ts) · #nutrition[/<date>] (the food log)
    #doc/<vault path> (a resource, note, journal entry, study path, habit or recipe)
    #capture?url=…&title=…&text=… (from the iOS Shortcut or the Mac bookmarklet) */
-export type View = "home" | "reminders" | "topics" | "library" | "notes" | "inbox" | "paths" | "people" | "habits" | "recipes" | "shopping" | "anime" | "nutrition" | "review" | "train" | "finance" | "tag" | "doc" | "capture";
-const VIEWS: View[] = ["home", "reminders", "topics", "library", "notes", "inbox", "paths", "people", "habits", "recipes", "shopping", "anime", "nutrition", "review", "train", "finance", "tag", "doc", "capture"];
+export type View = "home" | "ask" | "reminders" | "topics" | "library" | "notes" | "inbox" | "paths" | "people" | "habits" | "recipes" | "shopping" | "anime" | "nutrition" | "review" | "train" | "finance" | "tag" | "doc" | "capture";
+const VIEWS: View[] = ["home", "ask", "reminders", "topics", "library", "notes", "inbox", "paths", "people", "habits", "recipes", "shopping", "anime", "nutrition", "review", "train", "finance", "tag", "doc", "capture"];
 
 export interface Route { view: View; sub?: string; params: URLSearchParams }
 
@@ -21,6 +21,14 @@ export function readHash(): Route {
 const enc = (p: string) => p.split("/").map(encodeURIComponent).join("/");
 export const docHref = (path: string) => `#doc/${enc(path)}`;
 export const topicHref = (id: string) => `#topics/${enc(id)}`;
+/** Ask the vault, with a question to ask at once and/or a topic to keep to. */
+export const askHref = (q?: string, topic?: string) => {
+  const p = new URLSearchParams();
+  if (q) p.set("q", q);
+  if (topic) p.set("topic", topic);
+  const s = p.toString();
+  return s ? `#ask?${s}` : "#ask";
+};
 export const tagHref = (tag: string) => `#tag/${enc(tag)}`;
 /** The graph view; with a path, that file's local graph. */
 export const graphHref = (path?: string) => (path ? `#notes/graph?of=${encodeURIComponent(path)}` : "#notes/graph");

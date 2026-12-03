@@ -16,7 +16,7 @@ import { PersonSheet } from "./components/PersonSheet";
 import { RemindSheet } from "./components/NoteRemind";
 import { AnimeAddSheet, AnimeSheet } from "./components/AnimeSheet";
 import { AnimeImportSheet } from "./components/AnimeImport";
-import { IconBell, IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconTopics, IconNutrition, IconTv } from "./components/Icons";
+import { IconBell, IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconSpark, IconTopics, IconNutrition, IconTv } from "./components/Icons";
 import { SearchDialog } from "./components/SearchDialog";
 import { Toast } from "./components/Toast";
 import { ListenDock } from "./components/Listen";
@@ -64,6 +64,7 @@ import { Notes, TagPage } from "./views/Notes";
 import { Anime } from "./views/Anime";
 import { Review, useDueCount } from "./views/Review";
 import { Topics } from "./views/Topics";
+import { Ask } from "./views/Ask";
 import { RemindersPage, remindRows } from "./views/NoteReminders";
 import { useWaiting } from "./state/feed";
 import { TRAIN_SECTIONS, TrainSettingsIcon, trainHref, trainRoute } from "./workout/nav";
@@ -87,7 +88,7 @@ function tabOf(r: Route): Tab {
   if (r.view === "tag") return "notes";
   if (r.view === "inbox") return "library";
   if (r.view === "paths" || r.view === "people") return "topics";
-  return r.view === "capture" || r.view === "train" || r.view === "finance" || r.view === "habits" || r.view === "recipes" || r.view === "shopping" || r.view === "anime" || r.view === "nutrition" || r.view === "review" || r.view === "reminders" ? "home" : (r.view as Tab);
+  return r.view === "capture" || r.view === "train" || r.view === "finance" || r.view === "habits" || r.view === "recipes" || r.view === "shopping" || r.view === "anime" || r.view === "nutrition" || r.view === "review" || r.view === "reminders" || r.view === "ask" ? "home" : (r.view as Tab);
 }
 
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -198,10 +199,11 @@ export function App() {
         <div className="side-scroll">
           <nav className="side-nav side-main" aria-label="Sections">
             {TABS.map(({ id, label, Icon }) => (
-              <a key={id} href={`#${id}`} title={sideSlim ? label : undefined} aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && route.view !== "anime" && !habitsOpen && !recipesOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" && route.view !== "reminders" && !train && !fin ? "page" : undefined}><Icon /><span>{label}</span></a>
+              <a key={id} href={`#${id}`} title={sideSlim ? label : undefined} aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && route.view !== "anime" && !habitsOpen && !recipesOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" && route.view !== "reminders" && route.view !== "ask" && !train && !fin ? "page" : undefined}><Icon /><span>{label}</span></a>
             ))}
             <a href="#paths" title={sideSlim ? "Study paths" : undefined} aria-current={pathsOpen ? "page" : undefined}><IconPath /><span>Study paths</span></a>
             <a href="#people" title={sideSlim ? "People" : undefined} aria-current={peopleOpen ? "page" : undefined}><IconPeople /><span>People</span></a>
+            <a href="#ask" title={sideSlim ? "Ask the vault" : undefined} aria-current={route.view === "ask" ? "page" : undefined}><IconSpark /><span>Ask the vault</span></a>
             <a href="#inbox" title={sideSlim ? `Inbox${waiting ? ` (${waiting})` : ""}` : undefined} aria-current={route.view === "inbox" ? "page" : undefined}><IconInbox /><span>Inbox</span>{waiting > 0 && <span className="badge">{waiting}</span>}</a>
           </nav>
           <SideSection id="more" title="More" className="side-nav" fold={sideFold} closedFirst
@@ -258,6 +260,7 @@ export function App() {
         <div className="top-actions">
           <DataPill onOpen={() => openSheet({ kind: "data" })} />
           <ReadingButton />
+          <a className="icon-btn subtle" href="#ask" aria-label="Ask the vault"><IconSpark width={20} height={20} /></a>
           <button type="button" className="icon-btn subtle" onClick={() => openSheet({ kind: "search" })} aria-label="Search"><IconSearch width={20} height={20} /></button>
         </div>
       </header>
@@ -287,6 +290,7 @@ export function App() {
           : route.view === "nutrition" ? <Boundary><Suspense fallback={null}><Nutrition sub={route.sub} /></Suspense></Boundary>
           : route.view === "review" ? <Review />
           : route.view === "reminders" ? <RemindersPage />
+          : route.view === "ask" ? <Ask params={route.params} />
           : route.view === "tag" && route.sub ? <TagPage tag={route.sub} />
           : route.view === "doc" && route.sub ? <DocPage path={route.sub} />
           : <Home />}

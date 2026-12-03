@@ -231,6 +231,9 @@ const defaultLink = md.renderer.rules.link_open ?? ((t, i, o, _e, self) => self.
 md.renderer.rules.link_open = (tokens, idx, opts, env, self) => {
   const href = String(tokens[idx].attrGet("href") ?? "");
   if (/^https?:/i.test(href)) { tokens[idx].attrSet("target", "_blank"); tokens[idx].attrSet("rel", "noopener"); }
+  // a link whose text is only a number is a citation (Ask the vault's answers): a small chip
+  const text = tokens[idx + 1], close = tokens[idx + 2];
+  if (text?.type === "text" && close?.type === "link_close" && /^\d{1,2}$/.test(text.content)) tokens[idx].attrJoin("class", "cite");
   return defaultLink(tokens, idx, opts, env, self);
 };
 
