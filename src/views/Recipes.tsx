@@ -16,7 +16,9 @@ import { medDate } from "../lib/dates";
 import { back } from "../lib/route";
 import { openSheet } from "../lib/sheets";
 import { deleteDocs, patch, pinItem } from "../state/actions";
-import { useIndex } from "../state/store";
+import { useIndex, useVault } from "../state/store";
+import { useJob } from "../state/claudeJobs";
+import { readRecipePage, recipePageJob, recipePageText } from "../state/recipePage";
 import { SelectBar, SelectButton, useSelection } from "../components/Select";
 import { DocTags, DocTopics, LinkedFrom, TitleInput } from "./DocPage";
 import { Suspense } from "react";
@@ -151,7 +153,7 @@ export function RecipePage({ d, ix }: { d: Doc; ix: Index }) {
           <button type="button" className="btn ghost sm" onClick={() => setEditing((x) => !x)}><IconEdit /> {editing ? "Done" : "Edit"}</button>
         </div>
         {r.enrich === "pending" && r.source && <p className="muted small">Fetching the recipe from its page: it arrives after the next sync (a minute or two).</p>}
-        {r.enrich === "failed" && <p className="muted small">Couldn't read the recipe from its page{r.enrichError ? ` (${r.enrichError})` : ""}. Paste it in with Edit.</p>}
+        {r.enrich === "failed" && <RecipePageFailed path={d.path} error={r.enrichError} />}
         <div className="recipe-facts">
           <Stars path={d.path} value={r.rating} />
           {p.cooked.length > 0 && <span className="muted small">Cooked {p.cooked.length}× · last {medDate(p.cooked[0].date)}</span>}
@@ -198,5 +200,23 @@ export function RecipePage({ d, ix }: { d: Doc; ix: Index }) {
       <DocTags d={d} />
       {details && <RecipeSheet path={d.path} onClose={() => setDetails(false)} />}
     </>
+  );
+}
+
+/** The Action couldn't read a recipe from its page; when it saved the page's text, Claude can copy it out (from this device). */
+function RecipePageFailed({ path, error }: { path: string; error?: string }) {
+  useVault();
+  const job = useJob(recipePageJob(path));
+  const text = recipePageText(path);
+  if (job && !job.error) return <p className="muted small" role="status"><IconSpark className="spin-slow" /> Claude is reading the recipe from its page…</p>;
+  return (
+    <div className="recipe-nudge">
+      <span className="grow">
+        <b>Couldn't read the recipe from its page</b>{error ? <span className="muted"> ({error})</span> : null}.{" "}
+        <span className="muted">{text ? "Claude can copy it out of the page's text (from this device, with its own key), or paste it in with Edit." : "Paste it in with Edit."}</span>
+        {job?.error && <><br /><span className="form-error">{job.error}</span></>}
+      </span>
+      {text && <button type="button" className="btn primary sm" onClick={() => readRecipePage(path)}><IconSpark /> Read it with Claude</button>}
+    </div>
   );
 }

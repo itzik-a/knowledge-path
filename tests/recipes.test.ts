@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { buildIndex, parseDoc, type Doc } from "../shared/index.ts";
+import { recipePagePrompt, RECIPE_PAGE_CHARS } from "../shared/recipe-page.ts";
+
+describe("a recipe from a page without recipe data (asked from the device)", () => {
+  it("sends the page cut to RECIPE_PAGE_CHARS, inside its tag", () => {
+    const p = recipePagePrompt({ url: "https://x.co/r", title: "Soup <best>", text: "q".repeat(RECIPE_PAGE_CHARS + 5) });
+    expect(p.startsWith('<page url="https://x.co/r" title="Soup ‹best›">\n')).toBe(true);
+    expect(p.endsWith("\n</page>")).toBe(true);
+    expect(p).not.toContain("q".repeat(RECIPE_PAGE_CHARS + 1));
+  });
+});
 import {
   allIngredients, allSteps, ingredientsToBuy, fillRecipe, findTimes, fmtFraction, fmtMetric, minutesOf, parseIngredient, parseRecipe, readNumber,
   convertText, parseRecipeText, recipeBody, recipeOf, setCooked, showIngredient, timeText, totalMinutes,

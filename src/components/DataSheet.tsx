@@ -319,7 +319,7 @@ function Connected() {
   );
 }
 
-interface EnrichStatus { at?: string; enriched?: number; failed?: number; explored?: number; claude?: boolean; costUsd?: number; monthUsd?: number; error?: string }
+interface EnrichStatus { at?: string; enriched?: number; failed?: number; error?: string }
 
 function EnricherSection() {
   useVault();
@@ -338,8 +338,6 @@ function EnricherSection() {
       {st ? (
         <p className="small">
           Links: last run {st.at ? ago(Date.parse(st.at)) : "—"}{st.enriched ? ` · filled in ${st.enriched}` : ""}{st.failed ? ` · ${st.failed} couldn't be read` : ""}
-          {st.monthUsd != null ? ` · this month $${st.monthUsd.toFixed(2)}` : ""}
-          {st.claude === false && <><br /><b>Claude isn't set up yet:</b> add an <code>ANTHROPIC_API_KEY</code> secret to the vault repo (Settings → Secrets and variables → Actions). Until then it only fetches titles and text.</>}
           {st.error && <><br /><span className="form-error">{st.error}</span></>}
         </p>
       ) : (
