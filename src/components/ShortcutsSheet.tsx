@@ -10,6 +10,7 @@ const APP_KEYS: { keys: string; what: string }[] = [
   { keys: "⌘⇧S", what: "Sync: bring in what changed in the vault (and send what's unsaved)" },
   { keys: "⌘K or /", what: "Search everything" },
   { keys: "⌘F", what: "Find on the page you're reading (while editing: find and replace)" },
+  { keys: "⌘E", what: "Edit the page you're reading, where you are in it (again: Done, back at the same place)" },
   { keys: "↩ / ⇧↩", what: "In find: next / previous match (also ⌘G / ⌘⇧G)" },
   { keys: "N", what: "Add something (the + sheet)" },
   { keys: "?", what: "These shortcuts" },

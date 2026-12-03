@@ -1,6 +1,6 @@
 /* A file's body: rendered for reading, or the editor. Saves as I type; a file that doesn't exist yet
    (today's journal entry) is created by the first keystroke. */
-import { registerEditor, registerGoto } from "../lib/insert";
+import { registerEditor, registerGoto, registerTopLine } from "../lib/insert";
 import { WordCount } from "./editor/outline";
 import { setBodyOf, toggleStep } from "../state/actions";
 import { exists, writeFile } from "../state/store";
@@ -35,7 +35,7 @@ export function NoteBody({ path, body, editing, placeholder, empty, autoFocus, h
     return (
       <Suspense fallback={<div className="editor loading" aria-busy="true" />}>
         <Editor value={body} onChange={write} placeholder={placeholder} autoFocus={autoFocus} onBlur={onBlur} path={path}
-          onInsertReady={(insert) => registerEditor(path, insert)} onGotoReady={(g) => registerGoto(path, g)} />
+          onInsertReady={(insert) => registerEditor(path, insert)} onGotoReady={(g) => registerGoto(path, g)} onTopLineReady={(f) => registerTopLine(path, f)} />
         <WordCount body={body} />
       </Suspense>
     );

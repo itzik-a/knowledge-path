@@ -119,7 +119,7 @@ export function openEditorFind(el: HTMLElement): boolean {
   return openSearchPanel(view);
 }
 
-export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label, onInsertReady, onGotoReady, path, toolbarExtra }: {
+export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label, onInsertReady, onGotoReady, onTopLineReady, path, toolbarExtra }: {
   value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; onBlur?: () => void; label?: string;
   /** the file being edited, for commands that need it (/sketch, templates' {{title}}) */
   path?: string;
@@ -129,6 +129,8 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
   onInsertReady?: (insert: ((text: string) => void) | null) => void;
   /** Gets a function that moves the cursor to a line (0-based) and scrolls it to the top (the outline). */
   onGotoReady?: (goto: ((line: number) => void) | null) => void;
+  /** Gets a function that tells the line (0-based) at the top of the screen (Done keeps the place). */
+  onTopLineReady?: (top: (() => number) | null) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -192,7 +194,14 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
       v.dispatch({ selection: { anchor: line.to }, effects: EditorView.scrollIntoView(line.from, { y: "start", yMargin: 80 }) });
       v.focus();
     });
-    return () => { onInsertReady?.(null); onGotoReady?.(null); v.destroy(); view.current = null; };
+    onTopLineReady?.(() => {
+      const top = (document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0) + 8;
+      const r = v.dom.getBoundingClientRect();
+      if (r.top >= top) return 0;
+      if (r.bottom <= top) return v.state.doc.lines - 1;
+      return v.state.doc.lineAt(v.lineBlockAtHeight(top - v.documentTop).from).number - 1;
+    });
+    return () => { onInsertReady?.(null); onGotoReady?.(null); onTopLineReady?.(null); v.destroy(); view.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

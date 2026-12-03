@@ -28,6 +28,7 @@ export function Markdown({ body, from, onToggle, className, empty, fold }: { bod
       return text == null ? undefined : { path: d.path, title: d.title, body: text };
     },
     self: from,
+    lines: !!fold,
   }), [body, ix, from, fold]);
   useLayoutEffect(() => { if (fold) applyFolds(box.current, fold); }, [html, fold]);
   if (!body.trim()) return empty ? <p className="muted small">{empty}</p> : null;

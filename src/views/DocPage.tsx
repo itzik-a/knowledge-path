@@ -1,6 +1,9 @@
 /* One file's page: a resource, a note, a journal entry, a study path, a habit, a recipe or a book's chapter (#doc/<path>). */
 import { confirmAsk } from "../lib/confirm";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
+import { topLineInEditor } from "../lib/insert";
+import { gotoWhenOpen, readingLineAtTop, scrollReadingTo } from "../lib/editspot";
 import { resolve, topicIdOf, type Doc, type Index } from "../../shared/index.ts";
 import { currentStage, journalDate, journalPath, kindOf, parseHighlights, parseStages, parseSteps, STATUSES, todayISO, type Highlight, type Status, type Step } from "../../shared/vault.ts";
 import { DocDates, DocRow, PersonAvatar, Progress, QuoteText, STATUS_LABEL, TYPE_EMOJI, TYPE_LABEL, TopicPicker } from "../components/bits";
@@ -166,13 +169,53 @@ function useEditing(empty: boolean) {
   return useState(empty);
 }
 
-/** Edit / Done as an icon: a pencil while reading, a check while editing. */
-function EditToggle({ editing, set, write }: { editing: boolean; set: (f: (x: boolean) => boolean) => void; write?: boolean }) {
+/** Edit / Done as an icon: a pencil while reading, a check while editing. With `path` (a page's own body, NoteBody),
+    it keeps my place both ways (lib/editspot.ts); once it's scrolled out of sight, the same button floats at the
+    bottom of the screen; ⌘E does it from the keyboard. */
+function EditToggle({ editing, set, write, path }: { editing: boolean; set: (f: (x: boolean) => boolean) => void; write?: boolean; path?: string }) {
   const label = editing ? "Done" : write ? "Write" : "Edit";
+  const btn = useRef<HTMLButtonElement>(null);
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    const el = btn.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setAway(!e.isIntersecting && e.boundingClientRect.top < 0));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const toggle = () => {
+    if (editing) {
+      uploadNow();
+      const line = path ? topLineInEditor(path) : null;
+      set(() => false);
+      if (path && line) scrollReadingTo(path, line);
+    } else {
+      const line = path ? readingLineAtTop(path) : null;
+      set(() => true);
+      if (path && line != null) gotoWhenOpen(path, line);
+    }
+  };
+  const latest = useRef(toggle);
+  latest.current = toggle;
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "e" || document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      latest.current();
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
   return (
-    <button type="button" className={`icon-btn subtle${editing ? " on" : ""}`} aria-pressed={editing} aria-label={label} title={label} onClick={() => { if (editing) uploadNow(); set((x) => !x); }}>
-      {editing ? <IconCheck /> : <IconEdit />}
-    </button>
+    <>
+      <button ref={btn} type="button" className={`icon-btn subtle${editing ? " on" : ""}`} aria-pressed={editing} aria-label={label} title={`${label} (⌘E)`} onClick={toggle}>
+        {editing ? <IconCheck /> : <IconEdit />}
+      </button>
+      {away && createPortal(
+        <button type="button" className="btn sm edit-float" onClick={toggle}>{editing ? <IconCheck /> : <IconEdit />} {label}</button>,
+        document.body,
+      )}
+    </>
   );
 }
 
@@ -279,7 +322,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
       <section className="card">
         <div className="card-head">
           <h2>My notes</h2>
-          <EditToggle editing={editing} set={setEditing} write={!hasNotes} />
+          <EditToggle editing={editing} set={setEditing} write={!hasNotes} path={d.path} />
         </div>
         <NoteBody path={d.path} body={d.body} editing={editing} hideHighlights={!editing} autoFocus placeholder="What I think, what I learned, questions… [[link]] anything."
           empty="Nothing yet. What did you think?" />
@@ -557,7 +600,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
             {!d.sealed && <SketchButton note={d.path} />}
             {!d.sealed && !editing && d.body.trim() && <ListenButton root={bodyBox} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
             {!d.sealed && <ReadingButton />}
-            {!d.sealed && <EditToggle editing={editing} set={setEditing} />}
+            {!d.sealed && <EditToggle editing={editing} set={setEditing} path={d.path} />}
             <Menu label="More" icon={<IconMore />} items={[
               !d.sealed && findItem,
               !d.sealed && findLinksItem(d.path),
@@ -627,7 +670,7 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
             {!d.sealed && <OutlineButton path={d.path} body={d.body} editing={editing} />}
             {!d.sealed && !editing && d.body.trim() && <ListenButton root={bodyBox} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
             {!d.sealed && <ReadingButton />}
-            {!d.sealed && <EditToggle editing={editing} set={setEditing} write={!d.body.trim()} />}
+            {!d.sealed && <EditToggle editing={editing} set={setEditing} write={!d.body.trim()} path={d.path} />}
             <Menu label="More" icon={<IconMore />} items={[
               !d.sealed && findItem,
               { label: "Edit details", run: details },
@@ -769,7 +812,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
             {!d?.sealed && <SketchButton note={path} />}
             {!d?.sealed && !editing && body.trim() && <ListenButton root={bodyBox} listenKey={path} title={longDate(date)} href={docHref(path)} />}
             {!d?.sealed && <ReadingButton />}
-            {!d?.sealed && <EditToggle editing={editing} set={setEditing} write={!body.trim()} />}
+            {!d?.sealed && <EditToggle editing={editing} set={setEditing} write={!body.trim()} path={path} />}
             {d && <Menu label="More" icon={<IconMore />} items={[!d.sealed && findItem, !d.sealed && findLinksItem(path), cardsItem(d), remindItem(d), { label: "Delete this entry", danger: true, run: () => void deleteDocs([path], `the entry for ${longDate(date)}`) }]} />}
           </div>
         </div>

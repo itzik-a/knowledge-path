@@ -56,3 +56,13 @@ describe("citations", () => {
     expect(renderMarkdown("[page 1](#doc/a.md)", env)).not.toContain("cite");
   });
 });
+
+describe("lines for Edit where I'm reading", () => {
+  it("marks blocks with the body line they start on, only when asked", () => {
+    const h = renderMarkdown("# T\n\nOne.\n\n- a\n- b", { ...env, lines: true });
+    expect(h).toContain('<h1 dir="auto" data-line="0">');
+    expect(h).toContain('<p dir="auto" data-line="2">One.</p>');
+    expect(h).toContain('<li dir="auto" data-line="5">');
+    expect(renderMarkdown("One.", env)).not.toContain("data-line");
+  });
+});
