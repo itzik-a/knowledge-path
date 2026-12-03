@@ -212,11 +212,52 @@ function EditToggle({ editing, set, write, path }: { editing: boolean; set: (f: 
       <button ref={btn} type="button" className={`icon-btn subtle${editing ? " on" : ""}`} aria-pressed={editing} aria-label={label} title={`${label} (⌘E)`} onClick={toggle}>
         {editing ? <IconCheck /> : <IconEdit />}
       </button>
-      {away && createPortal(
-        <button type="button" className="btn sm edit-float" onClick={toggle}>{editing ? <IconCheck /> : <IconEdit />} {label}</button>,
-        document.body,
-      )}
+      {(away || editing) && createPortal(<FloatEdit editing={editing} label={label} onClick={toggle} />, document.body)}
     </>
+  );
+}
+
+/** The floating Edit / Done (an icon): above the tab bar, and while typing just above the keyboard's formatting bar,
+    so Done is one tap away; it keeps the editor's focus until it's tapped (the keyboard doesn't drop first). */
+function FloatEdit({ editing, label, onClick }: { editing: boolean; label: string; onClick: () => void }) {
+  const [y, setY] = useState<number | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const place = () => {
+      const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+      const kb = document.querySelector<HTMLElement>(".kb-bar");
+      const tab = document.querySelector<HTMLElement>(".tabbar");
+      const tabShown = !!tab && getComputedStyle(tab).display !== "none";
+      const below = kb && kb.style.visibility !== "hidden" ? kb.offsetHeight + 10 : tabShown ? tab!.offsetHeight + 12 : 24;
+      setY(bottom - below - 48);
+    };
+    // the keyboard and its bar move for a moment after focus changes: follow them for a while
+    let frame = 0, until = 0;
+    const follow = () => { place(); if (performance.now() < until) frame = requestAnimationFrame(follow); };
+    const kick = () => { until = performance.now() + 800; cancelAnimationFrame(frame); follow(); };
+    kick();
+    vv?.addEventListener("resize", kick);
+    vv?.addEventListener("scroll", place);
+    window.addEventListener("scroll", place, { passive: true });
+    window.addEventListener("resize", kick);
+    document.addEventListener("focusin", kick);
+    document.addEventListener("focusout", kick);
+    return () => {
+      cancelAnimationFrame(frame);
+      vv?.removeEventListener("resize", kick);
+      vv?.removeEventListener("scroll", place);
+      window.removeEventListener("scroll", place);
+      window.removeEventListener("resize", kick);
+      document.removeEventListener("focusin", kick);
+      document.removeEventListener("focusout", kick);
+    };
+  }, [editing]);
+  return (
+    <button type="button" className={`edit-float${editing ? " on" : ""}`} aria-label={label} title={`${label} (⌘E)`}
+      style={{ transform: `translateY(${y ?? 0}px)`, visibility: y == null ? "hidden" : undefined }}
+      onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>
+      {editing ? <IconCheck /> : <IconEdit />}
+    </button>
   );
 }
 

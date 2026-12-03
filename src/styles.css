@@ -642,16 +642,18 @@ input[type="date"].text-input, input[type="month"].text-input { -webkit-appearan
 }
 .fab:active { transform: scale(.93); }
 html.sheet-open .fab { visibility: hidden; }
-/* Edit / Done once the page's own button is scrolled away (DocPage's EditToggle): above the tab bar, left of the + */
-/* .btn.edit-float: .btn.sm sets position: relative, which a lone .edit-float would lose to */
-.btn.edit-float {
-  position: fixed; z-index: 11; right: calc(16px + env(safe-area-inset-right));
-  bottom: calc(var(--tabbar-h) + 12px + env(safe-area-inset-bottom));
-  box-shadow: var(--shadow-lg); background: var(--surface); animation: fade .2s ease-out;
+/* Edit / Done as a floating icon (DocPage's FloatEdit): while reading once the page's own button is scrolled away, and
+   all the while editing; placed from the top by the visual viewport (above the tab bar, or the keyboard's bar) */
+.edit-float {
+  position: fixed; top: 0; right: calc(16px + env(safe-area-inset-right)); z-index: 61; will-change: transform;
+  width: 48px; height: 48px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 50%; background: var(--raised, var(--surface)); color: var(--ink);
+  box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--line); cursor: pointer; touch-action: manipulation;
 }
-@media (min-width: 768px) { .btn.edit-float { bottom: 24px; right: 24px; } }
-/* while typing (the keyboard and its bar are up) it would only be in the way */
-html.sheet-open .edit-float, body:has(.cm-focused) .edit-float { display: none; }
+.edit-float.on { background: linear-gradient(180deg, var(--accent-2), var(--accent)); color: var(--on-accent); box-shadow: var(--shadow-lg); }
+.edit-float:active { scale: .94; }
+@media (min-width: 768px) { .edit-float { right: 24px; } }
+html.sheet-open .edit-float { display: none; }
 .side-actions { display: flex; gap: 8px; align-items: center; padding: 0 4px; }
 .side-actions .btn { justify-self: stretch; }
 .badge { margin-left: auto; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: .74rem; font-weight: 700; text-align: center; }

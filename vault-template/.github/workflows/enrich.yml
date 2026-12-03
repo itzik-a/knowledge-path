@@ -1,9 +1,9 @@
 name: Enrich
 
-# Fills in saved links and recipes and answers Explore requests, using the enricher in the (public) knowledge-path
-# repo. Runs after every push that adds or changes a resource, a recipe or a request (the app's sync, the iOS
-# Shortcut, Obsidian), once a day to retry, and by hand. Its own commits don't start it again.
-# Claude needs the ANTHROPIC_API_KEY repository secret; without it, it only reads the pages.
+# Fills in saved links and recipes, fetches rsarchive.org books and EPUBs, using the enricher in the (public)
+# knowledge-path repo. Runs after every push that adds or changes a resource, a recipe or a request (the app's sync,
+# the iOS Shortcut, Obsidian), once a day to retry, and by hand. Its own commits don't start it again.
+# It never calls Claude and needs no secret: Claude is asked from the devices, with their own keys.
 on:
   push:
     branches: [main]
@@ -35,10 +35,8 @@ jobs:
           cache: npm
           cache-dependency-path: .app/package-lock.json
       - run: npm ci --prefix .app --no-audit --no-fund
-      - name: Fill in links and recipes, answer Explore
+      - name: Fill in links and recipes, fetch books and EPUBs
         run: node .app/enricher/run.ts --vault .
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       - name: Commit
         run: |
           git config user.name "Knowledge Path enricher"
