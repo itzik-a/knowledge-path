@@ -1,8 +1,7 @@
 /* Reading handwriting with Claude (PLAN.md §19, milestone 89), from this device with its own key (src/lib/claude.ts),
    like the app's other device features; nothing goes through the vault. The strokes are drawn black on white into a
-   picture (images left out: only what was written), which Claude transcribes. Used by the lasso's To text and by the
-   reading kept in a sketch file so search can find its note. */
-import { boundsOf, INK, inkKey, parseSketch, serializeSketch, type Stroke } from "../../shared/sketch.ts";
+   picture (images left out: only what was written), which Claude transcribes. Used by the lasso's To text. */
+import { boundsOf, INK, serializeSketch, type Stroke } from "../../shared/sketch.ts";
 import { claudeClient, claudeError, claudeKey, modelFor, recordSpend } from "./claude";
 
 const SYSTEM = `You read handwriting from a picture of a note drawn with a stylus. Write out exactly what it says, in the language it's written in (often English or Hebrew, sometimes both), keeping its line breaks. Write maths in plain text (x^2, sqrt(x), a/b, ≤, ∫). Leave out drawings, arrows and doodles; don't describe anything or add a comment. If there's no writing in the picture, answer with nothing at all.`;
@@ -62,17 +61,3 @@ export async function readHandwriting(strokes: Stroke[], signal?: AbortSignal): 
   }
 }
 
-/** Read a saved sketch and keep the reading in its file, if the file still has the same ink by then. Quiet: a
-    failure leaves the sketch as it was (it's read again next time it's saved). */
-export async function readSketchFile(path: string, read: (p: string) => string | undefined, write: (p: string, text: string) => void) {
-  const before = parseSketch(read(path) ?? "");
-  if (!before) return;
-  const of = inkKey(before.strokes);
-  if (before.reading?.of === of) return;
-  if (!before.strokes.some((s) => !s.image)) return;
-  const text = await readHandwriting(before.strokes).catch(() => null);
-  if (text == null) return;
-  const now = parseSketch(read(path) ?? "");
-  if (!now || inkKey(now.strokes) !== of) return; // changed meanwhile
-  write(path, serializeSketch({ ...now, reading: { text, of } }));
-}

@@ -758,7 +758,7 @@ From the list of tool ideas after §18, the user picked: text boxes, lasso copy 
 - **Pinned colours**: picking a colour offers to pin it (a toast); pinned colours sit after the four fixed ones, synced (`sketchColors` in `.hub/settings.json`, at most 6); tapping a selected pinned colour offers to unpin it.
 - **Tilt shading**: the pencil laid on its side (altitude under ~45°, from `altitudeAngle` or `tiltX/tiltY`) draws a wide, soft stroke with a lighter grain (`data-soft`); upright, it writes as before. Pen readings says whether tilt arrives.
 - **Music staff paper**: five lines per staff, a staff every 7 line-gaps; narrow / medium / wide line gaps.
-- **Searchable handwriting** (Claude from the device with its own key, like the other device features; the model chosen for "Handwriting", Haiku by default): the lasso bar's **To text** turns the selected handwriting into a text box (Undo puts the strokes back); and on Done a sketch is read whole and its text kept in the SVG's `<desc>`, so search finds the note it's in (on by default when there's a key; off in Vault & settings → Claude; never for a sketch in a locked note).
+- **Searchable handwriting** (Claude from the device with its own key, like the other device features; the model chosen for "Handwriting", Haiku by default): the lasso bar's **To text** turns the selected handwriting into a text box (Undo puts the strokes back); and on Done a sketch is read whole and its text kept in the SVG's `<desc>`, so search finds the note it's in (on by default when there's a key; off in Vault & settings → Claude; never for a sketch in a locked note). *Removed 2026-12-03: not needed; To text stays, and search still finds text boxes.*
 
 ### Milestones
 83. Music staff paper.

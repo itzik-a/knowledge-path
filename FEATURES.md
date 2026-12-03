@@ -76,7 +76,6 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 - **Ruler**: move with a finger, rotate with two, angles snap to 15°.
 - **Paper**: blank, lined, grid, dots or music staff, in three spacings; a default for new sketches.
 - **Zoom and gestures**: pinch to zoom and pan (1–4×), two-finger tap undo, three-finger redo, trackpad pinch and ⌘+/⌘− on the Mac.
-- **Handwriting reading**: Claude reads each sketch quietly after Done so its words are found by search (optional, from the device's own key).
 - Two devices drawing on the same sketch merge stroke by stroke.
 
 ## 5. Reading, highlights and flashcards
@@ -187,7 +186,7 @@ The former Finance Path app, built in, and kept **out of the vault**:
 
 Two routes, each used for what fits it:
 
-- **From the device, with its own key** (never stored in the vault): **Explain** a selected passage (Explain / Define / Context / Ask, streamed; keep it in the note or as a highlight comment), **Ask Claude for a recipe**, Nutrition's **meal estimate** and **food lookup**, and **handwriting** reading. The model per feature (Haiku / Sonnet / Opus) is chosen once for all devices, and the month's spend from each device is shown.
+- **From the device, with its own key** (never stored in the vault): **Explain** a selected passage (Explain / Define / Context / Ask, streamed; keep it in the note or as a highlight comment), **Ask Claude for a recipe**, Nutrition's **meal estimate** and **food lookup**, and the lasso's handwriting **To text**. The model per feature (Haiku / Sonnet / Opus) is chosen once for all devices, and the month's spend from each device is shown.
 - **Through the vault's GitHub Action**: summaries and suggested topics for saved links, recipe extraction, **Explore** for a topic, **/ask** in a note (the answer replaces a waiting callout), **person profiles**, the feed's triage and summaries.
 
 ## 18. Privacy and locked notes

@@ -274,28 +274,3 @@ describe("images", () => {
     expect(parseSketch(text.replace(png, "https://example.com/x.png"))!.strokes.some((s) => s.image)).toBe(false);
   });
 });
-
-describe("what the handwriting says", () => {
-  it("is kept with the key of the ink it was read from, and found without parsing", async () => {
-    const { inkKey, sketchReadingOf } = await import("../shared/sketch.ts");
-    const key = inkKey([a, b]);
-    expect(key).toMatch(/^[0-9a-f]{8}$/);
-    expect(inkKey([a])).not.toBe(key);
-    const text = serializeSketch({ width: 1000, height: 400, strokes: [a, b], reading: { text: "x² + 1\nשלום <a>", of: key } });
-    expect(text.split("\n")[1]).toBe(`<desc data-reading="${key}">x² + 1&#10;שלום &lt;a&gt;</desc>`);
-    expect(parseSketch(text)!.reading).toEqual({ text: "x² + 1\nשלום <a>", of: key });
-    expect(sketchReadingOf(text)).toBe("x² + 1\nשלום <a>");
-    expect(sketchReadingOf(svg([a]))).toBe("");
-    const { sketchWordsOf, boxPath } = await import("../shared/sketch.ts");
-    const withBox = serializeSketch({ width: 1000, height: 400, strokes: [{ d: boxPath(0, 0, 50, 20), fill: INK, text: { body: "typed & said", size: 16 } }], reading: { text: "read", of: key } });
-    expect(sketchWordsOf(withBox)).toBe("read\ntyped & said");
-  });
-  it("a merge keeps a reading only if it matches the merged ink", async () => {
-    const { inkKey } = await import("../shared/sketch.ts");
-    const base = serializeSketch({ width: 1000, height: 400, strokes: [a] });
-    const mine = serializeSketch({ width: 1000, height: 400, strokes: [a], reading: { text: "hi", of: inkKey([a]) } });
-    expect(parseSketch(mergeSketch(base, mine, base)!)!.reading?.text).toBe("hi");
-    const theirs = serializeSketch({ width: 1000, height: 400, strokes: [a, b] });
-    expect(parseSketch(mergeSketch(base, mine, theirs)!)!.reading).toBeUndefined(); // they drew more: read again
-  });
-});

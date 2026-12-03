@@ -52,28 +52,26 @@
    on the page goes in the middle of what's on screen, made at most 1600 px (JPEG, or PNG when small) and kept in
    the SVG; the lasso moves and resizes it, the eraser never touches it. Handwriting (milestone 89, Claude from this
    device's key, src/lib/handwriting.ts): the lasso bar's To text turns the selected writing into a text box (⌘Z
-   brings the strokes back); after Done the sketch is read whole, quietly, and the text kept in its file for search
-   (unless turned off in settings, or the sketch is in a locked note). Laid on its side (`tiltOf` ≥ SHADE_AT, milestone 85) it shades: a stroke 2.5–7.5× as wide
+   brings the strokes back). Laid on its side (`tiltOf` ≥ SHADE_AT, milestone 85) it shades: a stroke 2.5–7.5× as wide
    with little pressure thinning and a lighter grain (`soft`). The foot is a bar below the page (not in the scroll), one row that scrolls sideways.
 
    Paper: plain, lined, grid or dots (PLAN.md §18), chosen per sketch from the paper button; a new sketch starts
    on the default (synced, `sketchPaper` in .hub/settings.json). The saved height is whole rows. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
-  boundsOf, boxPath, inkKey, grainMarkup, paperRow, TEXT_FONT, TEXT_LH, textLayout, HIGHLIGHT, HIGHLIGHT_OPACITY, INK, inLasso, layered, moveStroke, PAPER_GAPS, PAPER_KINDS, paperMarkup, parseSketch,
+  boundsOf, boxPath, grainMarkup, paperRow, TEXT_FONT, TEXT_LH, textLayout, HIGHLIGHT, HIGHLIGHT_OPACITY, INK, inLasso, layered, moveStroke, PAPER_GAPS, PAPER_KINDS, paperMarkup, parseSketch,
   PEN_COLORS, rotateStroke, samePaper, scaleStroke, SKETCH_WIDTH, trimmedHeight, type Paper, type PaperKind, type Stroke, type StrokeInk,
 } from "../../shared/sketch.ts";
 import { confirmAsk } from "../lib/confirm";
 import { showToast } from "../lib/toast";
 import { textDir } from "../lib/dir";
 import { BRUSH_SIZES, SHADE_AT, shadeSize, tiltOf, cutPoints, DEFAULT_PRESSURE, PENS, PRESSURE_LEVELS, thinningFor, type Pen, type PressureLevel, fromRuler, recognizeShape, RULER_LEN, RULER_W, rulerEdge, shapePoints, snapAngle, snapShape, toRuler, type Ruler, type Shape, PointFilter, pressureCurve, renderInk, SIM_STEADY, STEADY, type Brush, type InkPoint, type Steady, type SteadyLevel } from "../lib/ink";
-import { deleteSketch, lockedSketches, saveSketch } from "../state/sketches";
-import { readHandwriting, readSketchFile } from "../lib/handwriting";
+import { deleteSketch, saveSketch } from "../state/sketches";
+import { readHandwriting } from "../lib/handwriting";
 import { claudeKey } from "../lib/claude";
 import { openSheet } from "../lib/sheets";
-import { isPrivate } from "../../shared/private.ts";
-import { MAX_PINNED_COLORS, pinSketchColor, setSketchPaper, sketchColorsOf, sketchPaperOf, sketchReadingOn, unpinSketchColor, useSettings } from "../state/settings";
-import { readFile, writeFile } from "../state/store";
+import { MAX_PINNED_COLORS, pinSketchColor, setSketchPaper, sketchColorsOf, sketchPaperOf, unpinSketchColor, useSettings } from "../state/settings";
+import { readFile } from "../state/store";
 import { IconEraser, IconFountain, IconHand, IconHighlighter, IconLasso, IconCopy, IconDuplicate, IconImage, IconPaper, IconPencil, IconRedo, IconRuler, IconText, IconSketch, IconTrash, IconUndo } from "./Icons";
 
 type Tool = Brush | "eraser" | "lasso" | "text";
@@ -1065,13 +1063,8 @@ export function SketchSheet({ path, note, onClose }: { path?: string; note?: str
       } else if (!path) dlg.current?.close();
       return;
     }
-    // a reading still matching the ink (only the paper changed, say) stays
-    const reading = initial?.reading?.of === inkKey(strokes) ? initial.reading : undefined;
-    const saved = saveSketch({ width: SKETCH_WIDTH, height: trimmedHeight(strokes, 240, 40, paperRow(paper)), strokes, paper, reading }, { path, note });
+    saveSketch({ width: SKETCH_WIDTH, height: trimmedHeight(strokes, 240, 40, paperRow(paper)), strokes, paper }, { path, note });
     dlg.current?.close();
-    // read the handwriting for search, quietly, after the sheet has closed
-    const locked = (note && isPrivate(readFile(note) ?? "")) || lockedSketches().has(saved);
-    if (!reading && sketchReadingOn() && claudeKey() && !locked) void readSketchFile(saved, readFile, writeFile);
   }
   async function remove() {
     if (!path || !(await confirmAsk({ title: "Delete this sketch?", body: "It's taken out of the note and deleted from the vault. You can undo for a few seconds after.", ok: "Delete" }))) return;

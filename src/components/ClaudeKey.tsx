@@ -3,10 +3,9 @@
 import { useRef, useState } from "react";
 import { FEATURES, MODELS, setClaudeKey, setModelFor, useClaudeKey, useModelFor, useSpentHere, type ClaudeFeature } from "../lib/claude";
 import { openSheet } from "../lib/sheets";
-import { Field, Seg, Sheet, Switch, closeSheet } from "./ui";
-import { setSketchReading, useSketchReading } from "../state/settings";
+import { Field, Seg, Sheet, closeSheet } from "./ui";
 
-const USES = "Explain on a selected passage, Ask Claude for a recipe, in Nutrition the estimate of a meal described in words and looking up a food's label (a photo, or the web), and reading handwriting in sketches";
+const USES = "Explain on a selected passage, Ask Claude for a recipe, in Nutrition the estimate of a meal described in words and looking up a food's label (a photo, or the web), and turning handwriting in sketches into text";
 
 export function ClaudeKeySheet({ onClose }: { onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -34,7 +33,6 @@ export function ClaudeKeySheet({ onClose }: { onClose: () => void }) {
 export function ClaudeSection() {
   const key = useClaudeKey();
   const spent = useSpentHere();
-  const readSketches = useSketchReading();
   return (
     <section className="dlg-section" aria-labelledby="claude-title">
       <h3 id="claude-title">Claude on this device</h3>
@@ -46,8 +44,6 @@ export function ClaudeSection() {
         {FEATURES.map((f) => <ModelRow key={f.id} feature={f.id} label={f.label} />)}
         <p className="muted small">{MODELS.map((m) => `${m.label}: ${m.hint}`).join(" · ")}. The same on every device (the key stays on each).</p>
       </div>
-      <label className="switch-row"><Switch on={readSketches} onChange={setSketchReading} label="Read sketches for search" /> Read the handwriting in sketches for search</label>
-      <p className="muted small">After Done, a sketch's writing is read once (Handwriting's model, from a device with a key) and kept in its file, so search finds the note it's in. Never for a sketch in a locked note. The lasso's To text works either way.</p>
     </section>
   );
 }

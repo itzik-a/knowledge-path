@@ -1,7 +1,6 @@
 /* Full-text search over the whole vault, on this device (MiniSearch). The index is kept up to date
    incrementally: only files whose text changed are re-indexed. A note's sketches count as its text: their text
-   boxes, and their handwriting once Claude has read it (the reading kept in each sketch file, PLAN.md §19); a note
-   is indexed again when they change. */
+   boxes; a note is indexed again when they change. */
 import MiniSearch from "minisearch";
 import type { Doc, Index } from "../../shared/index.ts";
 import { nameKey, namesOf } from "../../shared/people.ts";
@@ -13,10 +12,10 @@ interface Row { id: string; title: string; body: string; tags: string; author: s
 
 let ms: MiniSearch<Row> | null = null;
 const seen = new Map<string, Doc>();
-/** the sketch readings each note was indexed with */
+/** the sketch words each note was indexed with */
 const sketchSeen = new Map<string, string>();
 
-/** What a note's sketches say (their readings), "" for none. */
+/** What a note's sketches say (their text boxes), "" for none. */
 function sketchText(d: Doc): string {
   if (!d.body.includes(".svg")) return "";
   return sketchEmbeds(d.body).map((n) => { const p = findSketch(n); return p ? sketchWordsOf(readFile(p) ?? "") : ""; }).filter(Boolean).join("\n");
@@ -43,7 +42,7 @@ export function updateSearch(ix: Index) {
   ms ??= make();
   for (const [p, d] of seen) {
     const now = ix.docs.get(p);
-    // gone, changed, or its sketches read since
+    // gone, changed, or its sketches' text changed since
     if (now !== d || (now.body.includes(".svg") && sketchText(now) !== (sketchSeen.get(p) ?? ""))) { ms.discard(p); seen.delete(p); }
   }
   for (const d of ix.docs.values()) {
