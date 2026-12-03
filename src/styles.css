@@ -625,8 +625,10 @@ input[type="date"].text-input, input[type="month"].text-input { -webkit-appearan
 /* shell extras */
 .top-actions { display: flex; align-items: center; gap: 2px; margin-right: -8px; min-width: 0; }
 .top-actions .sync { margin-right: 0; min-width: 0; }
-/* the iPhone's top bar is tight (brand, sync, Aa, search): the name stays on one line, a long sync status shortens */
+/* the iPhone's top bar is tight (brand, sync, Aa, Ask, search): the name stays on one line, a long sync status
+   shortens; on a phone the name goes (the logo stays) so the sync status has room */
 .topbar .brand { flex: none; white-space: nowrap; }
+@media (max-width: 520px) { .topbar .brand span { display: none; } }
 .top-actions .sync [role="status"] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tabbar { grid-template-columns: repeat(4, 1fr); padding-right: calc(78px + env(safe-area-inset-right)); }
 .fab {
@@ -919,7 +921,13 @@ a.cite:hover { background: var(--ink); color: var(--bg); }
 .ask-pick-row { display: block; width: 100%; text-align: start; min-height: 44px; padding: 8px 4px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
 .ask-compose { display: grid; gap: 8px; position: sticky; bottom: calc(var(--tabbar-h, 0px) + 8px + env(safe-area-inset-bottom)); z-index: 5; box-shadow: var(--shadow-lg); }
 @media (min-width: 768px) { .ask-compose { bottom: 16px; } }
-.ask-compose textarea { resize: vertical; min-height: 2.8em; }
+/* after the first answer: one line (it grows as I type), the options behind a button */
+.ask-compose.slim { padding: 8px; gap: 6px; }
+.ask-row { display: flex; align-items: flex-end; gap: 6px; }
+.ask-row textarea { flex: 1; min-width: 0; resize: none; overflow-y: auto; max-height: 8.5em; line-height: 1.4; }
+.ask-compose:not(.slim) .ask-row textarea { min-height: 2.9em; }
+.ask-row .btn { flex: none; min-height: 40px; }
+.ask-opts-btn[aria-pressed="true"] { color: var(--accent); }
 .ask-options { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
 .ask-scope { display: inline-flex; align-items: center; gap: 2px; }
 .ask-start { display: grid; gap: 14px; }

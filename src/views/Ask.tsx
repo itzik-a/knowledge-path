@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { answerMarkdown, askable, findWords, suggestedQuestions, titleOf, type AskScope, type AskSource } from "../../shared/vaultask.ts";
 import { todayISO } from "../../shared/vault.ts";
 import { TopicChip } from "../components/bits";
-import { IconClose, IconCopy, IconPlus, IconSpark, IconTrash } from "../components/Icons";
+import { IconClose, IconCopy, IconPlus, IconSliders, IconSpark, IconTrash } from "../components/Icons";
 import { Markdown } from "../components/Markdown";
 import { Switch } from "../components/ui";
 import { modelName, useClaudeKey, useModelFor } from "../lib/claude";
@@ -106,6 +106,16 @@ export function Ask({ params }: { params: URLSearchParams }) {
     void saveThread(next).then(setThreads);
   };
   const submit = (e: FormEvent) => { e.preventDefault(); void ask(q); };
+  // after the first answer the box is one line with the options folded away, so it covers little of the answer
+  const slim = thread.turns.length > 0 || !!run;
+  const [opts, setOpts] = useState(false);
+  // the box grows with what's typed (up to its max height), and back down after sending
+  useEffect(() => {
+    const t = input.current;
+    if (!t) return;
+    t.style.height = "auto";
+    t.style.height = `${t.scrollHeight + 2}px`;
+  }, [q, slim]);
 
   return (
     <div className="ask-page">
@@ -142,11 +152,19 @@ export function Ask({ params }: { params: URLSearchParams }) {
       </div>
 
       {key && (
-        <form className="card ask-compose" onSubmit={submit}>
-          <textarea ref={input} className="text-input" dir="auto" rows={2} value={q} onChange={(e) => setQ(e.target.value)}
-            placeholder={thread.turns.length ? "Ask a follow-up" : "Ask anything about what you've collected"} aria-label="Your question"
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(q); } }} data-autofocus />
-          <div className="ask-options">
+        <form className={`card ask-compose${slim ? " slim" : ""}`} onSubmit={submit}>
+          <div className="ask-row">
+            <textarea ref={input} className="text-input" dir="auto" rows={1} value={q} onChange={(e) => setQ(e.target.value)}
+              placeholder={thread.turns.length ? "Ask a follow-up" : "Ask anything about what you've collected"} aria-label="Your question"
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(q); } }} data-autofocus />
+            {slim && (
+              <button type="button" className="icon-btn subtle ask-opts-btn" aria-expanded={opts} aria-pressed={web || scope.locked || !!topic}
+                aria-label={`Options${[web && "with the web", scope.locked && "with locked notes", topic && `only ${topic.name}`].filter(Boolean).map((x) => `, ${x}`).join("")}`}
+                title="Options" onClick={() => setOpts((x) => !x)}><IconSliders /></button>
+            )}
+            {slim && <button type="submit" className="btn primary sm" disabled={!q.trim() || !!run}>Ask</button>}
+          </div>
+          {(!slim || opts) && <div className="ask-options">
             {topic && <span className="ask-scope"><TopicChip t={topic} small /><button type="button" className="icon-btn subtle sm" aria-label="Ask about everything, not only this topic" onClick={() => setScope({ topic: undefined })}><IconClose /></button></span>}
             <label className="switch-row small"><Switch on={web} onChange={setWeb} label="Also the web" /> Also the web</label>
             {anyLocked && (
@@ -156,9 +174,9 @@ export function Ask({ params }: { params: URLSearchParams }) {
             )}
             <span className="grow" />
             <span className="muted small">{modelName(model)}</span>
-            <button type="submit" className="btn primary sm" disabled={!q.trim() || !!run}>Ask</button>
-          </div>
-          {scope.locked && <p className="muted small">Locked notes go to Anthropic for this question; the thread isn't kept on this device.</p>}
+            {!slim && <button type="submit" className="btn primary sm" disabled={!q.trim() || !!run}>Ask</button>}
+          </div>}
+          {scope.locked && (!slim || opts) && <p className="muted small">Locked notes go to Anthropic for this question; the thread isn't kept on this device.</p>}
         </form>
       )}
 
