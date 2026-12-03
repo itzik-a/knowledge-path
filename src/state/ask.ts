@@ -1,54 +1,53 @@
-/* /ask on this device (shared/ask.ts has the format): send a question about a note, and when an answer (or an error)
-   comes back from the vault's Action, put it in the note in place of the waiting callout and remove the request.
-   Two devices doing that at once write the same text, which merges cleanly. Locked notes are never asked about. */
-import { ASK_PREFIX, answerBlock, askPath, replaceWaiting, waitingBlock, type AskRequest } from "../../shared/ask.ts";
+/* /ask in a note (PLAN.md §21; the prompt and callout are shared/ask.ts): only from this device, with its own Claude
+   key and the model chosen for it (Sonnet 5.5 by default), streamed into the sheet. When it's done the answer goes into
+   the note where the cursor was (else at the end), with Undo. Nothing goes through the vault; locked notes are never sent. */
+import { ASK_SYSTEM, answerBlock, askPrompt } from "../../shared/ask.ts";
 import { splitFrontmatter } from "../../shared/vault.ts";
+import { claudeClient, claudeError, modelFor, recordSpend } from "../lib/claude";
 import { insertInEditor } from "../lib/insert";
 import { showToast } from "../lib/toast";
 import { setBodyOf } from "./actions";
-import { allRecords, readFile, removeFile, subscribe, writeFiles } from "./store";
+import { getIndex, readFile, writeFile } from "./store";
 
-/** Ask Claude about a note; the waiting callout goes in at the editor's cursor (else at the end). False for a locked note. */
-export function requestAsk(path: string, question: string): boolean {
+/** Ask about a note; `onText` gets the answer as it comes. Throws with a message to show. */
+export async function askNote(path: string, question: string, onText: (soFar: string) => void, signal?: AbortSignal): Promise<{ answer: string; usd: number; model: string }> {
   const c = readFile(path);
-  if (c == null || !question.trim()) return false;
-  if (splitFrontmatter(c).fm.private === true) { showToast("Locked notes aren't sent to Claude"); return false; }
-  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-  const req: AskRequest = { kind: "ask", note: path, question: question.trim(), at: new Date().toISOString() };
-  writeFiles([{ path: askPath(id), content: JSON.stringify(req, null, 2) + "\n" }]);
-  const block = waitingBlock(id, question);
+  if (c == null) throw new Error("The note isn't here any more");
+  const { fm, body } = splitFrontmatter(c);
+  if (fm.private === true) throw new Error("Locked notes aren't sent to Claude");
+  const title = getIndex().docs.get(path)?.title ?? path;
+  const { client, Anthropic } = await claudeClient();
+  const model = modelFor("note");
+  try {
+    let text = "";
+    const stream = client.messages.stream({
+      model,
+      max_tokens: 8000,
+      system: ASK_SYSTEM,
+      output_config: { effort: "medium" },
+      messages: [{ role: "user", content: askPrompt({ title, text: body }, question) }],
+    }, { signal });
+    stream.on("text", (t) => { text += t; onText(text); });
+    const res = await stream.finalMessage();
+    const usd = recordSpend(model, res.usage);
+    if (res.stop_reason === "refusal") throw new Error("Claude declined to answer this one");
+    const answer = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("").trim();
+    if (!answer) throw new Error("No answer came back; try again");
+    return { answer, usd, model };
+  } catch (e) {
+    if (signal?.aborted) throw new Error("Stopped");
+    throw claudeError(e, Anthropic);
+  }
+}
+
+/** Put the answer in the note: at the editor's cursor when it's open, else at the end; with Undo. */
+export function putAnswer(path: string, question: string, answer: string) {
+  const before = readFile(path);
+  if (before == null) return;
+  const block = answerBlock(question, answer);
   if (!insertInEditor(path, block)) {
-    const body = splitFrontmatter(readFile(path) ?? "").body;
+    const body = splitFrontmatter(before).body;
     setBodyOf(path, `${body.trimEnd()}${body.trim() ? "\n\n" : ""}${block}\n`);
   }
-  showToast("Asked Claude: the answer comes in a minute or two, once the vault syncs");
-  return true;
-}
-
-/** Swap answered requests into their notes. */
-function settle() {
-  for (const r of allRecords()) {
-    if (r.deleted || !r.path.startsWith(ASK_PREFIX) || !r.path.endsWith(".json")) continue;
-    let a: AskRequest;
-    try { a = JSON.parse(r.content) as AskRequest; } catch { continue; }
-    if (!a.answer && !a.error) continue;
-    const id = r.path.slice(ASK_PREFIX.length, -".json".length);
-    const c = readFile(a.note);
-    const body = c != null ? splitFrontmatter(c).body : undefined;
-    const block = a.answer ? answerBlock(a.question, a.answer) : `> [!warning] Claude couldn't answer: ${a.question.replace(/\s+/g, " ")}\n> ${a.error}`;
-    const next = body != null ? replaceWaiting(body, id, block) : null;
-    if (next != null && next !== body) setBodyOf(a.note, next);
-    removeFile(r.path); // answered (or the note or its callout is gone): the request is done
-  }
-}
-
-let started = false;
-/** Watch for answers (main.tsx, once the vault has loaded). */
-export function startAsks() {
-  if (started) return;
-  started = true;
-  let busy = false;
-  const run = () => { if (busy) return; busy = true; try { settle(); } finally { busy = false; } };
-  run();
-  subscribe(run);
+  showToast("Claude's answer is in the note", { label: "Undo", run: () => writeFile(path, before) });
 }

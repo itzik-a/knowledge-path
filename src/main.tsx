@@ -7,7 +7,6 @@ import { init } from "./state/store";
 import { startSync } from "./state/sync";
 import { migrateLocked } from "./state/privacy";
 import { startAppearance } from "./state/appearance";
-import { startAsks } from "./state/ask";
 import "./lib/theme";
 import "./lib/reading";
 import "./styles.css";
@@ -19,7 +18,7 @@ import { startReminders } from "./state/reminders";
 trackHistory();
 startExternalLinks();
 void init().then(async () => {
-  startAppearance(); startAsks(); try { await migrateLocked(); } catch (e) { console.error(e); } startSync(); startPdfs(); void startFeed(); startReminders();
+  startAppearance(); try { await migrateLocked(); } catch (e) { console.error(e); } startSync(); startPdfs(); void startFeed(); startReminders();
   // the Garmin watch's files, on a device with Workout Path's gist token (src/workout/state/watchSync.ts)
   if (localStorage.getItem("knowledgePath.watchGist")) void import("./workout/state/watchSync").then((m) => m.startWatchSync()).catch(() => { /* offline: next launch */ });
 });

@@ -1,6 +1,7 @@
-/* Claude from this device (PLAN.md §16): one key per device for every feature that asks Claude directly (Explain,
-   recipes, Nutrition's estimate and food lookup), kept in localStorage only, never in the vault, so what's sent goes from here
-   to Anthropic and nowhere else (no feature falls back to the vault Action's key). The SDK is loaded the first time
+/* Claude from this device (PLAN.md §16, §21): one key per device for every feature that asks Claude (Ask the vault,
+   /ask in a note, Explain, link summaries, profiles, Explore, flashcards, recipes, Nutrition's estimate and food lookup,
+   handwriting), kept in localStorage only, never in the vault, so what's sent goes from here
+   to Anthropic and nowhere else (the vault's Action never calls Claude). The SDK is loaded the first time
    it's used. Which model each feature uses is one choice for all devices (`claudeModels` in `.hub/settings.json`, only
    what isn't the default). Each call's cost goes into a per-device tally by month (`knowledgePath.claudeSpend`), shown in Vault &
    settings → Claude. */
@@ -34,17 +35,25 @@ export const MODELS: { id: string; label: string; name: string; hint: string }[]
   { id: SONNET, label: "Sonnet", name: "Claude Sonnet", hint: "better answers, about 20× Haiku" },
   { id: OPUS, label: "Opus", name: "Claude Opus", hint: "the most capable, about 2× Sonnet" },
 ];
-export type ClaudeFeature = "ask" | "explain" | "cards" | "recipe" | "estimate" | "food" | "handwriting";
+export type ClaudeFeature = "ask" | "note" | "explain" | "summary" | "profile" | "explore" | "cards" | "recipe" | "recipePage" | "estimate" | "food" | "handwriting";
 export const FEATURES: { id: ClaudeFeature; label: string }[] = [
   { id: "ask", label: "Ask the vault" },
+  { id: "note", label: "Ask about a note" },
   { id: "explain", label: "Explain" },
+  { id: "summary", label: "Link summaries" },
+  { id: "profile", label: "People's profiles" },
+  { id: "explore", label: "Explore a topic" },
   { id: "cards", label: "Flashcards" },
   { id: "recipe", label: "Recipes" },
+  { id: "recipePage", label: "Recipe from a page" },
   { id: "estimate", label: "Meal estimate" },
   { id: "food", label: "Food lookup" },
   { id: "handwriting", label: "Handwriting" },
 ];
-const DEFAULT_MODEL: Record<ClaudeFeature, string> = { ask: SONNET, cards: HAIKU, explain: SONNET, recipe: SONNET, estimate: HAIKU, food: SONNET, handwriting: HAIKU };
+const DEFAULT_MODEL: Record<ClaudeFeature, string> = {
+  ask: SONNET, note: SONNET, cards: HAIKU, explain: SONNET, summary: HAIKU, profile: OPUS, explore: OPUS,
+  recipe: SONNET, recipePage: HAIKU, estimate: HAIKU, food: SONNET, handwriting: HAIKU,
+};
 
 type Models = Partial<Record<ClaudeFeature, string>>;
 function modelsOf(s: Record<string, unknown>): Models {
