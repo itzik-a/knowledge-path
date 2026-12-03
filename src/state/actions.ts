@@ -215,13 +215,13 @@ export async function deleteDocs(paths: string[], label?: string): Promise<boole
 }
 
 // ── habits ────────────────────────────────────────────────────
-export interface HabitFields { name: string; icon?: string; goal: Goal; unit?: string; target?: number; timer?: boolean; card?: boolean; topics: string[]; description?: string }
+export interface HabitFields { name: string; icon?: string; goal: Goal; unit?: string; target?: number; timer?: boolean; card?: boolean; remind?: string; topics: string[]; description?: string }
 
 export function createHabit(f: HabitFields): string {
   const path = uniquePath(FOLDER.habits, f.name, taken);
   const fm = {
     title: safeName(f.name) !== f.name.trim() ? f.name.trim() : undefined,
-    icon: f.icon, goal: goalText(f.goal), unit: f.unit, target: f.unit ? f.target : undefined, timer: f.timer || undefined, card: f.card || undefined,
+    icon: f.icon, goal: goalText(f.goal), unit: f.unit, target: f.unit ? f.target : undefined, timer: f.timer || undefined, card: f.card || undefined, remind: f.remind,
     topics: f.topics.map(topicLink), created: todayISO(),
   };
   writeFile(path, setFrontmatter("", fm) + newHabitBody(f.description));
@@ -231,7 +231,7 @@ export function createHabit(f: HabitFields): string {
 /** Edit a habit's settings (renaming the file when the name changes). Returns its path. */
 export function updateHabit(path: string, f: Omit<HabitFields, "description" | "topics">): string {
   const next = retitle(path, f.name);
-  patch(next, { icon: f.icon, goal: goalText(f.goal), unit: f.unit, target: f.unit ? f.target : undefined, timer: f.timer || undefined, card: f.card || undefined, ...(f.timer ? {} : { started: undefined, length: undefined }) });
+  patch(next, { icon: f.icon, goal: goalText(f.goal), unit: f.unit, target: f.unit ? f.target : undefined, timer: f.timer || undefined, card: f.card || undefined, remind: f.remind, ...(f.timer ? {} : { started: undefined, length: undefined }) });
   return next;
 }
 

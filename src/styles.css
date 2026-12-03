@@ -892,6 +892,16 @@ a.chip { color: var(--ink); }
 .explain-answer { padding: 2px 0; }
 .claude-models { display: grid; gap: 8px; margin-top: 14px; }
 .claude-model-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+/* Vault & settings → Reminders (components/Reminders.tsx) */
+.rem-block { display: grid; gap: 6px; margin-top: 18px; }
+.rem-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-height: 44px; }
+.rem-time { width: auto; min-width: 7.5em; }
+.rem-hint { margin: -8px 0 4px 54px; }
+.rem-list { list-style: none; margin: 0; padding: 0; }
+.rem-list li { display: flex; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.rem-list li:last-child { border-bottom: 0; }
+.rem-list li .btn { align-self: center; }
+.rem-when { color: var(--muted); font-variant-numeric: tabular-nums; flex: 0 0 auto; min-width: 9.5em; }
 /* Ask Claude for a recipe */
 .recipe-ask-preview { padding: 14px 16px; border-radius: var(--radius-sm); background: var(--surface-2); }
 .recipe-ask-preview .prose h2 { font-size: 1.05rem; margin: 1em 0 0.4em; }

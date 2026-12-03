@@ -77,7 +77,7 @@ export function HabitPage({ d, ix }: { d: Doc; ix: Index }) {
         <div className="note-head">
           <span className="topic-icon big" aria-hidden="true">{habitIcon(d)}</span>
           <div className="grow">
-            <span className="eyebrow">{goalLabel(h.goal)}{h.timer ? " · timed" : h.unit && h.unit !== "times" ? ` · in ${h.unit}` : ""}{h.archived ? " · Archived" : ""}</span>
+            <span className="eyebrow">{goalLabel(h.goal)}{h.timer ? " · timed" : h.unit && h.unit !== "times" ? ` · in ${h.unit}` : ""}{h.remind && h.goal.per !== "any" && !h.archived ? ` · reminder ${h.remind}` : ""}{h.archived ? " · Archived" : ""}</span>
             <h1 className="display" dir="auto">{d.title}</h1>
           </div>
           <div className="head-tools">

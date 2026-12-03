@@ -2,6 +2,8 @@
    and locked notes, Claude (this device's key, the models, filling in saved links), appearance, Home, checklists,
    saving from other apps, backup and more. `openSheet({ kind: "data", section })` opens a page straight away. */
 import { ClaudeSection } from "./ClaudeKey";
+import { RemindersSection } from "./Reminders";
+import { usePushConfig } from "../lib/push";
 import { confirmAsk } from "../lib/confirm";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useTheme } from "../lib/theme";
@@ -14,7 +16,7 @@ import { removeSuggestions, suggestionCount } from "../state/actions";
 import { clearAll } from "../state/db";
 import { allRecords, readFile, useIndex, useVault, writeFiles } from "../state/store";
 import { DEFAULT_REPO, TOKEN_URL, checkRepo, connect, disconnect, getConfig, syncNow, useSyncStatus, type RepoCheck, type SyncStatus } from "../state/sync";
-import { IconBack, IconCheckbox, IconDownload, IconExternal, IconGrip, IconHome, IconLink, IconNext, IconRefresh, IconSliders, IconSpark } from "./Icons";
+import { IconBack, IconBell, IconCheckbox, IconDownload, IconExternal, IconGrip, IconHome, IconLink, IconNext, IconRefresh, IconSliders, IconSpark } from "./Icons";
 import { AccentPicker, THEMES, ThemePicker } from "./ThemePicker";
 import { homeCards, resetHome, setHomeOrder, setHomeCardShown, setSinkChecked, setSummariesAuto, useHomeLayout, useSinkChecked, useSummariesAuto } from "../state/settings";
 import { PrivateForm } from "./PrivateNotes";
@@ -34,10 +36,11 @@ export function DataPill({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-type Page = "vault" | "claude" | "appearance" | "home" | "notes" | "capture" | "more";
+type Page = "vault" | "claude" | "reminders" | "appearance" | "home" | "notes" | "capture" | "more";
 const PAGES: { id: Page; label: string; icon: (p: { width?: number; height?: number }) => ReactNode }[] = [
   { id: "vault", label: "Vault & sync", icon: IconRefresh },
   { id: "claude", label: "Claude", icon: IconSpark },
+  { id: "reminders", label: "Reminders", icon: IconBell },
   { id: "appearance", label: "Appearance", icon: IconSliders },
   { id: "home", label: "Home", icon: IconHome },
   { id: "notes", label: "Checklists", icon: IconCheckbox },
@@ -45,7 +48,7 @@ const PAGES: { id: Page; label: string; icon: (p: { width?: number; height?: num
   { id: "more", label: "Backup & more", icon: IconDownload },
 ];
 // older section names that open a page
-const SECTION_PAGE: Record<string, Page> = { sync: "vault", priv: "vault", private: "vault", en: "claude", theme: "appearance", cap: "capture" };
+const SECTION_PAGE: Record<string, Page> = { sync: "vault", priv: "vault", private: "vault", en: "claude", theme: "appearance", cap: "capture", push: "reminders" };
 
 export function DataSheet({ onClose, section }: { onClose: () => void; section?: string }) {
   const [, tick] = useState(0);
@@ -72,6 +75,7 @@ export function DataSheet({ onClose, section }: { onClose: () => void; section?:
               </section>
             </>}
             {page === "claude" && <><ClaudeSection /><EnricherSection /></>}
+            {page === "reminders" && <RemindersSection />}
             {page === "appearance" && (
               <section className="dlg-section" aria-labelledby="theme-title">
                 <h3 id="theme-title">Appearance</h3>
@@ -106,12 +110,14 @@ function SettingsMenu({ onPick }: { onPick: (p: Page) => void }) {
   const cards = useMemo(() => homeCards(ix), [ix]);
   const { order, hidden } = useHomeLayout(cards);
   const sink = useSinkChecked();
+  const push = usePushConfig();
   const shown = order.filter((id) => !hidden.includes(id)).length;
   const cfg = getConfig();
   const repo = cfg ? `${cfg.owner}/${cfg.repo}` : undefined;
   const sub: Record<Page, string> = {
     vault: repo ? `${sync.text} · ${repo}` : "Not connected: notes stay on this device",
     claude: key ? `Key on this device · ${usd(spent)} this month` : "No key on this device",
+    reminders: !push ? "Not set up on this device" : push.device ? `On here · ${push.name ?? "this device"}` : "Off on this device",
     appearance: `${THEMES.find((t) => t.id === theme)?.label ?? "System"} · ${ACCENTS.find((a) => a.id === accent)?.name ?? "Plum"}`,
     home: `${shown} of ${order.length} cards shown`,
     notes: sink ? "Ticked items move to the bottom" : "Ticked items stay in place",

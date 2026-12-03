@@ -9,6 +9,7 @@
      archived: true       (optional: hidden from Home)
      timer: true          (optional: a timed habit, e.g. a fast; unit is h and target the goal in hours)
      started: 2026-11-22T20:00   (a timed habit's running timer, local time; gone once it ends)
+     remind: "20:30"      (optional: a push reminder at that time on days it's still due, PLAN.md §17)
      ---
      Ten minutes every morning.
 
@@ -37,6 +38,8 @@ export interface Habit {
   length?: number;
   /** Shown in its own card on Home (`card: true`), not in the Habits card. */
   card: boolean;
+  /** A reminder at this local time ("20:30") on days it's still due (`remind:`). */
+  remind?: string;
 }
 
 export interface LogEntry { date: string; amount?: number; line: number }
@@ -75,7 +78,16 @@ export function habitOf(fm: Record<string, unknown>): Habit {
     started: fm.timer === true ? parseStamp(fm.started) : undefined,
     ...(fm.timer === true && parseStamp(fm.started) && (fm.length === 0 || posNum(fm.length)) ? { length: fm.length === 0 ? 0 : posNum(fm.length) } : {}),
     card: fm.card === true,
+    ...(parseClock(fm.remind) ? { remind: parseClock(fm.remind) } : {}),
   };
+}
+
+/** "20:30", "8:05", "20.30" → "20:30"; undefined if it isn't a time of day. */
+export function parseClock(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const m = /^(\d{1,2})[:.](\d{2})$/.exec(v.trim());
+  if (!m || +m[1] > 23 || +m[2] > 59) return undefined;
+  return `${m[1].padStart(2, "0")}:${m[2]}`;
 }
 
 /** What a running timer counts toward: the length chosen when it started (none if open-ended), else the habit's goal. */

@@ -33,7 +33,9 @@ function set(next: KitchenTimer[]) {
   schedule();
 }
 
-export const useTimers = () => useSyncExternalStore((l) => { ls.add(l); return () => { ls.delete(l); }; }, () => timers);
+export const subscribeTimers = (l: () => void) => { ls.add(l); return () => { ls.delete(l); }; };
+export const getTimers = () => timers;
+export const useTimers = () => useSyncExternalStore(subscribeTimers, getTimers);
 
 /** ms left (0 when it has ended). */
 export const leftOf = (t: KitchenTimer, now = Date.now()) => Math.max(0, t.ends != null ? t.ends - now : t.left ?? t.total);

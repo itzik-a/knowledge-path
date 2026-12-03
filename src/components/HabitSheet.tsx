@@ -5,6 +5,8 @@ import { useRef, useState, type FormEvent } from "react";
 import { habitIntro, setHabitIntro, type Goal } from "../../shared/habits.ts";
 import { splitFrontmatter } from "../../shared/vault.ts";
 import { docHref, go } from "../lib/route";
+import { openSheet } from "../lib/sheets";
+import { usePushConfig } from "../lib/push";
 import { createHabit, setBodyOf, updateHabit } from "../state/actions";
 import { readFile, useIndex } from "../state/store";
 import { TopicPicker } from "./bits";
@@ -24,6 +26,8 @@ export function HabitSheet({ path, topics: startTopics, onClose }: { path?: stri
   const [topics, setTopics] = useState<string[]>(startTopics ?? []);
   const [desc, setDesc] = useState(d ? habitIntro(d.body) : "");
   const [card, setCard] = useState(!!h?.card);
+  const [remind, setRemind] = useState(h?.remind ?? "");
+  const push = usePushConfig();
   const [err, setErr] = useState("");
   const form = useRef<HTMLFormElement>(null);
 
@@ -33,7 +37,7 @@ export function HabitSheet({ path, topics: startTopics, onClose }: { path?: stri
     const goal: Goal = per === "week" ? { per: "week", times } : { per };
     const u = mode === "timer" ? "h" : mode === "amount" ? unit.trim() || "times" : undefined;
     const tn = Number(target.replace(",", "."));
-    const fields = { name: name.trim(), icon: icon.trim() || undefined, goal, unit: u, target: u && target.trim() && Number.isFinite(tn) && tn > 0 ? tn : undefined, timer: mode === "timer", card };
+    const fields = { name: name.trim(), icon: icon.trim() || undefined, goal, unit: u, target: u && target.trim() && Number.isFinite(tn) && tn > 0 ? tn : undefined, timer: mode === "timer", card, remind: per !== "any" && /^\d{2}:\d{2}$/.test(remind) ? remind : undefined };
     if (d) {
       const next = updateHabit(d.path, fields);
       const c = readFile(next);
@@ -91,6 +95,22 @@ export function HabitSheet({ path, topics: startTopics, onClose }: { path?: stri
           <div className="field">
             <span className="field-label">Topics</span>
             <TopicPicker value={topics} onChange={setTopics} />
+          </div>
+        )}
+        {per !== "any" && (
+          <div className="field">
+            <span className="field-label">Reminder</span>
+            <div className="rem-row">
+              <span className="small">Remind me at</span>
+              <span className="btn-row">
+                <input className="text-input rem-time" type="time" value={remind} onChange={(e) => setRemind(e.target.value)} aria-label="Reminder time" />
+                {remind && <button type="button" className="btn ghost sm" onClick={() => setRemind("")}>No reminder</button>}
+              </span>
+            </div>
+            <p className="muted small">
+              {remind ? `A notification at ${remind} on days it's still due${per === "week" ? " (not once the week has its " + times + ")" : ""}. ` : "Optional: a notification at a time on days it's still due. "}
+              {!push?.device && <>Reminders aren't on for this device yet: <button type="button" className="text-btn" onClick={() => openSheet({ kind: "data", section: "reminders" })}>set them up</button>.</>}
+            </p>
           </div>
         )}
         <div className="field">

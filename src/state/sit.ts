@@ -47,7 +47,8 @@ function set(next: Sit | null) {
   schedule();
 }
 
-export const useSit = () => useSyncExternalStore((l) => { ls.add(l); return () => { ls.delete(l); }; }, () => sit);
+export const subscribeSit = (l: () => void) => { ls.add(l); return () => { ls.delete(l); }; };
+export const useSit = () => useSyncExternalStore(subscribeSit, () => sit);
 export const getSit = () => sit;
 
 /** Time since the start, settling included, pauses left out. */

@@ -14,7 +14,7 @@
      .hub/…                                                  app data (saved article text, explore results); hidden in Obsidian
    An item is in a topic when its `topics:` frontmatter names it, when it links to the topic's note,
    or when it has the topic's tag (#stoicism or #philosophy/stoicism). */
-import { Document, isMap, parse, parseDocument } from "yaml";
+import { Document, isMap, parse, parseDocument, type Scalar } from "yaml";
 
 export type Kind = "topic" | "resource" | "journal" | "path" | "habit" | "recipe" | "person" | "chapter" | "food" | "note" | "hub";
 
@@ -66,6 +66,8 @@ export function splitFrontmatter(text: string): Split {
 }
 
 /** Change some frontmatter keys (undefined removes one), keeping the rest, their order and comments. */
+const CLOCK = /^\d{1,2}:\d{2}(?::\d{2})?$/;
+
 export function setFrontmatter(text: string, patch: Record<string, unknown>): string {
   const m = FM_RE.exec(text);
   const body = m ? text.slice(m[0].length) : text;
@@ -77,7 +79,12 @@ export function setFrontmatter(text: string, patch: Record<string, unknown>): st
   if (!doc.contents) doc.contents = doc.createNode({}) as Document["contents"];
   for (const [k, v] of Object.entries(patch)) {
     if (v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0)) doc.delete(k);
-    else doc.set(k, v);
+    else if (typeof v === "string" && CLOCK.test(v)) {
+      // "20:30" quoted: YAML 1.1 readers would take it as a number (sexagesimal 1230)
+      const n = doc.createNode(v) as Scalar;
+      n.type = "QUOTE_DOUBLE";
+      doc.set(k, n);
+    } else doc.set(k, v);
   }
   const map = doc.contents as { items?: unknown[] } | null;
   if (!map?.items?.length) return body;

@@ -307,3 +307,14 @@ describe("created and updated", () => {
     expect([r.created, r.updated]).toEqual(["2026-11-20", "2026-11-26"]);
   });
 });
+
+describe("setFrontmatter: times of day", () => {
+  it("writes 20:30 quoted, so YAML 1.1 readers don't take it as a number, and reads it back", async () => {
+    const { habitOf } = await import("../shared/habits.ts");
+    const t = setFrontmatter("---\nicon: 🧘\n---\nbody\n", { remind: "20:30" });
+    expect(t).toContain('remind: "20:30"');
+    expect(habitOf(splitFrontmatter(t).fm).remind).toBe("20:30");
+    expect(setFrontmatter(t, { remind: undefined })).not.toContain("remind");
+    expect(setFrontmatter("", { title: "Notes 20:30 later" })).toContain("title: Notes 20:30 later");
+  });
+});

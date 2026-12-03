@@ -14,11 +14,12 @@ import "./styles.css";
 import { startPdfs } from "./state/pdfs";
 import { startFeed } from "./state/feed";
 import { startExternalLinks } from "./lib/externalLinks";
+import { startReminders } from "./state/reminders";
 
 trackHistory();
 startExternalLinks();
 void init().then(async () => {
-  startAppearance(); startAsks(); try { await migrateLocked(); } catch (e) { console.error(e); } startSync(); startPdfs(); void startFeed();
+  startAppearance(); startAsks(); try { await migrateLocked(); } catch (e) { console.error(e); } startSync(); startPdfs(); void startFeed(); startReminders();
   // the Garmin watch's files, on a device with Workout Path's gist token (src/workout/state/watchSync.ts)
   if (localStorage.getItem("knowledgePath.watchGist")) void import("./workout/state/watchSync").then((m) => m.startWatchSync()).catch(() => { /* offline: next launch */ });
 });

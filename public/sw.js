@@ -60,3 +60,45 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
   e.respondWith(req.mode === "navigate" ? page(req) : asset(req));
 });
+
+/* Reminders by Web Push (PLAN.md §17). The payload is sealed for this device and opened by the browser; it's
+   Declarative Web Push JSON ({ web_push: 8030, notification: { title, body, navigate, tag, app_badge } }), which
+   Safari can show without this code; Chrome and Firefox come here. Every push shows a notification (iOS ends a
+   subscription whose pushes show none). A tap opens the app at the reminder's route, never another site. */
+const ICON = new URL("./icons/icon-crimson-192.png", self.registration.scope).href;
+const inApp = (url) => typeof url === "string" && url.startsWith(PAGE);
+
+self.addEventListener("push", (e) => {
+  e.waitUntil((async () => {
+    let n = null;
+    try { n = e.data ? JSON.parse(e.data.text()).notification : null; } catch { /* not ours: still show one */ }
+    const title = n && typeof n.title === "string" && n.title ? n.title : "Knowledge Hub";
+    await self.registration.showNotification(title, {
+      body: n && typeof n.body === "string" ? n.body : "",
+      tag: n && typeof n.tag === "string" ? n.tag : undefined,
+      dir: "auto",
+      icon: ICON,
+      data: { navigate: n && inApp(n.navigate) ? n.navigate : PAGE },
+    });
+    const badge = n && n.app_badge != null ? Number(n.app_badge) : NaN;
+    if (Number.isFinite(badge) && "setAppBadge" in self.navigator) {
+      try { if (badge > 0) await self.navigator.setAppBadge(badge); else await self.navigator.clearAppBadge(); } catch { /* not allowed */ }
+    }
+  })());
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const url = inApp(e.notification.data && e.notification.data.navigate) ? e.notification.data.navigate : PAGE;
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const app = wins.find((c) => c.url.startsWith(PAGE));
+    if (app) {
+      // the open app follows the route itself (src/lib/push.ts listens), so nothing reloads
+      app.postMessage({ kind: "open", url });
+      await app.focus();
+      return;
+    }
+    await self.clients.openWindow(url);
+  })());
+});

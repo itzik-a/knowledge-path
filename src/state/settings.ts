@@ -5,12 +5,14 @@
    `claudeModels` ({ explain?, recipe?, estimate? }: the model each device-key feature uses, src/lib/claude.ts) and
    `sketchPaper` ({ kind, gap }: the paper a new sketch starts on; none = plain) and `sketchColors` (pinned ink
    colours in the drawing sheet, "#rrggbb", at most 6) and `sketchReading` (false: sketches aren't read by Claude
-   on Done; reading needs this device's Claude key). */
+   on Done; reading needs this device's Claude key) and `reminders` ({ cardsAt: "09:00", cardsMin: 1 }: when
+   flashcard reminders come and how many cards are worth one, PLAN.md §17). */
 import { useSyncExternalStore } from "react";
 import { showToast } from "../lib/toast";
 import type { Index } from "../../shared/index.ts";
 import { summariesAuto } from "../../shared/vault.ts";
 import { toPaper, type Paper } from "../../shared/sketch.ts";
+import { cardPrefs, DEFAULT_CARD_PREFS, type CardPrefs } from "../../shared/reminders.ts";
 import { readFile, subscribe, writeFile } from "./store";
 
 export const SETTINGS_PATH = ".hub/settings.json";
@@ -66,6 +68,15 @@ export const sketchReadingOn = (s = readSettings()) => s.sketchReading !== false
 export const useSketchReading = () => sketchReadingOn(useSettings());
 export const setSketchReading = (on: boolean) =>
   changeSetting("sketchReading", on ? undefined : false, on ? "Sketches are read for search" : "Sketches aren't read any more");
+
+// flashcard reminders: the time of day and the least number of cards worth one (the same for every device)
+export const cardReminderOf = (s = readSettings()) => cardPrefs(s.reminders);
+export const useCardReminder = () => cardReminderOf(useSettings());
+export function setCardReminder(p: Partial<CardPrefs>) {
+  const next = { ...cardReminderOf(), ...p };
+  const v = { ...(next.at !== DEFAULT_CARD_PREFS.at ? { cardsAt: next.at } : {}), ...(next.min !== DEFAULT_CARD_PREFS.min ? { cardsMin: next.min } : {}) };
+  writeSetting("reminders", Object.keys(v).length ? v : undefined);
+}
 
 // pinned ink colours in the drawing sheet
 export const MAX_PINNED_COLORS = 6;
