@@ -16,5 +16,5 @@
     "noEmit": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "shared", "tests", "vite.config.ts"]
+  "include": ["src", "shared", "tests", "vite.config.ts", "scripts/ui-audit/hook.ts"]
 }

@@ -15,5 +15,6 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["./**/*.ts", "../shared/**/*.ts", "../scripts/**/*.ts"]
+  "include": ["./**/*.ts", "../shared/**/*.ts", "../scripts/**/*.ts"],
+  "exclude": ["../scripts/ui-audit/hook.ts"]
 }
