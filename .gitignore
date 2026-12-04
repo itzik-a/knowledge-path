@@ -8,3 +8,6 @@ feed/out
 # Training's watch app (watch/, from Workout Path): build output and the gist URL
 watch/bin
 watch/source/Secrets.mc
+
+# the UI audit (scripts/ui-audit): its build, screenshots and reports
+.ui-audit

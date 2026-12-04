@@ -1,0 +1,226 @@
+/* The UI audit's test vault: made-up files of every kind the app shows, on top of the starter vault, so every
+   screen has something in it: long and short lists, Hebrew and English (and both in one line), long titles,
+   a locked note, a running fast, a roadmap, a feed of three days. Nothing here is anyone's real data.
+   Dates follow today, so "today" screens are never empty. */
+import { setFrontmatter } from "../../shared/vault.ts";
+import { serializeSketch, boxPath, INK } from "../../shared/sketch.ts";
+import type { FeedFile, Entry, FeedSettings } from "../../shared/feed.ts";
+
+const md = (fm: Record<string, unknown>, body: string) => setFrontmatter("", fm) + body.trim() + "\n";
+const L = (...n: string[]) => n.map((x) => `[[${x}]]`);
+
+const pad = (n: number) => String(n).padStart(2, "0");
+function dayISO(offset = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+const stamp = (offset: number, hm = "09:30") => `${dayISO(offset)}T${hm}`;
+
+const LOREM = [
+  "Sleep is when the brain sorts the day: what to keep, what to let go, and where to file it.",
+  "The second half of the night carries most of the REM sleep, so a short night costs more of it than it seems.",
+  "Light in the morning sets the clock; light late in the evening pushes it back by about an hour.",
+  "Caffeine's half-life is five to six hours, so an afternoon coffee is still half there at bedtime.",
+  "A cool room helps: the body has to drop its core temperature by about a degree to fall asleep.",
+];
+const para = (i: number) => LOREM[i % LOREM.length];
+
+export function fixtureFiles(): Record<string, string> {
+  const f: Record<string, string> = {};
+  const put = (path: string, fm: Record<string, unknown>, body: string) => { f[path] = md(fm, body); };
+
+  // ── topics ──────────────────────────────────────────────────
+  put("Topics/Longevity.md", { icon: "🧬", color: 8, description: "Living longer and better: sleep, exercise, food, the brain." },
+    "What I want to know: what actually moves the needle, and what's noise.\n\n## Questions\n- How much sleep is enough?\n- Zone 2 or intervals?");
+  put("Topics/Longevity/Sleep.md", { description: "How sleep works and how to get more of the good kind." }, "Notes on sleep.");
+  put("Topics/Longevity/Exercise.md", { description: "Strength, endurance and mobility." }, "");
+  put("Topics/פסיכולוגיה.md", { icon: "🧠", color: 5, description: "איך הנפש עובדת: רגשות, הרגלים, זיכרון." }, "מה מעניין אותי: **הרגלים**, זיכרון, ו-attachment theory.");
+
+  // ── saved links ─────────────────────────────────────────────
+  put("Resources/The Body Keeps the Score.md", {
+    type: "book", author: "Bessel van der Kolk", year: "2014", status: "in-progress", progress: 40, rating: 4,
+    topics: L("פסיכולוגיה"), added: dayISO(-30), updated: stamp(-1, "21:10"),
+    summary: "How trauma reshapes the body and the brain, and the therapies that help people recover.",
+  }, `My notes: the chapters on the body's memory are the strongest.
+
+## Highlights
+> The body keeps the score: if the memory of trauma is encoded in the viscera, in ==heartbreaking== and gut-wrenching emotions.
+
+> Neuroscience research shows that the only way we can change the way we feel is by becoming aware of our inner experience.
+> — p. 208
+
+> Being able to feel safe with other people is probably the single most important aspect of mental health.`);
+  put("Resources/Why We Sleep.md", { type: "book", author: "Matthew Walker", year: "2017", status: "next", topics: L("Sleep"), added: dayISO(-12),
+    summary: "The science of sleep and dreams, and the case for treating sleep as the foundation of health." }, "");
+  put("Resources/Huberman Lab - Sleep Toolkit.md", { title: "Huberman Lab: Sleep Toolkit", type: "video", url: "https://www.youtube.com/watch?v=h2aWYjSA1Jc",
+    site: "YouTube", status: "saved", topics: L("Sleep"), added: dayISO(-3), summary: "Tools for falling asleep and staying asleep, from light to temperature." }, "");
+  put("Resources/BDNF and exercise.md", { type: "article", url: "https://www.lifespan.io/news/bdnf-exercise/", site: "Lifespan.io", author: "Lifespan staff",
+    status: "done", rating: 5, topics: L("Exercise"), added: dayISO(-40), summarized: dayISO(-39),
+    summary: "Exercise raises BDNF, a growth factor for neurons; the article reviews the studies in older adults and what intensity seems to matter." }, "Good overview. Follow up on the intensity question.");
+  put("Resources/מאמר על שינה ובריאות.md", { type: "article", url: "https://example.org/sleep-he", site: "example.org", status: "saved", topics: L("Sleep"), added: dayISO(-2),
+    summary: "סקירה קצרה של מחקרים על שינה, זיכרון ו-REM, עם המלצות מעשיות לשגרת ערב." }, "");
+  put("Resources/An Extremely Long Title For A Saved Article That Goes On And On About The Many Ways Sleep Affects Memory Consolidation.md", {
+    type: "article", url: "https://example.org/a-very-long-url-that-keeps-going/and-going/and-going-even-further?with=query&params=true",
+    status: "saved", topics: L("Sleep", "Longevity", "פסיכולוגיה"), added: dayISO(-1),
+    summary: "A deliberately long title and URL, to see how rows, cards and the page head cope with text that doesn't fit." }, "");
+  // in the Inbox: no topics
+  put("Resources/Unsorted podcast episode.md", { type: "podcast", url: "https://example.org/podcast/42", status: "saved", added: dayISO(0) }, "");
+  put("Resources/A link I saved from my phone.md", { type: "article", url: "https://example.org/phone", status: "saved", added: dayISO(0) }, "");
+  const statuses = ["saved", "next", "in-progress", "done"];
+  for (let i = 1; i <= 30; i++) {
+    put(`Resources/Reading item ${pad(i)}.md`, {
+      type: i % 3 ? "article" : "book", author: i % 4 ? `Author ${i}` : undefined, status: statuses[i % 4],
+      topics: L(i % 2 ? "Longevity" : "Philosophy"), added: dayISO(-i), rating: i % 5 === 0 ? 3 : undefined,
+    }, i % 6 === 0 ? `A note on item ${i}.` : "");
+  }
+
+  // ── notes ───────────────────────────────────────────────────
+  const longBody = [
+    "A long note for scrolling, editing in place and folding.",
+    "",
+    "> [!tip] A callout",
+    "> With a second line, and **bold** inside.",
+    "",
+    "| Thing | How much | Why |",
+    "|---|---|---|",
+    "| Sleep | 8 h | everything else rests on it |",
+    "| Light | 10 min | morning light sets the clock |",
+    "",
+    "- [ ] Try a cooler room",
+    "- [ ] No coffee after 14:00",
+    "- [x] Morning walk",
+    "",
+    "```",
+    "const bedtime = \"22:30\";",
+    "```",
+    "",
+    "A footnote here.[^1] And a link to [[Why We Sleep]] and #sleep.",
+    "",
+    "![[Sketch 2026-12-01 10.00.00.svg]]",
+    "",
+    ...Array.from({ length: 6 }, (_, s) => [`## Section ${s + 1}`, "", ...Array.from({ length: 8 }, (_, i) => para(s * 8 + i) + "\n")].join("\n")),
+    "[^1]: The footnote's text.",
+  ].join("\n");
+  put("Notes/Long note.md", { created: dayISO(-20), updated: stamp(0, "08:15"), topics: L("Sleep") }, longBody);
+  put("Notes/מחשבות על הרגלים.md", { created: dayISO(-5), updated: stamp(-1, "22:40") },
+    "הרגל קטן כל יום עדיף על מאמץ גדול פעם בשבוע.\n\nמה עובד לי: **habit stacking**, לקשור הרגל חדש להרגל קיים.\n\n- לקום ולשתות מים\n- עשר דקות מדיטציה\n- לכתוב שורה ביומן\n\nראו גם [[Long note]].");
+  put("Notes/Locked thoughts.md", { created: dayISO(-4), private: true }, "Private things, locked on every device but this one.");
+  put("Notes/Meeting notes.md", { created: dayISO(-2), updated: stamp(-2, "11:00"), pinned: stamp(-2, "11:05") }, "Ideas for the app. #dev #ideas\n\n- Recent notes on Home\n- A floating keyboard bar");
+  put("Notes/Remind me.md", { created: dayISO(-1), remind: stamp(1, "09:00"), repeat: "weekly" }, "Check the plan for the week.");
+  put("Notes/Flashcards on sleep.md", { created: dayISO(-6), topics: L("Sleep") },
+    "Some cards.\n\n## Cards\n- How long is caffeine's half-life?::Five to six hours\n- Most REM sleep comes in the ==second== half of the night.\n- What sets the body clock?::Morning light");
+  for (let i = 1; i <= 18; i++) {
+    put(`Notes/${i % 3 === 0 ? "Projects/" : ""}Short note ${pad(i)}.md`, { created: dayISO(-i - 2), updated: stamp(-i, "10:00"), topics: i % 4 === 0 ? L("Philosophy") : undefined },
+      `${para(i)}${i % 5 === 0 ? " #ideas" : ""}`);
+  }
+  put("Templates/Daily review.md", {}, "## {{date:dddd D MMMM}}\n\n- What went well?\n- What to change?");
+
+  // ── journal ─────────────────────────────────────────────────
+  const jPath = (o: number) => { const d = dayISO(o); return `Journal/${d.slice(0, 4)}/${d}.md`; };
+  put(jPath(0), {}, "Slept 7 h. Morning walk, then reading [[The Body Keeps the Score]].\n\nהיום היה יום טוב.");
+  put(jPath(-1), {}, "Long day. #ideas for the hub: a recent notes card.");
+  put(jPath(-3), {}, "Rest day.");
+
+  // ── a roadmap ───────────────────────────────────────────────
+  put("Paths/Sleep roadmap.md", { topics: L("Sleep"), description: "From the basics to the research, in four stages.", created: dayISO(-10) },
+    "Start with the overview, then the habits.\n\n## Stage 1: The basics\n- [x] [[Why We Sleep]]: part 1\n- [ ] [[Huberman Lab - Sleep Toolkit]]\n\n## Stage 2: Habits\n- [ ] A week of the same bedtime\n- [ ] [[Long note]]\n\n## Stage 3: Research\n- [ ] [[BDNF and exercise]]\n\n## Stage 4: Writing it up\n- [ ] A note of what worked");
+
+  // ── people ──────────────────────────────────────────────────
+  put("People/Matthew Walker.md", { born: 1973, role: "Sleep scientist", topics: L("Sleep"), aliases: ["Walker"] }, "Professor of neuroscience and psychology; wrote [[Why We Sleep]].");
+  put("People/Bessel van der Kolk.md", { born: 1943, role: "Psychiatrist", topics: L("פסיכולוגיה") }, "");
+  put("People/אריסטו.md", { born: "384 BC", died: "322 BC", role: "פילוסוף", topics: L("Philosophy"), aliases: ["Aristotle"] }, "תלמידו של אפלטון ומורהו של אלכסנדר.");
+
+  // ── recipes ─────────────────────────────────────────────────
+  put("Recipes/Shakshuka.md", { servings: 4, prep: 10, cook: 25, tags: ["dinner", "vegetarian"], rating: 5, added: dayISO(-50) }, `A weeknight classic.
+
+## Ingredients
+- 2 tbsp olive oil
+- 1 large onion, diced
+- 2 red peppers, sliced
+- 3 cloves garlic
+- 1 tsp cumin
+- 1½ cups crushed tomatoes
+- 6 eggs
+- a handful of parsley
+
+## Steps
+1. Warm the oil and soften the onion and peppers, 8–10 minutes.
+2. Add the garlic and cumin for a minute.
+3. Pour in the tomatoes and simmer for 10 minutes.
+4. Make wells, crack in the eggs, cover and cook 6–8 minutes.
+
+## Notes
+Feta on top is good.
+
+## Cooked
+- ${dayISO(-30)}
+- ${dayISO(-60)}: with feta`);
+  put("Recipes/Green shake.md", { servings: 1, tags: ["shake"] }, "## Ingredients\n- 1 banana\n- 1 cup spinach\n- 1 cup almond milk\n- 1 tbsp peanut butter");
+  put("Recipes/עוגת שוקולד.md", { servings: 8, total: 60, tags: ["dessert"] }, "## מצרכים\n- 200 גרם שוקולד מריר\n- 4 ביצים\n- כוס סוכר\n\n## אופן ההכנה\n1. להמיס את השוקולד.\n2. להקציף ביצים וסוכר.\n3. לאפות 30 דקות ב-170 מעלות.");
+
+  // ── habits ──────────────────────────────────────────────────
+  const log = (days: number[], amount?: string) => "## Log\n" + days.map((o) => `- ${dayISO(-o)}${amount ? `: ${amount}` : ""}`).join("\n");
+  put("Habits/Meditation.md", { icon: "🧘", goal: "daily", unit: "min", target: 10 }, log([0, 1, 2, 3, 5, 6, 7, 8], "10 min"));
+  put("Habits/Read.md", { icon: "📖", goal: "5/week" }, log([1, 2, 4, 5, 8]));
+  put("Habits/Fast.md", { icon: "⏱️", goal: "daily", unit: "h", target: 16, timer: true, started: stamp(0, "07:00"), length: 16, card: true }, log([1, 2], "16.5"));
+  put("Habits/Supplements.md", { icon: "💊", goal: "daily", remind: "20:30" }, log([0, 1, 2, 3]));
+  put("Habits/Walk.md", { icon: "🚶", goal: "whenever" }, log([3, 9]));
+
+  // ── one-note lists ──────────────────────────────────────────
+  f["Anime.md"] = "## Watching\n- [Frieren](https://anilist.co/anime/154587) · 14/28 · ★ 9\n- [Dandadan](https://anilist.co/anime/171018) · 3/12\n\n## Want to watch\n- [Mushishi](https://anilist.co/anime/457)\n- Some show typed by hand\n\n## Watched\n- [Cowboy Bebop](https://anilist.co/anime/1) · 26/26 · ★ 10 · " + dayISO(-100) + " — still the best\n";
+  f["Shopping list.md"] = "## Produce\n- [ ] 2 onions ([[Shakshuka]])\n- [ ] 1 bunch parsley\n- [x] bananas\n\n## Dairy & eggs\n- [ ] 6 eggs ([[Shakshuka]])\n- [ ] חלב\n\n## Pantry\n- [ ] crushed tomatoes\n";
+
+  // ── nutrition (locked: needs the passphrase the harness sets) ─
+  put("Nutrition/Me.md", { private: true }, "## Me\n- Sex: male\n- Born: 1989\n- Weight: 75 kg\n- Protein: 1.2 g/kg\n- Supplements habit: [[Supplements]]\n\n## Supplements\n- Vitamin D3 · 1 capsule: vitamin D 2000 IU");
+  put(`Nutrition/${dayISO(0).slice(0, 4)}/${dayISO(0)}.md`, { private: true }, "## Breakfast\n- 2 eggs\n- 1 slice whole wheat bread\n- 1 banana\n\n## Lunch\n- 1 serving [[Shakshuka]]\n- 200 גרם חזה עוף\n\n## Dinner\n- 100 g tofu\n- 1 cup rice");
+
+  // ── a sketch, embedded in Long note ─────────────────────────
+  f["Sketches/Sketch 2026-12-01 10.00.00.svg"] = serializeSketch({
+    width: 1000, height: 300,
+    strokes: [
+      { d: "M80,150 C200,40 320,260 440,150 C560,40 680,260 800,150 L800,162 C680,272 560,52 440,162 C320,272 200,52 80,162 Z", fill: INK },
+      { d: boxPath(600, 40, 900, 90), fill: "#2A78D6", text: { body: "Sleep curve", size: 40 } },
+    ],
+  });
+
+  // ── app data ────────────────────────────────────────────────
+  const settings: FeedSettings = {
+    v: 1, keepDays: 7, auto: { on: false } as FeedSettings["auto"], prefsAt: 1,
+    topics: [
+      { id: "t-sleep", name: "Sleep science", description: "New research on sleep.", minScore: 0, enabled: true, updatedAt: 1 },
+      { id: "t-ai", name: "AI", description: "Models and tools.", minScore: 0, enabled: true, updatedAt: 1 },
+      { id: "t-il", name: "חדשות", description: "ישראל", minScore: 0, enabled: true, updatedAt: 1 },
+    ],
+    sources: [
+      { id: "s-ns", kind: "rss", name: "Sleep News", url: "https://example.org/feed", topics: ["t-sleep"], enabled: true, updatedAt: 1 },
+      { id: "s-ai", kind: "search", name: "AI on Google News", query: "AI models", topics: ["t-ai"], enabled: true, updatedAt: 1 },
+      { id: "s-he", kind: "rss", name: "ynet", url: "https://example.org/he", topics: ["t-il"], enabled: true, updatedAt: 1 },
+    ],
+  };
+  f[".hub/feed/settings.json"] = JSON.stringify(settings, null, 1);
+  return f;
+}
+
+/** The feed as the collector would write it: 36 plain entries over three days. */
+export function fixtureFeed(): FeedFile {
+  const now = Date.now(), H = 3600_000;
+  const entries: Entry[] = Array.from({ length: 36 }, (_, i) => {
+    const he = i % 6 === 5;
+    const src = he ? { id: "s-he", name: "ynet", topic: "t-il" } : i % 2 ? { id: "s-ai", name: "AI on Google News", topic: "t-ai" } : { id: "s-ns", name: "Sleep News", topic: "t-sleep" };
+    const title = he ? `כותרת חדשות מספר ${i + 1} על מחקר חדש בתחום השינה והזיכרון` : `Headline ${i + 1}: a study finds ${i % 2 ? "a new model beats the old one" : "more deep sleep after exercise"}${i % 7 === 0 ? ", in a headline long enough to wrap onto three lines on a phone" : ""}`;
+    const at = now - i * 2 * H;
+    return {
+      id: `e${i}`, title, tldr: he ? "תקציר קצר של הכתבה." : "A short excerpt from the feed, cut near a sentence end.", bullets: [], lang: he ? "he" : "en",
+      topics: [{ topic: src.topic, score: 0 }], score: 0, plain: true,
+      sources: [{ url: `https://example.org/story/${i}`, title, sourceId: src.id, sourceName: src.name, kind: "article", publishedAt: at, basis: "excerpt" }],
+      publishedAt: at, createdAt: at, updatedAt: at,
+    };
+  });
+  return {
+    v: 1, updatedAt: now - H, lastRead: now - H, entries, filtered: [],
+    health: { "s-ns": { lastRun: now - H, ok: true, items: 20, newItems: 4 }, "s-ai": { lastRun: now - H, ok: true, items: 30, newItems: 6 }, "s-he": { lastRun: now - H, ok: false, items: 0, newItems: 0, error: "HTTP 406" } },
+    runs: [{ at: now - H, ms: 4200, candidates: 40, added: 10, merged: 1, dropped: 0, errors: ["ynet: HTTP 406"], kind: "request" }],
+    requests: {},
+  };
+}

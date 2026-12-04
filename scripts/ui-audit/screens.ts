@@ -1,0 +1,189 @@
+/* Every screen the UI audit visits: a route, then steps (taps, keys, a sheet, the keyboard), on the devices it
+   applies to. `bottom` also checks the page scrolled to its end (the last item under a bottom bar). A step that
+   finds the app not doing what it should calls `fail` (a finding of its own). */
+import { sleep, type Page } from "./chrome.ts";
+
+export interface Ctx {
+  p: Page;
+  today: string;
+  train: { workout?: string; routine?: string };
+  fail: (message: string) => void;
+}
+
+export type DeviceKind = "phone" | "tablet" | "mac";
+
+export interface Screen {
+  id: string;
+  name: string;
+  hash: string | ((c: Ctx) => string);
+  /** the device kinds it applies to (default: all) */
+  on?: DeviceKind[];
+  steps?: (c: Ctx) => Promise<void>;
+  bottom?: boolean;
+  /** Finance: unlock it with the PIN first */
+  finance?: boolean;
+  /** in the short list run for the extra themes and accents */
+  core?: boolean;
+}
+
+const doc = (path: string) => `#doc/${path.split("/").map(encodeURIComponent).join("/")}`;
+const sheet = (r: unknown) => async ({ p }: Ctx) => { await p.eval(`__audit.sheet(${JSON.stringify(r)})`); await sleep(700); };
+const isOpen = (p: Page) => p.eval<boolean>(`!!document.querySelector("dialog[open]")`);
+
+/** The note editor open, the caret in it and (touch) the on-screen keyboard up: the viewport ~340px shorter. */
+async function editNote({ p, fail }: Ctx) {
+  const on = await p.tap(`button[aria-pressed][title*="⌘E"]`);
+  if (!on) { fail("No Edit button on the note page"); return; }
+  if (!(await p.waitFor(`document.querySelector(".cm-content")`, 8000))) { fail("The editor didn't open"); return; }
+  await sleep(400);
+  if (p.device.touch && p.device.width < 768) {
+    await p.tap(".cm-content .cm-line:nth-child(3)");
+    await sleep(200);
+    await p.setViewport(p.device.height - 336);
+    await sleep(900);
+    const up = await p.eval<boolean>(`document.documentElement.classList.contains("kb-up")`);
+    if (!up) fail("With the keyboard up, html.kb-up isn't set (the tab bar and + would show above the keyboard)");
+    const bar = await p.eval<boolean>(`!!document.querySelector(".kb-bar")`);
+    if (!bar) fail("The keyboard bar didn't show while editing on a touch screen");
+  } else {
+    await p.tap(".cm-content .cm-line:nth-child(3)");
+    await sleep(300);
+  }
+}
+
+const PICKABLE = ".main .item-row.picking, .main [role=checkbox], .main .entry .entry-toggle";
+async function selectTwo({ p, fail }: Ctx) {
+  if (!(await p.tapText("Select", ".main"))) { fail("No Select button"); return; }
+  await sleep(300);
+  const n = await p.eval<number>(`document.querySelectorAll(${JSON.stringify(PICKABLE)}).length`);
+  if (!n) { fail("Select mode shows nothing to pick"); return; }
+  for (const i of [0, 1]) { // each scrolled to the middle, clear of the select bar
+    const c = await p.eval<[number, number] | null>(`(() => { const r = [...document.querySelectorAll(${JSON.stringify(PICKABLE)})][${i}]; if (!r) return null; r.scrollIntoView({ block: "center" }); const b = r.getBoundingClientRect(); return [b.left + b.width / 2, b.top + Math.min(b.height / 2, 30)]; })()`);
+    if (c) { await sleep(150); await p.tapAt(c[0], c[1]); await sleep(250); }
+  }
+  const picked = await p.eval<string>(`(document.querySelector(".select-bar")?.textContent || "")`);
+  if (!/2 selected|2\b/.test(picked)) fail(`After tapping two items the bar says “${picked.trim().slice(0, 40)}”`);
+}
+
+export const SCREENS: Screen[] = [
+  // ── the main pages ──────────────────────────────────────────
+  { id: "home", name: "Home", hash: "#home", bottom: true, core: true },
+  { id: "topics", name: "Topics", hash: "#topics", bottom: true },
+  { id: "topic", name: "A topic (Longevity)", hash: "#topics/Longevity", bottom: true },
+  { id: "subtopic", name: "A subtopic (Longevity/Sleep)", hash: "#topics/Longevity/Sleep" },
+  { id: "topic-he", name: "A Hebrew topic", hash: `#topics/${encodeURIComponent("פסיכולוגיה")}` },
+  { id: "library", name: "Library", hash: "#library", bottom: true, core: true },
+  { id: "notes", name: "Notes", hash: "#notes", bottom: true },
+  { id: "journal", name: "Journal", hash: "#notes/journal", bottom: true },
+  { id: "tags", name: "Tags", hash: "#notes/tags" },
+  { id: "tag", name: "A tag", hash: "#tag/dev" },
+  { id: "graph", name: "Graph", hash: "#notes/graph", steps: async () => { await sleep(1500); } },
+  { id: "inbox", name: "Inbox", hash: "#inbox", bottom: true },
+  { id: "feed", name: "Inbox → Feed", hash: "#inbox/feed", bottom: true },
+  { id: "feed-settings", name: "Feed settings", hash: "#inbox/feed/settings", bottom: true },
+  { id: "paths", name: "Study paths", hash: "#paths" },
+  { id: "people", name: "People", hash: "#people", bottom: true },
+  { id: "people-timeline", name: "People → Timeline", hash: "#people", steps: async ({ p, fail }) => { if (!(await p.tapText("Timeline"))) fail("No Timeline switch on People"); await sleep(500); } },
+  { id: "habits", name: "Habits", hash: "#habits", bottom: true },
+  { id: "recipes", name: "Recipes", hash: "#recipes", bottom: true },
+  { id: "shopping", name: "Shopping list", hash: "#shopping", bottom: true },
+  { id: "anime", name: "Anime", hash: "#anime" },
+  { id: "nutrition", name: "Nutrition (today)", hash: "#nutrition", bottom: true },
+  { id: "nutrition-week", name: "Nutrition (7 days)", hash: "#nutrition", steps: async ({ p, fail }) => { if (!(await p.tapText("7 days"))) fail("No 7 days switch"); await sleep(500); } },
+  { id: "review", name: "Flashcards", hash: "#review", core: true },
+  { id: "review-show", name: "Flashcards → Show", hash: "#review", steps: async ({ p, fail }) => { if (!(await p.tapText("Show"))) fail("No Show button on a flashcard"); await sleep(400); } },
+  { id: "reminders", name: "Reminders", hash: "#reminders" },
+  { id: "ask", name: "Ask the vault", hash: "#ask" },
+
+  // ── pages of things ────────────────────────────────────────
+  { id: "note-long", name: "A long note (reading)", hash: doc("Notes/Long note.md"), bottom: true, core: true },
+  { id: "note-he", name: "A Hebrew note", hash: doc("Notes/מחשבות על הרגלים.md") },
+  { id: "note-locked", name: "A locked note", hash: doc("Notes/Locked thoughts.md") },
+  { id: "note-tags", name: "A pinned note with tags", hash: doc("Notes/Meeting notes.md") },
+  { id: "note-remind", name: "A note with a reminder", hash: doc("Notes/Remind me.md") },
+  { id: "note-cards", name: "A note with cards", hash: doc("Notes/Flashcards on sleep.md"), bottom: true },
+  { id: "journal-today", name: "Today's journal", hash: ({ today }) => doc(`Journal/${today.slice(0, 4)}/${today}.md`) },
+  { id: "link", name: "A saved link (highlights)", hash: doc("Resources/The Body Keeps the Score.md"), bottom: true },
+  { id: "link-long", name: "A saved link with a very long title", hash: doc("Resources/An Extremely Long Title For A Saved Article That Goes On And On About The Many Ways Sleep Affects Memory Consolidation.md") },
+  { id: "link-he", name: "A Hebrew saved link", hash: doc("Resources/מאמר על שינה ובריאות.md") },
+  { id: "link-video", name: "A video link", hash: doc("Resources/Huberman Lab - Sleep Toolkit.md") },
+  { id: "path", name: "A roadmap", hash: doc("Paths/Sleep roadmap.md"), bottom: true },
+  { id: "person", name: "A person", hash: doc("People/Matthew Walker.md"), bottom: true },
+  { id: "person-he", name: "A person (BC, Hebrew)", hash: doc("People/אריסטו.md") },
+  { id: "recipe", name: "A recipe", hash: doc("Recipes/Shakshuka.md"), bottom: true, core: true },
+  { id: "recipe-he", name: "A Hebrew recipe", hash: doc("Recipes/עוגת שוקולד.md") },
+  { id: "habit", name: "A habit", hash: doc("Habits/Meditation.md"), bottom: true },
+  { id: "habit-fast", name: "A running fast", hash: doc("Habits/Fast.md") },
+
+  // ── flows ───────────────────────────────────────────────────
+  { id: "edit-note", name: "Editing a note (keyboard up on the iPhone)", hash: doc("Notes/Long note.md"), steps: editNote, core: true },
+  { id: "edit-note-scrolled", name: "Editing, scrolled down", hash: doc("Notes/Long note.md"), steps: async (c) => { await editNote(c); await c.p.eval(`(document.querySelector(".cm-scroller")?.scrollHeight > innerHeight ? document.querySelector(".cm-scroller") : document.scrollingElement).scrollBy(0, 900)`); await sleep(800); } },
+  { id: "float-edit", name: "Reading, scrolled (floating pencil)", hash: doc("Notes/Long note.md"), on: ["phone", "tablet"], steps: async ({ p }) => { await p.eval(`scrollBy(0, 1400)`); await sleep(700); } },
+  { id: "select-library", name: "Library, two selected", hash: "#library", steps: selectTwo, bottom: true },
+  { id: "select-inbox", name: "Inbox, two selected", hash: "#inbox", steps: selectTwo, bottom: true },
+  { id: "select-feed", name: "Feed, two selected", hash: "#inbox/feed", steps: selectTwo, bottom: true },
+  { id: "select-notes", name: "Notes, two selected", hash: "#notes", steps: selectTwo, bottom: true },
+  { id: "aa", name: "The Aa panel", hash: doc("Notes/Long note.md"), steps: async ({ p, fail }) => { if (!(await p.tap(".main .aa-btn, .topbar .aa-btn, .aa-btn"))) fail("No Aa button"); await sleep(500); } },
+  { id: "feed-entry", name: "Feed, an entry opened", hash: "#inbox/feed", steps: async ({ p }) => { await p.tap(".main article, .main .entry-card, .main .card"); await sleep(500); } },
+  { id: "sidebar-slim", name: "Sidebar narrowed (⌘\\)", hash: "#library", on: ["mac"], steps: async ({ p }) => { await p.key("\\", 4); await sleep(500); } },
+  { id: "cmd-k", name: "⌘K opens search", hash: "#home", on: ["mac"], steps: async ({ p, fail }) => { await p.key("k", 4); await sleep(600); if (!(await isOpen(p))) fail("⌘K didn't open search"); await p.type("sleep"); await sleep(700); } },
+  { id: "escape", name: "Esc closes the + sheet", hash: "#home", on: ["mac"], steps: async ({ p, fail }) => { await p.key("n"); await sleep(600); if (!(await isOpen(p))) fail("n didn't open the + sheet"); await p.key("Escape"); await sleep(600); if (await isOpen(p)) fail("Escape didn't close the + sheet"); } },
+
+  // ── sheets ─────────────────────────────────────────────────
+  { id: "sh-capture", name: "+ sheet", hash: "#home", steps: sheet({ kind: "capture", init: {} }), core: true },
+  { id: "sh-capture-note", name: "+ sheet, Note", hash: "#home", steps: async (c) => { await sheet({ kind: "capture", init: {} })(c); if (!(await c.p.tapText("Note", "dialog[open]"))) c.fail("No Note choice in the + sheet"); await sleep(400); } },
+  { id: "sh-search", name: "Search, typed", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("sleep"); await sleep(800); } },
+  { id: "sh-search-he", name: "Search, Hebrew", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("שינה"); await sleep(800); } },
+  { id: "sh-settings", name: "Vault & settings", hash: "#home", steps: sheet({ kind: "data" }), core: true },
+  ...["vault", "claude", "reminders", "appearance", "home", "notes", "capture", "more"].map((s): Screen => ({ id: `sh-settings-${s}`, name: `Settings → ${s}`, hash: "#home", steps: sheet({ kind: "data", section: s }) })),
+  { id: "sh-topic", name: "New topic", hash: "#topics", steps: sheet({ kind: "topic" }) },
+  { id: "sh-topic-edit", name: "Edit a topic", hash: "#topics/Longevity", steps: sheet({ kind: "topic", id: "Longevity" }) },
+  { id: "sh-habit", name: "Edit a habit", hash: "#habits", steps: sheet({ kind: "habit", path: "Habits/Read.md" }) },
+  { id: "sh-shortcuts", name: "Shortcuts", hash: "#home", steps: sheet({ kind: "shortcuts" }) },
+  { id: "sh-private", name: "Passphrase for locked notes", hash: "#home", steps: sheet({ kind: "private" }) },
+  { id: "sh-cook", name: "Cook mode", hash: doc("Recipes/Shakshuka.md"), steps: sheet({ kind: "cook", path: "Recipes/Shakshuka.md" }) },
+  { id: "sh-cook-steps", name: "Cook mode, a step", hash: doc("Recipes/Shakshuka.md"), steps: async (c) => { await sheet({ kind: "cook", path: "Recipes/Shakshuka.md" })(c); if (c.p.device.width < 900) await c.p.tapText("Steps", "dialog[open]"); await sleep(300); await c.p.tapText("Next", "dialog[open]"); await sleep(400); } },
+  { id: "sh-shop", name: "Add to shopping list", hash: doc("Recipes/Shakshuka.md"), steps: sheet({ kind: "shop", path: "Recipes/Shakshuka.md" }) },
+  { id: "sh-timer", name: "Start a fast", hash: doc("Habits/Fast.md"), steps: sheet({ kind: "timer", path: "Habits/Fast.md" }) },
+  { id: "sh-sit", name: "Session timer", hash: doc("Habits/Meditation.md"), steps: sheet({ kind: "sit", path: "Habits/Meditation.md" }) },
+  { id: "sh-person", name: "A person's details", hash: doc("People/Matthew Walker.md"), steps: sheet({ kind: "person", path: "People/Matthew Walker.md" }) },
+  { id: "sh-remind", name: "Reminder", hash: doc("Notes/Remind me.md"), steps: sheet({ kind: "remind", path: "Notes/Remind me.md" }) },
+  { id: "sh-anime-add", name: "Add a show", hash: "#anime", steps: sheet({ kind: "animeAdd", status: "watching" }) },
+  { id: "sh-food-add", name: "Add food", hash: "#nutrition", steps: ({ today, ...c }) => sheet({ kind: "foodAdd", date: today })({ today, ...c }) },
+  { id: "sh-food-me", name: "Targets & supplements", hash: "#nutrition", steps: sheet({ kind: "foodMe" }) },
+  { id: "sh-claude-key", name: "Claude key", hash: "#home", steps: sheet({ kind: "claudeKey" }) },
+  { id: "sh-mentions", name: "Find links in this note", hash: doc("Notes/Long note.md"), steps: sheet({ kind: "mentions", path: "Notes/Long note.md" }) },
+  { id: "sh-recipe-ask", name: "Ask Claude for a recipe", hash: "#recipes", steps: sheet({ kind: "recipeAsk" }) },
+  { id: "sh-make-cards", name: "Make flashcards", hash: doc("Notes/Flashcards on sleep.md"), steps: sheet({ kind: "makeCards", path: "Notes/Flashcards on sleep.md" }) },
+  { id: "sh-sketch", name: "Drawing, a stroke drawn", hash: doc("Notes/Long note.md"), core: true, steps: async (c) => {
+    await sheet({ kind: "sketch", note: "Notes/Long note.md" })(c);
+    const { width: w, height: h } = c.p.device;
+    const pts: [number, number][] = [];
+    for (let i = 0; i <= 30; i++) pts.push([w * 0.25 + (w * 0.5 * i) / 30, h * 0.45 + Math.sin(i / 4) * 60]);
+    await c.p.drag(pts);
+    await sleep(500);
+  } },
+  { id: "sh-sketch-menu", name: "Drawing, the ••• panel (iPhone)", hash: doc("Notes/Long note.md"), on: ["phone"], steps: async (c) => {
+    await sheet({ kind: "sketch", note: "Notes/Long note.md" })(c);
+    if (!(await c.p.tap(`dialog[open] button[aria-label="More tools"], dialog[open] .tool-more`))) await c.p.tapText("More", "dialog[open]");
+    await sleep(400);
+  } },
+
+  // ── Training ───────────────────────────────────────────────
+  { id: "train", name: "Training → Today", hash: "#train", bottom: true },
+  { id: "train-workouts", name: "Training → Workouts", hash: "#train/workouts", bottom: true },
+  { id: "train-workout", name: "Training → a workout", hash: ({ train }) => `#train/workouts/${train.workout ?? ""}`, bottom: true },
+  { id: "train-routines", name: "Training → Routines", hash: "#train/routines" },
+  { id: "train-routine", name: "Training → a routine", hash: ({ train }) => `#train/routines/${train.routine ?? ""}` },
+  { id: "train-exercises", name: "Training → Exercises", hash: "#train/exercises", bottom: true },
+  { id: "train-history", name: "Training → History", hash: "#train/history" },
+  { id: "train-settings", name: "Training → Settings", hash: "#train/settings", bottom: true },
+
+  // ── Finance ────────────────────────────────────────────────
+  { id: "fin-locked", name: "Finance, locked (PIN pad)", hash: "#finance" },
+  { id: "fin", name: "Finance → Overview", hash: "#finance", finance: true, bottom: true },
+  { id: "fin-cashflow", name: "Finance → Cash flow", hash: "#finance/cashflow", finance: true, bottom: true },
+  { id: "fin-investments", name: "Finance → Investments", hash: "#finance/investments", finance: true },
+  { id: "fin-projection", name: "Finance → Projection", hash: "#finance/projection", finance: true },
+  { id: "fin-settings", name: "Finance → Settings", hash: "#finance/settings", finance: true, bottom: true },
+];

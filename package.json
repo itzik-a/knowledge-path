@@ -16,7 +16,9 @@
     "enrich": "node enricher/run.ts",
     "enrich:vault": "sh scripts/enrich-vault.sh",
     "feed": "node feed/run.ts",
-    "feed:dry": "node feed/run.ts --dry"
+    "feed:dry": "node feed/run.ts --dry",
+    "audit": "node scripts/ui-audit/run.ts",
+    "audit:report": "node scripts/ui-audit/report.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
