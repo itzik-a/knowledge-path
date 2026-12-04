@@ -2,14 +2,13 @@ name: Enrich
 
 # Fills in saved links and recipes, fetches rsarchive.org books and EPUBs, using the enricher in the (public)
 # knowledge-path repo. Runs after every push that adds or changes a resource, a recipe or a request (the app's sync,
-# the iOS Shortcut, Obsidian), once a day to retry, and by hand. Its own commits don't start it again.
+# the iOS Shortcut, Obsidian), and by hand. Its own commits don't start it again. No daily retry: when a run
+# fails, run it again from the Actions tab or on the Mac (`npm run enrich:vault` in knowledge-path).
 # It never calls Claude and needs no secret: Claude is asked from the devices, with their own keys.
 on:
   push:
     branches: [main]
     paths: ["Resources/**", "Recipes/**", ".hub/requests/**", "!.hub/requests/feed-*"] # the feed's Run now has its own workflow (feed.yml)
-  schedule:
-    - cron: "17 4 * * *"
   workflow_dispatch:
 
 permissions:
