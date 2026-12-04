@@ -1594,6 +1594,8 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .listen-count { font-size: .72rem; opacity: .7; font-variant-numeric: tabular-nums; }
 .listen-rate { min-width: 44px; min-height: 44px; padding: 0 6px; border: 0; border-radius: 999px; background: none; color: inherit; font-weight: 650; font-size: .86rem; font-variant-numeric: tabular-nums; }
 @media (min-width: 768px) { .listen-dock { bottom: 18px; left: calc(50% + var(--sidebar-w) / 2); } }
+/* with the on-screen keyboard up it's behind the keyboard on iOS anyway: hidden until the keyboard goes down */
+html.kb-up .listen-dock { display: none; }
 /* while it's showing, the other floating things sit above it */
 :root.listening .timer-dock, :root.listening .hl-float { bottom: calc(var(--tabbar-h) + 72px + env(safe-area-inset-bottom)); }
 @media (min-width: 768px) { :root.listening .timer-dock, :root.listening .hl-float { bottom: 82px; } }

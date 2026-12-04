@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import { openSheet } from "../../lib/sheets";
 import { openSearchPanel } from "@codemirror/search";
 import { stopDictation } from "./dictation";
-import { keyboardUp, setKbBarBottom } from "../../lib/kbbar";
+import { keyboardUp, listenDockTop, onListenDock, setKbBarBottom } from "../../lib/kbbar";
 import { IconSpark, IconSearch, IconCheckbox, IconIndent, IconList, IconOutdent, IconRedo, IconSketch, IconUndo } from "../Icons";
 import { cycleHeading, indentLess, indentMore, linkSel, redo, toggleTask, undo, wrap } from "./commands";
 
@@ -62,7 +62,10 @@ function useViewportBottom(): number | null {
       if (up) { setBottom(end); return; }
       const tab = document.querySelector<HTMLElement>(".tabbar");
       const tabShown = !!tab && getComputedStyle(tab).display !== "none";
-      setBottom(end - (tabShown ? tab!.offsetHeight : safeAreaBottom()));
+      const b = end - (tabShown ? tab!.offsetHeight : safeAreaBottom());
+      // above the reading-aloud dock while it shows, not over it
+      const dock = listenDockTop();
+      setBottom(dock == null ? b : Math.min(b, dock - 4));
     };
     let frame = 0, until = 0;
     const follow = () => { read(); if (performance.now() < until) frame = requestAnimationFrame(follow); };
@@ -72,7 +75,9 @@ function useViewportBottom(): number | null {
     vv?.addEventListener("scroll", read);
     window.addEventListener("scroll", read, { passive: true });
     window.addEventListener("orientationchange", kick);
+    const offDock = onListenDock(kick);
     return () => {
+      offDock();
       cancelAnimationFrame(frame);
       vv?.removeEventListener("resize", kick);
       vv?.removeEventListener("scroll", read);

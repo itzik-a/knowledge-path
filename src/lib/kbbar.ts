@@ -44,3 +44,22 @@ export function watchViewport() {
   window.visualViewport?.addEventListener("resize", seeViewport);
   window.addEventListener("resize", seeViewport);
 }
+
+/* The reading-aloud dock (components/Listen.tsx) sits at the bottom too: while it shows, the keyboard's bar and the
+   floating Done go above it rather than over it (they covered its close button). Its top edge, or null while it's not
+   there or the on-screen keyboard is up (then it's hidden: on iOS it would be behind the keyboard anyway). */
+export function listenDockTop(): number | null {
+  if (document.documentElement.classList.contains("kb-up")) return null;
+  const d = document.querySelector<HTMLElement>(".listen-dock");
+  return d ? d.getBoundingClientRect().top : null;
+}
+/** Call `f` when the dock comes or goes (ListenDock sets `listening` on <html>). */
+export function onListenDock(f: () => void): () => void {
+  let was = document.documentElement.classList.contains("listening");
+  const o = new MutationObserver(() => {
+    const now = document.documentElement.classList.contains("listening");
+    if (now !== was) { was = now; f(); }
+  });
+  o.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  return () => o.disconnect();
+}

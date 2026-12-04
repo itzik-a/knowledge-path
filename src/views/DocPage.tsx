@@ -3,7 +3,7 @@ import { confirmAsk } from "../lib/confirm";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { topLineInEditor } from "../lib/insert";
-import { kbBarBottom, onKbBar } from "../lib/kbbar";
+import { kbBarBottom, listenDockTop, onKbBar, onListenDock } from "../lib/kbbar";
 import { useNarrow } from "../lib/narrow";
 import { gotoWhenOpen, readingLineAtTop, scrollReadingTo } from "../lib/editspot";
 import { resolve, topicIdOf, type Doc, type Index } from "../../shared/index.ts";
@@ -245,7 +245,10 @@ function FloatEdit({ editing, label, onClick }: { editing: boolean; label: strin
       // down), its bottom on the bar's bottom as the bar reports it (lib/kbbar.ts; the bar's last row is 48px too)
       const kbBottom = kbBarBottom();
       if (kbBottom != null) { setY(kbBottom - 48); return; }
-      setY(bottom - (tabShown ? tab!.offsetHeight + 12 : 24) - 48);
+      const y = bottom - (tabShown ? tab!.offsetHeight + 12 : 24) - 48;
+      // above the reading-aloud dock while it shows (it covered the dock's close button)
+      const dock = listenDockTop();
+      setY(dock == null ? y : Math.min(y, dock - 12 - 48));
     };
     // the keyboard and its bar move for a moment after focus changes: follow them for a while
     let frame = 0, until = 0;
@@ -259,8 +262,10 @@ function FloatEdit({ editing, label, onClick }: { editing: boolean; label: strin
     document.addEventListener("focusin", kick);
     document.addEventListener("focusout", kick);
     const offBar = onKbBar(place);
+    const offDock = onListenDock(kick);
     return () => {
       offBar();
+      offDock();
       cancelAnimationFrame(frame);
       vv?.removeEventListener("resize", kick);
       vv?.removeEventListener("scroll", place);

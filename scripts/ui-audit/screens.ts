@@ -52,6 +52,28 @@ const tapOut = (opener: string, popup: string) => async ({ p, fail }: Ctx) => {
 };
 
 /** The note editor open, the caret in it and (touch) the on-screen keyboard up: the viewport ~340px shorter. */
+/** Read the note aloud: its Listen button, or on a phone Listen in its More menu. */
+async function startListen({ p, fail }: Ctx) {
+  if (!(await p.tap(`.head-tools button[aria-label="Listen"]`))) {
+    if (!(await p.tap(`.doc-bar button[aria-label="More"]`))) return fail("No Listen button and no More menu");
+    await sleep(300);
+    if (!(await p.tapText("Listen", ".menu-list"))) return fail("No Listen in the More menu");
+  }
+  if (!(await p.waitFor(`document.querySelector(".listen-dock")`, 3000))) fail("The reading dock didn't show");
+  await p.eval(`__audit.hideToast()`).catch(() => {});
+  await sleep(400);
+}
+/** Every button of the reading dock can be tapped (nothing floating over it: the keyboard bar, the floating Done). */
+async function dockFree({ p, fail }: Ctx) {
+  await sleep(600);
+  const hidden = await p.eval<string[]>(`[...document.querySelectorAll(".listen-dock button")].flatMap((b) => {
+    const r = b.getBoundingClientRect(); if (!r.width) return [];
+    const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return b.contains(e) ? [] : [(b.getAttribute("aria-label") || b.textContent.trim()) + " under " + (e ? e.className || e.tagName : "nothing")];
+  })`);
+  if (hidden.length) fail("The reading dock is covered: " + hidden.join("; "));
+}
+
 async function editNote({ p, fail }: Ctx) {
   const on = await p.tap(`button[aria-pressed][title*="⌘E"]`);
   if (!on) { fail("No Edit button on the note page"); return; }
@@ -145,6 +167,8 @@ export const SCREENS: Screen[] = [
   { id: "select-feed", name: "Feed, two selected", hash: "#inbox/feed", steps: selectTwo, bottom: true },
   { id: "select-notes", name: "Notes, two selected", hash: "#notes", steps: selectTwo, bottom: true },
   { id: "aa", name: "The Aa panel", hash: doc("Notes/Long note.md"), steps: async ({ p, fail }) => { if (!(await p.tap(".main .aa-btn, .topbar .aa-btn, .aa-btn"))) fail("No Aa button"); await sleep(500); } },
+  { id: "listen-read", name: "Reading aloud, scrolled (floating Edit)", hash: doc("Notes/Long note.md"), steps: async (c) => { await startListen(c); await c.p.eval(`scrollTo(0, 1400)`); await dockFree(c); } },
+  { id: "listen-edit", name: "Reading aloud while editing", hash: doc("Notes/Long note.md"), steps: async (c) => { await startListen(c); await editNote(c); if (c.p.device.touch && c.p.device.width < 768) { await c.p.setViewport(c.p.device.height); await sleep(900); } await dockFree(c); } },
   { id: "aa-tap-out", name: "Tap outside the Aa panel", hash: "#notes", steps: tapOut(".aa-btn", ".read-panel") },
   { id: "menu-tap-out", name: "Tap outside a ••• menu", hash: "#topics/Longevity", steps: tapOut(".main .menu > button", ".menu-list") },
   { id: "feed-entry", name: "Feed, an entry opened", hash: "#inbox/feed", steps: async ({ p }) => { await p.tap(".main article, .main .entry-card, .main .card"); await sleep(500); } },
