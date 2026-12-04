@@ -219,8 +219,6 @@ function EditToggle({ editing, set, write, path }: { editing: boolean; set: (f: 
 
 /** The floating Edit / Done (an icon): above the tab bar, and while typing beside the keyboard's floating formatting bar,
     so Done is one tap away; it keeps the editor's focus until it's tapped (the keyboard doesn't drop first). */
-// the gap between the keyboard and its floating bar (editor/Toolbar.tsx KB_GAP; not imported, the editor loads on demand)
-const KB_GAP = 8;
 function FloatEdit({ editing, label, onClick }: { editing: boolean; label: string; onClick: () => void }) {
   const [y, setY] = useState<number | null>(null);
   useEffect(() => {
@@ -230,9 +228,10 @@ function FloatEdit({ editing, label, onClick }: { editing: boolean; label: strin
       const kb = document.querySelector<HTMLElement>(".kb-bar");
       const tab = document.querySelector<HTMLElement>(".tabbar");
       const tabShown = !!tab && getComputedStyle(tab).display !== "none";
-      // while typing: beside the keyboard's floating bar, its bottom on the bar's bottom (the bar's last row is 48px too)
-      const below = kb && kb.style.visibility !== "hidden" ? KB_GAP : tabShown ? tab!.offsetHeight + 12 : 24;
-      setY(bottom - below - 48);
+      // while the editor has focus: beside the keyboard's floating bar (above the keyboard, or the tab bar when it's
+      // down), its bottom on the bar's bottom (the bar's last row is 48px too)
+      if (kb && kb.style.visibility !== "hidden") { setY(kb.getBoundingClientRect().bottom - 48); return; }
+      setY(bottom - (tabShown ? tab!.offsetHeight + 12 : 24) - 48);
     };
     // the keyboard and its bar move for a moment after focus changes: follow them for a while
     let frame = 0, until = 0;

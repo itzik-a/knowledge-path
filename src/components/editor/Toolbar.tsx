@@ -28,15 +28,43 @@ export const sameMenu = (a: Menu | null, b: Menu | null) =>
 /** Is this a touch screen (no fine pointer)? */
 export const touchScreen = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
-/** Where the visible area ends (the top of the keyboard), in the page's fixed coordinates. Read from the visual
-   viewport alone: on iOS `innerHeight` shrinks with it when the keyboard opens, so "innerHeight minus the viewport"
-   comes out 0 and the bar would sit behind the keyboard. Followed through the keyboard's slide-in with a few frames
-   after each change, since iOS reports the size late. */
+/** The tallest the visible area has been, per orientation: the height with no keyboard up (kept across editors). */
+const fullHeight: Record<string, number> = {};
+const orientationKey = () => (window.innerWidth > window.innerHeight ? "landscape" : "portrait");
+// the bottom safe area (the iPhone's home indicator), measured once with a probe
+let safeBottom: number | null = null;
+function safeAreaBottom(): number {
+  if (safeBottom == null) {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;bottom:0;height:env(safe-area-inset-bottom);visibility:hidden;pointer-events:none";
+    document.body.appendChild(probe);
+    safeBottom = probe.offsetHeight;
+    probe.remove();
+  }
+  return safeBottom;
+}
+
+/** Where the bar's bottom goes, in the page's fixed coordinates. With the on-screen keyboard up: where the visible
+   area ends (the keyboard's top). Read from the visual viewport alone: on iOS `innerHeight` shrinks with it when the
+   keyboard opens, so "innerHeight minus the viewport" comes out 0 and the bar would sit behind the keyboard; whether the
+   keyboard is up is told by the viewport being well short of the tallest it's been. With no keyboard (the editor
+   focused without a tap, which iOS doesn't answer with one, or a hardware keyboard on the iPad): above the tab bar, or
+   the bottom safe area, never in the home indicator's strip, where iOS holds taps back for its swipe. Followed through
+   the keyboard's slide-in with a few frames after each change, since iOS reports the size late. */
 function useViewportBottom(): number | null {
   const [bottom, setBottom] = useState<number | null>(null);
   useEffect(() => {
     const vv = window.visualViewport;
-    const read = () => setBottom(vv ? vv.offsetTop + vv.height : window.innerHeight);
+    const read = () => {
+      const h = vv ? vv.height : window.innerHeight;
+      const k = orientationKey();
+      fullHeight[k] = Math.max(fullHeight[k] ?? 0, h);
+      const end = vv ? vv.offsetTop + h : window.innerHeight;
+      if (fullHeight[k] - h > 150) { setBottom(end); return; }
+      const tab = document.querySelector<HTMLElement>(".tabbar");
+      const tabShown = !!tab && getComputedStyle(tab).display !== "none";
+      setBottom(end - (tabShown ? tab!.offsetHeight : safeAreaBottom()));
+    };
     let frame = 0, until = 0;
     const follow = () => { read(); if (performance.now() < until) frame = requestAnimationFrame(follow); };
     const kick = () => { until = performance.now() + 700; cancelAnimationFrame(frame); follow(); };
@@ -65,7 +93,7 @@ function type(view: EditorView, text: string, after = "", complete = false) {
   if (complete) startCompletion(view);
 }
 
-/** The gap between the floating bar and the keyboard (styles.css .kb-bar --kb-gap; DocPage's FloatEdit has its own copy). */
+/** The gap between the floating bar and the keyboard or the tab bar (styles.css .kb-bar --kb-gap). */
 export const KB_GAP = 8;
 
 export function Toolbar({ view, path, extra, menu }: { view: EditorView; path?: string; extra?: ReactNode; menu?: Menu | null }) {
