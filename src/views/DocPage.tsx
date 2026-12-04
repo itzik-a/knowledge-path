@@ -221,6 +221,8 @@ function EditToggle({ editing, set, write, path }: { editing: boolean; set: (f: 
     so Done is one tap away; it keeps the editor's focus until it's tapped (the keyboard doesn't drop first). */
 function FloatEdit({ editing, label, onClick }: { editing: boolean; label: string; onClick: () => void }) {
   const [y, setY] = useState<number | null>(null);
+  const press = useRef<{ id: number; x: number; y: number } | null>(null);
+  const tapped = useRef(0);
   useEffect(() => {
     const vv = window.visualViewport;
     const place = () => {
@@ -257,7 +259,25 @@ function FloatEdit({ editing, label, onClick }: { editing: boolean; label: strin
   return (
     <button type="button" className={`edit-float${editing ? " on" : ""}`} aria-label={label} title={`${label} (⌘E)`}
       style={{ transform: `translateY(${y ?? 0}px)`, visibility: y == null ? "hidden" : undefined }}
-      onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>
+      onPointerDown={(e) => { e.preventDefault(); press.current = e.pointerType === "mouse" ? null : { id: e.pointerId, x: e.clientX, y: e.clientY }; }}
+      onPointerCancel={() => { press.current = null; }}
+      onPointerUp={(e) => {
+        // iOS doesn't follow a press whose pointerdown was cancelled (kept the editor's focus) with a click, so a touch
+        // acts on lifting: still on the button and not moved like a swipe; the click that may follow is skipped
+        const p = press.current;
+        press.current = null;
+        if (!p || p.id !== e.pointerId || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+        e.preventDefault();
+        tapped.current = performance.now();
+        // the button may be gone when a click does follow: don't let it land on what was under it (a link in the note)
+        const swallow = (ev: MouseEvent) => { ev.preventDefault(); ev.stopPropagation(); };
+        window.addEventListener("click", swallow, { capture: true, once: true });
+        setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 600);
+        onClick();
+      }}
+      onMouseDown={(e) => e.preventDefault()} onClick={() => { if (performance.now() - tapped.current > 800) onClick(); }}>
       {editing ? <IconCheck /> : <IconEdit />}
     </button>
   );
