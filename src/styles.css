@@ -1642,17 +1642,33 @@ html.listening .main { padding-bottom: calc(var(--tabbar-h) + 96px + env(safe-ar
 .callout-title { display: flex; align-items: center; gap: 8px; font-weight: 650; margin-bottom: 2px; }
 .callout-icon { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
 
-/* The bar above the on-screen keyboard (editor/Toolbar.tsx) */
+/* The bar above the on-screen keyboard (editor/Toolbar.tsx): a floating glass capsule like Apple Notes', 8px above the
+   keyboard and in from the edges; its buttons scroll sideways and fade out at the ends. On a page with the floating
+   Done (DocPage's FloatEdit) it leaves room on the right, where Done sits beside it as a circle. Sized to its buttons
+   when they all fit (the iPad), centred. */
 .kb-bar {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 60; display: flex; flex-direction: column; will-change: transform;
-  background: var(--raised); border-top: 1px solid var(--line); box-shadow: 0 -2px 10px rgba(0, 0, 0, .06);
-  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  --kb-gap: 8px;
+  position: fixed; top: 0; left: calc(var(--kb-gap) + env(safe-area-inset-left)); right: calc(var(--kb-gap) + env(safe-area-inset-right));
+  z-index: 60; display: flex; flex-direction: column; will-change: transform;
+  width: fit-content; max-width: calc(100% - 2 * var(--kb-gap) - env(safe-area-inset-left) - env(safe-area-inset-right)); margin: 0 auto;
+  overflow: hidden; border-radius: 24px;
+  background: color-mix(in srgb, var(--raised) 78%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .16), 0 1px 3px rgba(0, 0, 0, .08), inset 0 0 0 .5px var(--glass-line, var(--line));
 }
-.kb-scroll { flex: 1; display: flex; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+body:has(.edit-float.on) .kb-bar {
+  right: calc(16px + 48px + var(--kb-gap) + env(safe-area-inset-right));
+  max-width: calc(100% - 16px - 48px - 2 * var(--kb-gap) - env(safe-area-inset-left) - env(safe-area-inset-right));
+}
+.kb-scroll {
+  flex: 1; display: flex; padding: 2px 6px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+}
 .kb-scroll::-webkit-scrollbar { display: none; }
 .kb-btn {
   flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0;
-  border: 0; background: none; color: var(--ink); border-radius: 10px; touch-action: manipulation;
+  border: 0; background: none; color: var(--ink); border-radius: 50%; touch-action: manipulation;
 }
 .kb-btn:active { background: var(--surface-2); }
 .kb-txt { font-size: 1.05rem; font-weight: 600; font-family: var(--font); }
@@ -1682,7 +1698,7 @@ kbd {
 .kb-row { display: flex; align-items: center; }
 /* the completion menu, shown in the bar on touch screens (CodeMirror's own is hidden there) */
 .cm-tooltip.cm-menu-in-bar { display: none !important; }
-.kb-menu { list-style: none; margin: 0; padding: 4px 0; max-height: min(42vh, 260px); overflow-y: auto; border-bottom: 1px solid var(--line); overscroll-behavior: contain; }
+.kb-menu { list-style: none; margin: 0; padding: 6px 0 4px; max-height: min(42vh, 260px); overflow-y: auto; border-bottom: 1px solid var(--line); overscroll-behavior: contain; }
 .kb-menu button { display: flex; align-items: baseline; gap: 10px; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; background: none; color: var(--ink); text-align: start; font: inherit; }
 .kb-menu li[aria-selected="true"] button { background: var(--accent-soft); }
 .kb-menu-label { font-weight: 600; flex: none; }

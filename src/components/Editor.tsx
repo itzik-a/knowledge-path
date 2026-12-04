@@ -153,8 +153,8 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
           search({ top: true }),
           wrapOnType,
           pasteLinks,
-          // keep the cursor clear of the keyboard bar (taller while it shows a menu)
-          EditorView.scrollMargins.of(() => (touch ? { bottom: (document.querySelector<HTMLElement>(".kb-bar")?.offsetHeight ?? 44) + 20 } : null)),
+          // keep the cursor clear of the keyboard's floating bar (taller while it shows a menu) and the gap under it
+          EditorView.scrollMargins.of(() => (touch ? { bottom: (document.querySelector<HTMLElement>(".kb-bar")?.offsetHeight ?? 48) + 28 } : null)),
           markdown({ base: markdownLanguage }),
           syntaxHighlighting(style),
           // on a touch screen CodeMirror's own menu is hidden (it can't place itself above the iPhone keyboard): the

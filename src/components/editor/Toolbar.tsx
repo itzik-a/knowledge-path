@@ -1,4 +1,4 @@
-/* The bar above the on-screen keyboard (iPhone and iPad): checkbox, list, heading, bold, italic, link, tag, slash,
+/* The bar above the on-screen keyboard (iPhone and iPad), a floating capsule that scrolls sideways: checkbox, list, heading, bold, italic, link, tag, slash,
    outdent / indent, undo / redo, the pen, find and Ask Claude (no mic: the keyboard's own works in a Home Screen app, the browser's speech recognition there
    may never start; no Done: Safari's own bar under it hides the
    keyboard, and no web page can remove that bar). Only on a touch screen and while the editor
@@ -65,17 +65,20 @@ function type(view: EditorView, text: string, after = "", complete = false) {
   if (complete) startCompletion(view);
 }
 
+/** The gap between the floating bar and the keyboard (styles.css .kb-bar --kb-gap; DocPage's FloatEdit has its own copy). */
+export const KB_GAP = 8;
+
 export function Toolbar({ view, path, extra, menu }: { view: EditorView; path?: string; extra?: ReactNode; menu?: Menu | null }) {
   const bottom = useViewportBottom();
   const bar = useRef<HTMLDivElement>(null);
   // the bar's height (taller with the menu open), measured after each render; when it changes the cursor is
   // scrolled clear of it
-  const [h, setH] = useState(44);
+  const [h, setH] = useState(48);
   useLayoutEffect(() => {
     const n = bar.current?.offsetHeight;
     if (!n || n === h) return;
     setH(n);
-    view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "nearest", yMargin: n + 16 }) });
+    view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "nearest", yMargin: n + KB_GAP + 16 }) });
   });
   // leaving the editor (Safari's own keyboard bar hides the keyboard) ends dictation too
   useEffect(() => () => stopDictation(), []);
@@ -86,7 +89,7 @@ export function Toolbar({ view, path, extra, menu }: { view: EditorView; path?: 
   );
   return createPortal(
     <div ref={bar} className="kb-bar" role="toolbar" aria-label="Formatting"
-      style={{ transform: `translateY(${(bottom ?? 0) - h}px)`, visibility: bottom == null ? "hidden" : undefined }}>
+      style={{ transform: `translateY(${(bottom ?? 0) - h - KB_GAP}px)`, visibility: bottom == null ? "hidden" : undefined }}>
       {menu && (
         <ul className="kb-menu" role="listbox" aria-label="Suggestions">
           {menu.items.map((it, i) => (
