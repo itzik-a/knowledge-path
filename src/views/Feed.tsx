@@ -3,7 +3,7 @@
    Dismiss sets it aside; both with Undo. Feed topic chips, Latest (by day) or Top (by score, only while entries Claude
    scored before PLAN.md §21 are waiting), select mode to keep or dismiss several. Run now asks the vault's Feed workflow
    for a run (it reads the sources, no Claude); Settings is #inbox/feed/settings. */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { entryInTopic as inTopic, type Entry, type EntrySource, type Topic } from "../../shared/feed.ts";
 import { TopicPicker } from "../components/bits";
 import { IconCheck, IconClose, IconExternal, IconRefresh, IconSliders, IconThumbDown, IconThumbUp, IconVideo } from "../components/Icons";
@@ -44,6 +44,15 @@ export function FeedTab() {
   const sort = scored ? sortPick : "latest";
   const [open, setOpen] = useState<string | null>(null);
   const [sel, setSel] = useState<Set<string> | null>(null);
+  // like Select's bar: room under the list so the bar doesn't hide the last entry, no + button, Escape stops
+  const selecting = !!sel;
+  useEffect(() => {
+    if (!selecting) return;
+    document.documentElement.classList.add("selecting");
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) setSel(null); };
+    window.addEventListener("keydown", key);
+    return () => { document.documentElement.classList.remove("selecting"); window.removeEventListener("keydown", key); };
+  }, [selecting]);
   const [keeping, setKeeping] = useState<Entry[] | null>(null);
   const topics = useMemo(() => settings.topics.filter((t) => !t.deletedAt), [settings]);
   const topicMap = useMemo(() => new Map(topics.map((t) => [t.id, t])), [topics]);
