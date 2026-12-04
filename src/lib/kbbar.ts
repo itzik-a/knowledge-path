@@ -16,3 +16,31 @@ export function onKbBar(f: () => void): () => void {
   subs.add(f);
   return () => { subs.delete(f); };
 }
+
+/* Is the on-screen keyboard up? The visible height well short (150px) of the tallest seen in this orientation since
+   the app started (`watchViewport` from main.tsx: at start the keyboard is down). Watching only while an editor had
+   focus missed the full height on iOS, so the bar took the keyboard for down and sat on the tab bar above it. The
+   orientation is the screen's (a keyboard on an iPad in portrait leaves the window wider than tall). */
+const tallest: Record<string, number> = {};
+function orientation(): string {
+  const t = typeof screen !== "undefined" ? screen.orientation?.type : undefined;
+  if (t) return t.startsWith("landscape") ? "landscape" : "portrait";
+  const o = (window as { orientation?: number }).orientation;
+  if (typeof o === "number") return Math.abs(o) === 90 ? "landscape" : "portrait";
+  return window.innerWidth > window.innerHeight ? "landscape" : "portrait";
+}
+function seeViewport(): number {
+  const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  const k = orientation();
+  tallest[k] = Math.max(tallest[k] ?? 0, h);
+  return h;
+}
+export function keyboardUp(): boolean {
+  const h = seeViewport();
+  return (tallest[orientation()] ?? h) - h > 150;
+}
+export function watchViewport() {
+  seeViewport();
+  window.visualViewport?.addEventListener("resize", seeViewport);
+  window.addEventListener("resize", seeViewport);
+}

@@ -14,9 +14,11 @@ import { startPdfs } from "./state/pdfs";
 import { startFeed } from "./state/feed";
 import { startExternalLinks } from "./lib/externalLinks";
 import { startReminders } from "./state/reminders";
+import { watchViewport } from "./lib/kbbar";
 
 trackHistory();
 startExternalLinks();
+watchViewport();
 void init().then(async () => {
   startAppearance(); try { await migrateLocked(); } catch (e) { console.error(e); } startSync(); startPdfs(); void startFeed(); startReminders();
   // the Garmin watch's files, on a device with Workout Path's gist token (src/workout/state/watchSync.ts)

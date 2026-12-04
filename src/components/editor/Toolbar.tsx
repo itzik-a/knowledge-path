@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import { openSheet } from "../../lib/sheets";
 import { openSearchPanel } from "@codemirror/search";
 import { stopDictation } from "./dictation";
-import { setKbBarBottom } from "../../lib/kbbar";
+import { keyboardUp, setKbBarBottom } from "../../lib/kbbar";
 import { IconSpark, IconSearch, IconCheckbox, IconIndent, IconList, IconOutdent, IconRedo, IconSketch, IconUndo } from "../Icons";
 import { cycleHeading, indentLess, indentMore, linkSel, redo, toggleTask, undo, wrap } from "./commands";
 
@@ -29,9 +29,6 @@ export const sameMenu = (a: Menu | null, b: Menu | null) =>
 /** Is this a touch screen (no fine pointer)? */
 export const touchScreen = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
-/** The tallest the visible area has been, per orientation: the height with no keyboard up (kept across editors). */
-const fullHeight: Record<string, number> = {};
-const orientationKey = () => (window.innerWidth > window.innerHeight ? "landscape" : "portrait");
 // the bottom safe area (the iPhone's home indicator), measured once with a probe
 let safeBottom: number | null = null;
 function safeAreaBottom(): number {
@@ -48,7 +45,7 @@ function safeAreaBottom(): number {
 /** Where the bar's bottom goes, in the page's fixed coordinates. With the on-screen keyboard up: where the visible
    area ends (the keyboard's top). Read from the visual viewport alone: on iOS `innerHeight` shrinks with it when the
    keyboard opens, so "innerHeight minus the viewport" comes out 0 and the bar would sit behind the keyboard; whether the
-   keyboard is up is told by the viewport being well short of the tallest it's been. With no keyboard (the editor
+   keyboard is up is `keyboardUp` (lib/kbbar.ts: the viewport well short of the tallest since the app started). With no keyboard (the editor
    focused without a tap, which iOS doesn't answer with one, or a hardware keyboard on the iPad): above the tab bar, or
    the bottom safe area, never in the home indicator's strip, where iOS holds taps back for its swipe. Followed through
    the keyboard's slide-in with a few frames after each change, since iOS reports the size late. */
@@ -58,10 +55,11 @@ function useViewportBottom(): number | null {
     const vv = window.visualViewport;
     const read = () => {
       const h = vv ? vv.height : window.innerHeight;
-      const k = orientationKey();
-      fullHeight[k] = Math.max(fullHeight[k] ?? 0, h);
       const end = vv ? vv.offsetTop + h : window.innerHeight;
-      if (fullHeight[k] - h > 150) { setBottom(end); return; }
+      // with the keyboard up the tab bar and + are hidden (iOS lifts them above the keyboard, under this bar)
+      const up = keyboardUp();
+      document.documentElement.classList.toggle("kb-up", up);
+      if (up) { setBottom(end); return; }
       const tab = document.querySelector<HTMLElement>(".tabbar");
       const tabShown = !!tab && getComputedStyle(tab).display !== "none";
       setBottom(end - (tabShown ? tab!.offsetHeight : safeAreaBottom()));
@@ -113,7 +111,7 @@ export function Toolbar({ view, path, extra, menu }: { view: EditorView; path?: 
   useEffect(() => () => stopDictation(), []);
   // tell the floating Done where the bar's bottom is (lib/kbbar.ts), and that it's gone when it goes
   useLayoutEffect(() => { setKbBarBottom(bottom == null ? null : bottom - KB_GAP); }, [bottom]);
-  useEffect(() => () => setKbBarBottom(null), []);
+  useEffect(() => () => { setKbBarBottom(null); document.documentElement.classList.remove("kb-up"); }, []);
   const run = (f: (v: EditorView) => unknown) => () => { f(view); if (view.contentDOM.isConnected && document.activeElement !== document.body) view.focus(); };
   const b = (label: string, f: (v: EditorView) => unknown, icon: ReactNode, cls = "") => (
     <button type="button" className={`kb-btn ${cls}`} aria-label={label} title={label}
