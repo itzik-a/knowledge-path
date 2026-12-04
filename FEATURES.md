@@ -77,6 +77,7 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 - **Paper**: blank, lined, grid, dots or music staff, in three spacings; a default for new sketches.
 - **Zoom and gestures**: pinch to zoom and pan (1–4×), two-finger tap undo, three-finger redo, trackpad pinch and ⌘+/⌘− on the Mac.
 - Two devices drawing on the same sketch merge stroke by stroke.
+- **On the iPhone** the tools take one row: the drawing tools scroll sideways, a dot showing the colour and size opens a panel with both, ••• holds draw with a finger, ruler, image, paper and delete; undo and redo sit in the header.
 
 ## 5. Reading, highlights and flashcards
 

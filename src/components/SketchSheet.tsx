@@ -72,8 +72,9 @@ import { claudeKey } from "../lib/claude";
 import { openSheet } from "../lib/sheets";
 import { MAX_PINNED_COLORS, pinSketchColor, setSketchPaper, sketchColorsOf, sketchPaperOf, unpinSketchColor, useSettings } from "../state/settings";
 import { readFile } from "../state/store";
+import { useNarrow } from "../lib/narrow";
 import { uploadNow } from "../state/sync";
-import { IconEraser, IconFountain, IconHand, IconHighlighter, IconLasso, IconCopy, IconDuplicate, IconImage, IconPaper, IconPencil, IconRedo, IconRuler, IconText, IconSketch, IconTrash, IconUndo } from "./Icons";
+import { IconEraser, IconFountain, IconHand, IconHighlighter, IconLasso, IconCopy, IconDuplicate, IconImage, IconPaper, IconPencil, IconRedo, IconRuler, IconText, IconSketch, IconTrash, IconUndo, IconMore } from "./Icons";
 
 type Tool = Brush | "eraser" | "lasso" | "text";
 const isBrush = (t: Tool): t is Brush => t === "ballpoint" || t === "fountain" || t === "pencil" || t === "highlighter";
@@ -1110,12 +1111,113 @@ export function SketchSheet({ path: opened, note, onClose }: { path?: string; no
   const lifted = useMemo(() => layered(selected).map(ink), [selected]);
   const notOurs = !!opened && !initial;
 
+  // the iPhone (and any narrow window): one row of tools, colour/size and the rest in panels under it
+  const compact = useNarrow();
+  const [panel, setPanel] = useState<"style" | "more" | null>(null);
+  const [panelAt, setPanelAt] = useState({ top: 0, left: 0 });
+  const panelEl = useRef<HTMLDivElement>(null);
+  const openPanel = (which: "style" | "more", e: { currentTarget: HTMLElement }) => {
+    if (panel === which) { setPanel(null); return; }
+    const r = e.currentTarget.getBoundingClientRect(), w = Math.min(320, innerWidth - 16);
+    setPanelAt({ top: r.bottom + 8, left: Math.min(Math.max(8, r.right - w + 8), innerWidth - w - 8) });
+    setPanel(which);
+  };
+  useEffect(() => { if (!compact) setPanel(null); }, [compact]);
+  useEffect(() => {
+    if (!panel) return;
+    // a tap outside closes it (and still draws: nothing is stopped); not a tap on its own button, which toggles it
+    const off = (e: Event) => {
+      const t = e.target as Element;
+      if (panelEl.current?.contains(t) || t.closest?.('[aria-expanded="true"]') || t.closest?.(".paper-panel")) return;
+      setPanel(null);
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".paper-panel:not(.tool-panel)")) { e.stopPropagation(); e.preventDefault(); setPanel(null); } };
+    document.addEventListener("pointerdown", off);
+    document.addEventListener("keydown", esc, true);
+    return () => { document.removeEventListener("pointerdown", off); document.removeEventListener("keydown", esc, true); };
+  }, [panel]);
+
+  const toolGroup = (
+    <div className="tool-group" role="group" aria-label="Tool">
+      {([["ballpoint", "Ballpoint: even lines, for writing", IconSketch], ["fountain", "Fountain pen: follows the pressure", IconFountain], ["pencil", "Pencil: graphite, follows the pressure", IconPencil], ["highlighter", "Highlighter", IconHighlighter],
+        ["eraser", eraserPart ? "Eraser: part of a stroke (tap again for whole strokes)" : "Eraser: whole strokes (tap again for part of a stroke)", IconEraser],
+        ["lasso", "Lasso: select strokes to move, resize or recolour", IconLasso], ["text", "Text: tap the page to type", IconText]] as const).map(([t, label, Icon]) => (
+        <button key={t} type="button" className="tool" aria-pressed={tool === t} aria-label={t === "eraser" ? `Eraser, ${eraserPart ? "part of a stroke" : "whole strokes"}` : label.split(":")[0]} title={label} onClick={() => pick(t)}>
+          <Icon />
+          {t === "eraser" && eraserPart && <span className="tool-badge" aria-hidden="true" />}
+        </button>
+      ))}
+    </div>
+  );
+  const colourGroup = (
+    <div className="tool-group" role="group" aria-label="Colour">
+        {PEN_COLORS.map((c) => (
+          <button key={c} type="button" className="tool" aria-pressed={inks(tool) && color === c} aria-label={COLOR_NAMES[c]} title={COLOR_NAMES[c]}
+            disabled={!inks(tool)} onClick={() => setColor(c)}>
+            <span className={`ink-dot${c === INK ? " ink" : ""}`} style={c === INK ? undefined : { background: c }} />
+          </button>
+        ))}
+        {pinned.map((c) => (
+          <button key={c} type="button" className="tool" aria-pressed={inks(tool) && color.toLowerCase() === c} aria-label={`Pinned colour ${c}`} title="Pinned colour (tap again to unpin)"
+            disabled={!inks(tool)} onClick={() => tapPinned(c)}>
+            <span className="ink-dot" style={{ background: c }} />
+          </button>
+        ))}
+        {/* any colour: the system's picker; what was picked stays on this swatch */}
+        <span className={`tool color-pick${!inks(tool) ? " off" : ""}${inks(tool) && !!custom && color === custom ? " on" : ""}`} title="Any colour">
+          <span className={`ink-dot${custom ? "" : " rainbow"}`} style={custom ? { background: custom } : undefined} />
+          <ColorInput label="Any colour" disabled={!inks(tool)} value={custom ?? "#7b4fd0"}
+            onOpen={() => { if (custom) setColor(custom); }}
+            onPick={(v, done) => { setCustom(v); setColor(v); if (done) offerPin(v); }} />
+        </span>
+    </div>
+  );
+  const sizeGroup = (
+    <div className="tool-group" role="group" aria-label="Size">
+        {[0, 1, 2].map((i) => (
+          <button key={i} type="button" className="tool" aria-pressed={sized && sizeIx === i} aria-label={["Fine", "Medium", "Thick"][i]} title={["Fine", "Medium", "Thick"][i]}
+            disabled={!sized} onClick={() => { if (isBrush(tool)) setSizes((z) => ({ ...z, [tool]: i })); else if (tool === "text") setTextSize(i); else setEraserSize(i); }}>
+            {tool === "text"
+              ? <span className="size-text" style={{ fontSize: 11 + i * 5 }}>A</span>
+              : <span className={`size-dot${tool === "highlighter" ? " marker" : tool === "eraser" ? " ring" : ""}`}
+                style={tool === "highlighter" ? { height: 5 + i * 4 } : { width: 4 + i * 4, height: 4 + i * 4 }} />}
+          </button>
+        ))}
+    </div>
+  );
+  const historyGroup = (
+    <div className="tool-group" role="group" aria-label="History">
+      <button type="button" className="tool" onClick={undo} disabled={!hist.current.undo.length} aria-label="Undo" title="Undo (⌘Z)"><IconUndo /></button>
+      <button type="button" className="tool" onClick={redo} disabled={!hist.current.redo.length} aria-label="Redo" title="Redo (⇧⌘Z)"><IconRedo /></button>
+    </div>
+  );
+  const optionsGroup = (
+    <div className="tool-group" role="group" aria-label="Options">
+      <button type="button" className="tool" aria-pressed={finger} onClick={() => setFinger((f) => !f)}
+        aria-label="Draw with a finger" title={finger ? "Fingers draw (tap so only the Pencil draws)" : "Only the Pencil draws; fingers scroll"}><IconHand /></button>
+      <button type="button" className="tool" aria-pressed={!!ruler} aria-label="Ruler" title={ruler ? "Put the ruler away" : "Ruler: move it with a finger, turn it with two; draw along its edge"}
+        onClick={() => {
+          setPanel(null);
+          if (ruler) { setRuler(null); return; }
+          const el = scroller.current, page = surface.current;
+          if (!el || !page) return;
+          const r = el.getBoundingClientRect(), pr = page.getBoundingClientRect();
+          rulerRaw.current = 0;
+          setRuler({ x: (r.left + r.width / 2 - pr.left) / scale, y: (r.top + r.height / 2 - pr.top) / scale, angle: 0 });
+        }}><IconRuler /></button>
+      <button type="button" className="tool" aria-label="Add an image" title="Add an image (or paste or drop one)" onClick={() => { setPanel(null); imageInput.current?.click(); }}><IconImage /></button>
+      <input ref={imageInput} type="file" accept="image/*" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ""; if (f) void addImage(f); }} />
+      <PaperPicker paper={paper} onChange={(p) => { setPaper(p); dirty.current = true; }} />
+      {path && <button type="button" className="tool danger" onClick={() => { setPanel(null); void remove(); }} aria-label="Delete sketch" title="Delete sketch"><IconTrash /></button>}
+    </div>
+  );
+
   return (
     <dialog ref={dlg} className="sketch-dlg" aria-label={path ? "Sketch" : "New sketch"} onClose={onClose}
       onCancel={(e) => { e.preventDefault(); if (editRef.current) commitText(); else if (sel.size) setSel(new Set()); else void cancel(); }}>
       <header className="sketch-bar">
         <button type="button" className="btn ghost sm" onClick={() => void cancel()}>Cancel</button>
-        <h2 className="sketch-title"><IconSketch width={18} height={18} /> {path ? "Sketch" : "New sketch"}</h2>
+        {compact && !notOurs ? historyGroup : <h2 className="sketch-title"><IconSketch width={18} height={18} /> {path ? "Sketch" : "New sketch"}</h2>}
         <button type="button" className="btn primary sm" onClick={() => void done()} disabled={notOurs}>Done</button>
       </header>
 
@@ -1123,72 +1225,38 @@ export function SketchSheet({ path: opened, note, onClose }: { path?: string; no
         <div className="card empty sketch-note"><p className="muted">This drawing wasn't made in Knowledge Hub, so it can only be shown, not drawn on.</p></div>
       ) : (
         <>
-          <div className="sketch-tools" role="toolbar" aria-label="Drawing tools">
-            <div className="tool-group" role="group" aria-label="Tool">
-              {([["ballpoint", "Ballpoint: even lines, for writing", IconSketch], ["fountain", "Fountain pen: follows the pressure", IconFountain], ["pencil", "Pencil: graphite, follows the pressure", IconPencil], ["highlighter", "Highlighter", IconHighlighter],
-                ["eraser", eraserPart ? "Eraser: part of a stroke (tap again for whole strokes)" : "Eraser: whole strokes (tap again for part of a stroke)", IconEraser],
-                ["lasso", "Lasso: select strokes to move, resize or recolour", IconLasso], ["text", "Text: tap the page to type", IconText]] as const).map(([t, label, Icon]) => (
-                <button key={t} type="button" className="tool" aria-pressed={tool === t} aria-label={t === "eraser" ? `Eraser, ${eraserPart ? "part of a stroke" : "whole strokes"}` : label.split(":")[0]} title={label} onClick={() => pick(t)}>
-                  <Icon />
-                  {t === "eraser" && eraserPart && <span className="tool-badge" aria-hidden="true" />}
+          {compact ? (
+            /* the iPhone: one row whose tools scroll sideways (undo / redo are in the header); colour and size in one panel,
+               the rest (finger, ruler, image, paper, delete) in another, outside the row (its edge fade would mask it) */
+            <>
+            {panel && (
+              <div ref={panelEl} className="paper-panel tool-panel" role="group" aria-label={panel === "style" ? "Colour and size" : "More"} style={panelAt}>
+                {panel === "style" ? <>{inks(tool) && colourGroup}{sized && sizeGroup}</> : optionsGroup}
+              </div>
+            )}
+            <div className="sketch-tools compact" role="toolbar" aria-label="Drawing tools">
+              {/* the tools scroll sideways; colour/size and More stay in reach on the right */}
+              <div className="tool-scroll">{toolGroup}</div>
+              <div className="tool-group" role="group" aria-label="Colour, size and more">
+                <button type="button" className="tool" aria-expanded={panel === "style"} disabled={!inks(tool) && !sized}
+                  aria-label="Colour and size" title="Colour and size" onClick={(e) => openPanel("style", e)}>
+                  <span className={`size-dot${tool === "highlighter" ? " marker" : tool === "eraser" ? " ring" : ""}`}
+                    style={{ ...(tool === "highlighter" ? { height: 5 + sizeIx * 4 } : { width: 8 + sizeIx * 5, height: 8 + sizeIx * 5 }), color: inks(tool) ? (color === INK ? "var(--ink)" : color) : undefined }} />
                 </button>
-              ))}
+                <button type="button" className="tool" aria-expanded={panel === "more"} aria-label="More" title="More" onClick={(e) => openPanel("more", e)}><IconMore /></button>
+              </div>
             </div>
-            {/* every group stays put (dimmed when it doesn't apply), so the page never shifts under the Pencil */}
-            <div className="tool-group" role="group" aria-label="Colour">
-                {PEN_COLORS.map((c) => (
-                  <button key={c} type="button" className="tool" aria-pressed={inks(tool) && color === c} aria-label={COLOR_NAMES[c]} title={COLOR_NAMES[c]}
-                    disabled={!inks(tool)} onClick={() => setColor(c)}>
-                    <span className={`ink-dot${c === INK ? " ink" : ""}`} style={c === INK ? undefined : { background: c }} />
-                  </button>
-                ))}
-                {pinned.map((c) => (
-                  <button key={c} type="button" className="tool" aria-pressed={inks(tool) && color.toLowerCase() === c} aria-label={`Pinned colour ${c}`} title="Pinned colour (tap again to unpin)"
-                    disabled={!inks(tool)} onClick={() => tapPinned(c)}>
-                    <span className="ink-dot" style={{ background: c }} />
-                  </button>
-                ))}
-                {/* any colour: the system's picker; what was picked stays on this swatch */}
-                <span className={`tool color-pick${!inks(tool) ? " off" : ""}${inks(tool) && !!custom && color === custom ? " on" : ""}`} title="Any colour">
-                  <span className={`ink-dot${custom ? "" : " rainbow"}`} style={custom ? { background: custom } : undefined} />
-                  <ColorInput label="Any colour" disabled={!inks(tool)} value={custom ?? "#7b4fd0"}
-                    onOpen={() => { if (custom) setColor(custom); }}
-                    onPick={(v, done) => { setCustom(v); setColor(v); if (done) offerPin(v); }} />
-                </span>
+            </>
+          ) : (
+            <div className="sketch-tools" role="toolbar" aria-label="Drawing tools">
+              {toolGroup}
+              {/* every group stays put (dimmed when it doesn't apply), so the page never shifts under the Pencil */}
+              {colourGroup}
+              {sizeGroup}
+              {historyGroup}
+              {optionsGroup}
             </div>
-            <div className="tool-group" role="group" aria-label="Size">
-                {[0, 1, 2].map((i) => (
-                  <button key={i} type="button" className="tool" aria-pressed={sized && sizeIx === i} aria-label={["Fine", "Medium", "Thick"][i]} title={["Fine", "Medium", "Thick"][i]}
-                    disabled={!sized} onClick={() => { if (isBrush(tool)) setSizes((z) => ({ ...z, [tool]: i })); else if (tool === "text") setTextSize(i); else setEraserSize(i); }}>
-                    {tool === "text"
-                      ? <span className="size-text" style={{ fontSize: 11 + i * 5 }}>A</span>
-                      : <span className={`size-dot${tool === "highlighter" ? " marker" : tool === "eraser" ? " ring" : ""}`}
-                        style={tool === "highlighter" ? { height: 5 + i * 4 } : { width: 4 + i * 4, height: 4 + i * 4 }} />}
-                  </button>
-                ))}
-            </div>
-            <div className="tool-group" role="group" aria-label="History">
-              <button type="button" className="tool" onClick={undo} disabled={!hist.current.undo.length} aria-label="Undo" title="Undo (⌘Z)"><IconUndo /></button>
-              <button type="button" className="tool" onClick={redo} disabled={!hist.current.redo.length} aria-label="Redo" title="Redo (⇧⌘Z)"><IconRedo /></button>
-            </div>
-            <div className="tool-group" role="group" aria-label="Options">
-              <button type="button" className="tool" aria-pressed={finger} onClick={() => setFinger((f) => !f)}
-                aria-label="Draw with a finger" title={finger ? "Fingers draw (tap so only the Pencil draws)" : "Only the Pencil draws; fingers scroll"}><IconHand /></button>
-              <button type="button" className="tool" aria-pressed={!!ruler} aria-label="Ruler" title={ruler ? "Put the ruler away" : "Ruler: move it with a finger, turn it with two; draw along its edge"}
-                onClick={() => {
-                  if (ruler) { setRuler(null); return; }
-                  const el = scroller.current, page = surface.current;
-                  if (!el || !page) return;
-                  const r = el.getBoundingClientRect(), pr = page.getBoundingClientRect();
-                  rulerRaw.current = 0;
-                  setRuler({ x: (r.left + r.width / 2 - pr.left) / scale, y: (r.top + r.height / 2 - pr.top) / scale, angle: 0 });
-                }}><IconRuler /></button>
-              <button type="button" className="tool" aria-label="Add an image" title="Add an image (or paste or drop one)" onClick={() => imageInput.current?.click()}><IconImage /></button>
-              <input ref={imageInput} type="file" accept="image/*" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ""; if (f) void addImage(f); }} />
-              <PaperPicker paper={paper} onChange={(p) => { setPaper(p); dirty.current = true; }} />
-              {path && <button type="button" className="tool danger" onClick={() => void remove()} aria-label="Delete sketch" title="Delete sketch"><IconTrash /></button>}
-            </div>
-          </div>
+          )}
 
           <div className="sketch-scroll" ref={scroller}
             onDragOver={(e) => { if ([...e.dataTransfer.items].some((i) => i.type.startsWith("image/"))) e.preventDefault(); }}
