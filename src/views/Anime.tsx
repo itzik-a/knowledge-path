@@ -13,9 +13,9 @@ import { reorderAnime, useAnime, useAnimeTotals } from "../state/anime";
 import { useAnimeInfo, type AnimeInfo } from "../lib/anilist";
 import { useIndex } from "../state/store";
 
-const TABS: { id: AnimeStatus; label: string; href: string }[] = [
+const TABS: { id: AnimeStatus; label: string; short?: string; href: string }[] = [
   { id: "watching", label: "Watching", href: "#anime" },
-  { id: "want", label: "Want to watch", href: "#anime/want" },
+  { id: "want", label: "Want to watch", short: "To watch", href: "#anime/want" },
   { id: "watched", label: "Watched", href: "#anime/watched" },
 ];
 
@@ -46,7 +46,7 @@ export function Anime({ sub }: { sub?: string }) {
       </div>
 
       <Seg<AnimeStatus> label="Section" className="full anime-tabs" value={tab} onChange={(id) => location.replace(TABS.find((t) => t.id === id)!.href)}
-        options={TABS.map((t) => ({ id: t.id, label: <>{t.label}{count(t.id) ? <span className="seg-count"> {count(t.id)}</span> : null}</> }))} />
+        options={TABS.map((t) => ({ id: t.id, label: <>{t.short ? <><span className="lbl-long">{t.label}</span><span className="lbl-short">{t.short}</span></> : t.label}{count(t.id) ? <span className="seg-count"> {count(t.id)}</span> : null}</> }))} />
 
       {editing && d ? (
         <section className="card">

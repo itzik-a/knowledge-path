@@ -144,6 +144,9 @@ function PinButton({ d }: { d: Doc }) {
 }
 
 /** This note's local graph (what links to it and what it links to). */
+/** On a phone the Back row holds at most seven tools: Pin and the graph are in the More menu there. */
+const narrowItems = (d: Doc, narrow: boolean) => (narrow ? [pinItem(d), { label: "Show in graph", run: () => go(graphHref(d.path)) }] : []);
+
 function GraphButton({ path }: { path: string }) {
   return (
     <a className="icon-btn subtle" href={graphHref(path)} aria-label="Local graph" title="Local graph"><IconGraph /></a>
@@ -321,7 +324,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
     <>
       <Back fallback="#library" />
       <section className="card res-head">
-        <div className="res-top">
+        <div className={`res-top${d.title.length > 40 ? " res-long" : ""}`}>
           {r.image && !video ? <img className="res-image" src={r.image} alt="" referrerPolicy="no-referrer" /> : <span className="res-emoji" aria-hidden="true">{TYPE_EMOJI[r.type]}</span>}
           <div className="res-title">
             <span className="eyebrow">{TYPE_LABEL[r.type]}{r.site ? ` · ${r.site}` : ""}</span>
@@ -659,8 +662,8 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
   const tools = (
       <div className="head-tools">
         {!d.sealed && <PrivateButton path={d.path} on={!!d.private} />}
-        <PinButton d={d} />
-        <GraphButton path={d.path} />
+        {!narrow && <PinButton d={d} />}
+        {!narrow && <GraphButton path={d.path} />}
         {!d.sealed && <OutlineButton path={d.path} body={d.body} editing={editing} />}
         {!d.sealed && <SketchButton note={d.path} />}
         {!d.sealed && !editing && d.body.trim() && <ListenButton root={bodyBox} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
@@ -668,6 +671,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
         {!d.sealed && <EditToggle editing={editing} set={setEditing} path={d.path} />}
         <Menu label="More" icon={<IconMore />} items={[
           !d.sealed && findItem,
+          ...narrowItems(d, narrow),
           !d.sealed && findLinksItem(d.path),
           cardsItem(d),
           remindItem(d),
@@ -726,14 +730,15 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
   const tools = (
       <div className="head-tools">
         {!d.sealed && <PrivateButton path={d.path} on={!!d.private} />}
-        <PinButton d={d} />
-        <GraphButton path={d.path} />
+        {!narrow && <PinButton d={d} />}
+        {!narrow && <GraphButton path={d.path} />}
         {!d.sealed && <OutlineButton path={d.path} body={d.body} editing={editing} />}
         {!d.sealed && !editing && d.body.trim() && <ListenButton root={bodyBox} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
         {!d.sealed && <ReadingButton />}
         {!d.sealed && <EditToggle editing={editing} set={setEditing} write={!d.body.trim()} path={d.path} />}
         <Menu label="More" icon={<IconMore />} items={[
           !d.sealed && findItem,
+          ...narrowItems(d, narrow),
           { label: "Edit details", run: details },
           !d.sealed && findLinksItem(d.path),
           { label: "Add a sketch", run: () => openSheet({ kind: "sketch", note: d.path }) },
@@ -1019,7 +1024,7 @@ function StepList({ d, ix, steps }: { d: Doc; ix: Index; steps: Step[] }) {
         const rest = s.text.replace(/\[\[[^\]]+\]\]:?\s*/, "").trim();
         return (
           <li key={s.line} className={s.done ? "done" : undefined}>
-            <input type="checkbox" className="task-box" checked={s.done} onChange={() => toggleStep(d.path, s.line)} aria-label={`Done: ${td?.title ?? s.text}`} />
+            <label className="step-check"><input type="checkbox" className="task-box" checked={s.done} onChange={() => toggleStep(d.path, s.line)} aria-label={`Done: ${td?.title ?? s.text}`} /></label>
             <div className="step-main">
               {td ? (
                 <a href={docHref(td.path)} className="step-link" dir="auto">

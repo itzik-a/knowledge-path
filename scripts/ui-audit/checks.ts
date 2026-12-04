@@ -146,11 +146,22 @@ window.__checks = function (o) {
       if (!el.matches("a[href], button, [role=button], input:not([type=hidden]), select, textarea, summary") || el.disabled) continue;
       if (!inFront(el) || !visible(el) || el.closest(".cm-editor, .prose p, .prose li, .prose td, .prose blockquote, .prose h1, .prose h2, .prose h3")) continue;
       if (el.matches("input[type=color]") ) continue;
-      const r = el.getBoundingClientRect();
+      const r0 = el.getBoundingClientRect();
+      // an invisible ::after laid over it (the app's way to a 44px target that looks smaller) counts
+      const hit = (pe) => {
+        const a = getComputedStyle(el, pe);
+        if (a.content === "none" || a.position !== "absolute") return null;
+        const n = (v) => (v.endsWith("px") ? parseFloat(v) : null);
+        const h = n(a.height) ?? r0.height - (n(a.top) ?? 0) - (n(a.bottom) ?? 0);
+        const w = Math.max(n(a.width) ?? r0.width - (n(a.left) ?? 0) - (n(a.right) ?? 0), n(a.minWidth) ?? 0);
+        return { width: Math.max(w, r0.width), height: Math.max(h, r0.height) };
+      };
+      const ext = hit("::after") || hit("::before");
+      const r = { left: r0.left, top: r0.top, width: ext ? ext.width : r0.width, height: ext ? ext.height : r0.height };
       if (r.width >= 44 && r.height >= 44) continue;
       // the parent row is the target (a checkbox inside a 44px label…)
       const host = el.closest("label");
-      if (host && host.getBoundingClientRect().height >= 44) continue;
+      if (host && host.getBoundingClientRect().height >= 44 && host.getBoundingClientRect().width >= 44) continue;
       const key = sel(el);
       const prev = seen.get(key);
       if (prev) { prev.n++; continue; }

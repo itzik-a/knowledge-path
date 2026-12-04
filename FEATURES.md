@@ -33,7 +33,7 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 ## 1. The app and the vault
 
 - **Installable web app (PWA)** on the iPhone, iPad and Mac Home Screen / Dock; works **offline** (a service worker caches the app; the whole vault is kept on the device in IndexedDB).
-- **Layout**: on the iPhone a top bar, four tabs (**Home · Topics · Library · Notes**) and a **+** button; from 768 px a sidebar that scrolls as one, with foldable More, Pinned, Training and Finance sections, and can narrow to a rail of icons (⌘\\).
+- **Layout**: on the iPhone a top bar, four tabs (**Home · Topics · Library · Notes**) and a **+** button; on the iPhone a page's tools share the Back row (Pin and Show in graph are in its ••• menu); from 768 px a sidebar that scrolls as one, with foldable More, Pinned, Training and Finance sections, and can narrow to a rail of icons (⌘\\).
 - **Sync with GitHub**: every change is kept on the device at once and goes to the vault on **⌘S**, on leaving the app or switching to another app or window, on Done (the editor, the drawing sheet), on leaving a page, and at the latest 10 minutes after the first change; a request to Claude or a link to fill in goes at once. The vault is read on start, when the app comes back, on **⌘⇧S** (a toast says what came in), and every minute while an answer from the vault's Action is due. Leaving with one small change sends it in a single request that finishes even as the iPhone suspends the app. Only changed files download; each device's changes go up as one commit. A file changed on two devices is merged line by line; if the same lines changed, a `(conflict <date>)` copy is kept beside it, so nothing is lost. Habit logs, recipe "cooked" logs, the anime list, flashcards, sketches and app data merge item by item without conflict copies. A status pill shows the sync state.
 - **Obsidian-compatible**: plain Markdown and YAML frontmatter, `[[links]]`, `#tags`, callouts, footnotes, `![[embeds]]`, aliases, templates. App-only data lives in `.hub/`.
 - **Hebrew and English** throughout: per-line text direction in notes, right-to-left lists, Hebrew-aware search, Hebrew recipe headings, ingredients and foods.
@@ -57,7 +57,7 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 - **Notes** by folder, a **Journal** with a calendar (one file per day), a **Tags** tab (every tag with its count and page) and the **Graph** tab.
 - **The editor** (CodeMirror): per-line direction, `[[` and `#` completion (aliases too), Markdown shortcuts (⌘B ⌘I ⌘K, ⌘↩ toggles a task, ⌘⌥1–3 headings, ⌥↑/⌥↓ moves list items), wrap-on-type for `*` `_` `=` `~` `` ` ``.
 - **Slash commands**: `/todo`, `/h1`–`/h3`, lists, quotes, callouts, tables, code, dividers, `/footnote`, `/today` `/yesterday` `/tomorrow`, `/sketch`, `/dictate`, `/ask`, `/shortcuts`, and one per template.
-- **Keyboard bar** above the iPhone/iPad on-screen keyboard: a floating rounded bar, like Apple Notes', that scrolls sideways and also shows the completion menu.
+- **Keyboard bar** above the iPhone/iPad on-screen keyboard: a floating rounded bar, like Apple Notes', that scrolls sideways and also shows the completion menu. On the iPad it sits over the page, beside the sidebar.
 - **Find and replace** (⌘F), an **outline** of headings, a **word count** with reading time.
 - **Paste a URL over text** to make a link; a bare URL offers "Save as link".
 - **Dictation** through the browser's speech recognition (Hebrew when the line is Hebrew).
