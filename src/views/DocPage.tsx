@@ -47,7 +47,7 @@ import { stopJob, useJob, wordsSoFar } from "../state/claudeJobs";
 import { showToast } from "../lib/toast";
 import { SelectBar, SelectButton, useSelection } from "../components/Select";
 import { AboutLine, AuthorLine } from "../components/people";
-import { ListenButton } from "../components/Listen";
+import { ListenButton, useListenItem } from "../components/Listen";
 import { RelatedCard, UnlinkedMentions } from "../components/Mentions";
 import { aroundOf, type ExplainTarget } from "../components/Explain";
 
@@ -144,8 +144,8 @@ function PinButton({ d }: { d: Doc }) {
 }
 
 /** This note's local graph (what links to it and what it links to). */
-/** On a phone the Back row holds at most seven tools: Pin and the graph are in the More menu there. */
-const narrowItems = (d: Doc, narrow: boolean) => (narrow ? [pinItem(d), { label: "Show in graph", run: () => go(graphHref(d.path)) }] : []);
+/** On a phone the Back row holds at most seven tools: Listen and the graph are in the More menu there. */
+const narrowItems = (d: Doc, narrow: boolean, listen: { label: string; run: () => void } | null) => (narrow ? [listen, { label: "Show in graph", run: () => go(graphHref(d.path)) }] : []);
 
 function GraphButton({ path }: { path: string }) {
   return (
@@ -659,19 +659,20 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
   const bodyBox = useRef<HTMLDivElement>(null);
   const folder = d.path.includes("/") ? d.path.slice(0, d.path.lastIndexOf("/")) : "";
   const narrow = useNarrow();
+  const listen = useListenItem({ root: bodyBox, listenKey: d.path, title: d.title, href: docHref(d.path) }, narrow && !d.sealed && !editing && !!d.body.trim());
   const tools = (
       <div className="head-tools">
         {!d.sealed && <PrivateButton path={d.path} on={!!d.private} />}
-        {!narrow && <PinButton d={d} />}
+        <PinButton d={d} />
         {!narrow && <GraphButton path={d.path} />}
         {!d.sealed && <OutlineButton path={d.path} body={d.body} editing={editing} />}
         {!d.sealed && <SketchButton note={d.path} />}
-        {!d.sealed && !editing && d.body.trim() && <ListenButton root={bodyBox} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
+        {!narrow && !d.sealed && !editing && d.body.trim() && <ListenButton root={bodyBox} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
         {!d.sealed && <ReadingButton />}
         {!d.sealed && <EditToggle editing={editing} set={setEditing} path={d.path} />}
         <Menu label="More" icon={<IconMore />} items={[
           !d.sealed && findItem,
-          ...narrowItems(d, narrow),
+          ...narrowItems(d, narrow, listen),
           !d.sealed && findLinksItem(d.path),
           cardsItem(d),
           remindItem(d),
@@ -727,18 +728,19 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
   const sel = useSelection([...works, ...about].map((x) => x.path));
   const details = () => openSheet({ kind: "person", path: d.path });
   const narrow = useNarrow();
+  const listen = useListenItem({ root: bodyBox, listenKey: d.path, title: d.title, href: docHref(d.path) }, narrow && !d.sealed && !editing && !!d.body.trim());
   const tools = (
       <div className="head-tools">
         {!d.sealed && <PrivateButton path={d.path} on={!!d.private} />}
-        {!narrow && <PinButton d={d} />}
+        <PinButton d={d} />
         {!narrow && <GraphButton path={d.path} />}
         {!d.sealed && <OutlineButton path={d.path} body={d.body} editing={editing} />}
-        {!d.sealed && !editing && d.body.trim() && <ListenButton root={bodyBox} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
+        {!narrow && !d.sealed && !editing && d.body.trim() && <ListenButton root={bodyBox} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
         {!d.sealed && <ReadingButton />}
         {!d.sealed && <EditToggle editing={editing} set={setEditing} write={!d.body.trim()} path={d.path} />}
         <Menu label="More" icon={<IconMore />} items={[
           !d.sealed && findItem,
-          ...narrowItems(d, narrow),
+          ...narrowItems(d, narrow, listen),
           { label: "Edit details", run: details },
           !d.sealed && findLinksItem(d.path),
           { label: "Add a sketch", run: () => openSheet({ kind: "sketch", note: d.path }) },

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { IconChevronDown, IconMinus, IconMore, IconPlus } from "./Icons";
+import { swallowClick } from "../lib/backdrop";
 
 /** useState that survives tab switches and reloads within this browser session. */
 export function useSessionState<T>(key: string, initial: T) {
@@ -119,7 +120,7 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
 
   useEffect(() => {
     if (!open) return;
-    const close = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const close = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) { setOpen(false); swallowClick(); } };
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("pointerdown", close);
     document.addEventListener("keydown", key);

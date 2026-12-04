@@ -29,6 +29,27 @@ export interface Screen {
 const doc = (path: string) => `#doc/${path.split("/").map(encodeURIComponent).join("/")}`;
 const sheet = (r: unknown) => async ({ p }: Ctx) => { await p.eval(`__audit.sheet(${JSON.stringify(r)})`); await sleep(700); };
 const isOpen = (p: Page) => p.eval<boolean>(`!!document.querySelector("dialog[open]")`);
+/** Open a popup, then tap a link outside it: the tap should only close the popup, not open the link under it. */
+const tapOut = (opener: string, popup: string) => async ({ p, fail }: Ctx) => {
+  if (!(await p.tap(opener))) return fail(`No ${opener} to open`);
+  await sleep(500);
+  const t = await p.eval<[number, number] | null>(`(() => {
+    const pr = document.querySelector(${JSON.stringify(popup)})?.getBoundingClientRect();
+    if (!pr) return null;
+    for (const a of document.querySelectorAll(".main a[href^='#']")) {
+      const r = a.getBoundingClientRect(); if (r.width < 20 || r.height < 14 || r.top < 60 || r.bottom > innerHeight - 90) continue;
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      if (x > pr.left && x < pr.right && y > pr.top && y < pr.bottom) continue;
+      return [x, y];
+    }
+    return null; })()`);
+  if (!t) return fail(`${popup} didn't open, or no link outside it`);
+  const before = await p.eval<string>("location.hash");
+  await p.tapAt(t[0], t[1]);
+  await sleep(700);
+  if ((await p.eval<string>("location.hash")) !== before) fail(`A tap outside ${popup} opened the link under it`);
+  if (await p.eval<boolean>(`!!document.querySelector(${JSON.stringify(popup)})`)) fail(`A tap outside ${popup} didn't close it`);
+};
 
 /** The note editor open, the caret in it and (touch) the on-screen keyboard up: the viewport ~340px shorter. */
 async function editNote({ p, fail }: Ctx) {
@@ -124,6 +145,8 @@ export const SCREENS: Screen[] = [
   { id: "select-feed", name: "Feed, two selected", hash: "#inbox/feed", steps: selectTwo, bottom: true },
   { id: "select-notes", name: "Notes, two selected", hash: "#notes", steps: selectTwo, bottom: true },
   { id: "aa", name: "The Aa panel", hash: doc("Notes/Long note.md"), steps: async ({ p, fail }) => { if (!(await p.tap(".main .aa-btn, .topbar .aa-btn, .aa-btn"))) fail("No Aa button"); await sleep(500); } },
+  { id: "aa-tap-out", name: "Tap outside the Aa panel", hash: "#notes", steps: tapOut(".aa-btn", ".read-panel") },
+  { id: "menu-tap-out", name: "Tap outside a ••• menu", hash: "#topics/Longevity", steps: tapOut(".main .menu > button", ".menu-list") },
   { id: "feed-entry", name: "Feed, an entry opened", hash: "#inbox/feed", steps: async ({ p }) => { await p.tap(".main article, .main .entry-card, .main .card"); await sleep(500); } },
   { id: "sidebar-slim", name: "Sidebar narrowed (⌘\\)", hash: "#library", on: ["mac"], steps: async ({ p }) => { await p.key("\\", 4); await sleep(500); } },
   { id: "cmd-k", name: "⌘K opens search", hash: "#home", on: ["mac"], steps: async ({ p, fail }) => { await p.key("k", 4); await sleep(600); if (!(await isOpen(p))) fail("⌘K didn't open search"); await p.type("sleep"); await sleep(700); } },

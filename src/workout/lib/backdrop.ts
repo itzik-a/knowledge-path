@@ -1,1 +1,1 @@
-export { backdropClose } from "../../lib/backdrop";
+export { backdropClose, swallowClick } from "../../lib/backdrop";

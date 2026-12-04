@@ -9,6 +9,7 @@ import { THEMES } from "./ThemePicker";
 import { Select, Seg, useMedia } from "./ui";
 import { canListen, RATES, setListenPrefs, setListenRate, useListenPrefs, useVoices, voicesFor } from "../lib/listen";
 import type { SpeechLang } from "../../shared/speech.ts";
+import { swallowClick } from "../lib/backdrop";
 
 const PANEL_W = 340;
 
@@ -49,7 +50,7 @@ function ReadingPanel({ anchor, onClose }: { anchor: React.RefObject<HTMLButtonE
 
   useEffect(() => {
     panel.current?.focus({ preventScroll: true });
-    const off = (e: Event) => { const t = e.target as Node; if (!panel.current?.contains(t) && !anchor.current?.contains(t)) onClose(); };
+    const off = (e: Event) => { const t = e.target as Node; if (!panel.current?.contains(t) && !anchor.current?.contains(t)) { onClose(); swallowClick(); } };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); anchor.current?.focus(); } };
     document.addEventListener("pointerdown", off);
     document.addEventListener("keydown", esc, true);

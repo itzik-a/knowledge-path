@@ -1,7 +1,8 @@
+
 /* Small shared UI pieces. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { IconChevronDown, IconMinus, IconPlus } from "./Icons";
-import { backdropClose } from "../lib/backdrop";
+import { backdropClose, swallowClick } from "../lib/backdrop";
 
 /** State kept in sessionStorage, so a filter survives switching tabs but not closing the app. */
 export function useSessionState<T>(key: string, initial: T) {
@@ -121,7 +122,7 @@ export function Menu({ label, items, up, icon }: { label: string; items: ({ labe
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const off = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const off = (e: Event) => { if (!ref.current?.contains(e.target as Node)) { setOpen(false); swallowClick(); } };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("pointerdown", off);
     document.addEventListener("keydown", esc);

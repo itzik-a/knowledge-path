@@ -9,36 +9,52 @@ import { IconClose, IconListen, IconPause, IconPlay, IconSkipBack, IconSkipNext 
 
 const IOS_NOTE = "knowledgePath.listenNoted";
 
+type ListenTarget = { root: RefObject<HTMLElement | null>; listenKey: string; title: string; href: string };
+
+/** Start reading `root` aloud, or pause / go on when it's the one being read. */
+function startOrToggle({ root, listenKey, title, href }: ListenTarget, mine: boolean) {
+  if (mine) return toggleListen();
+  const el = root.current;
+  if (!el) return;
+  const n = collectBlocks(el).blocks.length;
+  const from = placeOf(listenKey, n);
+  if (!startListen({ key: listenKey, title, href, root: el })) { showToast("Nothing to read here yet"); return; }
+  if (from != null) showToast(`Picking up at paragraph ${from + 1} of ${n}`, { label: "From the start", run: restartListen });
+  else if (matchMedia("(pointer: coarse)").matches && !localStorage.getItem(IOS_NOTE)) {
+    localStorage.setItem(IOS_NOTE, "1");
+    showToast("Reading stops if the screen locks or you leave the app");
+  }
+}
+
+/** While it's this page being read, mark the paragraph on a copy drawn again (back on the page, a new render). */
+function useListenMark(t: ListenTarget, on = true) {
+  const s = useListen();
+  const mine = s?.key === t.listenKey;
+  useEffect(() => { if (on && mine && t.root.current) attachListen(t.listenKey, t.root.current); });
+  return { mine, playing: mine && !!s?.playing };
+}
+
 /** Read `root` aloud; while it's this page being read, the button pauses and plays it. */
-export function ListenButton({ root, listenKey, title, href, className = "icon-btn subtle", label = "Listen", withLabel, disabled }: {
-  root: RefObject<HTMLElement | null>; listenKey: string; title: string; href: string; className?: string; label?: string;
+export function ListenButton({ root, listenKey, title, href, className = "icon-btn subtle", label = "Listen", withLabel, disabled }: ListenTarget & {
+  className?: string; label?: string;
   /** show the word beside the icon (a button, not an icon button) */
   withLabel?: boolean; disabled?: boolean;
 }) {
-  const s = useListen();
-  const mine = s?.key === listenKey;
-  // back on the page (or it was drawn again): mark the paragraph on the new copy
-  useEffect(() => { if (mine && root.current) attachListen(listenKey, root.current); });
+  const { mine, playing } = useListenMark({ root, listenKey, title, href });
   if (!canListen()) return null;
-  const start = () => {
-    if (mine) return toggleListen();
-    const el = root.current;
-    if (!el) return;
-    const n = collectBlocks(el).blocks.length;
-    const from = placeOf(listenKey, n);
-    if (!startListen({ key: listenKey, title, href, root: el })) { showToast("Nothing to read here yet"); return; }
-    if (from != null) showToast(`Picking up at paragraph ${from + 1} of ${n}`, { label: "From the start", run: restartListen });
-    else if (matchMedia("(pointer: coarse)").matches && !localStorage.getItem(IOS_NOTE)) {
-      localStorage.setItem(IOS_NOTE, "1");
-      showToast("Reading stops if the screen locks or you leave the app");
-    }
-  };
-  const text = mine && s.playing ? "Pause reading" : mine ? "Go on reading" : label;
+  const text = playing ? "Pause reading" : mine ? "Go on reading" : label;
   return (
-    <button type="button" className={`${className}${mine ? " on" : ""}`} aria-pressed={mine && s.playing} aria-label={text} title={text} onClick={start} disabled={disabled}>
-      {mine && s.playing ? <IconPause /> : <IconListen />}{withLabel && <span>{mine ? (s.playing ? "Pause" : "Play") : label}</span>}
+    <button type="button" className={`${className}${mine ? " on" : ""}`} aria-pressed={playing} aria-label={text} title={text} onClick={() => startOrToggle({ root, listenKey, title, href }, mine)} disabled={disabled}>
+      {playing ? <IconPause /> : <IconListen />}{withLabel && <span>{mine ? (playing ? "Pause" : "Play") : label}</span>}
     </button>
   );
+}
+
+/** The same as a More menu item (the phone's Back row has no room for the button); null where it can't read or is off. */
+export function useListenItem(t: ListenTarget, on: boolean) {
+  const { mine, playing } = useListenMark(t, on);
+  if (!on || !canListen()) return null;
+  return { label: playing ? "Pause reading" : mine ? "Go on reading" : "Listen", run: () => startOrToggle(t, mine) };
 }
 
 const rateText = (r: number) => `${r}×`;
