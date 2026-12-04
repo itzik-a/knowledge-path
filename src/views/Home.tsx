@@ -1,6 +1,7 @@
-/* #home: what I pinned, today's journal entry, what I'm in the middle of, what's next, and a highlight to revisit. */
+/* #home: what I pinned, the notes I changed last, today's journal entry, what I'm in the middle of, what's next, and a highlight to revisit. */
 import { Fragment, Suspense, useMemo, useState, type ReactNode } from "react";
-import { pinnedDocs, type Doc } from "../../shared/index.ts";
+import { byRecentlyUpdated, pinnedDocs, type Doc } from "../../shared/index.ts";
+import { isTemplatePath } from "../../shared/templates.ts";
 import { journalPath, parseHighlights, todayISO } from "../../shared/vault.ts";
 import { DocRow, PinnedTagChips, QuoteText, ResourceRow } from "../components/bits";
 import { HabitCheck, HabitRow, AmountForm, TimerPanel, WeekStrip, habitIcon, habitMeta, statsOf, useNow } from "../components/habits";
@@ -12,7 +13,7 @@ import { RecipeRow } from "../components/recipes";
 import { addDays } from "../lib/dates";
 import { IconBell, IconCards, IconCart, IconChevronDown, IconHabit, IconPin, IconRecipe, IconJournal, IconNutrition, IconQuote, IconTv } from "../components/Icons";
 import { RemindList, useHomeReminders } from "./NoteReminders";
-import { showsIn } from "../../shared/anime.ts";
+import { ANIME_PATH, showsIn } from "../../shared/anime.ts";
 import { behindOf, WatchingCard } from "../components/anime";
 import { useAnime, useAnimeTotals } from "../state/anime";
 import { useAnimeInfo } from "../lib/anilist";
@@ -166,6 +167,10 @@ export function Home() {
   const next = resources.filter((d) => d.resource!.status === "next").sort((a, b) => b.mtime - a.mtime);
   const recent = [...resources].filter((d) => d.resource!.status === "saved").sort((a, b) => (b.resource!.added ?? "").localeCompare(a.resource!.added ?? "") || b.mtime - a.mtime).slice(0, 4);
   const pinned = useMemo(() => pinnedDocs(ix), [ix]);
+  // notes and study paths (locked ones too, with their lock), the last changed first as on the Notes page; not the shopping list, the anime list or templates
+  const recentNotes = useMemo(() => [...ix.docs.values()]
+    .filter((d) => (d.kind === "note" || d.kind === "path") && d.path !== SHOPPING_PATH && d.path !== ANIME_PATH && !isTemplatePath(d.path))
+    .sort(byRecentlyUpdated).slice(0, 5), [ix]);
   const pinnedTags = usePinnedTags();
   const hl = useMemo(() => {
     const all: { d: Doc; quote: string; comment?: string }[] = [];
@@ -203,6 +208,11 @@ export function Home() {
       <HomeCard id="pinned" fold={fold} count={pinned.length + pinnedTags.length} title={<span className="pin-head"><IconPin width={18} height={18} /> Pinned</span>}>
         {pinned.length > 0 && <ul className="item-list pinned-list">{pinned.map((d) => <DocRow key={d.path} d={d} ix={ix} showTopics={false} />)}</ul>}
         {pinnedTags.length > 0 && <PinnedTagChips tags={pinnedTags} counts={ix.tags} />}
+      </HomeCard>
+    ),
+    recentNotes: recentNotes.length > 0 && (
+      <HomeCard id="recentNotes" fold={fold} title="Recent notes" link={<a className="link" href="#notes">All</a>}>
+        <ul className="item-list">{recentNotes.map((d) => <DocRow key={d.path} d={d} ix={ix} showTopics={false} />)}</ul>
       </HomeCard>
     ),
     nutrition: (

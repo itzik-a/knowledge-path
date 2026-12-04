@@ -207,7 +207,7 @@ Always from the device, with its own key; the vault's GitHub Action never calls 
 
 ## 20. Home, appearance and settings
 
-- **Home**: today's journal, in progress and up next, a highlight to revisit, habits, Training, Finance, Nutrition, Watching, recipes to cook again, flashcards due, feed to review, pinned items, reminders coming up. Cards fold per device; which ones show and their order is one choice for all devices.
+- **Home**: today's journal, in progress and up next, a highlight to revisit, habits, Training, Finance, Nutrition, Watching, recipes to cook again, flashcards due, feed to review, pinned items, the notes and study paths changed last (Recent notes), reminders coming up. Cards fold per device; which ones show and their order is one choice for all devices.
 - **Themes**: System, Light, Dark and Sepia per device; **accents** (Plum, Blue, Teal, Green, Amber, Indigo, Crimson, Graphite) shared across devices, with matching tab icons.
 - **Vault & settings**: vault and sync, locked notes, Claude, reminders, appearance, Home layout, checklists, save from other apps, backup.
 - **Robust updates**: parts that load on demand recover gracefully when a new version is deployed while the app is open.
