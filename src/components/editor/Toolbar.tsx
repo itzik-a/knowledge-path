@@ -12,6 +12,7 @@ import { createPortal } from "react-dom";
 import { openSheet } from "../../lib/sheets";
 import { openSearchPanel } from "@codemirror/search";
 import { stopDictation } from "./dictation";
+import { setKbBarBottom } from "../../lib/kbbar";
 import { IconSpark, IconSearch, IconCheckbox, IconIndent, IconList, IconOutdent, IconRedo, IconSketch, IconUndo } from "../Icons";
 import { cycleHeading, indentLess, indentMore, linkSel, redo, toggleTask, undo, wrap } from "./commands";
 
@@ -110,6 +111,9 @@ export function Toolbar({ view, path, extra, menu }: { view: EditorView; path?: 
   });
   // leaving the editor (Safari's own keyboard bar hides the keyboard) ends dictation too
   useEffect(() => () => stopDictation(), []);
+  // tell the floating Done where the bar's bottom is (lib/kbbar.ts), and that it's gone when it goes
+  useLayoutEffect(() => { setKbBarBottom(bottom == null ? null : bottom - KB_GAP); }, [bottom]);
+  useEffect(() => () => setKbBarBottom(null), []);
   const run = (f: (v: EditorView) => unknown) => () => { f(view); if (view.contentDOM.isConnected && document.activeElement !== document.body) view.focus(); };
   const b = (label: string, f: (v: EditorView) => unknown, icon: ReactNode, cls = "") => (
     <button type="button" className={`kb-btn ${cls}`} aria-label={label} title={label}

@@ -1,8 +1,10 @@
 /* One file's page: a resource, a note, a journal entry, a study path, a habit, a recipe or a book's chapter (#doc/<path>). */
 import { confirmAsk } from "../lib/confirm";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { topLineInEditor } from "../lib/insert";
+import { kbBarBottom, onKbBar } from "../lib/kbbar";
+import { useNarrow } from "../lib/narrow";
 import { gotoWhenOpen, readingLineAtTop, scrollReadingTo } from "../lib/editspot";
 import { resolve, topicIdOf, type Doc, type Index } from "../../shared/index.ts";
 import { currentStage, journalDate, journalPath, kindOf, parseHighlights, parseStages, parseSteps, STATUSES, todayISO, type Highlight, type Status, type Step } from "../../shared/vault.ts";
@@ -77,12 +79,19 @@ function Redirect({ to }: { to: string }) {
   return null;
 }
 
-function Back({ fallback = "#home" }: { fallback?: string }) {
+function Back({ fallback = "#home", icon = false }: { fallback?: string; icon?: boolean }) {
   return (
-    <button type="button" className="back link-row" onClick={() => back(fallback)}>
-      <IconBack /> Back
+    <button type="button" className={`back link-row${icon ? " back-icon" : ""}`} onClick={() => back(fallback)} aria-label={icon ? "Back" : undefined}>
+      <IconBack />{!icon && " Back"}
     </button>
   );
+}
+
+/** Back, and on the iPhone the page's tools beside it on the same row (they'd take a row of their own above the
+    title otherwise); from 768px the tools stay in the card's head (`HeadTools` renders them there). */
+function DocBar({ fallback, narrow, tools }: { fallback: string; narrow: boolean; tools: ReactNode }) {
+  if (!narrow) return <Back fallback={fallback} />;
+  return <div className="doc-bar"><Back fallback={fallback} icon />{tools}</div>;
 }
 
 function Missing({ path }: { path: string }) {
@@ -227,12 +236,12 @@ function FloatEdit({ editing, label, onClick }: { editing: boolean; label: strin
     const vv = window.visualViewport;
     const place = () => {
       const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
-      const kb = document.querySelector<HTMLElement>(".kb-bar");
       const tab = document.querySelector<HTMLElement>(".tabbar");
       const tabShown = !!tab && getComputedStyle(tab).display !== "none";
       // while the editor has focus: beside the keyboard's floating bar (above the keyboard, or the tab bar when it's
-      // down), its bottom on the bar's bottom (the bar's last row is 48px too)
-      if (kb && kb.style.visibility !== "hidden") { setY(kb.getBoundingClientRect().bottom - 48); return; }
+      // down), its bottom on the bar's bottom as the bar reports it (lib/kbbar.ts; the bar's last row is 48px too)
+      const kbBottom = kbBarBottom();
+      if (kbBottom != null) { setY(kbBottom - 48); return; }
       setY(bottom - (tabShown ? tab!.offsetHeight + 12 : 24) - 48);
     };
     // the keyboard and its bar move for a moment after focus changes: follow them for a while
@@ -246,7 +255,9 @@ function FloatEdit({ editing, label, onClick }: { editing: boolean; label: strin
     window.addEventListener("resize", kick);
     document.addEventListener("focusin", kick);
     document.addEventListener("focusout", kick);
+    const offBar = onKbBar(place);
     return () => {
+      offBar();
       cancelAnimationFrame(frame);
       vv?.removeEventListener("resize", kick);
       vv?.removeEventListener("scroll", place);
@@ -644,9 +655,30 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
   const [editing, setEditing] = useEditing(!d.body.trim());
   const bodyBox = useRef<HTMLDivElement>(null);
   const folder = d.path.includes("/") ? d.path.slice(0, d.path.lastIndexOf("/")) : "";
+  const narrow = useNarrow();
+  const tools = (
+      <div className="head-tools">
+        {!d.sealed && <PrivateButton path={d.path} on={!!d.private} />}
+        <PinButton d={d} />
+        <GraphButton path={d.path} />
+        {!d.sealed && <OutlineButton path={d.path} body={d.body} editing={editing} />}
+        {!d.sealed && <SketchButton note={d.path} />}
+        {!d.sealed && !editing && d.body.trim() && <ListenButton root={bodyBox} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
+        {!d.sealed && <ReadingButton />}
+        {!d.sealed && <EditToggle editing={editing} set={setEditing} path={d.path} />}
+        <Menu label="More" icon={<IconMore />} items={[
+          !d.sealed && findItem,
+          !d.sealed && findLinksItem(d.path),
+          cardsItem(d),
+          remindItem(d),
+          inboxItem(d),
+          { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#notes"); } },
+        ]} />
+      </div>
+  );
   return (
     <>
-      <Back fallback="#notes" />
+      <DocBar fallback="#notes" narrow={narrow} tools={tools} />
       <section className="card note-card-main">
         <div className="note-head">
           <div className="grow">
@@ -656,24 +688,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
             <ReminderLine d={d} />
             {typeof d.fm.exercise === "string" && <a className="link" href={`#train/exercises/${encodeURIComponent(d.fm.exercise)}`}>The exercise in Training</a>}
           </div>
-          <div className="head-tools">
-            {!d.sealed && <PrivateButton path={d.path} on={!!d.private} />}
-            <PinButton d={d} />
-            <GraphButton path={d.path} />
-            {!d.sealed && <OutlineButton path={d.path} body={d.body} editing={editing} />}
-            {!d.sealed && <SketchButton note={d.path} />}
-            {!d.sealed && !editing && d.body.trim() && <ListenButton root={bodyBox} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
-            {!d.sealed && <ReadingButton />}
-            {!d.sealed && <EditToggle editing={editing} set={setEditing} path={d.path} />}
-            <Menu label="More" icon={<IconMore />} items={[
-              !d.sealed && findItem,
-              !d.sealed && findLinksItem(d.path),
-              cardsItem(d),
-              remindItem(d),
-              inboxItem(d),
-              { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#notes"); } },
-            ]} />
-          </div>
+          {!narrow && tools}
         </div>
         <Topics ix={ix} d={d} />
         <div className="body-wrap" ref={bodyBox}>
@@ -707,9 +722,30 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
   const through = workTopics(ix, d.path);
   const sel = useSelection([...works, ...about].map((x) => x.path));
   const details = () => openSheet({ kind: "person", path: d.path });
+  const narrow = useNarrow();
+  const tools = (
+      <div className="head-tools">
+        {!d.sealed && <PrivateButton path={d.path} on={!!d.private} />}
+        <PinButton d={d} />
+        <GraphButton path={d.path} />
+        {!d.sealed && <OutlineButton path={d.path} body={d.body} editing={editing} />}
+        {!d.sealed && !editing && d.body.trim() && <ListenButton root={bodyBox} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
+        {!d.sealed && <ReadingButton />}
+        {!d.sealed && <EditToggle editing={editing} set={setEditing} write={!d.body.trim()} path={d.path} />}
+        <Menu label="More" icon={<IconMore />} items={[
+          !d.sealed && findItem,
+          { label: "Edit details", run: details },
+          !d.sealed && findLinksItem(d.path),
+          { label: "Add a sketch", run: () => openSheet({ kind: "sketch", note: d.path }) },
+          cardsItem(d),
+          remindItem(d),
+          { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#people"); } },
+        ]} />
+      </div>
+  );
   return (
     <>
-      <Back fallback="#people" />
+      <DocBar fallback="#people" narrow={narrow} tools={tools} />
       <section className="card note-card-main person-card">
         <div className="note-head">
           <button type="button" className="avatar-btn" onClick={details} aria-label="Edit details" title="Edit details"><PersonAvatar d={d} big /></button>
@@ -727,24 +763,7 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
             {!life && !p.role && <button type="button" className="link-btn small" onClick={details}>Add life dates, role and other names</button>}
             <ReminderLine d={d} />
           </div>
-          <div className="head-tools">
-            {!d.sealed && <PrivateButton path={d.path} on={!!d.private} />}
-            <PinButton d={d} />
-            <GraphButton path={d.path} />
-            {!d.sealed && <OutlineButton path={d.path} body={d.body} editing={editing} />}
-            {!d.sealed && !editing && d.body.trim() && <ListenButton root={bodyBox} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
-            {!d.sealed && <ReadingButton />}
-            {!d.sealed && <EditToggle editing={editing} set={setEditing} write={!d.body.trim()} path={d.path} />}
-            <Menu label="More" icon={<IconMore />} items={[
-              !d.sealed && findItem,
-              { label: "Edit details", run: details },
-              !d.sealed && findLinksItem(d.path),
-              { label: "Add a sketch", run: () => openSheet({ kind: "sketch", note: d.path }) },
-              cardsItem(d),
-              remindItem(d),
-              { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#people"); } },
-            ]} />
-          </div>
+          {!narrow && tools}
         </div>
         <Topics ix={ix} d={d} />
         {through.length > 0 && (
