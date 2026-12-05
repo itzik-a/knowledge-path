@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 5 48 48">
+  <!-- the menu bar icon: the book and spark in black (a template image; macOS colours it) -->
+  <path d="M10 22c7-2.6 14-2.2 22 2v25c-8-4.2-15-4.6-22-2Z" fill="#000"/>
+  <path d="M54 22c-7-2.6-14-2.2-22 2v25c8-4.2 15-4.6 22-2Z" fill="#000" opacity=".6"/>
+  <path d="M32 7.5l1.9 5.1 5.1 1.9-5.1 1.9L32 21.5l-1.9-5.1-5.1-1.9 5.1-1.9Z" fill="#000"/>
+</svg>

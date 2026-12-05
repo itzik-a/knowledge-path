@@ -1,0 +1,26 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The web app (the live site, or the dev server under npm run mac) may call the app's commands, open links in the browser and turn launch at login on and off. Nothing else gets the bridge.",
+  "windows": ["main", "capture"],
+  "remote": {
+    "urls": ["https://itzik-a.github.io/*", "http://localhost:5173/*"]
+  },
+  "permissions": [
+    "core:default",
+    "opener:allow-open-url",
+    "autostart:allow-enable",
+    "autostart:allow-disable",
+    "autostart:allow-is-enabled",
+    "allow-mac-info",
+    "allow-set-shortcut",
+    "allow-set-browser-link",
+    "allow-try-browser-link",
+    "allow-tray-status",
+    "allow-capture-take",
+    "allow-capture-done",
+    "allow-capture-open-app",
+    "allow-quit-now",
+    "allow-mac-log"
+  ]
+}

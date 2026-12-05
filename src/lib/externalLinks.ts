@@ -3,12 +3,16 @@
    - The iPhone and iPad Home Screen apps: iOS opens links in Safari's in-app viewer and a web page can't ask for the
      default browser, so links open in Chrome (googlechromes://); if Chrome hasn't taken over 1.5 s later (not
      installed, or the prompt was cancelled), the link opens as before.
-   - The Mac: left alone. Since macOS Sequoia Safari's web apps (Add to Dock) keep every link inside the app, and
+   - The Mac app (src-tauri/, PLAN.md §7): links to other sites open in the default browser (the opener plugin, from
+     `openOutside` in native.ts); a ⌘-click or a window.open goes there too, through the app's new-window handler.
+   - Safari's Dock web app on the Mac: left alone. Since macOS Sequoia Safari's web apps (Add to Dock) keep every link inside the app, and
      nothing a page can do changes that (all tried, 2026-11-28): following the link in place, by script or as the
      user's own click, stays in the window (swipe back); google-chrome://<url> only brings Chrome forward without
      opening the page. target="_blank" at least opens a separate web-app window and leaves the app's page alone. An
      app installed from Chrome (⋮ → Cast, save and share → Install page as app) opens these links in a Chrome tab.
    - A browser tab: links keep target="_blank". */
+
+import { inMacApp, openOutside } from "./native";
 
 /** True when `href` points at a web page outside this app (another origin, http or https). */
 export function isExternal(href: string, base: string): boolean {
@@ -33,6 +37,15 @@ function externalLink(e: MouseEvent): HTMLAnchorElement | null {
 }
 
 export function startExternalLinks(): void {
+  if (inMacApp()) {
+    window.addEventListener("click", (e) => {
+      const a = externalLink(e);
+      if (!a) return;
+      e.preventDefault();
+      void openOutside(a.href).catch(() => window.open(a.href, "_blank", "noopener"));
+    }, true);
+    return;
+  }
   if (!standalone()) return;
   if (isIOS()) {
     window.addEventListener("click", (e) => {

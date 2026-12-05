@@ -16,7 +16,9 @@ import { removeSuggestions, suggestionCount } from "../state/actions";
 import { clearAll } from "../state/db";
 import { allRecords, readFile, useIndex, useVault, writeFiles } from "../state/store";
 import { DEFAULT_REPO, TOKEN_URL, checkRepo, connect, disconnect, getConfig, syncNow, useSyncStatus, type RepoCheck, type SyncStatus } from "../state/sync";
-import { IconBack, IconBell, IconCheckbox, IconDownload, IconExternal, IconGrip, IconHome, IconLink, IconNext, IconRefresh, IconSliders, IconSpark } from "./Icons";
+import { IconBack, IconBell, IconCheckbox, IconDownload, IconExternal, IconGrip, IconHome, IconLaptop, IconLink, IconNext, IconRefresh, IconSliders, IconSpark } from "./Icons";
+import { MacSection } from "./MacSettings";
+import { inMacApp } from "../lib/native";
 import { AccentPicker, THEMES, ThemePicker } from "./ThemePicker";
 import { homeCards, resetHome, setHomeOrder, setHomeCardShown, setSinkChecked, useHomeLayout, useSinkChecked } from "../state/settings";
 import { PrivateForm } from "./PrivateNotes";
@@ -35,7 +37,7 @@ export function DataPill({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-type Page = "vault" | "claude" | "reminders" | "appearance" | "home" | "notes" | "capture" | "more";
+type Page = "vault" | "claude" | "reminders" | "appearance" | "home" | "notes" | "capture" | "mac" | "more";
 const PAGES: { id: Page; label: string; icon: (p: { width?: number; height?: number }) => ReactNode }[] = [
   { id: "vault", label: "Vault & sync", icon: IconRefresh },
   { id: "claude", label: "Claude", icon: IconSpark },
@@ -44,6 +46,8 @@ const PAGES: { id: Page; label: string; icon: (p: { width?: number; height?: num
   { id: "home", label: "Home", icon: IconHome },
   { id: "notes", label: "Checklists", icon: IconCheckbox },
   { id: "capture", label: "Save from other apps", icon: IconLink },
+  // only inside the Mac app (src-tauri/)
+  ...(inMacApp() ? [{ id: "mac" as const, label: "Mac app", icon: IconLaptop }] : []),
   { id: "more", label: "Backup & more", icon: IconDownload },
 ];
 // older section names that open a page
@@ -88,6 +92,7 @@ export function DataSheet({ onClose, section }: { onClose: () => void; section?:
             {page === "home" && <HomeSection />}
             {page === "notes" && <NotesSection />}
             {page === "capture" && <CaptureSection />}
+            {page === "mac" && <MacSection />}
             {page === "more" && <MoreSection />}
           </>
         )}
@@ -121,6 +126,7 @@ function SettingsMenu({ onPick }: { onPick: (p: Page) => void }) {
     home: `${shown} of ${order.length} cards shown`,
     notes: sink ? "Ticked items move to the bottom" : "Ticked items stay in place",
     capture: "The bookmarklet and the iPhone Shortcut",
+    mac: "Quick capture shortcut, open at login",
     more: "Backup, keyboard shortcuts, clear this device",
   };
   return (
@@ -368,6 +374,7 @@ function CaptureSection() {
   return (
     <section className="dlg-section" aria-labelledby="cap-title">
       <h3 id="cap-title">Save from other apps</h3>
+      {inMacApp() && <p className="small"><b>Mac app:</b> quick capture opens over any app with its shortcut (<button type="button" className="text-btn" onClick={() => openSheet({ kind: "data", section: "mac" })}>Mac app settings</button>), or from the menu bar icon.</p>}
       <p className="small"><b>Mac:</b> drag this to the bookmarks bar, then click it on any page (select text first to save a quote with it):</p>
       {/* eslint-disable-next-line no-script-url */}
       <a className="btn ghost bookmarklet" href={bookmarklet} onClick={(e) => { e.preventDefault(); showToast("Drag it to the bookmarks bar"); }}>＋ Knowledge Hub</a>

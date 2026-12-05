@@ -1,0 +1,498 @@
+//! Knowledge Hub for the Mac (PLAN.md §7): the live web app in a window, plus what a web page on the Mac can't do:
+//! quick capture from any app with a global shortcut, a menu bar icon, and links that open in the default browser.
+//!
+//! The main window loads the live site (https://itzik-a.github.io/knowledge-path/; `npm run mac` loads the dev
+//! server instead, and `KP_URL` overrides both), so every deploy reaches the app without a new build. Only the main
+//! window holds the vault and syncs; the capture window (the same site with `?capture=mac`, which renders only the
+//! capture form) sends what's typed to it as an event. The page side of all this is `src/lib/native.ts`.
+
+use std::{fs, path::PathBuf, process::Command, sync::Mutex, thread, time::Duration};
+
+use serde::{Deserialize, Serialize};
+use tauri::{
+  menu::{Menu, MenuBuilder, MenuEvent, MenuItem, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder},
+  tray::TrayIconBuilder,
+  webview::{DownloadEvent, NewWindowResponse},
+  AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
+};
+use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+use tauri_plugin_opener::OpenerExt;
+use url::Url;
+
+const LIVE: &str = "https://itzik-a.github.io/knowledge-path/";
+const DEV: &str = "http://localhost:5173/";
+const DEFAULT_SHORTCUT: &str = "Control+Alt+Space";
+
+/// Where the app is: the live site in a release build, the dev server under `npm run mac`, or `KP_URL`.
+fn base_url() -> Url {
+  let s = std::env::var("KP_URL").unwrap_or_else(|_| (if cfg!(debug_assertions) { DEV } else { LIVE }).into());
+  Url::parse(&s).expect("KP_URL must be a URL")
+}
+
+fn capture_url() -> Url {
+  let mut u = base_url();
+  u.set_query(Some("capture=mac"));
+  u
+}
+
+// ── prefs (this Mac only; the web app's settings sync, these don't) ──────────
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct Prefs {
+  shortcut: String,
+  /// take the link from the front Safari or Chrome tab (macOS asks for Automation permission the first time)
+  browser_link: bool,
+}
+
+impl Default for Prefs {
+  fn default() -> Self { Prefs { shortcut: DEFAULT_SHORTCUT.into(), browser_link: false } }
+}
+
+fn prefs_path(app: &AppHandle) -> Option<PathBuf> { app.path().app_config_dir().ok().map(|d| d.join("prefs.json")) }
+
+fn load_prefs(app: &AppHandle) -> Prefs {
+  prefs_path(app).and_then(|p| fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+
+fn save_prefs(app: &AppHandle, p: &Prefs) {
+  if let Some(path) = prefs_path(app) {
+    if let Some(dir) = path.parent() { let _ = fs::create_dir_all(dir); }
+    let _ = fs::write(path, serde_json::to_string_pretty(p).unwrap_or_default());
+  }
+}
+
+// ── state ────────────────────────────────────────────────────────────────────
+
+/// What the capture window opens with: the clipboard, and the front browser tab when that's on.
+#[derive(Serialize, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+struct CaptureOpen {
+  /// counts the openings: the page applies each one once (React runs effects twice in development)
+  seq: u64,
+  clip: Option<String>,
+  page_url: Option<String>,
+  page_title: Option<String>,
+}
+
+struct Shell {
+  prefs: Mutex<Prefs>,
+  tray_menu: Menu<Wry>,
+  capture_item: MenuItem<Wry>,
+  cards_item: MenuItem<Wry>,
+  fast_item: MenuItem<Wry>,
+  fast_shown: Mutex<bool>,
+  /// the app was in front when the capture window opened (else closing it hides the app, so focus goes back)
+  was_active: Mutex<bool>,
+  pending: Mutex<Option<CaptureOpen>>,
+  seq: Mutex<u64>,
+  quitting: Mutex<bool>,
+}
+
+// ── windows ──────────────────────────────────────────────────────────────────
+
+fn open_outside(app: &AppHandle, url: &Url) {
+  if matches!(url.scheme(), "http" | "https" | "mailto" | "tel") {
+    let _ = app.opener().open_url(url.as_str(), None::<&str>);
+  }
+}
+
+/// A download (a backup, an EPUB, a saved copy) goes to ~/Downloads under its own name, never over another file.
+fn download_to(app: &AppHandle, suggested: &std::path::Path) -> Option<PathBuf> {
+  let dir = app.path().download_dir().ok()?;
+  let name = suggested.file_name()?.to_string_lossy().to_string();
+  let (stem, ext) = match name.rfind('.') { Some(i) if i > 0 => (name[..i].to_string(), name[i..].to_string()), _ => (name.clone(), String::new()) };
+  let mut path = dir.join(&name);
+  let mut n = 2;
+  while path.exists() { path = dir.join(format!("{stem} {n}{ext}")); n += 1; }
+  Some(path)
+}
+
+fn web_window<'a>(app: &'a AppHandle, label: &str, url: Url) -> WebviewWindowBuilder<'a, Wry, AppHandle> {
+  let h = app.clone();
+  let base = base_url();
+  let h2 = app.clone();
+  WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
+    // target="_blank" and window.open: other sites open in the default browser; the app's own pages in the main window
+    .on_new_window(move |url, _| {
+      if url.origin() == base.origin() {
+        if let Some(w) = h.get_webview_window("main") { let _ = w.navigate(url); show_main(&h); }
+      } else {
+        open_outside(&h, &url);
+      }
+      NewWindowResponse::Deny
+    })
+    .on_download(move |_, ev| {
+      if let DownloadEvent::Requested { destination, .. } = ev {
+        if let Some(p) = download_to(&h2, destination) { *destination = p; }
+      }
+      true
+    })
+}
+
+fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+  web_window(app, "main", base_url())
+    .title("Knowledge Hub")
+    .inner_size(1240.0, 860.0)
+    .min_inner_size(380.0, 480.0)
+    .build()
+}
+
+fn build_capture(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+  web_window(app, "capture", capture_url())
+    .title("Quick capture")
+    .inner_size(520.0, 500.0)
+    .resizable(false)
+    .minimizable(false)
+    .maximizable(false)
+    .always_on_top(true)
+    .visible_on_all_workspaces(true)
+    .skip_taskbar(true)
+    .visible(false)
+    .center()
+    .build()
+}
+
+fn show_main(app: &AppHandle) {
+  let w = match app.get_webview_window("main") { Some(w) => w, None => match build_main(app) { Ok(w) => w, Err(_) => return } };
+  let was_hidden = !w.is_visible().unwrap_or(true);
+  let _ = w.unminimize();
+  let _ = w.show();
+  let _ = w.set_focus();
+  if was_hidden { let _ = w.emit("kp:shown", ()); }
+}
+
+/// ⌘W and the close button hide the main window: the app stays in the menu bar and the Dock, and the page's
+/// "on leaving" upload runs (a hidden WKWebView doesn't always say it's hidden, so the page is told).
+fn hide_main(w: &tauri::Window) {
+  let _ = w.hide();
+  let _ = w.emit("kp:hidden", ());
+}
+
+fn emit_menu(app: &AppHandle, id: &str, show: bool) {
+  if show { show_main(app); }
+  if let Some(w) = app.get_webview_window("main") { let _ = w.emit("kp:menu", id); }
+}
+
+// ── quick capture ───────────────────────────────────────────────────────────
+
+/// The name of the app in front (`lsappinfo`, no permission needed).
+fn front_app() -> Option<String> {
+  let asn = Command::new("/usr/bin/lsappinfo").arg("front").output().ok()?;
+  let asn = String::from_utf8_lossy(&asn.stdout).trim().to_string();
+  let info = Command::new("/usr/bin/lsappinfo").args(["info", "-only", "name", &asn]).output().ok()?;
+  let s = String::from_utf8_lossy(&info.stdout).to_string();
+  // "LSDisplayName"="Google Chrome"
+  s.split("=\"").nth(1).map(|v| v.trim_end().trim_end_matches('"').to_string())
+}
+
+/// The front tab's link and title in Safari or a Chromium browser (AppleScript; macOS asks the first time).
+fn front_tab(app_name: &str) -> Option<(String, String)> {
+  let script = match app_name {
+    "Safari" | "Safari Technology Preview" => format!("tell application \"{app_name}\" to return (URL of front document) & linefeed & (name of front document)"),
+    "Google Chrome" | "Brave Browser" | "Microsoft Edge" | "Arc" | "Chromium" | "Vivaldi" =>
+      format!("tell application \"{app_name}\" to return (URL of active tab of front window) & linefeed & (title of active tab of front window)"),
+    _ => return None,
+  };
+  let out = Command::new("/usr/bin/osascript").args(["-e", &script]).output().ok()?;
+  if !out.status.success() { return None; }
+  let s = String::from_utf8_lossy(&out.stdout).to_string();
+  let mut lines = s.trim_end().splitn(2, '\n');
+  let url = lines.next()?.trim().to_string();
+  let title = lines.next().unwrap_or("").trim().to_string();
+  url.starts_with("http").then_some((url, title))
+}
+
+fn open_capture(app: &AppHandle) {
+  let st = app.state::<Shell>();
+  if let Some(w) = app.get_webview_window("capture") {
+    if w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false) { close_capture(app); return; }
+  }
+  let main_front = app.get_webview_window("main").map(|w| w.is_focused().unwrap_or(false)).unwrap_or(false);
+  *st.was_active.lock().unwrap() = main_front;
+  let clip = app.clipboard().read_text().ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty() && s.len() < 4000);
+  let browser = st.prefs.lock().unwrap().browser_link && !main_front;
+  let h = app.clone();
+  // AppleScript can wait on macOS's permission prompt: off the main thread
+  thread::spawn(move || {
+    let tab = if browser { front_app().and_then(|a| front_tab(&a)) } else { None };
+    let seq = { let st = h.state::<Shell>(); let mut n = st.seq.lock().unwrap(); *n += 1; *n };
+    let open = CaptureOpen { seq, clip, page_url: tab.as_ref().map(|t| t.0.clone()), page_title: tab.map(|t| t.1) };
+    let h2 = h.clone();
+    let _ = h.run_on_main_thread(move || {
+      *h2.state::<Shell>().pending.lock().unwrap() = Some(open);
+      let w = match h2.get_webview_window("capture") { Some(w) => w, None => match build_capture(&h2) { Ok(w) => w, Err(_) => return } };
+      let _ = w.emit("kp:capture", ());
+      let _ = w.center();
+      let _ = w.show();
+      let _ = w.set_focus();
+    });
+  });
+}
+
+/// Hide the capture window and give the focus back: to the main window if the app was in front, else to the app
+/// that was (hiding the app does that on macOS).
+fn close_capture(app: &AppHandle) {
+  if let Some(w) = app.get_webview_window("capture") { let _ = w.hide(); }
+  let was_active = *app.state::<Shell>().was_active.lock().unwrap();
+  if was_active {
+    if let Some(m) = app.get_webview_window("main") { let _ = m.set_focus(); }
+  } else {
+    #[cfg(target_os = "macos")]
+    let _ = app.hide();
+  }
+}
+
+fn register_shortcut(app: &AppHandle, s: &str) -> Result<(), String> {
+  let sc: Shortcut = s.parse().map_err(|e| format!("{e}"))?;
+  app.global_shortcut().on_shortcut(sc, |app, _, ev| {
+    if ev.state() == ShortcutState::Pressed { open_capture(app); }
+  }).map_err(|e| format!("{e}"))
+}
+
+/// "Control+Alt+Space" → "⌃⌥Space", for the menus.
+fn shortcut_label(s: &str) -> String {
+  s.split('+').map(|p| match p.to_ascii_lowercase().as_str() {
+    "control" | "ctrl" => "⌃".into(),
+    "alt" | "option" => "⌥".into(),
+    "shift" => "⇧".into(),
+    "super" | "command" | "cmd" | "commandorcontrol" | "cmdorctrl" => "⌘".into(),
+    _ => p.trim_start_matches("Key").trim_start_matches("Digit").to_string(),
+  }).collect()
+}
+
+// ── commands (from src/lib/native.ts) ───────────────────────────────────────
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MacInfo { shortcut: String, shortcut_label: String, browser_link: bool, version: String }
+
+#[tauri::command]
+fn mac_info(app: AppHandle) -> MacInfo {
+  let p = app.state::<Shell>().prefs.lock().unwrap().clone();
+  MacInfo { shortcut_label: shortcut_label(&p.shortcut), shortcut: p.shortcut, browser_link: p.browser_link, version: app.package_info().version.to_string() }
+}
+
+#[tauri::command]
+fn set_shortcut(app: AppHandle, shortcut: String) -> Result<String, String> {
+  let st = app.state::<Shell>();
+  let old = st.prefs.lock().unwrap().shortcut.clone();
+  if let Ok(sc) = old.parse::<Shortcut>() { let _ = app.global_shortcut().unregister(sc); }
+  if let Err(e) = register_shortcut(&app, &shortcut) {
+    let _ = register_shortcut(&app, &old);
+    return Err(e);
+  }
+  let mut p = st.prefs.lock().unwrap();
+  p.shortcut = shortcut.clone();
+  save_prefs(&app, &p);
+  let label = shortcut_label(&shortcut);
+  let _ = st.capture_item.set_text(format!("Quick capture  {label}"));
+  Ok(label)
+}
+
+#[tauri::command]
+fn set_browser_link(app: AppHandle, on: bool) {
+  let st = app.state::<Shell>();
+  let mut p = st.prefs.lock().unwrap();
+  p.browser_link = on;
+  save_prefs(&app, &p);
+}
+
+/// Try the front tab now, so macOS asks for permission while the settings are open.
+#[tauri::command]
+async fn try_browser_link() -> Option<String> {
+  for name in ["Google Chrome", "Safari"] {
+    if let Some((url, _)) = front_tab(name) { return Some(url); }
+  }
+  None
+}
+
+/// The menu bar menu's live lines: flashcards due, a running fast.
+#[tauri::command]
+fn tray_status(app: AppHandle, cards: u32, fast: Option<String>) {
+  let st = app.state::<Shell>();
+  let _ = st.cards_item.set_text(if cards > 0 { format!("Flashcards · {cards} due") } else { "Flashcards".into() });
+  let mut shown = st.fast_shown.lock().unwrap();
+  match fast {
+    Some(t) => {
+      let _ = st.fast_item.set_text(t);
+      if !*shown { let _ = st.tray_menu.insert(&st.fast_item, 3); *shown = true; }
+    }
+    None => if *shown { let _ = st.tray_menu.remove(&st.fast_item); *shown = false; },
+  }
+}
+
+#[tauri::command]
+fn capture_take(app: AppHandle) -> Option<CaptureOpen> { app.state::<Shell>().pending.lock().unwrap().clone() }
+
+#[tauri::command]
+fn capture_done(app: AppHandle) { close_capture(&app); }
+
+#[tauri::command]
+fn capture_open_app(app: AppHandle) {
+  if let Some(w) = app.get_webview_window("capture") { let _ = w.hide(); }
+  show_main(&app);
+}
+
+#[tauri::command]
+fn quit_now(app: AppHandle) { app.exit(0); }
+
+/// A line for the terminal (`npm run mac`): the page's checks of what WebKit offers here.
+#[tauri::command]
+fn mac_log(line: String) { eprintln!("[page] {line}"); }
+
+/// Quit after the page has sent what's unsent (it calls quit_now), or after 5 s whatever happens.
+fn request_quit(app: &AppHandle) {
+  let st = app.state::<Shell>();
+  let mut q = st.quitting.lock().unwrap();
+  if *q { return; }
+  *q = true;
+  match app.get_webview_window("main") {
+    Some(w) => {
+      let _ = w.emit("kp:quit", ());
+      let h = app.clone();
+      thread::spawn(move || { thread::sleep(Duration::from_secs(5)); h.exit(0); });
+    }
+    None => app.exit(0),
+  }
+}
+
+// ── menus ───────────────────────────────────────────────────────────────────
+
+fn app_menu(app: &AppHandle, label: &str) -> tauri::Result<Menu<Wry>> {
+  let about = PredefinedMenuItem::about(app, Some("About Knowledge Hub"), None)?;
+  let settings = MenuItemBuilder::with_id("settings", "Settings…").accelerator("CmdOrCtrl+,").build(app)?;
+  let quit = MenuItemBuilder::with_id("quit", "Quit Knowledge Hub").accelerator("CmdOrCtrl+Q").build(app)?;
+  let app_sub = SubmenuBuilder::new(app, "Knowledge Hub")
+    .item(&about).separator().item(&settings).separator()
+    .item(&PredefinedMenuItem::services(app, None)?).separator()
+    .item(&PredefinedMenuItem::hide(app, None)?).item(&PredefinedMenuItem::hide_others(app, None)?).item(&PredefinedMenuItem::show_all(app, None)?)
+    .separator().item(&quit)
+    .build()?;
+  let file = SubmenuBuilder::new(app, "File")
+    .item(&MenuItemBuilder::with_id("new", "New…").accelerator("CmdOrCtrl+N").build(app)?)
+    .item(&MenuItemBuilder::with_id("capture", format!("Quick capture  {label}")).build(app)?)
+    .separator()
+    .item(&MenuItemBuilder::with_id("search", "Search…").accelerator("CmdOrCtrl+K").build(app)?)
+    .item(&MenuItemBuilder::with_id("journal", "Today's journal").build(app)?)
+    .separator()
+    .item(&PredefinedMenuItem::close_window(app, None)?)
+    .build()?;
+  let edit = SubmenuBuilder::new(app, "Edit")
+    .undo().redo().separator().cut().copy().paste().select_all()
+    .build()?;
+  let mut view = SubmenuBuilder::new(app, "View")
+    .item(&MenuItemBuilder::with_id("reload", "Reload").accelerator("CmdOrCtrl+R").build(app)?);
+  if cfg!(debug_assertions) {
+    view = view.item(&MenuItemBuilder::with_id("devtools", "Web Inspector").accelerator("CmdOrCtrl+Alt+I").build(app)?);
+  }
+  let view = view.separator().item(&PredefinedMenuItem::fullscreen(app, None)?).build()?;
+  let window = SubmenuBuilder::new(app, "Window")
+    .item(&PredefinedMenuItem::minimize(app, None)?)
+    .item(&PredefinedMenuItem::maximize(app, Some("Zoom"))?)
+    .separator()
+    .item(&MenuItemBuilder::with_id("main", "Knowledge Hub").accelerator("CmdOrCtrl+0").build(app)?)
+    .separator()
+    .item(&PredefinedMenuItem::bring_all_to_front(app, None)?)
+    .build()?;
+  MenuBuilder::new(app).items(&[&app_sub, &file, &edit, &view, &window]).build()
+}
+
+fn on_menu(app: &AppHandle, ev: MenuEvent) {
+  match ev.id().as_ref() {
+    "quit" => request_quit(app),
+    "capture" => open_capture(app),
+    "main" | "open" => show_main(app),
+    "reload" => if let Some(w) = app.get_webview_window("main") { let _ = w.eval("location.reload()"); },
+    "devtools" => {
+      #[cfg(debug_assertions)]
+      if let Some(w) = app.webview_windows().values().find(|w| w.is_focused().unwrap_or(false)).cloned().or_else(|| app.get_webview_window("main")) { w.open_devtools(); }
+    }
+    id @ ("new" | "search" | "settings" | "journal" | "review" | "fast") => emit_menu(app, id, true),
+    _ => {}
+  }
+}
+
+// ── the app ─────────────────────────────────────────────────────────────────
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+  tauri::Builder::default()
+    // first, so a second launch only brings the window forward
+    .plugin(tauri_plugin_single_instance::init(|app, _, _| show_main(app)))
+    .plugin(tauri_plugin_window_state::Builder::default().with_denylist(&["capture"]).build())
+    .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+    .plugin(tauri_plugin_opener::init())
+    .plugin(tauri_plugin_clipboard_manager::init())
+    .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
+    .invoke_handler(tauri::generate_handler![
+      mac_info, set_shortcut, set_browser_link, try_browser_link, tray_status, capture_take, capture_done, capture_open_app, quit_now, mac_log
+    ])
+    .setup(|app| {
+      let h = app.handle().clone();
+      let prefs = load_prefs(&h);
+      let label = shortcut_label(&prefs.shortcut);
+
+      h.set_menu(app_menu(&h, &label)?)?;
+      h.on_menu_event(on_menu);
+
+      // the menu bar icon (a template image: macOS colours it for light and dark menu bars)
+      let capture_item = MenuItemBuilder::with_id("capture", format!("Quick capture  {label}")).build(&h)?;
+      let cards_item = MenuItemBuilder::with_id("review", "Flashcards").build(&h)?;
+      let fast_item = MenuItemBuilder::with_id("fast", "Fast").build(&h)?;
+      let tray_menu = MenuBuilder::new(&h)
+        .item(&capture_item)
+        .item(&MenuItemBuilder::with_id("journal", "Today's journal").build(&h)?)
+        .item(&cards_item)
+        .separator()
+        .item(&MenuItemBuilder::with_id("open", "Open Knowledge Hub").build(&h)?)
+        .item(&MenuItemBuilder::with_id("quit", "Quit").build(&h)?)
+        .build()?;
+      TrayIconBuilder::with_id("kp")
+        .icon_templated(tauri::include_image!("icons/tray.png"))
+        .tooltip("Knowledge Hub")
+        .menu(&tray_menu)
+        .show_menu_on_left_click(true)
+        .build(&h)?;
+
+      app.manage(Shell {
+        prefs: Mutex::new(prefs.clone()),
+        tray_menu, capture_item, cards_item, fast_item,
+        fast_shown: Mutex::new(false),
+        was_active: Mutex::new(false),
+        pending: Mutex::new(None),
+        seq: Mutex::new(0),
+        quitting: Mutex::new(false),
+      });
+
+      if let Err(e) = register_shortcut(&h, &prefs.shortcut) { eprintln!("Couldn't register {}: {e}", prefs.shortcut); }
+
+      build_main(&h)?;
+      // loaded now, hidden, so the shortcut opens it at once
+      build_capture(&h)?;
+      Ok(())
+    })
+    .on_window_event(|w, ev| {
+      if let WindowEvent::CloseRequested { api, .. } = ev {
+        api.prevent_close();
+        if w.label() == "main" { hide_main(w) } else { close_capture(w.app_handle()) }
+      }
+      if let WindowEvent::Focused(false) = ev {
+        // the capture window is a panel: clicking elsewhere puts it away
+        if w.label() == "capture" && w.is_visible().unwrap_or(false) { let _ = w.hide(); }
+      }
+    })
+    .build(tauri::generate_context!())
+    .expect("error while building the app")
+    .run(|app, ev| match ev {
+      // the Dock icon clicked with the window hidden
+      #[cfg(target_os = "macos")]
+      RunEvent::Reopen { .. } => show_main(app),
+      // Quit from the Dock or logging out: let the page send what's unsent first
+      RunEvent::ExitRequested { api, code: None, .. } => {
+        if !*app.state::<Shell>().quitting.lock().unwrap() { api.prevent_exit(); request_quit(app); }
+      }
+      _ => {}
+    });
+}

@@ -1,0 +1,145 @@
+/* The Mac app's main window (src-tauri/, PLAN.md §7; the bridge is src/lib/native.ts): the app's menus (⌘N, ⌘K, ⌘,,
+   Today's journal), the menu bar menu's live lines (flashcards due, a running fast), the sync told when the window
+   hides, comes back and before quitting, and saving what the quick capture window sends. */
+import { collectCards, reviewQueue } from "../../shared/cards.ts";
+import { fmtHours, hoursSince, timerAim } from "../../shared/habits.ts";
+import type { Index } from "../../shared/index.ts";
+import { guessType, isHttpUrl, journalPath, titleFromUrl, todayISO } from "../../shared/vault.ts";
+import { inMacApp, isCaptureWindow, mac, type CaptureSave, type CaptureSaved, type TopicOption } from "../lib/native";
+import { docHref } from "../lib/route";
+import { openSheet } from "../lib/sheets";
+import { createNote, createResource } from "./actions";
+import { readCards } from "./cards";
+import { flush, getIndex, subscribe } from "./store";
+import { getConfig, syncNow, uploadNow } from "./sync";
+
+type Invoke = Awaited<ReturnType<typeof mac>>["invoke"];
+
+/** Wire the main window to the app; nothing outside the Mac app or in the capture window. */
+export async function startNative(): Promise<void> {
+  if (!inMacApp() || isCaptureWindow()) return;
+  const { invoke, listen, emitTo } = await mac();
+
+  // a running fast's page, for the menu bar's line
+  let fastPath: string | undefined;
+
+  void listen<string>("kp:menu", (id) => {
+    if (id === "new") openSheet({ kind: "capture", init: {} });
+    else if (id === "search") openSheet({ kind: "search" });
+    else if (id === "settings") openSheet({ kind: "data", section: "mac" });
+    else if (id === "journal") location.hash = docHref(journalPath(todayISO()));
+    else if (id === "review") location.hash = "#review";
+    else if (id === "fast" && fastPath) location.hash = docHref(fastPath);
+  });
+
+  // hiding the window is leaving; showing it again is coming back
+  void listen("kp:hidden", () => { void flush(); uploadNow(); });
+  void listen("kp:shown", () => { if (getConfig()) void syncNow(); });
+  void listen("kp:quit", async () => {
+    try {
+      await flush();
+      if (getConfig()) await Promise.race([syncNow(), new Promise((r) => setTimeout(r, 4000))]);
+    } finally {
+      await invoke("quit_now");
+    }
+  });
+
+  // the capture window: its topic list, and what it saves
+  void listen("kp:capture-topics", () => { void emitTo("capture", "kp:topics", topicOptions(getIndex())); });
+  void listen<CaptureSave>("kp:capture-save", (c) => {
+    let reply: CaptureSaved;
+    try {
+      reply = { id: c.id, ok: true, text: saveCapture(c) };
+      uploadNow();
+    } catch (e) {
+      reply = { id: c.id, ok: false, text: e instanceof Error ? e.message : "It couldn't be saved" };
+    }
+    void emitTo("capture", "kp:capture-saved", reply);
+  });
+
+  // the menu bar menu: flashcards due and a running fast, every minute and after vault changes
+  let last = "";
+  const status = () => {
+    const ix = getIndex();
+    const now = Date.now();
+    const due = reviewQueue(collectCards(ix, readCards()).cards, now).length;
+    let fast: string | null = null;
+    fastPath = undefined;
+    for (const d of ix.docs.values()) {
+      const h = d.habit;
+      if (!h?.timer || !h.started) continue;
+      const done = hoursSince(h.started, new Date(now));
+      const aim = timerAim(h);
+      fast = `${h.icon ? h.icon + " " : ""}${d.title} · ${fmtHours(done)}${aim ? ` of ${fmtHours(aim)}` : ""}`;
+      fastPath = d.path;
+      break;
+    }
+    const key = `${due}|${fast}`;
+    if (key === last) return;
+    last = key;
+    void invoke("tray_status", { cards: due, fast });
+  };
+  let t = 0;
+  subscribe(() => { clearTimeout(t); t = window.setTimeout(status, 1000); });
+  setInterval(status, 60_000);
+  status();
+
+  // what WebKit offers inside the app, for the terminal under `npm run mac` (PLAN.md §7, milestone 20)
+  void report(invoke);
+}
+
+/** Topics in tree order, a subtopic indented under its parent. */
+function topicOptions(ix: Index): TopicOption[] {
+  const out: TopicOption[] = [];
+  const all = [...ix.topics.values()];
+  const walk = (ids: string[], depth: number) => {
+    for (const t of ids.map((id) => ix.topics.get(id)).filter((x) => !!x).sort((a, b) => a.name.localeCompare(b.name))) {
+      out.push({ id: t.id, label: `${"   ".repeat(depth)}${t.icon ? t.icon + " " : ""}${t.name}` });
+      walk(t.children, depth + 1);
+    }
+  };
+  walk(all.filter((t) => !t.parent || !ix.topics.has(t.parent)).map((t) => t.id), 0);
+  return out;
+}
+
+function saveCapture(c: CaptureSave): string {
+  if (c.mode === "link") {
+    const u = c.url?.trim() ?? "";
+    if (u && !isHttpUrl(u)) throw new Error("That doesn't look like a web address (it should start with https://).");
+    const t = c.title?.trim() || (u ? titleFromUrl(u) : "");
+    if (!t) throw new Error("Give it a title or a link.");
+    createResource({
+      title: t, url: u || undefined, type: (u && guessType(u)) || "article", topics: c.topics, status: c.status ?? "saved",
+      notes: c.note, provisional: !!u && !c.title?.trim(),
+    });
+    return c.topics.length ? "Saved" : "Saved to the Inbox";
+  }
+  const body = c.note?.trim() ?? "";
+  if (!body && !c.title?.trim()) throw new Error("Write something first.");
+  const t = c.title?.trim() || body.split("\n")[0].replace(/^#+\s*/, "").slice(0, 60) || "Untitled";
+  const rest = c.title?.trim() ? body : body.split("\n").slice(1).join("\n").trim();
+  createNote({ title: t, body: rest ? rest + "\n" : "", topics: c.topics });
+  return c.topics.length ? "Note saved" : "Note saved to the Inbox";
+}
+
+async function report(invoke: Invoke) {
+  const nav = navigator as Navigator & { setAppBadge?: unknown };
+  let persisted: boolean | string = "n/a";
+  try { persisted = (await navigator.storage?.persisted?.()) ?? "n/a"; } catch { /* not offered */ }
+  let sw = "missing";
+  try { sw = "serviceWorker" in navigator ? ((await navigator.serviceWorker.getRegistration()) ? "registered" : "offered") : "missing"; } catch (e) { sw = `error: ${String(e)}`; }
+  const lines = {
+    url: location.href,
+    indexedDB: typeof indexedDB !== "undefined",
+    storagePersisted: persisted,
+    serviceWorker: sw,
+    pushManager: "PushManager" in window,
+    notification: typeof Notification !== "undefined" ? Notification.permission : "missing",
+    badge: typeof nav.setAppBadge === "function",
+    audioContext: typeof AudioContext !== "undefined",
+    worker: typeof Worker !== "undefined",
+    speech: "speechSynthesis" in window,
+    clipboard: !!navigator.clipboard,
+  };
+  await invoke("mac_log", { line: JSON.stringify(lines) }).catch(() => { /* an older app without it */ });
+}

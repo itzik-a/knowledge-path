@@ -2349,3 +2349,14 @@ button.recipe-card { position: relative; width: 100%; padding: 0; border: 0; fon
 .nut-missing { display: grid; gap: 6px; }
 @media (min-width: 768px) { .nut-row { grid-template-columns: auto minmax(0, 1fr) minmax(120px, 40%) auto; } }
 
+
+/* ── The Mac app's quick capture window (components/QuickCapture.tsx, `?capture=mac`) ── */
+.qc { padding: 16px 18px 18px; min-height: 100vh; box-sizing: border-box; background: var(--surface); }
+.qc .form-grid { gap: 12px; }
+.qc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.qc-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.qc-actions { display: flex; align-items: center; gap: 8px; }
+.qc-actions .muted { margin-right: auto; }
+.qc textarea { resize: none; }
+.shortcut-btn { justify-self: start; min-width: 140px; font-variant-numeric: tabular-nums; }
+.shortcut-btn.on { box-shadow: inset 0 0 0 2px var(--accent); }
