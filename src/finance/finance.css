@@ -359,3 +359,13 @@
 .fin .sell-sc .breakdown div { border-top-color: color-mix(in srgb, var(--line) 70%, transparent); }
 .fin .sell-net dt, .fin .sell-net dd { font-weight: 700; color: var(--ink); }
 .fin .sell-diff { padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); }
+
+/* Count in the total (components/TotalSheet.tsx); a source left out of it */
+.fin .src-card.left-out .src-card-amt b { color: var(--muted); }
+.fin .total-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; }
+.fin .total-list li + li { border-top: 1px solid var(--line); }
+.fin .total-row { display: flex; align-items: center; gap: 12px; min-height: 56px; cursor: pointer; }
+.fin .total-name { display: grid; gap: 1px; flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.fin .total-name .small { font-weight: 400; font-variant-numeric: tabular-nums; }
+.fin .total-sum { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 8px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.fin .total-sum span { color: var(--muted); font-size: .9rem; }

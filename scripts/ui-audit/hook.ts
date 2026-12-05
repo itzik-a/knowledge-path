@@ -37,6 +37,8 @@ type Audit = {
   financeMarket: () => void;
   /** Finance's RSUs: an RSU investment "audit-rsu" with two grants around today, and a price */
   financeRsu: () => void;
+  /** Finance: leave an investment out of the totals */
+  financeLeaveOut: (id: string) => void;
   read: (path: string) => string | undefined;
   /** the synced accent (none = plum) */
   accent: (a: string | undefined) => void;
@@ -95,6 +97,9 @@ const audit: Audit = {
       closes: { [`SPY@${base}`]: 641.5 },
       rates: { [base]: 3.71 },
     });
+  },
+  financeLeaveOut(id) {
+    finEditSource(id, (x) => { x.excluded = true; });
   },
   financeRsu() {
     finSetSettings((x) => { x.quotesKey = "audit-key"; x.quotesKeyAt = 1; });

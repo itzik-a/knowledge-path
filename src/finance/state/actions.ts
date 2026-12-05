@@ -61,6 +61,9 @@ export function addSource(s: SourceInput, balance?: number) {
 
 export const editSource = (id: string, fn: (s: Source) => void) => edit("sources", id, fn);
 
+/** Count a source in the totals, or leave it out. */
+export const setCounted = (id: string, on: boolean) => editSource(id, (s) => { if (on) delete s.excluded; else s.excluded = true; });
+
 export function deleteSource(id: string) {
   const s = getState().sources.find((x) => x.id === id);
   if (s) softDelete("sources", id, s.name);

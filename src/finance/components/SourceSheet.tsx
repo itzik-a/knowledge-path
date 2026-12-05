@@ -4,7 +4,7 @@ import { KINDS } from "../lib/finance";
 import { SYMBOL } from "../lib/money";
 import { addSource, editSource, type SourceInput } from "../state/actions";
 import type { Currency, Source, SourceKind } from "../types";
-import { AmountInput, Field, PercentInput, Seg, Select, Sheet, closeSheet } from "./ui";
+import { AmountInput, Field, PercentInput, Seg, Select, Sheet, Switch, closeSheet } from "./ui";
 
 const blank = (): SourceInput => ({
   name: "", kind: "brokerage", currency: "ILS", returnPct: 7, feeBalancePct: 0, feeDepositPct: 0, monthly: 0, raisePct: 0,
@@ -25,9 +25,9 @@ export function SourceSheet({ source, onClose, onSaved }: { source?: Source; onC
     e.preventDefault();
     setTried(true);
     if (!nameOk || !monthlyOk) return;
-    const clean: SourceInput = { ...f, name: f.name.trim(), note: f.note?.trim() || undefined, contribUntil: f.contribUntil || undefined };
+    const clean: SourceInput = { ...f, name: f.name.trim(), note: f.note?.trim() || undefined, contribUntil: f.contribUntil || undefined, excluded: f.excluded || undefined };
     let id = source?.id;
-    if (source) editSource(source.id, (s) => Object.assign(s, clean, { contribUntil: clean.contribUntil, note: clean.note }));
+    if (source) editSource(source.id, (s) => { Object.assign(s, clean); if (!clean.excluded) delete s.excluded; });
     else id = addSource(clean, Number.isNaN(balance) ? undefined : balance);
     onSaved?.(id!);
     closeSheet(form.current);
@@ -92,6 +92,10 @@ export function SourceSheet({ source, onClose, onSaved }: { source?: Source; onC
         <Field label="Note" id="src-note">
           <textarea id="src-note" className="text-input" rows={2} value={f.note ?? ""} placeholder="Account number, track, anything" onChange={(e) => set("note", e.target.value)} />
         </Field>
+        <label className="switch-row">
+          <Switch on={!f.excluded} onChange={(on) => set("excluded", on ? undefined : true)} label="Count in the total" />
+          <span>Count in the total <span className="muted small">(net worth and the combined projection)</span></span>
+        </label>
         {tried && !nameOk && <p className="form-error" role="alert">Give it a name.</p>}
         <button type="submit" className="btn primary">{source ? "Save" : `Add ${f.currency === "USD" ? SYMBOL.USD : SYMBOL.ILS} investment`}</button>
       </form>

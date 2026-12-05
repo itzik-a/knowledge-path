@@ -37,19 +37,23 @@ export function Projection({ sub }: { sub?: string }) {
   const set = (x: Partial<ProjPrefs>) => setP({ ...prefs, ...x });
   const sources = liveSources(s);
 
-  // #projection/<id> opens with just that source picked.
+  // The default (ids null) is the sources counted in the total; #projection/<id> opens with just that source picked.
+  const counted = sources.filter((x) => !x.excluded).map((x) => x.id);
+  const isDefault = (xs: string[]) => xs.length === counted.length && xs.every((id) => counted.includes(id));
   const ids = useMemo(() => {
     if (sub && sources.some((x) => x.id === sub)) return [sub];
     const live = prefs.ids?.filter((id) => sources.some((x) => x.id === id));
-    return live && live.length && live.length < sources.length ? live : null;
+    return live && live.length && !isDefault(live) ? live : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sub, prefs.ids, sources]);
+  const allLabel = counted.length < sources.length ? "In the total" : "All";
 
   const pick = (id: string | null) => {
     if (sub) history.replaceState(history.state, "", "#finance/projection");
     if (id == null) return set({ ids: null });
     const cur = ids ?? [];
     const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
-    set({ ids: next.length && next.length < sources.length ? next : null });
+    set({ ids: next.length && !isDefault(next) ? next : null });
   };
 
   if (!sources.length) {
@@ -78,9 +82,9 @@ export function Projection({ sub }: { sub?: string }) {
 
       <ProjectionBody s={s} ids={ids} prefs={prefs} controls={
       <FinCard page="projection" id="controls" className="controls" title="What to project"
-        count={`${ids ? `${ids.length} of ${sources.length}` : "All"} · ${prefs.years}y`}>
+        count={`${ids ? `${ids.length} of ${sources.length}` : allLabel} · ${prefs.years}y`}>
         <div className="chips" role="group" aria-label="Investments">
-          <button type="button" className="chip" aria-pressed={!ids} onClick={() => pick(null)}>All</button>
+          <button type="button" className="chip" aria-pressed={!ids} onClick={() => pick(null)}>{allLabel}</button>
           {sources.map((x) => (
             <button key={x.id} type="button" className="chip src-chip" aria-pressed={!!ids?.includes(x.id)} onClick={() => pick(x.id)}>
               <span className="swatch sm" style={{ background: sourceColor(x) }} aria-hidden="true" />{x.name}
@@ -104,7 +108,7 @@ export function Projection({ sub }: { sub?: string }) {
         <div className="ctl-row switches">
           <label className="switch-row"><Switch on={prefs.range} onChange={(on) => set({ range: on })} label="Show the low–high range" />
             <span>Range <span className="muted">±{pct(s.settings.spreadPct)}</span></span></label>
-          {(!ids || ids.length > 1) && (
+          {(ids ? ids.length > 1 : counted.length > 1) && (
             <label className="switch-row"><Switch on={prefs.split === "sources"} onChange={(on) => set({ split: on ? "sources" : "total" })} label="Split by investment" />
               <span>By investment</span></label>
           )}

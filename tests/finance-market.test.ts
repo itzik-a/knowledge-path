@@ -115,6 +115,15 @@ describe("net worth with today's values", () => {
     const run = runAll(s, ["a"], 12, { real: false, range: false, rangeWith: true }, live)[0];
     expect(run.now).toBe(5000);
   });
+
+  it("leaves a source out of the totals when it's excluded, but projects it when picked", () => {
+    const x: AppState = { ...s, sources: [a, { ...b, excluded: true }] };
+    expect(netWorth(x, undefined, live).assets).toBe(5000);
+    expect(netWorth(x, "2026-02-01").assets).toBe(4000);
+    expect(netWorthSeries(x, 120, live).bySource.map((r) => r.source.id)).toEqual(["a"]);
+    expect(runAll(x, null, 12, { real: false, range: false, rangeWith: true }, live).map((r) => r.source.id)).toEqual(["a"]);
+    expect(runAll(x, ["b"], 12, { real: false, range: false, rangeWith: true }, live).map((r) => r.source.id)).toEqual(["b"]);
+  });
 });
 
 describe("reading the answers", () => {

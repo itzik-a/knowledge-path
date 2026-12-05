@@ -317,6 +317,21 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    id: "fin-total-sheet", name: "Finance → choose what counts in the total", hash: "#finance/investments", finance: true,
+    steps: async (c) => {
+      const ok = await c.p.eval<boolean>(`(() => { const b = [...document.querySelectorAll("button")].find((x) => x.textContent === "Choose the total"); b?.click(); return !!b; })()`);
+      if (!ok) c.fail("No Choose the total button");
+      await sleep(700);
+      if (!(await isOpen(c.p))) c.fail("The total sheet didn't open");
+      if (!(await c.p.tap(`button[aria-label="Count Savings deposit in the total"]`))) c.fail("No switch for the savings deposit");
+      await sleep(300);
+    },
+  },
+  {
+    id: "fin-left-out", name: "Finance → Overview with an investment left out", hash: "#finance", finance: true,
+    steps: async (c) => { await c.p.eval(`__audit.financeLeaveOut("ex-deposit")`); await sleep(700); },
+  },
+  {
     id: "fin-market-sheet", name: "Finance → edit the holdings", hash: "#finance/investments/ex-sp500", finance: true,
     steps: async (c) => { await market(c); if (!(await c.p.tap(`button[aria-label="Edit the holdings"]`))) c.fail("No Edit the holdings button"); await sleep(700); },
   },

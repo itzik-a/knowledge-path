@@ -10,6 +10,7 @@ import { ArrangeButton, FinCard, Ordered } from "../components/FinCards";
 import { SnapshotSheet } from "../components/SnapshotSheet";
 import { SourceSheet } from "../components/SourceSheet";
 import { SourceProjection } from "../components/SourceProjection";
+import { TotalSheet } from "../components/TotalSheet";
 import { TimeChart, monthTicks } from "../components/TimeChart";
 import { addMonths, monthDiff, monthLabel, monthOf, monthTick, shortDate, thisMonth, todayStr } from "../lib/dates";
 import { balanceOf, kindLabel, netWorth, snapshotsOf, sourceColor, toDisplay } from "../lib/finance";
@@ -33,7 +34,9 @@ export function Investments({ sub }: { sub?: string }) {
 
 function SourceList({ s }: { s: AppState }) {
   const [adding, setAdding] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const sources = liveSources(s);
+  const out = sources.filter((x) => x.excluded).length;
   const live = useLive(s);
   const nw = netWorth(s, undefined, live);
   const D = s.settings.display;
@@ -43,7 +46,7 @@ function SourceList({ s }: { s: AppState }) {
       <header className="page-head row-head">
         <div>
           <h1 className="display">Investments</h1>
-          {sources.length > 0 && <p className="muted">{fmt(nw.assets, D)} in {sources.length} {sources.length === 1 ? "place" : "places"}</p>}
+          {sources.length > 0 && <p className="muted">{fmt(nw.assets, D)} in {sources.length - out} {sources.length - out === 1 ? "place" : "places"}{out > 0 ? ` · ${out} not in the total` : ""}</p>}
         </div>
         <div className="head-tools">
           <ArrangeButton page="investments" title="Investments" cards={LIST_CARDS} />
@@ -60,7 +63,8 @@ function SourceList({ s }: { s: AppState }) {
           <button type="button" className="btn primary" onClick={() => setAdding(true)}><IconPlus /> Add an investment</button>
         </section>
       ) : (
-        <FinCard page="investments" id="sources" bare title="Your investments" count={`${sources.length} · ${fmt(nw.assets, D)}`}>
+        <FinCard page="investments" id="sources" bare title="Your investments" count={`${sources.length} · ${fmt(nw.assets, D)}`}
+          link={sources.length > 1 && <button type="button" className="btn ghost sm" onClick={() => setChoosing(true)}>{out > 0 ? `In the total: ${sources.length - out} of ${sources.length}` : "Choose the total"}</button>}>
           <ul className="src-list">
             {sources.map((x) => <li key={x.id}><SourceRow s={s} source={x} total={nw.assets} lv={live.get(x.id)} /></li>)}
           </ul>
@@ -68,6 +72,7 @@ function SourceList({ s }: { s: AppState }) {
       )],
         ["loans", <LoanList s={s} />],
       ]} />
+      {choosing && <TotalSheet onClose={() => setChoosing(false)} />}
       {adding && <SourceSheet onClose={() => setAdding(false)} onSaved={(id) => { location.hash = `#finance/investments/${id}`; }} />}
     </>
   );
@@ -87,10 +92,10 @@ function SourceRow({ s, source, total, lv }: { s: AppState; source: Source; tota
   const v = lv?.value ?? b?.balance;
   const inD = v != null ? toDisplay(s, v, source.currency) : 0;
   return (
-    <a className="card src-card" href={`#finance/investments/${source.id}`}>
+    <a className={`card src-card${source.excluded ? " left-out" : ""}`} href={`#finance/investments/${source.id}`}>
       <span className="swatch" style={{ background: sourceColor(source) }} aria-hidden="true" />
       <span className="src-card-main">
-        <span className="src-card-name">{source.name}{source.example && <span className="tag">Example</span>}</span>
+        <span className="src-card-name">{source.name}{source.example && <span className="tag">Example</span>}{source.excluded && <span className="tag">Not in total</span>}</span>
         <span className="muted small">
           {lv ? <>{lv.how === "track" ? "Estimated" : lv.how === "rsu" ? `Vested${lv.rsu?.unvested ? ` · ${fmt(lv.rsu.unvested, source.currency, { compact: true })} to vest` : ""}` : "Market value"}{lv.day != null && lv.value - lv.day > 0 ? <> · <span className={lv.day >= 0 ? "pos" : "neg"}>{lv.day >= 0 ? "+" : "−"}{Math.abs(Math.round((lv.day / (lv.value - lv.day)) * 1000) / 10)}% today</span></> : ""}</>
             : <>{pct(source.returnPct)} a year{source.monthly > 0 ? ` · ${fmt(source.monthly, source.currency)} a month` : ""}</>}
@@ -99,7 +104,7 @@ function SourceRow({ s, source, total, lv }: { s: AppState; source: Source; tota
       <span className="src-card-amt">
         <b>{v != null ? `${lv?.how === "track" ? "≈ " : ""}${fmt(v, source.currency)}` : "No balance"}</b>
         <span className="muted small">
-          {v != null && source.currency !== D ? `${fmt(inD, D)} · ` : ""}{v != null ? (total > 0 ? `${Math.round((inD / total) * 100)}%` : "") : "Add one"}
+          {v != null && source.currency !== D ? `${fmt(inD, D)} · ` : ""}{v != null ? (total > 0 && !source.excluded ? `${Math.round((inD / total) * 100)}%` : "") : "Add one"}
         </span>
       </span>
       <IconNext className="chev" />
@@ -167,6 +172,7 @@ function SourcePage({ s, source }: { s: AppState; source: Source }) {
           <div><dt>Expected return</dt><dd>{pct(source.returnPct, 2)} a year</dd></div>
           {source.kind !== "rsu" && <div><dt>Fees</dt><dd>{pct(source.feeBalancePct, 2)} of balance{source.feeDepositPct ? ` · ${pct(source.feeDepositPct, 2)} of deposits` : ""}</dd></div>}
           {source.kind !== "rsu" && <div><dt>Monthly</dt><dd>{source.monthly > 0 ? fmt(source.monthly, C) : "Nothing"}{source.monthly > 0 && source.raisePct ? `, +${pct(source.raisePct)} a year` : ""}</dd></div>}
+          {source.excluded && <div><dt>Total</dt><dd>Not counted in net worth</dd></div>}
           {source.monthly > 0 && <div><dt>Until</dt><dd>{source.contribUntil ? monthLabel(source.contribUntil) : "No end date"}</dd></div>}
         </dl>
         {source.note && <p className="small note">{source.note}</p>}

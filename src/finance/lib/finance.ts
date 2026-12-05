@@ -35,6 +35,9 @@ export function balanceOf(s: AppState, sourceId: string, date?: string): Snapsho
   return undefined;
 }
 
+/** The sources counted in the totals (not `excluded`). */
+export const countedSources = (s: AppState) => liveSources(s).filter((x) => !x.excluded);
+
 /** Amount in the display currency. */
 export const toDisplay = (s: AppState, amount: number, from: Currency) => convert(amount, from, s.settings.display, s.settings);
 
@@ -46,13 +49,13 @@ export function valueNow(s: AppState, sourceId: string, live?: LiveMap): number 
 /** Net worth on a date (default today), in the display currency: what's invested (`assets`, the latest balances,
     or today's market value for sources in `live`, when no date is given) less what's owed on loans (`debts`, from
     their schedules); `asOf` is the oldest "as of" among the sources valued by a balance, `market` how many are
-    valued from the market. `rsuTax`: the estimated tax on vested RSUs if sold (null when a grant lacks its price at
+    valued from the market. Sources left out of the totals (`excluded`) don't count. `rsuTax`: the estimated tax on vested RSUs if sold (null when a grant lacks its price at
     grant; 0 without RSUs). */
 export function netWorth(s: AppState, date?: string, live?: LiveMap): { total: number; assets: number; debts: number; asOf?: string; market: number; rsuTax: number | null } {
   let assets = 0, market = 0;
   let rsuTax: number | null = 0;
   let asOf: string | undefined;
-  for (const src of liveSources(s)) {
+  for (const src of countedSources(s)) {
     const lv = date ? undefined : live?.get(src.id);
     if (lv) {
       assets += toDisplay(s, lv.value, src.currency);
@@ -92,12 +95,13 @@ function valueOn(snaps: Snapshot[], date: string): number {
   return 0;
 }
 
-/** Months from the first balance to this month, with each source's value at each month's end (drawn straight
+/** Months from the first balance to this month, with each counted source's value at each month's end (drawn straight
     between recorded balances; this month's is today's market value for sources in `live`), in the display currency.
     `recorded[i]`: some source has a balance dated in month i. */
 export function netWorthSeries(s: AppState, maxMonths = 120, live?: LiveMap): { months: string[]; recorded: boolean[]; bySource: { source: Source; values: number[] }[]; debts: number[] | null } {
-  const sources = liveSources(s);
-  const dates = liveSnapshots(s).map((x) => x.date).sort();
+  const sources = countedSources(s);
+  const ids = new Set(sources.map((x) => x.id));
+  const dates = liveSnapshots(s).filter((x) => ids.has(x.sourceId)).map((x) => x.date).sort();
   if (!dates.length) return { months: [], recorded: [], bySource: [], debts: null };
   const end = thisMonth();
   let start = monthOf(dates[0]);

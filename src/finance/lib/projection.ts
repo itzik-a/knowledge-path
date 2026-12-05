@@ -32,12 +32,12 @@ export function vestLumps(lv: LiveValue | undefined, months: number): Map<number
   return out.size ? out : undefined;
 }
 
-/** Every selected source projected with and without contributions, converted to the display currency
+/** Every selected source (`ids`; null: those counted in the totals) projected with and without contributions, converted to the display currency
     (at today's rate: the rate is assumed to stay), optionally in today's money, with low / high scenarios.
     Each starts from today's market value when `live` has one, else the latest balance; an RSU source's future
     vests come in on their dates (with the contributions). */
 export function runAll(s: AppState, ids: string[] | null, months: number, opts: { real: boolean; range: boolean; rangeWith: boolean }, live?: LiveMap): SourceRun[] {
-  const sources = liveSources(s).filter((x) => !ids || ids.includes(x.id));
+  const sources = liveSources(s).filter((x) => (ids ? ids.includes(x.id) : !x.excluded));
   const conv = (src: Source, xs: number[]) => {
     const d = xs.map((v) => toDisplay(s, v, src.currency));
     return opts.real ? deflate(d, s.settings.inflationPct) : d;

@@ -80,6 +80,9 @@ export interface Source {
   track?: { symbol: string; hedged?: boolean };
   /** kind "rsu": its grants; the value is the vested shares at today's price */
   grants?: Grant[];
+  /** left out of the totals: net worth (Overview, Home), the net-worth chart and the combined projection. It still
+      has its own page and can be picked on Projection. */
+  excluded?: boolean;
   /** part of the starter examples (shown with an "Example" tag, removable in one go) */
   example?: boolean;
   updatedAt: number;

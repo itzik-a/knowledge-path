@@ -7,7 +7,7 @@ import { TimeChart, monthTicks } from "../components/TimeChart";
 import { TxnSheet } from "../components/TxnSheet";
 import type { Recurring, Source, Txn } from "../types";
 import { addMonths, monthLabel, monthOf, monthTick, shortDate, thisMonth, todayStr } from "../lib/dates";
-import { byCategory, monthSum, netWorth, netWorthSeries, sourceColor, toDisplay, upcoming } from "../lib/finance";
+import { byCategory, countedSources, monthSum, netWorth, netWorthSeries, sourceColor, toDisplay, upcoming } from "../lib/finance";
 import type { LiveMap } from "../lib/market";
 import { grantStatus, heldOf } from "../lib/rsu";
 import { fmt } from "../lib/money";
@@ -51,7 +51,7 @@ export function Overview() {
         ["networth", (sources.length > 0 || hasLoans) && <NetWorth s={s} />],
         ["month", <ThisMonth s={s} />],
         ["upcoming", <Upcoming s={s} />],
-        ["heading", sources.length > 0 && <Heading s={s} />],
+        ["heading", countedSources(s).length > 0 && <Heading s={s} />],
       ]} />
     </>
   );
@@ -73,6 +73,7 @@ function NetWorth({ s }: { s: AppState }) {
   const delta = yearAgo.total > 0 ? nw.total - yearAgo.total : null;
   const { months, recorded, bySource, debts } = series;
   const n = months.length;
+  const left = liveSources(s).filter((x) => x.excluded);
 
   return (
     <FinCard page="overview" id="networth" title="Net worth" count={fmt(nw.total, D)}
@@ -86,6 +87,7 @@ function NetWorth({ s }: { s: AppState }) {
         </span>
         {nw.debts > 0 && <span className="muted small">{fmt(nw.assets, D)} invested, less {fmt(nw.debts, D)} owed on loans</span>}
         {nw.rsuTax != null && nw.rsuTax > 0 && <span className="muted small">≈ {fmt(nw.total - nw.rsuTax, D)} after estimated tax on vested RSUs</span>}
+        {left.length > 0 && <span className="muted small">Leaves out {list(left.map((x) => x.name))}</span>}
         <NextVest s={s} live={live} />
       </div>
       {n > 1 && (
@@ -102,6 +104,8 @@ function NetWorth({ s }: { s: AppState }) {
     </FinCard>
   );
 }
+
+const list = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 /** The soonest RSU batch to vest, across RSU sources, with its value at today's price. */
 function NextVest({ s, live }: { s: AppState; live: LiveMap }) {

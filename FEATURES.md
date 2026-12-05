@@ -180,6 +180,7 @@ The former Finance Path app, built in, and kept **out of the vault**:
 
 - **PIN lock** (locks on start, after 5 minutes away, and after 10 wrong tries forgets the device's copy); data encrypted on the device and synced to an encrypted gist.
 - **Overview**: net worth over time (net of loans), this month, upcoming payments.
+- **Choose what counts in the total**: each investment can be left out of the total (Investments → Choose the total, or the switch in its edit sheet). Net worth, its chart, the Home card and the combined projection then leave it out; it keeps its page, is marked "Not in total", and can still be picked on Projection.
 - **Cash flow**: transactions by day or category, categories, recurring items (every month, every 2 months or every year), purchases in payments, search, a 12-month chart.
 - **Investments**: sources with balance history and projections.
 - **Market value today**: an investment can list what it holds (US stocks and funds by ticker, coins by symbol, plus cash) and is then valued at market prices, with today's change and the gain on what it cost; or, for a pension or keren hishtalmut track, its latest balance is moved with the fund it follows (SPY for an S&P 500 track) and the dollar, marked as an estimate. Net worth, the Home card and the projections start from today's values. Prices from Twelve Data (a free key, set once in Finance settings and synced) and CoinGecko; only ticker symbols leave the device. **Save as balance** keeps a market value in the history.
