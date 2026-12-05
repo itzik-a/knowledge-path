@@ -167,7 +167,8 @@ export async function fetchBranchText(path: string, branch: string, etag?: strin
   return { text: await res.text(), etag: res.headers.get("etag") ?? undefined };
 }
 
-export async function putVaultFile(path: string, blob: Blob, message: string): Promise<void> {
+/** Put a file the text sync doesn't carry into the vault (its own commit); its blob sha there. */
+export async function putVaultFile(path: string, blob: Blob, message: string): Promise<string> {
   const cfg = getConfig();
   if (!cfg) throw new GitHubError("Connect the vault first (Vault & settings)", 0);
   await whenIdle();
@@ -178,6 +179,7 @@ export async function putVaultFile(path: string, blob: Blob, message: string): P
   });
   setOther({ ...lastOther, [path]: r.data.content.sha });
   void syncNow();
+  return r.data.content.sha;
 }
 
 /** Take such a file out of the vault (gone already is fine). */

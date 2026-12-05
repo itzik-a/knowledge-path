@@ -200,6 +200,7 @@ Always from the device, with its own key; the vault's GitHub Action never calls 
 
 - **Lock** any note or journal entry: its body is encrypted (AES-256-GCM, compatible with Obsidian's Meld Encrypt plugin) before it leaves the device, its file gets a neutral name so the title is hidden too, and its sketches are encrypted as well.
 - One passphrase per device unlocks them; without it, locked notes stay sealed and are never sent in the clear.
+- **Locked files**: attach PDFs, pictures, text or any file to a note or journal entry (the paperclip, More → Attach a file, `/file`, the keyboard bar, or Attach files in the + sheet's Note form). They're always encrypted, on the device as well as in the vault, with their names hidden. Pictures show in the note, PDFs open in the reader, text files in a viewer, and anything else can be shared or downloaded. Up to 20 MB each. Changing the passphrase doesn't re-upload them.
 - The food log is always locked; Finance never touches the vault.
 
 ## 19. Organising: search, pins, select mode

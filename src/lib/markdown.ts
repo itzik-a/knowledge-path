@@ -6,6 +6,7 @@ import MarkdownIt from "markdown-it";
 import footnote from "markdown-it-footnote";
 import type { StateCore, StateInline, Token } from "markdown-it";
 import { parseSketch, sketchMarkup } from "../../shared/sketch.ts";
+import { isAttachmentPath } from "../../shared/attachments.ts";
 import { parseLinkInner } from "../../shared/vault.ts";
 import { docHref, tagHref } from "./route";
 
@@ -202,6 +203,8 @@ md.renderer.rules.wikilink = (tokens: Token[], idx: number, _o, envAny) => {
     // an SVG from elsewhere: shown as an image (an <img> never runs anything inside it)
     if (f) return `<img class="sketch-img" alt="${esc(alias ?? target)}" src="data:image/svg+xml;charset=utf-8,${esc(encodeURIComponent(f.svg))}">`;
   }
+  // a locked file (shared/attachments.ts): a place the reading view fills in once it's decrypted (components/Attachments.tsx)
+  if (embed && isAttachmentPath(target)) return `<span class="file-embed no-listen" data-file="${esc(target)}"></span>`;
   if (embed && !/\.md$/i.test(target) && /\.[a-z0-9]{2,4}$/i.test(target)) return `<span class="embed-chip">📎 ${esc(target)}</span>`;
   const path = env?.resolve?.(target);
   if (embed && (tokens[idx].meta as { block?: boolean }).block && path && env?.embed && (env.depth ?? 0) < 2 && path !== env.self) {

@@ -192,6 +192,40 @@ export const SCREENS: Screen[] = [
   { id: "sh-habit", name: "Edit a habit", hash: "#habits", steps: sheet({ kind: "habit", path: "Habits/Read.md" }) },
   { id: "sh-shortcuts", name: "Shortcuts", hash: "#home", steps: sheet({ kind: "shortcuts" }) },
   { id: "sh-private", name: "Passphrase for locked notes", hash: "#home", steps: sheet({ kind: "private" }) },
+  { id: "note-files", name: "A note with locked files", hash: "#home", core: true, steps: async (c) => {
+    const r = await c.p.eval(`__audit.files().then((x) => { location.hash = "#doc/" + x.note.split("/").map(encodeURIComponent).join("/"); return x; })`) as { files?: string[] } | undefined;
+    if (!r?.files || r.files.length !== 4) c.fail("Attaching the four files didn't work");
+    await sleep(1200);
+    const cards = await c.p.eval(`document.querySelectorAll(".file-card:not(.loading):not(.locked), .file-pic").length`);
+    if (cards !== 4) c.fail(`Expected 4 opened files in the note, found ${cards}`);
+  } },
+  { id: "note-files-locked", name: "Locked files without the passphrase", hash: "#home", steps: async (c) => {
+    await c.p.eval(`__audit.files().then((x) => { location.hash = "#doc/" + x.note.split("/").map(encodeURIComponent).join("/"); })`);
+    await sleep(800);
+    await c.p.eval(`__audit.lockDevice()`);
+    await sleep(900);
+    const locked = await c.p.eval(`document.querySelectorAll(".file-card.locked").length`);
+    if (locked !== 4) c.fail(`Expected 4 locked file cards, found ${locked}`);
+  } },
+  { id: "sh-file-image", name: "A locked picture, full screen", hash: "#home", steps: async (c) => {
+    await c.p.eval(`__audit.files().then((x) => __audit.sheet({ kind: "file", path: x.files[0], note: x.note }))`);
+    await sleep(900);
+  } },
+  { id: "sh-file-text", name: "A locked text file, full screen", hash: "#home", steps: async (c) => {
+    await c.p.eval(`__audit.files().then((x) => __audit.sheet({ kind: "file", path: x.files[2], note: x.note }))`);
+    await sleep(900);
+  } },
+  { id: "sh-file-pdf", name: "A locked PDF in the reader", hash: "#home", steps: async (c) => {
+    await c.p.eval(`__audit.files().then((x) => __audit.sheet({ kind: "pdf", path: x.note, file: x.files[1] }))`);
+    await sleep(1800);
+    const pages = await c.p.eval(`document.querySelectorAll("dialog[open] [data-page]").length`);
+    if (!pages) c.fail("The locked PDF didn't open in the reader");
+  } },
+  { id: "sh-private-files", name: "Passphrase sheet, with locked files", hash: "#home", steps: async (c) => {
+    await c.p.eval(`__audit.files()`);
+    await sleep(300);
+    await sheet({ kind: "private" })(c);
+  } },
   { id: "sh-cook", name: "Cook mode", hash: doc("Recipes/Shakshuka.md"), steps: sheet({ kind: "cook", path: "Recipes/Shakshuka.md" }) },
   { id: "sh-cook-steps", name: "Cook mode, a step", hash: doc("Recipes/Shakshuka.md"), steps: async (c) => { await sheet({ kind: "cook", path: "Recipes/Shakshuka.md" })(c); if (c.p.device.width < 900) await c.p.tapText("Steps", "dialog[open]"); await sleep(300); await c.p.tapText("Next", "dialog[open]"); await sleep(400); } },
   { id: "sh-shop", name: "Add to shopping list", hash: doc("Recipes/Shakshuka.md"), steps: sheet({ kind: "shop", path: "Recipes/Shakshuka.md" }) },

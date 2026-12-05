@@ -9,7 +9,7 @@ import { gotoWhenOpen, readingLineAtTop, scrollReadingTo } from "../lib/editspot
 import { resolve, topicIdOf, type Doc, type Index } from "../../shared/index.ts";
 import { currentStage, journalDate, journalPath, kindOf, parseHighlights, parseStages, parseSteps, STATUSES, todayISO, type Highlight, type Status, type Step } from "../../shared/vault.ts";
 import { DocDates, DocRow, PersonAvatar, Progress, QuoteText, STATUS_LABEL, TYPE_EMOJI, TYPE_LABEL, TopicPicker } from "../components/bits";
-import { IconBook, IconCheck, IconPlus, IconSpark, IconRecipe, IconBack, IconEdit, IconExternal, IconLock, IconMore, IconPin, IconUnlock, IconNext, IconQuote, IconRead, IconSketch, IconGraph, IconCards } from "../components/Icons";
+import { IconBook, IconCheck, IconPlus, IconSpark, IconRecipe, IconBack, IconEdit, IconExternal, IconLock, IconMore, IconPin, IconUnlock, IconNext, IconQuote, IconRead, IconSketch, IconGraph, IconCards, IconPaperclip } from "../components/Icons";
 import { Markdown } from "../components/Markdown";
 import { NoteBody } from "../components/NoteBody";
 import { FindButton, FindHost, findItem } from "../components/FindBar";
@@ -21,6 +21,7 @@ import { ReminderLine, remindItem } from "../components/NoteRemind";
 import { addDays, longDate, medDate } from "../lib/dates";
 import { back, docHref, go, graphHref, tagHref, topicHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
+import { attachTo } from "../lib/attach";
 import { addChapterHighlight, addHighlight, createResource, deleteDocs, editHighlight, inboxItem, makeBook, makeRecipe, pinItem, requestEpub, patchResource, retitle, setPinned, setStatus, setTopics, toggleStep } from "../state/actions";
 import { summarise, summaryJob } from "../state/summary";
 import { videoOf } from "../../shared/video.ts";
@@ -161,6 +162,16 @@ function SketchButton({ note }: { note: string }) {
     </button>
   );
 }
+
+/** Attach files to this note: encrypted here, then sent to the vault (src/state/attachments.ts). */
+function AttachButton({ note }: { note: string }) {
+  return (
+    <button type="button" className="icon-btn subtle" onClick={() => attachTo(note)} aria-label="Attach a file (encrypted)" title="Attach a file (encrypted)">
+      <IconPaperclip />
+    </button>
+  );
+}
+const attachItem = (note: string) => ({ label: "Attach a file", run: () => attachTo(note) });
 
 /** Lock / unlock (private: true). On a new, empty note (or a journal day not written yet) it's locked before a word is typed. */
 function PrivateButton({ path, on }: { path: string; on: boolean }) {
@@ -672,12 +683,14 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
         {!narrow && <GraphButton path={d.path} />}
         {!d.sealed && <OutlineButton path={d.path} body={d.body} editing={editing} />}
         {!d.sealed && <SketchButton note={d.path} />}
+        {!narrow && !d.sealed && <AttachButton note={d.path} />}
         {!narrow && !d.sealed && !editing && d.body.trim() && <ListenButton root={bodyBox} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
         {!d.sealed && <ReadingButton />}
         {!d.sealed && <EditToggle editing={editing} set={setEditing} path={d.path} />}
         <Menu label="More" icon={<IconMore />} items={[
           !d.sealed && findItem,
           ...narrowItems(d, narrow, listen),
+          !d.sealed && attachItem(d.path),
           !d.sealed && findLinksItem(d.path),
           cardsItem(d),
           remindItem(d),
@@ -882,6 +895,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
   const [editing, setEditing] = useEditing(!d?.body.trim());
   const body = d?.body ?? "";
   const bodyBox = useRef<HTMLDivElement>(null);
+  const narrow = useNarrow();
   return (
     <>
       <div className="row-between">
@@ -905,10 +919,11 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
             {d && <GraphButton path={path} />}
             {!d?.sealed && <OutlineButton path={path} body={body} editing={editing} />}
             {!d?.sealed && <SketchButton note={path} />}
+            {!narrow && !d?.sealed && <AttachButton note={path} />}
             {!d?.sealed && !editing && body.trim() && <ListenButton root={bodyBox} listenKey={path} title={longDate(date)} href={docHref(path)} />}
             {!d?.sealed && <ReadingButton />}
             {!d?.sealed && <EditToggle editing={editing} set={setEditing} write={!body.trim()} path={path} />}
-            {d && <Menu label="More" icon={<IconMore />} items={[!d.sealed && findItem, !d.sealed && findLinksItem(path), cardsItem(d), remindItem(d), { label: "Delete this entry", danger: true, run: () => void deleteDocs([path], `the entry for ${longDate(date)}`) }]} />}
+            {d && <Menu label="More" icon={<IconMore />} items={[!d.sealed && findItem, !d.sealed && attachItem(path), !d.sealed && findLinksItem(path), cardsItem(d), remindItem(d), { label: "Delete this entry", danger: true, run: () => void deleteDocs([path], `the entry for ${longDate(date)}`) }]} />}
           </div>
         </div>
         {d && <Topics ix={ix} d={d} />}

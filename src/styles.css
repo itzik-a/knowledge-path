@@ -546,6 +546,11 @@ code { font: .85em ui-monospace, "SF Mono", Menlo, monospace; background: var(--
 .icon-btn.subtle.on { color: var(--accent); }
 .private-pick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .private-pick .chip[aria-pressed="true"] .inline-icon { color: inherit; }
+.attach-chosen { max-width: 100%; gap: 4px; padding-inline-end: 2px; }
+.attach-chosen > :not(.chip-x) { overflow: hidden; text-overflow: ellipsis; }
+.chip-x { display: grid; place-items: center; width: 28px; height: 28px; margin: -4px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; position: relative; }
+.chip-x svg { width: 14px; height: 14px; }
+@media (pointer: coarse) { .chip-x::after { content: ""; position: absolute; inset: -8px; } }
 
 /* forms */
 .form-grid { display: grid; gap: 16px; }
@@ -1497,6 +1502,43 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .recipe-nudge .grow { flex: 1 1 220px; }
 .epub-status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface-2); }
 .epub-status .grow { flex: 1 1 220px; }
+
+/* ---------- Locked files (PLAN.md §25) ---------- */
+/* an embed's place in a note: a row for a PDF, text or other file; a picture shows itself */
+.prose .file-embed { display: block; margin: 8px 0; }
+.prose .file-embed + br { display: none; } /* embeds on consecutive lines: the card is the line */
+.file-card {
+  display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 4px 4px 4px 0;
+  border-radius: var(--radius-sm); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line);
+}
+.file-card.loading, .file-card.locked { padding: 8px 10px 8px 0; gap: 10px; }
+.file-open {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 4px 0 0;
+  border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+.file-ic { flex: none; display: grid; place-items: center; width: 44px; color: var(--muted); }
+.file-ic.small { width: 28px; }
+.file-ic.small svg { width: 16px; height: 16px; }
+.file-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.file-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-card.locked .file-name { white-space: normal; }
+.file-sub { display: flex; align-items: center; gap: 4px; font-size: .82rem; }
+.file-card.locked .file-sub { display: block; }
+.file-pic { display: block; border-radius: var(--radius-sm); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.file-pic-btn { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.file-pic-btn img { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; height: auto; }
+.file-pic-foot { display: flex; align-items: center; gap: 2px; padding: 0 4px 0 6px; min-height: 44px; }
+.file-pic-foot .file-name { flex: 1; min-width: 0; font-weight: 500; }
+.file-dlg .file-view {
+  flex: 1; min-height: 0; overflow: auto; display: grid; place-items: center;
+  padding: 8px calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+}
+.file-dlg .file-view img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.file-dlg .file-view:has(.file-textview) { place-items: start stretch; }
+.file-textview {
+  margin: 0; max-width: 820px; width: 100%; justify-self: center; white-space: pre-wrap; word-break: break-word;
+  font-family: var(--read-font, inherit); font-size: 1rem; line-height: 1.55; unicode-bidi: plaintext;
+}
 
 /* ---------- Cook mode ---------- */
 .cook-dlg {

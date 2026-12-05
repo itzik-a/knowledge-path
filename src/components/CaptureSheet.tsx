@@ -2,6 +2,7 @@
    its next run); YouTube titles come right away from YouTube's own oEmbed (only the video URL is sent).
    Without a topic, it lands in the Inbox. Opened by the + button, ⌘N, or #capture?url=…&title=…&text=…
    (the iOS Shortcut and the bookmarklet). */
+import { attachFiles, mb, pickFiles } from "../state/attachments";
 import { PeopleNames } from "./people";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { guessType, isHttpUrl, RESOURCE_TYPES, titleFromUrl, todayISO, type ResourceType, type Status } from "../../shared/vault.ts";
@@ -15,7 +16,7 @@ import { openSheet } from "../lib/sheets";
 import { showToast } from "../lib/toast";
 import { createNote, createRecipe, createResource } from "../state/actions";
 import { TopicPicker, TYPE_LABEL } from "./bits";
-import { IconLock, IconPdf, IconSpark, IconUnlock } from "./Icons";
+import { IconClose, IconLock, IconPaperclip, IconPdf, IconSpark, IconUnlock } from "./Icons";
 import { addPdf } from "../state/pdfs";
 import { Field, Seg, Select, Sheet, closeSheet } from "./ui";
 import { PushHint, RemindPicker, remindFrom, remindValueOf } from "./NoteRemind";
@@ -52,6 +53,7 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
   const [note, setNote] = useState(init.text && init.text.trim() !== startUrl ? init.text.replace(startUrl ?? "", "").trim() : "");
   const [topics, setTopics] = useState<string[]>(init.topics ?? []);
   const [priv, setPriv] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
   const [recipeText, setRecipeText] = useState(init.mode === "recipe" ? init.text ?? "" : "");
   const ix = useIndex();
   const templates = templatesOf(ix);
@@ -124,12 +126,13 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
     } else {
       const body = note.trim();
       const chosen = templates.find((x) => x.name === tpl);
-      if (!body && !title.trim() && !chosen) { setErr("Write something first."); return; }
-      const t = title.trim() || body.split("\n")[0].replace(/^#+\s*/, "").slice(0, 60) || (chosen ? `${chosen.name} ${todayISO()}` : "Untitled");
+      if (!body && !title.trim() && !chosen && !files.length) { setErr("Write something first."); return; }
+      const t = title.trim() || body.split("\n")[0].replace(/^#+\s*/, "").slice(0, 60) || (chosen ? `${chosen.name} ${todayISO()}` : files.length ? files[0].name.replace(/\.[a-z0-9]{1,6}$/i, "").replace(/[_]+/g, " ").trim() || "Files" : "Untitled");
       const rest = title.trim() ? body : body.split("\n").slice(1).join("\n").trim();
       const filled = chosen ? fillTemplate(templateText(chosen), { title: t, now: new Date() }) : undefined;
       const text = [filled?.body.trimEnd(), rest].filter(Boolean).join("\n\n");
       const path = createNote({ title: t, body: text ? text + "\n" : "", topics, private: priv, fm: filled?.fm });
+      if (files.length) void attachFiles(path, files); // encrypted, their embeds at the end of the note
       // without a passphrase the sync holds a private note back (never sent unencrypted) until one is chosen
       if (priv && !getPassphrase()) showToast("Locked note saved here. Choose a passphrase so it can go to the vault", { label: "Choose", run: () => openSheet({ kind: "private" }) });
       else showToast(priv ? "Locked note saved" : topics.length ? "Note saved" : "Note saved to the Inbox", { label: "Open", run: () => go(docHref(path)) });
@@ -226,6 +229,21 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
           <div className="private-pick">
             <button type="button" className="chip" aria-pressed={priv} onClick={() => setPriv((p) => !p)}>{priv ? <IconLock className="inline-icon" /> : <IconUnlock className="inline-icon" />} {priv ? "Locked" : "Lock"}</button>
             {priv && <span className="muted small">Its text is encrypted in the vault from the first save.</span>}
+          </div>
+        )}
+        {mode === "note" && (
+          <div className="private-pick attach-pick">
+            <button type="button" className="chip" onClick={() => {
+              if (!getPassphrase()) { setErr("Files are encrypted with your passphrase: choose one in Vault & settings → Locked notes first."); return; }
+              void pickFiles().then((f) => { if (f.length) setFiles((cur) => [...cur, ...f]); });
+            }}><IconPaperclip className="inline-icon" /> Attach files</button>
+            {!files.length && <span className="muted small">PDFs, pictures or any file, encrypted.</span>}
+            {files.map((f, i) => (
+              <span key={i} className="chip attach-chosen" dir="auto">
+                {f.name} <span className="muted">· {mb(f.size)}</span>
+                <button type="button" className="chip-x" aria-label={`Leave out ${f.name}`} onClick={() => setFiles((cur) => cur.filter((_, j) => j !== i))}><IconClose /></button>
+              </span>
+            ))}
           </div>
         )}
         {err && <p className="form-error" role="alert">{err}</p>}

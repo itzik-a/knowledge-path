@@ -10,6 +10,7 @@ import { showToast } from "../lib/toast";
 import { allRecords, markDirty, readFile, renameFile, replaceTexts, taken, writeFile } from "./store";
 import { lockedSketches, sketchesOf } from "./sketches";
 import { syncNow, whenIdle } from "./sync";
+import { forgetAttachments, opensFilesKey, rewrapFilesKey } from "./attachments";
 
 export const MIN_PASSPHRASE = 8;
 
@@ -39,15 +40,19 @@ export async function enterPassphrase(pass: string): Promise<boolean> {
   const sealed = sealedFiles().length;
   forgetKeys();
   if (sealed && !(await reveal(pass))) return false;
+  if (!sealed && !(await opensFilesKey(pass))) return false; // no locked note here to try it on: the files key tells
   savePassphrase(pass);
+  forgetAttachments(); // files shown as locked open now
   void syncNow(true); // private notes waiting for it go out; anything encrypted in the vault comes in readable
   return true;
 }
 
-/** A new passphrase: every private note goes to the vault again, encrypted with it. */
+/** A new passphrase: every private note goes to the vault again, encrypted with it, and the files key is wrapped with it. */
 export function changePassphrase(pass: string) {
+  const old = getPassphrase();
   savePassphrase(pass);
   forgetKeys();
+  if (old) void rewrapFilesKey(old, pass); // locked files: only their key is wrapped again
   markDirty([...md().filter((r) => isPrivate(r.content) && !isSealed(r.content)).map((r) => r.path), ...lockedSketches()]);
   void syncNow();
   showToast("Passphrase changed: type the new one on your other devices");
@@ -72,6 +77,7 @@ export async function lockDevice() {
   replaceTexts(out);
   savePassphrase(null);
   forgetKeys();
+  forgetAttachments(); // locked files are stored encrypted here: forgetting the key is enough
 }
 
 /** Lock a note (or unlock it). A note's file gets a neutral name while it's locked, its title kept in its

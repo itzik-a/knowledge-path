@@ -36,8 +36,10 @@ export type SheetReq =
   | { kind: "animeAdd"; status: "watching" | "want" | "watched" }
   /** import an AniList or MyAnimeList list into the anime list */
   | { kind: "animeImport" }
-  /** read a PDF (`path`: its saved link), full screen, at `page` */
-  | { kind: "pdf"; path: string; page?: number }
+  /** read a PDF (`path`: its saved link), full screen, at `page`; `file`: a locked file instead (`path`: its note) */
+  | { kind: "pdf"; path: string; page?: number; file?: string }
+  /** a locked file (a picture or text) full screen; `note`: the note it's in */
+  | { kind: "file"; path: string; note?: string }
   /** the food log (PLAN.md §15): add to a day's meal (`text`: lines to start with) */
   | { kind: "foodAdd"; date: string; meal?: string; text?: string }
   /** a line of a day: its food, amount and nutrients */

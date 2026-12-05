@@ -10,6 +10,7 @@ import { cleanSelection, pageLink, pageOf, pdfOf, rangesFor } from "../../shared
 import { parseHighlights } from "../../shared/vault.ts";
 import { addHighlight } from "../state/actions";
 import { loadPdf } from "../state/pdfs";
+import { openAttachment } from "../state/attachments";
 import { useIndex } from "../state/store";
 import { showToast } from "../lib/toast";
 import { useHeldSelection } from "../lib/selection";
@@ -33,10 +34,14 @@ function savePlace(pdf: string, p: Place) {
 
 const ZOOMS = [0.6, 0.75, 0.9, 1, 1.25, 1.5, 2, 2.5, 3];
 
-export function PdfReader({ path, page, onClose }: { path: string; page?: number; onClose: () => void }) {
+/** `file`: a locked file (src/state/attachments.ts), decrypted in memory; no highlights or Explain then (it stays
+    on this device: nothing of it goes into a page or to Claude). */
+export function PdfReader({ path, page, file, onClose }: { path: string; page?: number; file?: string; onClose: () => void }) {
   const ix = useIndex();
-  const d = ix.docs.get(path);
-  const pdf = d ? pdfOf(d.fm) : undefined;
+  const d = file ? undefined : ix.docs.get(path);
+  const pdf = file ?? (d ? pdfOf(d.fm) : undefined);
+  const [fileName, setFileName] = useState<string | null>(null);
+  const title = file ? fileName ?? "Locked file" : d?.title ?? "PDF";
   const dlg = useRef<HTMLDialogElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
@@ -57,7 +62,12 @@ export function PdfReader({ path, page, onClose }: { path: string; page?: number
     let task: ReturnType<typeof getDocument> | null = null;
     (async () => {
       try {
-        const blob = await loadPdf(pdf);
+        let blob: Blob;
+        if (file) {
+          const o = await openAttachment(file);
+          if (alive) setFileName(o.meta.name);
+          blob = o.blob;
+        } else blob = await loadPdf(pdf);
         const data = new Uint8Array(await blob.arrayBuffer());
         if (!alive) return;
         task = getDocument({ data });
@@ -152,23 +162,23 @@ export function PdfReader({ path, page, onClose }: { path: string; page?: number
 
   const pages = doc ? Array.from({ length: doc.numPages }, (_, i) => i + 1) : [];
   return (
-    <dialog ref={dlg} className="cook-dlg pdf-dlg" aria-label={`Reading ${d?.title ?? "a PDF"}`} onClose={onClose}>
+    <dialog ref={dlg} className="cook-dlg pdf-dlg" aria-label={`Reading ${title}`} onClose={onClose}>
       <header className="cook-bar pdf-bar">
         <button type="button" className="icon-btn" onClick={close} aria-label="Close the reader"><IconClose /></button>
-        <h2 className="cook-title" dir="auto">{d?.title ?? "PDF"}</h2>
+        <h2 className="cook-title" dir="auto">{title}</h2>
         {doc && <span className="muted small pdf-pageno" aria-live="polite">{cur} / {doc.numPages}</span>}
         <button type="button" className="icon-btn subtle" onClick={() => changeZoom(-1)} disabled={zoom <= ZOOMS[0]} aria-label="Smaller"><IconMinus /></button>
         <button type="button" className="icon-btn subtle" onClick={() => changeZoom(1)} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} aria-label="Bigger"><IconPlus /></button>
       </header>
       <div className="pdf-scroll" ref={scroller}>
         {!pdf && <p className="pdf-msg muted">This page has no PDF.</p>}
-        {pdf && !doc && !err && <p className="pdf-msg muted">Opening… (the first time on this device it's downloaded from the vault)</p>}
+        {pdf && !doc && !err && <p className="pdf-msg muted">Opening… (the first time on this device it's downloaded from the vault{file ? " and decrypted" : ""})</p>}
         {err && <p className="pdf-msg">Couldn't open it: {err}</p>}
         {doc && width > 0 && pages.map((n) => (
           <PdfPage key={n} doc={doc} n={n} width={pageW} ratio={ratio} root={scroller} marks={byPage.get(n)} />
         ))}
       </div>
-      {sel && (
+      {sel && !file && (
         <div className="hl-float text-actions pdf-hl-btn">
           <button type="button" className="btn" {...buttonProps((v) => setExplain({ path, title: `${d?.title ?? "PDF"}, p. ${v.page}`, quote: v.text, around: v.around, highlight: false }))}>
             <IconSpark /> Explain

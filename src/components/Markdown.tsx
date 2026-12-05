@@ -1,6 +1,8 @@
 /* A note body rendered for reading. [[Links]] go to their page; a link to a note that doesn't exist yet
    creates it; ticking a checkbox changes the line in the file. */
-import { useLayoutEffect, useMemo, useRef, type MouseEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
+import { FileEmbed } from "./Attachments";
 import { cardsForReading } from "../../shared/cards.ts";
 import { applyFolds, foldClick } from "../lib/fold";
 import { resolve } from "../../shared/index.ts";
@@ -31,6 +33,12 @@ export function Markdown({ body, from, onToggle, className, empty, fold }: { bod
     lines: !!fold,
   }), [body, ix, from, fold]);
   useLayoutEffect(() => { if (fold) applyFolds(box.current, fold); }, [html, fold]);
+  // locked files: each embed's place in the HTML gets its card (decrypted on this device only)
+  const [files, setFiles] = useState<HTMLElement[]>([]);
+  useLayoutEffect(() => {
+    const found = [...(box.current?.querySelectorAll<HTMLElement>("[data-file]") ?? [])];
+    setFiles((cur) => (cur.length || found.length ? found : cur));
+  }, [html]);
   if (!body.trim()) return empty ? <p className="muted small">{empty}</p> : null;
 
   function onClick(e: MouseEvent<HTMLDivElement>) {
@@ -52,5 +60,10 @@ export function Markdown({ body, from, onToggle, className, empty, fold }: { bod
     }
   }
 
-  return <div ref={box} data-fold={fold} className={`prose ${className ?? ""}`} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
+  return (
+    <>
+      <div ref={box} data-fold={fold} className={`prose ${className ?? ""}`} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
+      {files.map((el, i) => createPortal(<FileEmbed path={el.dataset.file!} note={from} />, el, `${i}:${el.dataset.file}`))}
+    </>
+  );
 }

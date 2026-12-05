@@ -18,6 +18,9 @@ import { snapshotsOf as finSnapshotsOf } from "../../src/finance/lib/finance";
 import { putMarket } from "../../src/finance/state/market";
 import { getState as finState, update as finUpdate } from "../../src/finance/state/store";
 import { fixtureFiles, fixtureFeed } from "./fixture";
+import { attachFiles } from "../../src/state/attachments";
+import { createNote } from "../../src/state/actions";
+import { lockDevice } from "../../src/state/privacy";
 
 type Audit = {
   ready: () => boolean;
@@ -38,6 +41,10 @@ type Audit = {
   /** the synced accent (none = plum) */
   accent: (a: string | undefined) => void;
   close: () => void;
+  /** A note with a picture, a PDF, a text file and a spreadsheet attached (locked files); its path and the files'. */
+  files: () => Promise<{ note: string; files: string[] }>;
+  /** Forget the passphrase on this device (locked notes and files show locked). */
+  lockDevice: () => Promise<void>;
   /** Training's first workout and routine, for their pages' routes */
   trainIds: () => { workout?: string; routine?: string };
 };
@@ -109,6 +116,33 @@ const audit: Audit = {
   read: (path) => readFile(path),
   accent: (a) => writeSetting("accent", a),
   close: () => closeSheetReq(),
+  async files() {
+    const note = createNote({ title: "Passport and lease", body: "Scans for the renewal. ההסכם המלא למטה.\n" });
+    const c = document.createElement("canvas");
+    c.width = 900; c.height = 600;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#E8E2D6"; g.fillRect(0, 0, 900, 600);
+    g.fillStyle = "#2D5B8A"; g.fillRect(40, 40, 820, 110);
+    g.fillStyle = "#FFFFFF"; g.font = "bold 54px sans-serif"; g.fillText("PASSPORT", 70, 115);
+    g.fillStyle = "#B9B1A3"; g.fillRect(70, 200, 220, 280);
+    g.fillStyle = "#3A3530"; g.font = "34px sans-serif";
+    ["Surname: SAMPLE", "Given names: ALEX", "Expires: 2031-05-14"].forEach((t, i) => g.fillText(t, 330, 250 + i * 60));
+    const png = await new Promise<Blob>((res) => c.toBlob((b) => res(b!), "image/png"));
+    const pdf = [
+      "%PDF-1.4", "1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj", "2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj",
+      "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj",
+      "4 0 obj<</Length 88>>stream", "BT /F1 28 Tf 72 700 Td (Lease agreement) Tj 0 -40 Td /F1 14 Tf (A sample contract.) Tj ET", "endstream endobj",
+      "5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj", "trailer<</Root 1 0 R>>", "%%EOF",
+    ].join("\n");
+    const files = await attachFiles(note, [
+      new File([png], "passport-scan.png", { type: "image/png" }),
+      new File([pdf], "Lease agreement 2026.pdf", { type: "application/pdf" }),
+      new File(["Account 12-345-678\nBranch 044\n\nחשבון בנק לתשלום שכר דירה\n"], "bank details.txt", { type: "text/plain" }),
+      new File([new Uint8Array(48_000)], "Budget 2027.xlsx", { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+    ]);
+    return { note, files };
+  },
+  lockDevice: () => lockDevice(),
   trainIds: () => {
     const s = trainState();
     return { workout: s.workouts.find((w) => !w.deletedAt)?.id, routine: s.routines.find((r) => !r.deletedAt)?.id };

@@ -22,7 +22,7 @@ export interface FileRec {
   sent?: string;
 }
 
-/** A file the text sync doesn't carry (a PDF), kept here as it is. */
+/** A file the text sync doesn't carry (a PDF, or a locked file still encrypted), kept here as it is. */
 export interface BlobRec {
   path: string;
   blob: Blob;
@@ -32,6 +32,8 @@ export interface BlobRec {
   /** too big for the vault: only on this device */
   local?: boolean;
   added: number;
+  /** its blob sha in the vault, when known (a locked file re-encrypted elsewhere has a new one) */
+  sha?: string;
 }
 
 let dbp: Promise<IDBPDatabase> | null = null;

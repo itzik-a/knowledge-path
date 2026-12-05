@@ -1,6 +1,8 @@
 /* Private notes: the passphrase form (in Vault & settings, and as its own sheet when a note is made private
    before this device has one), and what a private note shows while this device can't read it. */
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { filesReport, mb, removeUnused, useFilesVersion, type FilesReport } from "../state/attachments";
+import { showToast } from "../lib/toast";
 import { confirmAsk } from "../lib/confirm";
 import { useHasPassphrase } from "../lib/passphrase";
 import { openSheet } from "../lib/sheets";
@@ -32,10 +34,11 @@ export function PrivateForm({ then }: { then?: string }) {
       <>
         <p className="small"><IconLock className="inline-icon" /> {count ? `${notes(count)}, readable on this device.` : "Readable on this device."} In the vault their text is encrypted.</p>
         {sealed > 0 && <p className="small">{notes(sealed)} here {sealed === 1 ? "was" : "were"} encrypted with another passphrase and can't be read.</p>}
+        <LockedFiles />
         <div className="dlg-actions">
           <button type="button" className="btn" onClick={() => setChanging(true)}>Change passphrase</button>
           <button type="button" className="btn ghost danger" onClick={async () => {
-            if (await confirmAsk({ title: "Forget the passphrase on this device?", body: "Locked notes stay encrypted here until you type it again.", ok: "Forget it" })) void lockDevice();
+            if (await confirmAsk({ title: "Forget the passphrase on this device?", body: "Locked notes and files stay encrypted here until you type it again.", ok: "Forget it" })) void lockDevice();
           }}>Forget the passphrase here</button>
         </div>
       </>
@@ -56,7 +59,7 @@ export function PrivateForm({ then }: { then?: string }) {
   return (
     <>
       {changing ? (
-        <p className="small">Every locked note goes to the vault again, encrypted with the new passphrase. Your other devices then need the new one.</p>
+        <p className="small">Every locked note goes to the vault again, encrypted with the new passphrase, and the key of your locked files is wrapped with it (the files stay as they are). Your other devices then need the new one.</p>
       ) : (
         <>
           <p className="small">
@@ -68,12 +71,13 @@ export function PrivateForm({ then }: { then?: string }) {
             A note that was already in the vault keeps its earlier, unencrypted versions in the repo's history. In Obsidian, the Meld Encrypt
             plugin opens locked notes with the same passphrase.
           </p>
+          <p className="muted small">The passphrase also locks the files you attach to notes (PDFs, pictures, any file): they're always encrypted, in the vault and on this device.</p>
         </>
       )}
       <PassForm confirm ok={changing ? "Change passphrase" : then ? "Lock the note" : "Save passphrase"} onCancel={changing ? () => setChanging(false) : undefined}
         onSubmit={async (pass, dlg) => {
           if (changing) { changePassphrase(pass); setChanging(false); return null; }
-          if (!(await enterPassphrase(pass))) return "That passphrase doesn't open the locked notes here.";
+          if (!(await enterPassphrase(pass))) return "That passphrase doesn't open the locked notes or files in your vault.";
           done(dlg);
           return null;
         }} />
@@ -136,4 +140,31 @@ export function LockedBody() {
 
 export function PrivateBadge() {
   return <span className="private-badge" title="Encrypted in the vault"><IconLock /> Locked</span>;
+}
+
+/** How many locked files there are, what waits to go to the vault, and files no note uses any more. */
+function LockedFiles() {
+  const v = useFilesVersion();
+  const [r, setR] = useState<FilesReport | null>(null);
+  useEffect(() => { let alive = true; void filesReport().then((x) => { if (alive) setR(x); }); return () => { alive = false; }; }, [v]);
+  if (!r || !r.count) return null;
+  const files = (n: number) => (n === 1 ? "1 locked file" : `${n} locked files`);
+  return (
+    <>
+      <p className="small">
+        <IconLock className="inline-icon" /> {files(r.count)} attached to notes{r.here ? `, ${r.here === r.count ? "all" : r.here} kept here (${mb(r.bytes)}, still encrypted)` : ""}.
+        {r.waiting > 0 && ` ${r.waiting === 1 ? "One waits" : `${r.waiting} wait`} to go to the vault.`}
+      </p>
+      {r.unused.length > 0 && (
+        <p className="small">
+          {r.unused.length === 1 ? "One isn't" : `${r.unused.length} aren't`} in any note any more.{" "}
+          <button type="button" className="link-btn" onClick={async () => {
+            if (!(await confirmAsk({ title: `Delete ${files(r.unused.length)} no note uses?`, body: "They're deleted from the vault and this device. You can undo for a few seconds after.", ok: "Delete" }))) return;
+            const undo = await removeUnused(r.unused);
+            showToast(`Deleted ${files(r.unused.length)}`, { label: "Undo", run: undo });
+          }}>Delete {r.unused.length === 1 ? "it" : "them"}</button>
+        </p>
+      )}
+    </>
+  );
 }
