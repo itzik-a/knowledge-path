@@ -98,7 +98,7 @@ export function Projection({ sub }: { sub?: string }) {
             onChange={(y) => set({ years: y === -1 ? (PRESETS.includes(prefs.years) ? 15 : prefs.years) : y })}
             options={[...PRESETS.map((y) => ({ id: y, label: `${y}y` })), { id: -1, label: "Other" }]} />
           {!PRESETS.includes(prefs.years) && (
-            <Stepper label="Years" value={prefs.years} min={1} max={60} step={1} onChange={(y) => set({ years: y })} />
+            <Stepper editable label="Years" value={prefs.years} min={1} max={100} step={1} onChange={(y) => set({ years: Math.round(y) })} />
           )}
         </div>
         <div className="ctl-row">

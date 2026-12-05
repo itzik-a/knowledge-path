@@ -337,8 +337,22 @@ export const SCREENS: Screen[] = [
       const tap = (text: string) => c.p.eval<boolean>(`(() => { const b = [...document.querySelectorAll(".what-if button")].find((x) => x.textContent === ${JSON.stringify(text)}); b?.click(); return !!b; })()`);
       if (!(await tap("Change by"))) c.fail("No Change by");
       await sleep(200);
-      await c.p.eval(`(() => { const lo = document.querySelector('button[aria-label="Lower change every return by"]'); lo?.click(); setTimeout(() => lo?.click(), 50); document.querySelector('button[aria-label="Raise monthly contributions"]')?.click(); })()`);
-      await sleep(200);
+      // type into the boxes (any number, past the buttons' old limits)
+      const type = (label: string, v: string) => c.p.eval<string>(`(() => {
+        const el = document.querySelector('input[aria-label="${label}"]');
+        if (!el) return "missing";
+        el.focus();
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, ${JSON.stringify(v)});
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.blur();
+        return "ok";
+      })()`);
+      if ((await type("Change every return by", "-2.5")) !== "ok") c.fail("No box for the return change");
+      await sleep(150);
+      if ((await type("Monthly contributions", "450")) !== "ok") c.fail("No box for the contributions");
+      await sleep(300);
+      const shown = await c.p.eval<string[]>(`[...document.querySelectorAll(".what-if .stepper-input")].slice(0, 2).map((x) => x.value)`);
+      if (shown[0] !== "−2.5%" || shown[1] !== "450%") c.fail(`Typed values show as ${shown.join(", ")}`);
       const ok = await c.p.eval<boolean>(`(() => { const h = document.querySelector(".what-if"); h?.scrollIntoView({ block: "start" }); scrollBy(0, -90); return !!h; })()`);
       if (!ok) c.fail("No What if card");
       await sleep(400);

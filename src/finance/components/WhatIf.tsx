@@ -78,12 +78,12 @@ export function WhatIfCard({ s, w, set, sources, runs, plan, months, showWith, r
         <span className="field-label">Expected return <span className="muted">· now {retRange} a year</span></span>
         <Seg<WhatPrefs["ret"]> label="Expected return" value={w.ret} onChange={(ret) => put({ ret })}
           options={[{ id: "own", label: "Their own" }, { id: "by", label: "Change by" }, { id: "to", label: "Same for all" }]} />
-        {w.ret === "by" && <Stepper label="Change every return by" value={w.by} min={-6} max={6} step={0.5} format={points} onChange={(by) => put({ by })} />}
-        {w.ret === "to" && <Stepper label="Every investment's return" value={w.to} min={0} max={15} step={0.5} format={(v) => pct(v)} onChange={(to) => put({ to })} />}
+        {w.ret === "by" && <Stepper editable label="Change every return by" value={w.by} min={-99} step={0.5} format={points} onChange={(by) => put({ by })} />}
+        {w.ret === "to" && <Stepper editable label="Every investment's return" value={w.to} min={-99} step={0.5} format={(v) => pct(v, 2)} onChange={(to) => put({ to })} />}
       </div>
 
       <div className="what-group">
-        <Stepper label="Monthly contributions" value={w.contrib} min={0} max={300} step={10} format={(v) => `${v}%`} onChange={(contrib) => put({ contrib })} />
+        <Stepper editable label="Monthly contributions" value={w.contrib} min={0} step={10} format={(v) => `${v}%`} onChange={(contrib) => put({ contrib })} />
         <span className="muted small">{w.contrib === 100 ? `As planned: ${fmt(monthly, D)} a month` : `${fmt((monthly * w.contrib) / 100, D)} a month instead of ${fmt(monthly, D)}`}</span>
       </div>
 
@@ -94,12 +94,12 @@ export function WhatIfCard({ s, w, set, sources, runs, plan, months, showWith, r
       </div>
 
       <div className="what-group">
-        <Stepper label="Inflation" value={inflation} min={0} max={10} step={0.25} format={(v) => `${pct(v, 2)} a year`} onChange={(v) => put({ inflation: v })} />
+        <Stepper editable label="Inflation" value={inflation} min={-20} step={0.25} format={(v) => pct(v, 2)} unit="a year" onChange={(v) => put({ inflation: v })} />
         <span className="muted small">For "today's money"{w.inflation != null && w.inflation !== s.settings.inflationPct ? ` (your setting is ${pct(s.settings.inflationPct, 2)})` : ""}.</span>
       </div>
 
       <div className="what-group">
-        <Stepper label="Tax on the gains" value={w.tax} min={0} max={50} step={1} format={(v) => pct(v)} onChange={(tax) => put({ tax })} />
+        <Stepper editable label="Tax on the gains" value={w.tax} min={0} max={100} step={1} format={(v) => pct(v, 2)} onChange={(tax) => put({ tax })} />
         {w.tax > 0 && taxable.length > 0 && (
           <div className="chips" role="group" aria-label="Taxed investments">
             <span className="muted small chips-label" aria-hidden="true">Taxed:</span>

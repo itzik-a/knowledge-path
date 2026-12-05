@@ -51,15 +51,38 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (on: bo
   );
 }
 
-export function Stepper({ value, onChange, min, max, step, label, unit, format }: { value: number; onChange: (v: number) => void; min: number; max: number; step: number; label: string; unit?: string; format?: (v: number) => string }) {
+/** A number with − and + buttons. `editable`: the number is also a box to type any value in (kept within
+    min / max when the box is left); without min or max it has no limit that way. */
+export function Stepper({ value, onChange, min = -Infinity, max = Infinity, step, label, unit, format, editable }: {
+  value: number; onChange: (v: number) => void; min?: number; max?: number; step: number; label: string; unit?: string; format?: (v: number) => string; editable?: boolean;
+}) {
   const round = (v: number) => Math.round(v * 1000) / 1000;
+  const clamp = (v: number) => Math.min(max, Math.max(min, v));
+  const [text, setText] = useState<string | null>(null); // what's typed, while the box has focus
+  const shown = format ? format(value) : String(value);
+  const read = (raw: string) => { const c = raw.replace(/[−–]/g, "-").replace(/[^\d.\-]/g, ""); const n = Number(c); return /\d/.test(c) && Number.isFinite(n) ? n : NaN; };
   return (
     <div className="stepper">
       <span className="stepper-label">{label}</span>
       <div className="stepper-ctl">
-        <button type="button" aria-label={`Lower ${label.toLowerCase()}`} disabled={value <= min} onClick={() => onChange(round(Math.max(min, value - step)))}><IconMinus /></button>
-        <span className="stepper-value" aria-live="polite"><b className="num-static">{format ? format(value) : value}</b>{unit && <span className="unit">{unit}</span>}</span>
-        <button type="button" aria-label={`Raise ${label.toLowerCase()}`} disabled={value >= max} onClick={() => onChange(round(Math.min(max, value + step)))}><IconPlus /></button>
+        <button type="button" aria-label={`Lower ${label.toLowerCase()}`} disabled={value <= min} onClick={() => onChange(round(clamp(value - step)))}><IconMinus /></button>
+        {editable ? (
+          <span className="stepper-value">
+            <input
+              className="stepper-input" aria-label={label} autoComplete="off" enterKeyHint="done"
+              inputMode={min < 0 ? "text" : "decimal"}
+              value={text ?? shown} style={{ width: `${Math.max(3, (text ?? shown).length) + 1}ch` }}
+              onFocus={(e) => { setText(inputValue(value)); const el = e.currentTarget; requestAnimationFrame(() => { if (document.activeElement === el) el.select(); }); }}
+              onChange={(e) => { setText(e.target.value); const n = read(e.target.value); if (!Number.isNaN(n) && n >= min && n <= max) onChange(n); }}
+              onBlur={() => { const n = read(text ?? ""); if (!Number.isNaN(n)) onChange(round(clamp(n))); setText(null); }}
+              onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+            />
+            {unit && <span className="unit">{unit}</span>}
+          </span>
+        ) : (
+          <span className="stepper-value" aria-live="polite"><b className="num-static">{shown}</b>{unit && <span className="unit">{unit}</span>}</span>
+        )}
+        <button type="button" aria-label={`Raise ${label.toLowerCase()}`} disabled={value >= max} onClick={() => onChange(round(clamp(value + step)))}><IconPlus /></button>
       </div>
     </div>
   );
