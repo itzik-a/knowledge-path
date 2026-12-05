@@ -332,6 +332,39 @@ export const SCREENS: Screen[] = [
     steps: async (c) => { await c.p.eval(`__audit.financeLeaveOut("ex-deposit")`); await sleep(700); },
   },
   {
+    id: "fin-whatif", name: "Finance → Projection, what if", hash: "#finance/projection", finance: true,
+    steps: async (c) => {
+      const tap = (text: string) => c.p.eval<boolean>(`(() => { const b = [...document.querySelectorAll(".what-if button")].find((x) => x.textContent === ${JSON.stringify(text)}); b?.click(); return !!b; })()`);
+      if (!(await tap("Change by"))) c.fail("No Change by");
+      await sleep(200);
+      await c.p.eval(`(() => { const lo = document.querySelector('button[aria-label="Lower change every return by"]'); lo?.click(); setTimeout(() => lo?.click(), 50); document.querySelector('button[aria-label="Raise monthly contributions"]')?.click(); })()`);
+      await sleep(200);
+      const ok = await c.p.eval<boolean>(`(() => { const h = document.querySelector(".what-if"); h?.scrollIntoView({ block: "start" }); scrollBy(0, -90); return !!h; })()`);
+      if (!ok) c.fail("No What if card");
+      await sleep(400);
+    },
+  },
+  {
+    id: "fin-whatif-result", name: "Finance → Projection, what if: tax and the result", hash: "#finance/projection", finance: true,
+    steps: async (c) => {
+      await c.p.eval(`document.querySelector('button[aria-label="Raise monthly contributions"]')?.click()`);
+      await sleep(300);
+      const ok = await c.p.eval<boolean>(`(() => { const h = document.querySelector(".what-res"); h?.scrollIntoView({ block: "end" }); scrollBy(0, 120); return !!h; })()`);
+      if (!ok) c.fail("No what-if result");
+      await sleep(400);
+    },
+  },
+  {
+    id: "fin-whatif-chart", name: "Finance → Projection, what if against the plan", hash: "#finance/projection", finance: true,
+    steps: async (c) => {
+      await c.p.eval(`[...document.querySelectorAll(".what-if button")].find((x) => x.textContent === "Same for all")?.click()`);
+      await sleep(300);
+      const ok = await c.p.eval<boolean>(`(() => { const h = [...document.querySelectorAll(".fold-title")].find((x) => x.textContent?.startsWith("In 10 years")); h?.closest("section")?.scrollIntoView({ block: "start" }); scrollBy(0, -90); return !!h; })()`);
+      if (!ok) c.fail("No chart card");
+      await sleep(400);
+    },
+  },
+  {
     id: "fin-market-sheet", name: "Finance → edit the holdings", hash: "#finance/investments/ex-sp500", finance: true,
     steps: async (c) => { await market(c); if (!(await c.p.tap(`button[aria-label="Edit the holdings"]`))) c.fail("No Edit the holdings button"); await sleep(700); },
   },

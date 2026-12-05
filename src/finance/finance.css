@@ -369,3 +369,17 @@
 .fin .total-name .small { font-weight: 400; font-variant-numeric: tabular-nums; }
 .fin .total-sum { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 8px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .fin .total-sum span { color: var(--muted); font-size: .9rem; }
+
+/* Projection → What if (components/WhatIf.tsx) */
+.fin .what-if > .muted.small:first-of-type { margin: 0 0 4px; }
+.fin .what-group { display: grid; gap: 8px; justify-items: start; padding: 12px 0; border-top: 1px solid var(--line); }
+.fin .what-group:first-of-type { border-top: 0; }
+.fin .what-group .amount-box { max-width: 220px; width: 100%; }
+.fin .what-group .chips { margin: 0; }
+.fin .what-res { margin-top: 6px; padding: 4px 14px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.fin .what-res dd .small { margin-left: 6px; font-weight: 600; }
+.fin .what-after dt { color: var(--ink); font-weight: 650; }
+.fin .what-after dd { font-size: 1.1rem; }
+.fin .what-if .stepper-label { font-size: .86rem; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.fin .what-if .stepper { display: grid; gap: 8px; }
+.fin .what-group .chips .chips-label { align-self: center; margin-right: 2px; }

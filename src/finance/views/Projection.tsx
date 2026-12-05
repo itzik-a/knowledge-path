@@ -5,6 +5,7 @@ import { ExamplesNote } from "../components/ExamplesNote";
 import { ArrangeButton, FinCard, Ordered } from "../components/FinCards";
 import { IconPlus } from "../components/Icons";
 import { TimeChart, monthTicks, type ChartSeries } from "../components/TimeChart";
+import { WHAT_DEFAULTS, WhatIfCard, changed, toTweaks, type WhatPrefs } from "../components/WhatIf";
 import { Seg, Stepper, Switch, useLocalState } from "../components/ui";
 import { addMonths, monthEnd, monthLabel, monthTick, thisMonth } from "../lib/dates";
 import { balanceOf, snapshotsOf, sourceColor, toDisplay } from "../lib/finance";
@@ -16,11 +17,12 @@ import { useAppState, type AppState } from "../state/store";
 import type { Currency } from "../types";
 
 type Contrib = "both" | "with" | "without";
-export interface ProjPrefs { years: number; contrib: Contrib; real: boolean; range: boolean; split: "total" | "sources"; ids: string[] | null }
-export const PROJ_DEFAULTS: ProjPrefs = { years: 10, contrib: "both", real: false, range: false, split: "total", ids: null };
+export interface ProjPrefs { years: number; contrib: Contrib; real: boolean; range: boolean; split: "total" | "sources"; ids: string[] | null; what: WhatPrefs }
+export const PROJ_DEFAULTS: ProjPrefs = { years: 10, contrib: "both", real: false, range: false, split: "total", ids: null, what: WHAT_DEFAULTS };
 const PRESETS = [1, 5, 10, 20, 30];
 const CARDS = [
   { id: "controls", name: "What to project" },
+  { id: "whatif", name: "What if" },
   { id: "chart", name: "The chart" },
   { id: "breakdown", name: "How it gets there" },
   { id: "bysource", name: "By investment" },
@@ -33,7 +35,7 @@ export const WITHOUT_COLOR = "var(--s2)";
 export function Projection({ sub }: { sub?: string }) {
   const s = useAppState();
   const [p, setP] = useLocalState<ProjPrefs>("knowledgePath.finance.projection", PROJ_DEFAULTS);
-  const prefs = { ...PROJ_DEFAULTS, ...p };
+  const prefs: ProjPrefs = { ...PROJ_DEFAULTS, ...p, what: { ...WHAT_DEFAULTS, ...p.what } };
   const set = (x: Partial<ProjPrefs>) => setP({ ...prefs, ...x });
   const sources = liveSources(s);
 
@@ -80,7 +82,7 @@ export function Projection({ sub }: { sub?: string }) {
       </header>
       <ExamplesNote />
 
-      <ProjectionBody s={s} ids={ids} prefs={prefs} controls={
+      <ProjectionBody s={s} ids={ids} prefs={prefs} setWhat={(what) => set({ what })} controls={
       <FinCard page="projection" id="controls" className="controls" title="What to project"
         count={`${ids ? `${ids.length} of ${sources.length}` : allLabel} · ${prefs.years}y`}>
         <div className="chips" role="group" aria-label="Investments">
@@ -119,16 +121,25 @@ export function Projection({ sub }: { sub?: string }) {
   );
 }
 
-function ProjectionBody({ s, ids, prefs, controls }: { s: AppState; ids: string[] | null; prefs: ProjPrefs; controls: ReactNode }) {
+function ProjectionBody({ s, ids, prefs, setWhat, controls }: { s: AppState; ids: string[] | null; prefs: ProjPrefs; setWhat: (w: WhatPrefs) => void; controls: ReactNode }) {
   const D = s.settings.display;
   const months = prefs.years * 12;
   const showWith = prefs.contrib !== "without";
   const showWithout = prefs.contrib !== "with";
   const live = useLive(s);
+  const picked = liveSources(s).filter((x) => (ids ? ids.includes(x.id) : !x.excluded));
+  const w = prefs.what;
+  const isChanged = changed(w, s);
   const runs = useMemo(
-    () => runAll(s, ids, months, { real: prefs.real, range: prefs.range, rangeWith: showWith }, live),
-    [s, ids, months, prefs.real, prefs.range, showWith, live],
+    () => runAll(s, ids, months, { real: prefs.real, range: prefs.range, rangeWith: showWith, tweaks: toTweaks(w, liveSources(s)) }, live),
+    [s, ids, months, prefs.real, prefs.range, showWith, live, w],
   );
+  // the plan as it is, for comparison, while the what-if numbers differ
+  const plan = useMemo(
+    () => (isChanged ? runAll(s, ids, months, { real: prefs.real, range: false, rangeWith: showWith }, live) : null),
+    [isChanged, s, ids, months, prefs.real, showWith, live],
+  );
+  const inflation = w.inflation ?? s.settings.inflationPct;
   const now = thisMonth();
   const hist = useHistory(s, runs, months);
   const H = hist.length; // months of actual history before now
@@ -141,6 +152,9 @@ function ProjectionBody({ s, ids, prefs, controls }: { s: AppState; ids: string[
   const contributed = sum(runs.map((r) => r.with.contributed), months + 1);
   const feesWith = sum(runs.map((r) => r.with.fees), months + 1);
   const feesWithout = sum(runs.map((r) => r.without.fees), months + 1);
+  const taxWith = sum(runs.map((r) => r.taxWith ?? []), months + 1);
+  const taxWithout = sum(runs.map((r) => r.taxWithout ?? []), months + 1);
+  const planTotal = plan ? sum(plan.map((r) => (showWith ? r.with.balance : r.without.balance)), months + 1) : null;
   const low = prefs.range ? sum(runs.map((r) => r.low!), months + 1) : null;
   const high = prefs.range ? sum(runs.map((r) => r.high!), months + 1) : null;
   const start = withTotal[0];
@@ -162,13 +176,15 @@ function ProjectionBody({ s, ids, prefs, controls }: { s: AppState; ids: string[
   const fmtC = (v: number) => fmt(v, D, { compact: true });
   const endYm = addMonths(now, months);
   const label = prefs.years === 1 ? "In 1 year" : `In ${prefs.years} years`;
-  const realNote = prefs.real ? ` in today's money (${pct(s.settings.inflationPct)} inflation)` : "";
+  const realNote = prefs.real ? ` in today's money (${pct(inflation)} inflation)` : "";
+  const afterTax = (v: number, tx: number) => w.tax > 0 && tx > 0 && <span className="muted small">After tax {fmtC(v - tx)}</span>;
 
   return (
     <Ordered page="projection" cards={[
       ["controls", controls],
+      ["whatif", <WhatIfCard s={s} w={w} set={setWhat} sources={picked} runs={runs} plan={plan} months={months} showWith={showWith} real={prefs.real} label={label} />],
       ["chart",
-      <FinCard page="projection" id="chart" title={<>{label}<span className="muted small"> · {monthLabel(endYm)}{realNote}</span></>}
+      <FinCard page="projection" id="chart" title={<>{label}<span className="muted small"> · {monthLabel(endYm)}{realNote}{isChanged ? " · what if" : ""}</span></>}
         count={fmtC(showWith ? withTotal[end] : withoutTotal[end])}>
         <div className="tiles">
           {showWith && (
@@ -176,6 +192,7 @@ function ProjectionBody({ s, ids, prefs, controls }: { s: AppState; ids: string[
               <span className="tile-label"><i className="key-line" style={{ background: WITH_COLOR }} />With contributions</span>
               <b className="tile-value">{fmtD(withTotal[end])}</b>
               {low && high && showWith && <span className="muted small">{fmtC(low[end])} – {fmtC(high[end])}</span>}
+              {afterTax(withTotal[end], taxWith[end])}
             </div>
           )}
           {showWithout && (
@@ -183,6 +200,7 @@ function ProjectionBody({ s, ids, prefs, controls }: { s: AppState; ids: string[
               <span className="tile-label"><i className={`key-line${prefs.contrib === "both" ? " dashed" : ""}`} style={{ background: WITHOUT_COLOR, color: WITHOUT_COLOR }} />Without contributions</span>
               <b className="tile-value">{fmtD(withoutTotal[end])}</b>
               {low && high && !showWith && <span className="muted small">{fmtC(low[end])} – {fmtC(high[end])}</span>}
+              {afterTax(withoutTotal[end], taxWithout[end])}
             </div>
           )}
         </div>
@@ -192,6 +210,7 @@ function ProjectionBody({ s, ids, prefs, controls }: { s: AppState; ids: string[
           xTick={(i) => { const ym = addMonths(first, i); return n > 25 ? ym.slice(0, 4) : monthTick(ym); }}
           xTicks={monthTicks(first, n)}
           series={series} stacked={stacked}
+          overlay={planTotal ? { id: "plan", label: "Your plan", color: "var(--muted)", dashed: true, values: pad(planTotal) } : undefined}
           band={low && high && !stacked ? { lo: pad(low), hi: pad(high), label: `Range (return ±${pct(s.settings.spreadPct)})`, color: showWith ? WITH_COLOR : WITHOUT_COLOR } : undefined}
           today={H || undefined}
           format={fmtD} tick={fmtC} endLabels height={260}
@@ -208,8 +227,10 @@ function ProjectionBody({ s, ids, prefs, controls }: { s: AppState; ids: string[
           {showWith && <div><dt>Fees, with contributions</dt><dd className="neg">−{fmtD(feesWith[end])}</dd></div>}
           {showWithout && <div><dt>Growth, without contributions</dt><dd className="pos">+{fmtD(withoutTotal[end] - start + feesWithout[end])}</dd></div>}
           {showWithout && <div><dt>Fees, without contributions</dt><dd className="neg">−{fmtD(feesWithout[end])}</dd></div>}
+          {w.tax > 0 && showWith && <div><dt>Tax on the gains, with contributions</dt><dd className="neg">−{fmtD(taxWith[end])}</dd></div>}
+          {w.tax > 0 && showWithout && <div><dt>Tax on the gains, without contributions</dt><dd className="neg">−{fmtD(taxWithout[end])}</dd></div>}
         </dl>
-        {prefs.real && <p className="muted small">Every amount is in today's money: future amounts are divided by {pct(s.settings.inflationPct)} inflation a year.</p>}
+        {prefs.real && <p className="muted small">Every amount is in today's money: future amounts are divided by {pct(inflation)} inflation a year.</p>}
         {runs.some((r) => r.source.currency !== D) && (
           <p className="muted small">{D === "ILS" ? "$" : "₪"} investments are projected in their own currency and shown at today's rate ({s.settings.usdIls.toFixed(2)} ₪ per $).</p>
         )}
