@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { MONTHS, shortDate, todayStr } from "../lib/dates";
 import { convert, fmt } from "../lib/money";
-import { liveCategories, liveRecurring } from "../state/actions";
+import { everyLabel, liveCategories, liveRecurring, monthsApart } from "../state/actions";
 import { useAppState } from "../state/store";
 import type { Recurring } from "../types";
 import { IconPlus } from "./Icons";
@@ -17,7 +17,7 @@ export function RecurringSheet({ onClose }: { onClose: () => void }) {
   const today = todayStr();
   const active = items.filter((r) => !r.end || r.end >= today);
   const ended = items.filter((r) => r.end && r.end < today);
-  const monthly = (r: Recurring) => convert(r.amount, r.currency, s.settings.display, s.settings) / (r.every === "year" ? 12 : 1);
+  const monthly = (r: Recurring) => convert(r.amount, r.currency, s.settings.display, s.settings) / monthsApart(r);
   const net = active.reduce((a, r) => a + (r.kind === "income" ? 1 : -1) * monthly(r), 0);
 
   const row = (r: Recurring) => {
@@ -29,7 +29,7 @@ export function RecurringSheet({ onClose }: { onClose: () => void }) {
           <span className="txn-main">
             <span className="txn-title" dir="auto">{r.note || c?.name || KIND_LABEL[r.kind]}{r.example && <span className="tag">Example</span>}</span>
             <span className="muted small">
-              {r.every === "month" ? `Every month on the ${r.day}${ordinal(r.day)}` : `Every year on ${r.day} ${MONTHS[(r.month ?? 1) - 1]}`}
+              {r.every === "month" ? `${everyLabel(r)} on the ${r.day}${ordinal(r.day)}` : `Every year on ${r.day} ${MONTHS[(r.month ?? 1) - 1]}`}
               {r.end ? ` · until ${shortDate(r.end)}` : ""}
             </span>
           </span>

@@ -143,6 +143,9 @@ export interface Recurring {
   sourceId?: string;
   note?: string;
   every: "month" | "year";
+  /** for monthly items: every this many months (2 = every other month, as many bills come), counted from the start
+      month; none = every month */
+  months?: number;
   /** day of the month, 1–28 */
   day: number;
   /** for yearly items, 1–12 */

@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { MONTHS, monthLabel, monthOf, todayStr } from "../lib/dates";
 import { fmt } from "../lib/money";
-import { addRecurring, addTxn, deletePlan, deleteRecurring, deleteTxn, editRecurring, editTxn, liveCategories, liveSources, planDate, planFirstDate, savePlan, splitAmount } from "../state/actions";
+import { addRecurring, addTxn, deletePlan, deleteRecurring, deleteTxn, editRecurring, editTxn, liveCategories, liveSources, monthsApart, planDate, planFirstDate, savePlan, splitAmount } from "../state/actions";
 import { useAppState } from "../state/store";
 import type { Currency, Recurring, Txn, TxnKind } from "../types";
 import { IconRepeat } from "./Icons";
@@ -20,11 +20,15 @@ interface Draft {
   note: string;
   date: string;
   repeat: boolean;
-  every: "month" | "year";
+  /** "month2": every 2 months */
+  every: Every;
   end: string;
   /** monthly payments (expenses only); 1 = paid at once */
   parts: number;
 }
+
+type Every = "month" | "month2" | "year";
+const everyOf = (r?: Recurring): Every => !r ? "month" : r.every === "year" ? "year" : monthsApart(r) === 2 ? "month2" : "month";
 
 export function TxnSheet({ txn, recurring, newRecurring, defaultKind = "expense", onClose }: {
   txn?: Txn; recurring?: Recurring; newRecurring?: boolean; defaultKind?: TxnKind; onClose: () => void;
@@ -41,7 +45,7 @@ export function TxnSheet({ txn, recurring, newRecurring, defaultKind = "expense"
       kind, amount: txn?.plan?.total ?? src?.amount ?? NaN, currency: src?.currency ?? s.settings.display, categoryId: src?.categoryId ?? firstCat(kind),
       sourceId: src?.sourceId, note: src?.note ?? "",
       date: txn ? planFirstDate(s, txn) : recurring?.start ?? todayStr(),
-      repeat: isRec, every: recurring?.every ?? "month", end: recurring?.end ?? "", parts: txn?.plan?.parts ?? 1,
+      repeat: isRec, every: everyOf(recurring), end: recurring?.end ?? "", parts: txn?.plan?.parts ?? 1,
     };
   });
   const [partsText, setPartsText] = useState(() => String(txn?.plan?.parts ?? 1));
@@ -69,8 +73,11 @@ export function TxnSheet({ txn, recurring, newRecurring, defaultKind = "expense"
     if (!amountOk || !d.date) return;
     const base = { kind: d.kind, amount: d.amount, currency: d.currency, categoryId: d.categoryId, sourceId: d.kind === "invest" ? d.sourceId || undefined : undefined, note: d.note.trim() || undefined };
     const day = Number(d.date.slice(8, 10));
-    const when = { every: d.every, day: Math.min(28, day), month: d.every === "year" ? Number(d.date.slice(5, 7)) : undefined, start: d.date, end: d.end || undefined };
-    if (recurring) editRecurring(recurring.id, (r) => { Object.assign(r, base, when); if (!base.sourceId) delete r.sourceId; if (!when.end) delete r.end; if (!base.note) delete r.note; });
+    const when = {
+      every: d.every === "year" ? "year" as const : "month" as const, months: d.every === "month2" ? 2 : undefined,
+      day: Math.min(28, day), month: d.every === "year" ? Number(d.date.slice(5, 7)) : undefined, start: d.date, end: d.end || undefined,
+    };
+    if (recurring) editRecurring(recurring.id, (r) => { Object.assign(r, base, when); if (!base.sourceId) delete r.sourceId; if (!when.end) delete r.end; if (!base.note) delete r.note; if (!when.months) delete r.months; if (!when.month) delete r.month; });
     else if (plan) savePlan({ ...base, total: d.amount, parts, first: d.date }, plan.id);
     else if (parts > 1) savePlan({ ...base, total: d.amount, parts, first: d.date }, undefined, txn?.id);
     else if (txn) editTxn(txn.id, (t) => { Object.assign(t, base, { date: d.date }); if (!base.sourceId) delete t.sourceId; if (!base.note) delete t.note; });
@@ -143,11 +150,13 @@ export function TxnSheet({ txn, recurring, newRecurring, defaultKind = "expense"
         )}
         {d.repeat && (
           <>
-            <Seg<"month" | "year"> className="full" label="How often" value={d.every} onChange={(v) => set("every", v)}
-              options={[{ id: "month", label: "Every month" }, { id: "year", label: "Every year" }]} />
+            <Seg<Every> className="full" label="How often" value={d.every} onChange={(v) => set("every", v)}
+              options={[{ id: "month", label: "Monthly" }, { id: "month2", label: "Every 2 months" }, { id: "year", label: "Yearly" }]} />
             <p className="muted small">
               {d.every === "month"
                 ? `On day ${Math.min(28, Number(d.date.slice(8, 10)) || 1)} of every month${dayNote}.`
+                : d.every === "month2"
+                ? `On day ${Math.min(28, Number(d.date.slice(8, 10)) || 1)} of every other month, starting ${MONTHS[Number(d.date.slice(5, 7)) - 1] ?? ""}${dayNote}.`
                 : `Every ${Math.min(28, Number(d.date.slice(8, 10)) || 1)} ${MONTHS[Number(d.date.slice(5, 7)) - 1] ?? ""}.`}
               {" "}Each one is added on its day, from the start date on.
             </p>

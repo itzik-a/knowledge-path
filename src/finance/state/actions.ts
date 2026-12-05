@@ -229,6 +229,15 @@ export function deleteRecurring(id: string) {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
+/** How many months apart a recurring item's dates are: 1 (monthly), 2 (every other month) … 12 (yearly). */
+export const monthsApart = (r: Pick<Recurring, "every" | "months">) => r.every === "year" ? 12 : Math.min(12, Math.max(1, Math.round(r.months ?? 1)));
+
+/** "Every month", "Every 2 months", "Every year" */
+export const everyLabel = (r: Pick<Recurring, "every" | "months">) => {
+  const n = monthsApart(r);
+  return r.every === "year" ? "Every year" : n === 1 ? "Every month" : `Every ${n} months`;
+};
+
 /** Every date a recurring item was due on, from its start up to today (or its end). */
 export function dueDates(r: Recurring, today = todayStr()): { key: string; date: string }[] {
   const last = r.end && r.end < today ? r.end : today;
@@ -237,7 +246,7 @@ export function dueDates(r: Recurring, today = todayStr()): { key: string; date:
   if (r.every === "month") {
     const first = monthOf(r.start);
     const n = monthDiff(first, monthOf(last));
-    for (let i = 0; i <= n; i++) {
+    for (let i = 0; i <= n; i += monthsApart(r)) {
       const ym = addMonths(first, i);
       const date = `${ym}-${day}`;
       if (date >= r.start && date <= last) out.push({ key: ym, date });
@@ -256,9 +265,11 @@ export function dueDates(r: Recurring, today = todayStr()): { key: string; date:
 export function nextDue(r: Recurring, today = todayStr()): string | undefined {
   const day = pad(Math.min(28, Math.max(1, r.day)));
   const from = r.start > today ? r.start : today;
+  const step = monthsApart(r);
   for (let i = 0; i < 14; i++) {
     const ym = addMonths(monthOf(from), i);
     if (r.every === "year" && Number(ym.slice(5, 7)) !== Math.min(12, Math.max(1, r.month ?? 1))) continue;
+    if (r.every === "month" && monthDiff(monthOf(r.start), ym) % step !== 0) continue;
     const date = `${ym}-${day}`;
     if (date > today && date >= r.start) return r.end && date > r.end ? undefined : date;
   }

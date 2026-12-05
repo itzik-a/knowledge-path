@@ -12,7 +12,7 @@ import type { LiveMap } from "../lib/market";
 import { grantStatus, heldOf } from "../lib/rsu";
 import { fmt } from "../lib/money";
 import { runAll, sum } from "../lib/projection";
-import { liveLoans, liveSources, liveTxns } from "../state/actions";
+import { liveLoans, liveSources, liveTxns, monthsApart } from "../state/actions";
 import { useLive } from "../state/market";
 import { useAppState, type AppState } from "../state/store";
 import { FLOW_COLOR } from "./CashFlow";
@@ -199,7 +199,7 @@ function Upcoming({ s }: { s: AppState }) {
           const C = row.kind === "plan" ? row.next.currency : row.kind === "recurring" ? row.r.currency : row.loan.currency;
           const amount = row.kind === "plan" ? row.next.amount : row.kind === "recurring" ? row.r.amount : row.next.payment;
           const what = row.kind === "plan" ? (row.left > 1 ? `${row.next.plan!.part} of ${row.next.plan!.parts}` : "the last payment")
-            : row.kind === "recurring" ? (row.r.every === "month" ? "monthly" : "yearly")
+            : row.kind === "recurring" ? (row.r.every === "year" ? "yearly" : monthsApart(row.r) === 1 ? "monthly" : `every ${monthsApart(row.r)} months`)
             : `${row.next.i + 1} of ${row.loan.months}`;
           const onOpen = () => {
             if (row.kind === "loan") location.hash = `#finance/investments/loan/${row.loan.id}`;
