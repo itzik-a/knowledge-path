@@ -4,9 +4,11 @@ import { ExamplesNote } from "../components/ExamplesNote";
 import { IconNext, IconPlus, IconRepeat } from "../components/Icons";
 import { TimeChart, monthTicks } from "../components/TimeChart";
 import { TxnSheet } from "../components/TxnSheet";
-import type { Recurring, Txn } from "../types";
+import type { Recurring, Source, Txn } from "../types";
 import { addMonths, monthLabel, monthOf, monthTick, shortDate, thisMonth, todayStr } from "../lib/dates";
-import { byCategory, monthSum, netWorth, netWorthSeries, sourceColor, upcoming } from "../lib/finance";
+import { byCategory, monthSum, netWorth, netWorthSeries, sourceColor, toDisplay, upcoming } from "../lib/finance";
+import type { LiveMap } from "../lib/market";
+import { grantStatus, heldOf } from "../lib/rsu";
 import { fmt } from "../lib/money";
 import { runAll, sum } from "../lib/projection";
 import { liveLoans, liveSources, liveTxns } from "../state/actions";
@@ -73,6 +75,8 @@ function NetWorth({ s }: { s: AppState }) {
           {nw.asOf ? `${nw.market > 0 ? " from balances" : "latest balances"} as of ${shortDate(nw.asOf)}` : nw.market > 0 ? "" : "no balances yet"}
         </span>
         {nw.debts > 0 && <span className="muted small">{fmt(nw.assets, D)} invested, less {fmt(nw.debts, D)} owed on loans</span>}
+        {nw.rsuTax != null && nw.rsuTax > 0 && <span className="muted small">≈ {fmt(nw.total - nw.rsuTax, D)} after estimated tax on vested RSUs</span>}
+        <NextVest s={s} live={live} />
       </div>
       {n > 1 && (
         <TimeChart
@@ -86,6 +90,29 @@ function NetWorth({ s }: { s: AppState }) {
         />
       )}
     </section>
+  );
+}
+
+/** The soonest RSU batch to vest, across RSU sources, with its value at today's price. */
+function NextVest({ s, live }: { s: AppState; live: LiveMap }) {
+  const today = todayStr();
+  let best: { date: string; shares: number; symbol: string; value: number | null; src: Source } | undefined;
+  for (const src of liveSources(s)) {
+    if (src.kind !== "rsu") continue;
+    for (const g of src.grants ?? []) {
+      const next = grantStatus(g, today).next;
+      if (!next || (best && best.date <= next.date)) continue;
+      const row = live.get(src.id)?.rsu?.grants.find((r) => r.grant.id === g.id);
+      const ps = row?.unvested && row.unvestedValue != null ? row.unvestedValue / row.unvested : null;
+      best = { date: next.date, shares: heldOf(next), symbol: g.symbol, value: ps != null ? ps * heldOf(next) : null, src };
+    }
+  }
+  if (!best) return null;
+  return (
+    <span className="muted small">
+      Next vest {shortDate(best.date)}: {best.shares.toLocaleString("en-US")} {best.symbol}
+      {best.value != null ? ` ≈ ${fmt(toDisplay(s, best.value, best.src.currency), s.settings.display)}` : ""}
+    </span>
   );
 }
 

@@ -30,6 +30,8 @@ const doc = (path: string) => `#doc/${path.split("/").map(encodeURIComponent).jo
 const sheet = (r: unknown) => async ({ p }: Ctx) => { await p.eval(`__audit.sheet(${JSON.stringify(r)})`); await sleep(700); };
 /** Finance's made-up market: holdings and a tracked pension, with prices. */
 const market = async ({ p }: Ctx) => { await p.eval(`__audit.financeMarket()`); await sleep(700); };
+/** Finance's made-up RSUs (an investment "audit-rsu"). */
+const rsu = async ({ p }: Ctx) => { await p.eval(`__audit.financeRsu()`); await sleep(700); };
 const isOpen = (p: Page) => p.eval<boolean>(`!!document.querySelector("dialog[open]")`);
 /** Open a popup, then tap a link outside it: the tap should only close the popup, not open the link under it. */
 const tapOut = (opener: string, popup: string) => async ({ p, fail }: Ctx) => {
@@ -238,6 +240,19 @@ export const SCREENS: Screen[] = [
   { id: "fin-investments-live", name: "Finance → Investments at market prices", hash: "#finance/investments", finance: true, steps: market },
   { id: "fin-holdings", name: "Finance → an investment's holdings", hash: "#finance/investments/ex-sp500", finance: true, bottom: true, steps: market },
   { id: "fin-track", name: "Finance → a pension estimated from a fund", hash: "#finance/investments/ex-pension", finance: true, steps: market },
+  { id: "fin-rsu", name: "Finance → RSUs, vesting by year", hash: "#finance/investments/audit-rsu", finance: true, bottom: true, steps: rsu },
+  { id: "fin-rsu-overview", name: "Finance → Overview with RSUs", hash: "#finance", finance: true, steps: rsu },
+  {
+    id: "fin-grant-sheet", name: "Finance → edit an RSU grant", hash: "#finance/investments/audit-rsu", finance: true,
+    steps: async (c) => {
+      await rsu(c);
+      await c.p.eval(`document.querySelector('button[aria-label="Edit the NVDA grant"]')?.scrollIntoView({ block: "center" })`);
+      await sleep(300);
+      if (!(await c.p.tap(`button[aria-label="Edit the NVDA grant"]`))) c.fail("No Edit the grant button");
+      await sleep(700);
+      if (!(await isOpen(c.p))) c.fail("The grant sheet didn't open");
+    },
+  },
   {
     id: "fin-market-sheet", name: "Finance → edit the holdings", hash: "#finance/investments/ex-sp500", finance: true,
     steps: async (c) => { await market(c); if (!(await c.p.tap(`button[aria-label="Edit the holdings"]`))) c.fail("No Edit the holdings button"); await sleep(700); },

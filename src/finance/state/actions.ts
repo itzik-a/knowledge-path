@@ -4,7 +4,7 @@ import { addMonths, monthDiff, monthEnd, monthOf, todayStr } from "../lib/dates"
 import { showToast } from "../lib/toast";
 import { uid } from "../lib/uid";
 import { schedule } from "../lib/loan";
-import type { AppState, Category, Loan, Recurring, Settings, Snapshot, Source, Txn } from "../types";
+import type { AppState, Category, Grant, Loan, Recurring, Settings, Snapshot, Source, Txn } from "../types";
 import { getState, update } from "./store";
 
 type Item = { id: string; updatedAt: number; deletedAt?: number; example?: boolean };
@@ -64,6 +64,42 @@ export const editSource = (id: string, fn: (s: Source) => void) => edit("sources
 export function deleteSource(id: string) {
   const s = getState().sources.find((x) => x.id === id);
   if (s) softDelete("sources", id, s.name);
+}
+
+// ── RSU grants ────────────────────────────────────────────────
+
+export type GrantInput = Omit<Grant, "id">;
+
+/** Add a grant to an RSU source, or replace one (same id). */
+export function saveGrant(sourceId: string, g: GrantInput, id = uid()) {
+  editSource(sourceId, (s) => {
+    const gs = s.grants ?? [];
+    const i = gs.findIndex((x) => x.id === id);
+    const next = { ...g, id };
+    s.grants = i >= 0 ? gs.map((x, j) => (j === i ? next : x)) : [...gs, next];
+  });
+  return id;
+}
+
+export function deleteGrant(sourceId: string, id: string) {
+  const src = getState().sources.find((x) => x.id === sourceId);
+  const g = src?.grants?.find((x) => x.id === id);
+  if (!g) return;
+  const at = src!.grants!.indexOf(g);
+  editSource(sourceId, (s) => { s.grants = (s.grants ?? []).filter((x) => x.id !== id); });
+  showToast(`Removed the ${g.symbol} grant`, {
+    label: "Undo",
+    run: () => editSource(sourceId, (s) => { const gs = [...(s.grants ?? [])]; gs.splice(at, 0, g); s.grants = gs; }),
+  });
+}
+
+/** Set how many shares of a batch were sold. */
+export function setVestSold(sourceId: string, grantId: string, date: string, sold: number) {
+  editSource(sourceId, (s) => {
+    const v = s.grants?.find((g) => g.id === grantId)?.vests.find((x) => x.date === date);
+    if (!v) return;
+    if (sold > 0) v.sold = Math.min(sold, v.shares); else delete v.sold;
+  });
 }
 
 // ── snapshots ─────────────────────────────────────────────────

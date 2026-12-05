@@ -53,7 +53,8 @@ export function SourceSheet({ source, onClose, onSaved }: { source?: Source; onC
             <Seg<Currency> className="full" label="Currency" value={f.currency} onChange={(c) => set("currency", c)} options={[{ id: "ILS", label: "₪ ILS" }, { id: "USD", label: "$ USD" }]} />
           </div>
         </div>
-        {!source && (
+        {f.kind === "rsu" && <p className="muted small">The value comes from the grants: add them on its page once it's saved.</p>}
+        {!source && f.kind !== "rsu" && (
           <Field label="Balance today" id="src-balance" hint="Optional. You can add balances from statements later, with their dates.">
             <AmountInput id="src-balance" currency={f.currency} value={balance} onChange={setBalance} />
           </Field>
@@ -69,6 +70,7 @@ export function SourceSheet({ source, onClose, onSaved }: { source?: Source; onC
           </Field>
         </div>
 
+        {f.kind !== "rsu" && <>
         <h3 className="form-h">Contributions</h3>
         <div className="form-row">
           <Field label="Monthly" id="src-monthly">
@@ -86,6 +88,7 @@ export function SourceSheet({ source, onClose, onSaved }: { source?: Source; onC
             <input id="src-until" type="month" className="text-input" value={f.contribUntil ?? ""} onChange={(e) => set("contribUntil", e.target.value || undefined)} />
           </Field>
         </div>
+        </>}
         <Field label="Note" id="src-note">
           <textarea id="src-note" className="text-input" rows={2} value={f.note ?? ""} placeholder="Account number, track, anything" onChange={(e) => set("note", e.target.value)} />
         </Field>

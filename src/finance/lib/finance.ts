@@ -11,6 +11,7 @@ export const KINDS: { id: SourceKind; label: string; returnPct: number }[] = [
   { id: "hishtalmut", label: "Keren hishtalmut", returnPct: 5.5 },
   { id: "gemel", label: "Kupat gemel", returnPct: 5 },
   { id: "brokerage", label: "Stocks & funds", returnPct: 7 },
+  { id: "rsu", label: "RSUs", returnPct: 7 },
   { id: "savings", label: "Savings & deposits", returnPct: 4 },
   { id: "crypto", label: "Crypto", returnPct: 8 },
   { id: "cash", label: "Cash", returnPct: 0 },
@@ -45,20 +46,27 @@ export function valueNow(s: AppState, sourceId: string, live?: LiveMap): number 
 /** Net worth on a date (default today), in the display currency: what's invested (`assets`, the latest balances,
     or today's market value for sources in `live`, when no date is given) less what's owed on loans (`debts`, from
     their schedules); `asOf` is the oldest "as of" among the sources valued by a balance, `market` how many are
-    valued from the market. */
-export function netWorth(s: AppState, date?: string, live?: LiveMap): { total: number; assets: number; debts: number; asOf?: string; market: number } {
+    valued from the market. `rsuTax`: the estimated tax on vested RSUs if sold (null when a grant lacks its price at
+    grant; 0 without RSUs). */
+export function netWorth(s: AppState, date?: string, live?: LiveMap): { total: number; assets: number; debts: number; asOf?: string; market: number; rsuTax: number | null } {
   let assets = 0, market = 0;
+  let rsuTax: number | null = 0;
   let asOf: string | undefined;
   for (const src of liveSources(s)) {
     const lv = date ? undefined : live?.get(src.id);
-    if (lv) { assets += toDisplay(s, lv.value, src.currency); market++; continue; }
+    if (lv) {
+      assets += toDisplay(s, lv.value, src.currency);
+      market++;
+      if (lv.rsu) rsuTax = lv.rsu.tax == null || rsuTax == null ? null : rsuTax + toDisplay(s, lv.rsu.tax, src.currency);
+      continue;
+    }
     const b = balanceOf(s, src.id, date);
     if (!b) continue;
     assets += toDisplay(s, b.balance, src.currency);
     if (!asOf || b.date < asOf) asOf = b.date;
   }
   const debts = debtsOn(s, date ?? todayStr());
-  return { total: assets - debts, assets, debts, asOf, market };
+  return { total: assets - debts, assets, debts, asOf, market, rsuTax };
 }
 
 /** What's owed on every loan on a date, in the display currency. */

@@ -25,6 +25,8 @@ export interface ProjectOpts {
   returnDelta?: number;
   /** the month index 0 stands for, "YYYY-MM" (default this month) */
   start?: string;
+  /** one-off additions (vesting RSUs): month index → amount, added with the contributions (no deposit fee) */
+  lumps?: Map<number, number>;
 }
 
 export function project(src: Pick<Source, "returnPct" | "feeBalancePct" | "feeDepositPct" | "monthly" | "raisePct" | "contribUntil">, startBalance: number, o: ProjectOpts): Projection {
@@ -46,6 +48,8 @@ export function project(src: Pick<Source, "returnPct" | "feeBalancePct" | "feeDe
       put += c;
       fees += c * feeD;
     }
+    const lump = o.contributions ? o.lumps?.get(m) : undefined;
+    if (lump) { b += lump; put += lump; }
     out.balance.push(b);
     out.contributed.push(put);
     out.fees.push(fees);

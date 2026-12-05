@@ -16,7 +16,7 @@ import { setUp as finSetUp, unlock as finUnlock } from "../../src/finance/state/
 import { editSource as finEditSource, setSettings as finSetSettings } from "../../src/finance/state/actions";
 import { snapshotsOf as finSnapshotsOf } from "../../src/finance/lib/finance";
 import { putMarket } from "../../src/finance/state/market";
-import { getState as finState } from "../../src/finance/state/store";
+import { getState as finState, update as finUpdate } from "../../src/finance/state/store";
 import { fixtureFiles, fixtureFeed } from "./fixture";
 
 type Audit = {
@@ -32,6 +32,8 @@ type Audit = {
   finance: () => Promise<void>;
   /** Finance's market values: the S&P example with holdings, the pension following SPY, made-up prices */
   financeMarket: () => void;
+  /** Finance's RSUs: an RSU investment "audit-rsu" with two grants around today, and a price */
+  financeRsu: () => void;
   read: (path: string) => string | undefined;
   /** the synced accent (none = plum) */
   accent: (a: string | undefined) => void;
@@ -86,6 +88,23 @@ const audit: Audit = {
       closes: { [`SPY@${base}`]: 641.5 },
       rates: { [base]: 3.71 },
     });
+  },
+  financeRsu() {
+    finSetSettings((x) => { x.quotesKey = "audit-key"; x.quotesKeyAt = 1; });
+    const y = new Date().getFullYear();
+    const q = (n: number) => [3, 6, 9, 12].map((mo) => ({ date: `${y + n}-${String(mo).padStart(2, "0")}-15`, shares: 125 }));
+    finUpdate((d) => {
+      if (d.sources.some((x) => x.id === "audit-rsu")) return;
+      d.sources.push({
+        id: "audit-rsu", name: "Company RSUs", kind: "rsu", currency: "USD", returnPct: 7, feeBalancePct: 0, feeDepositPct: 0, monthly: 0, raisePct: 0, color: 4, updatedAt: Date.now(),
+        grants: [
+          { id: "g1", symbol: "NVDA", name: "New hire", granted: `${y - 2}-01-15`, grantPrice: 120, vests: [...q(-1).map((v, i) => (i === 0 ? { ...v, sold: 50 } : v)), ...q(0), ...q(1)] },
+          { id: "g2", symbol: "NVDA", name: "2026 refresh", granted: `${y}-03-01`, vests: [...q(1), ...q(2)].map((v) => ({ ...v, shares: 60 })) },
+        ],
+      });
+    });
+    const now = Date.now();
+    putMarket({ quotes: { NVDA: { price: 182.4, prev: 179.9, currency: "USD", time: now - 600_000, at: now, open: true } } });
   },
   read: (path) => readFile(path),
   accent: (a) => writeSetting("accent", a),

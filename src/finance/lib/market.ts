@@ -6,7 +6,9 @@
      balance's date: × price now / close on that date, and for an unhedged track in ₪ also × the dollar's move.
      An estimate: the track isn't exactly the fund, and fees aren't taken.
    Prices are only ever in memory or sealed on the device; only ticker symbols leave it. */
-import type { AppState, Currency, Holding, Snapshot, Source } from "../types";
+import type { AppState, Currency, Grant, Holding, Snapshot, Source } from "../types";
+import { todayStr } from "./dates";
+import { grantStatus, taxPerShare } from "./rsu";
 
 /** A price, as last fetched. */
 export interface Quote {
@@ -44,7 +46,8 @@ export const closeKey = (symbol: string, date: string) => `${cleanSymbol(symbol)
 export const trackBase = (snaps: Snapshot[]): Snapshot | undefined => snaps[snaps.length - 1];
 
 /** How the source gets today's value, if it's set up for one. */
-export function valueWay(src: Source): "holdings" | "track" | null {
+export function valueWay(src: Source): "holdings" | "track" | "rsu" | null {
+  if (src.kind === "rsu") return src.grants?.some((g) => g.vests.length) ? "rsu" : null;
   if (src.valueBy === "holdings" && ((src.holdings?.length ?? 0) > 0 || (src.cash ?? 0) > 0)) return "holdings";
   if (src.valueBy === "track" && src.track?.symbol) return "track";
   return null;
@@ -68,8 +71,21 @@ export interface HoldingValue {
   day: number | null;
 }
 
+export interface GrantValue {
+  grant: Grant;
+  quote?: Quote;
+  /** shares vested and held, and still to vest */
+  vested: number;
+  unvested: number;
+  /** in the source's currency; null without a price */
+  value: number | null;
+  unvestedValue: number | null;
+  /** estimated tax on the vested shares if sold (from the 102 date) at today's price; null without the grant price */
+  tax: number | null;
+}
+
 export interface LiveValue {
-  how: "holdings" | "track";
+  how: "holdings" | "track" | "rsu";
   /** in the source's currency */
   value: number;
   /** today's change in the source's currency (for "track", the fund's move today only) */
@@ -86,6 +102,9 @@ export interface LiveValue {
   base?: Snapshot;
   fund?: number;
   fx?: number;
+  /** "rsu": each grant, and the totals (tax: the vested shares' estimated tax, null when a grant lacks its price
+      at grant; unvested: the shares still to vest at today's price) */
+  rsu?: { grants: GrantValue[]; unvested: number; tax: number | null };
 }
 
 /** Each holding at its price, in the source's currency. */
@@ -99,9 +118,42 @@ export function holdingValues(src: Source, m: Market, usdIls: number): HoldingVa
   });
 }
 
+/** Each grant's vested and unvested shares at today's price, in the source's currency. */
+export function grantValues(src: Source, m: Market, usdIls: number, today = todayStr()): GrantValue[] {
+  return (src.grants ?? []).map((grant) => {
+    const st = grantStatus(grant, today);
+    const quote = m.quotes[cleanSymbol(grant.symbol)];
+    const conv = (n: number) => (quote ? toCurrency(n * quote.price, quote.currency, src.currency, usdIls) : null);
+    const t = quote ? taxPerShare(grant, quote.price) : null;
+    return {
+      grant, quote, vested: st.vested, unvested: st.unvested,
+      value: conv(st.vested), unvestedValue: conv(st.unvested),
+      tax: t != null && quote ? toCurrency(st.vested * t, quote.currency, src.currency, usdIls) : null,
+    };
+  });
+}
+
 /** A source's value today from the market, or null when it has no way set up or the prices aren't in yet. */
-export function liveValue(src: Source, snaps: Snapshot[], m: Market, usdIls: number): LiveValue | null {
+export function liveValue(src: Source, snaps: Snapshot[], m: Market, usdIls: number, today = todayStr()): LiveValue | null {
   const way = valueWay(src);
+  if (way === "rsu") {
+    const grants = grantValues(src, m, usdIls, today);
+    const priced = grants.filter((g) => g.value != null);
+    if (!priced.length) return null;
+    const days = priced.filter((g) => g.quote!.prev && g.vested);
+    return {
+      how: "rsu",
+      value: priced.reduce((a, g) => a + g.value!, 0),
+      day: days.length ? days.reduce((a, g) => a + (toCurrency(g.vested * (g.quote!.price - g.quote!.prev!), g.quote!.currency, src.currency, usdIls) ?? 0), 0) : null,
+      time: Math.min(...priced.map((g) => g.quote!.time)),
+      missing: grants.filter((g) => g.value == null).map((g) => cleanSymbol(g.grant.symbol)),
+      rsu: {
+        grants,
+        unvested: priced.reduce((a, g) => a + (g.unvestedValue ?? 0), 0),
+        tax: grants.every((g) => g.tax != null || !g.vested) ? grants.reduce((a, g) => a + (g.tax ?? 0), 0) : null,
+      },
+    };
+  }
   if (way === "holdings") {
     const rows = holdingValues(src, m, usdIls);
     const priced = rows.filter((r) => r.value != null);
@@ -165,7 +217,9 @@ export function wants(s: AppState, snapsOf: (id: string) => Snapshot[]) {
   for (const src of s.sources) {
     if (src.deletedAt) continue;
     const way = valueWay(src);
-    if (way === "holdings") {
+    if (way === "rsu") {
+      for (const g of src.grants ?? []) if (cleanSymbol(g.symbol)) stocks.add(cleanSymbol(g.symbol));
+    } else if (way === "holdings") {
       for (const h of src.holdings ?? []) if (h.coin) coins.add(h.coin); else if (cleanSymbol(h.symbol)) stocks.add(cleanSymbol(h.symbol));
     } else if (way === "track") {
       const sym = cleanSymbol(src.track!.symbol);

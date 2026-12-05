@@ -5,7 +5,7 @@
 
 export type Currency = "ILS" | "USD";
 
-export type SourceKind = "pension" | "hishtalmut" | "gemel" | "brokerage" | "savings" | "crypto" | "cash" | "realestate" | "other";
+export type SourceKind = "pension" | "hishtalmut" | "gemel" | "brokerage" | "rsu" | "savings" | "crypto" | "cash" | "realestate" | "other";
 
 /** A position held in a source, valued at its market price (src/finance/lib/market.ts). */
 export interface Holding {
@@ -16,6 +16,33 @@ export interface Holding {
   qty: number;
   /** what it cost in all, in the source's currency (optional; gives the gain) */
   cost?: number;
+}
+
+/** A batch of a grant's shares: mine to sell from its date. */
+export interface Vest {
+  date: string;
+  shares: number;
+  /** shares of it sold (they no longer count) */
+  sold?: number;
+}
+
+/** An RSU grant (src/finance/lib/rsu.ts), in a source of kind "rsu". */
+export interface Grant {
+  id: string;
+  /** the company's ticker (Twelve Data) */
+  symbol: string;
+  /** e.g. "2026 refresh" */
+  name?: string;
+  /** the grant date (Section 102's 24 months count from it) */
+  granted: string;
+  /** the vesting batches, oldest first */
+  vests: Vest[];
+  /** for the tax estimate: the price at grant (30 trading days' average before it), in the stock's currency */
+  grantPrice?: number;
+  /** income tax rate on the part up to the grant price, percent (default 47) */
+  incomePct?: number;
+  /** capital-gains rate on the rest, percent (default 25) */
+  capitalPct?: number;
 }
 
 /** Today's value from the market: the holdings at their prices, or the latest balance moved as a fund moved since. */
@@ -51,6 +78,8 @@ export interface Source {
   /** for "track": a fund the source follows (SPY for an S&P 500 track); `hedged`: a currency-hedged track, so the
       dollar's move doesn't count */
   track?: { symbol: string; hedged?: boolean };
+  /** kind "rsu": its grants; the value is the vested shares at today's price */
+  grants?: Grant[];
   /** part of the starter examples (shown with an "Example" tag, removable in one go) */
   example?: boolean;
   updatedAt: number;

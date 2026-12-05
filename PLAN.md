@@ -827,3 +827,11 @@ Finance knew an investment's value only from balances copied off statements. Now
 - **Prices**: everything held is US-listed (the user's answer), so the browser asks directly, with no server: Twelve Data for stocks and funds (free key, 8 requests a minute, 800 a day; it also gives the close on a past date, which the estimate needs), CoinGecko for coins (no key), frankfurter.dev for the rate on a past date. The key is synced in Finance's encrypted gist. Only ticker symbols leave the device; prices are sealed on the device like the rest of Finance and are never synced.
 - Net worth, its chart's current month, the Home card and every projection start from today's value; past months stay on balances. A priced holdings value can be saved as today's balance.
 
+## 23. RSUs in Finance (planned and built 2026-12-05)
+
+RSUs are an investment of their own kind, made of **grants**: the company's ticker, the grant date, and the vesting batches (a date and a number of shares). **Decided with the user**: a batch is mine to sell on its vesting date; the grants are under Section 102's capital-gains track; net worth shows both the full value and an after-tax estimate; marking shares of a batch as sold is enough (no proceeds moved anywhere); the dates are pasted from the equity portal, not built from a cliff-and-quarterly schedule.
+
+- **Value**: the vested, unsold shares at today's price (the same Twelve Data prices as holdings) count in net worth; the batches still to vest show beside it at today's price, never in net worth.
+- **Tax (an estimate)**: for a sale from 24 months after the grant, the price at grant (the 30 trading days' average before it, from the grant letter) is taxed as income (the user's rate, 47% by default) and the rise above it at the capital-gains rate (25%). No surtax. Before the 24 months the page says a sale is taxed as income. Without the price at grant there's no after-tax figure.
+- **Projection**: future vests come in on their dates at today's price, counted with the contributions.
+

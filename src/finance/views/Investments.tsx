@@ -5,6 +5,7 @@ import { ExamplesNote } from "../components/ExamplesNote";
 import { IconBack, IconEdit, IconNext, IconPlus } from "../components/Icons";
 import { DayChange, MarketCard, priceTime } from "../components/MarketCard";
 import { MarketSheet } from "../components/MarketSheet";
+import { RsuCard } from "../components/Rsu";
 import { SnapshotSheet } from "../components/SnapshotSheet";
 import { SourceSheet } from "../components/SourceSheet";
 import { SourceProjection } from "../components/SourceProjection";
@@ -75,7 +76,7 @@ function SourceRow({ s, source, total, lv }: { s: AppState; source: Source; tota
       <span className="src-card-main">
         <span className="src-card-name">{source.name}{source.example && <span className="tag">Example</span>}</span>
         <span className="muted small">
-          {lv ? <>{lv.how === "track" ? "Estimated" : "Market value"}{lv.day != null && lv.value - lv.day > 0 ? <> · <span className={lv.day >= 0 ? "pos" : "neg"}>{lv.day >= 0 ? "+" : "−"}{Math.abs(Math.round((lv.day / (lv.value - lv.day)) * 1000) / 10)}% today</span></> : ""}</>
+          {lv ? <>{lv.how === "track" ? "Estimated" : lv.how === "rsu" ? `Vested${lv.rsu?.unvested ? ` · ${fmt(lv.rsu.unvested, source.currency, { compact: true })} to vest` : ""}` : "Market value"}{lv.day != null && lv.value - lv.day > 0 ? <> · <span className={lv.day >= 0 ? "pos" : "neg"}>{lv.day >= 0 ? "+" : "−"}{Math.abs(Math.round((lv.day / (lv.value - lv.day)) * 1000) / 10)}% today</span></> : ""}</>
             : <>{pct(source.returnPct)} a year{source.monthly > 0 ? ` · ${fmt(source.monthly, source.currency)} a month` : ""}</>}
         </span>
       </span>
@@ -117,10 +118,11 @@ function SourcePage({ s, source }: { s: AppState; source: Source }) {
             <div>
               <span className="hero">{lv.how === "track" ? "≈ " : ""}{fmt(lv.value, C)}</span>
               <span className="muted small">
-                {lv.how === "track" ? "Estimated today" : `Market value, prices ${priceTime(lv.time)}`}
+                {lv.how === "track" ? "Estimated today" : `${lv.how === "rsu" ? "Vested" : "Market value"}, prices ${priceTime(lv.time)}`}
                 {C !== D ? ` · ${fmt(toDisplay(s, lv.value, C), D)} at ${s.settings.usdIls.toFixed(2)}` : ""}
               </span>
               <span className="small"><DayChange lv={lv} C={C} /></span>
+              {lv.rsu?.tax != null && lv.value > 0 && <span className="muted small">≈ {fmt(lv.value - lv.rsu.tax, C)} after estimated tax</span>}
               {b && <span className="muted small">Last balance {fmt(b.balance, C)} on {shortDate(b.date)}</span>}
             </div>
           ) : (
@@ -133,7 +135,7 @@ function SourcePage({ s, source }: { s: AppState; source: Source }) {
             </div>
           )}
           <div className="btn-row">
-            {lv?.how === "holdings" && !lv.missing.length && (
+            {(lv?.how === "holdings" || lv?.how === "rsu") && !lv.missing.length && (
               <button type="button" className="btn ghost" onClick={() => {
                 addSnapshot(source.id, todayStr(), Math.round(lv.value * 100) / 100);
                 showToast(`Saved ${fmt(lv.value, C)} as today's balance`);
@@ -144,14 +146,14 @@ function SourcePage({ s, source }: { s: AppState; source: Source }) {
         </div>
         <dl className="facts">
           <div><dt>Expected return</dt><dd>{pct(source.returnPct, 2)} a year</dd></div>
-          <div><dt>Fees</dt><dd>{pct(source.feeBalancePct, 2)} of balance{source.feeDepositPct ? ` · ${pct(source.feeDepositPct, 2)} of deposits` : ""}</dd></div>
-          <div><dt>Monthly</dt><dd>{source.monthly > 0 ? fmt(source.monthly, C) : "Nothing"}{source.monthly > 0 && source.raisePct ? `, +${pct(source.raisePct)} a year` : ""}</dd></div>
+          {source.kind !== "rsu" && <div><dt>Fees</dt><dd>{pct(source.feeBalancePct, 2)} of balance{source.feeDepositPct ? ` · ${pct(source.feeDepositPct, 2)} of deposits` : ""}</dd></div>}
+          {source.kind !== "rsu" && <div><dt>Monthly</dt><dd>{source.monthly > 0 ? fmt(source.monthly, C) : "Nothing"}{source.monthly > 0 && source.raisePct ? `, +${pct(source.raisePct)} a year` : ""}</dd></div>}
           {source.monthly > 0 && <div><dt>Until</dt><dd>{source.contribUntil ? monthLabel(source.contribUntil) : "No end date"}</dd></div>}
         </dl>
         {source.note && <p className="small note">{source.note}</p>}
       </header>
 
-      <MarketCard s={s} source={source} lv={lv} onEdit={() => setMarket(true)} />
+      {source.kind === "rsu" ? <RsuCard source={source} lv={lv} /> : <MarketCard s={s} source={source} lv={lv} onEdit={() => setMarket(true)} />}
 
       <SourceProjection s={s} source={source} live={live} />
 
