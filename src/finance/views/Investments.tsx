@@ -3,14 +3,19 @@
 import { useState } from "react";
 import { ExamplesNote } from "../components/ExamplesNote";
 import { IconBack, IconEdit, IconNext, IconPlus } from "../components/Icons";
+import { DayChange, MarketCard, priceTime } from "../components/MarketCard";
+import { MarketSheet } from "../components/MarketSheet";
 import { SnapshotSheet } from "../components/SnapshotSheet";
 import { SourceSheet } from "../components/SourceSheet";
 import { SourceProjection } from "../components/SourceProjection";
 import { TimeChart, monthTicks } from "../components/TimeChart";
-import { addMonths, monthDiff, monthLabel, monthOf, monthTick, shortDate, thisMonth } from "../lib/dates";
+import { addMonths, monthDiff, monthLabel, monthOf, monthTick, shortDate, thisMonth, todayStr } from "../lib/dates";
 import { balanceOf, kindLabel, netWorth, snapshotsOf, sourceColor, toDisplay } from "../lib/finance";
 import { fmt, pct } from "../lib/money";
-import { deleteSource, liveSources } from "../state/actions";
+import type { LiveValue } from "../lib/market";
+import { addSnapshot, deleteSource, liveSources } from "../state/actions";
+import { useLive } from "../state/market";
+import { showToast } from "../lib/toast";
 import { useAppState, type AppState } from "../state/store";
 import { LoanList, LoanPage } from "./LoanPage";
 import type { Snapshot, Source } from "../types";
@@ -27,7 +32,8 @@ export function Investments({ sub }: { sub?: string }) {
 function SourceList({ s }: { s: AppState }) {
   const [adding, setAdding] = useState(false);
   const sources = liveSources(s);
-  const nw = netWorth(s);
+  const live = useLive(s);
+  const nw = netWorth(s, undefined, live);
   const D = s.settings.display;
 
   return (
@@ -49,7 +55,7 @@ function SourceList({ s }: { s: AppState }) {
         </section>
       ) : (
         <ul className="src-list">
-          {sources.map((x) => <li key={x.id}><SourceRow s={s} source={x} total={nw.assets} /></li>)}
+          {sources.map((x) => <li key={x.id}><SourceRow s={s} source={x} total={nw.assets} lv={live.get(x.id)} /></li>)}
         </ul>
       )}
       <LoanList s={s} />
@@ -58,21 +64,25 @@ function SourceList({ s }: { s: AppState }) {
   );
 }
 
-function SourceRow({ s, source, total }: { s: AppState; source: Source; total: number }) {
+function SourceRow({ s, source, total, lv }: { s: AppState; source: Source; total: number; lv?: LiveValue }) {
   const b = balanceOf(s, source.id);
   const D = s.settings.display;
-  const inD = b ? toDisplay(s, b.balance, source.currency) : 0;
+  const v = lv?.value ?? b?.balance;
+  const inD = v != null ? toDisplay(s, v, source.currency) : 0;
   return (
     <a className="card src-card" href={`#finance/investments/${source.id}`}>
       <span className="swatch" style={{ background: sourceColor(source) }} aria-hidden="true" />
       <span className="src-card-main">
         <span className="src-card-name">{source.name}{source.example && <span className="tag">Example</span>}</span>
-        <span className="muted small">{pct(source.returnPct)} a year{source.monthly > 0 ? ` · ${fmt(source.monthly, source.currency)} a month` : ""}</span>
+        <span className="muted small">
+          {lv ? <>{lv.how === "track" ? "Estimated" : "Market value"}{lv.day != null && lv.value - lv.day > 0 ? <> · <span className={lv.day >= 0 ? "pos" : "neg"}>{lv.day >= 0 ? "+" : "−"}{Math.abs(Math.round((lv.day / (lv.value - lv.day)) * 1000) / 10)}% today</span></> : ""}</>
+            : <>{pct(source.returnPct)} a year{source.monthly > 0 ? ` · ${fmt(source.monthly, source.currency)} a month` : ""}</>}
+        </span>
       </span>
       <span className="src-card-amt">
-        <b>{b ? fmt(b.balance, source.currency) : "No balance"}</b>
+        <b>{v != null ? `${lv?.how === "track" ? "≈ " : ""}${fmt(v, source.currency)}` : "No balance"}</b>
         <span className="muted small">
-          {b && source.currency !== D ? `${fmt(inD, D)} · ` : ""}{b ? (total > 0 ? `${Math.round((inD / total) * 100)}%` : "") : "Add one"}
+          {v != null && source.currency !== D ? `${fmt(inD, D)} · ` : ""}{v != null ? (total > 0 ? `${Math.round((inD / total) * 100)}%` : "") : "Add one"}
         </span>
       </span>
       <IconNext className="chev" />
@@ -83,6 +93,9 @@ function SourceRow({ s, source, total }: { s: AppState; source: Source; total: n
 function SourcePage({ s, source }: { s: AppState; source: Source }) {
   const [editing, setEditing] = useState(false);
   const [snapSheet, setSnapSheet] = useState<Snapshot | "new" | null>(null);
+  const [market, setMarket] = useState(false);
+  const live = useLive(s);
+  const lv = live.get(source.id);
   const snaps = snapshotsOf(s, source.id);
   const b = snaps[snaps.length - 1];
   const C = source.currency;
@@ -100,14 +113,34 @@ function SourcePage({ s, source }: { s: AppState; source: Source }) {
           <button type="button" className="icon-btn" aria-label={`Edit ${source.name}`} onClick={() => setEditing(true)}><IconEdit /></button>
         </div>
         <div className="hero-row">
-          <div>
-            <span className="hero">{b ? fmt(b.balance, C) : "—"}</span>
-            <span className="muted small">
-              {b ? `on ${shortDate(b.date)}` : "No balance yet"}
-              {b && C !== D ? ` · ${fmt(toDisplay(s, b.balance, C), D)} at ${s.settings.usdIls.toFixed(2)}` : ""}
-            </span>
+          {lv ? (
+            <div>
+              <span className="hero">{lv.how === "track" ? "≈ " : ""}{fmt(lv.value, C)}</span>
+              <span className="muted small">
+                {lv.how === "track" ? "Estimated today" : `Market value, prices ${priceTime(lv.time)}`}
+                {C !== D ? ` · ${fmt(toDisplay(s, lv.value, C), D)} at ${s.settings.usdIls.toFixed(2)}` : ""}
+              </span>
+              <span className="small"><DayChange lv={lv} C={C} /></span>
+              {b && <span className="muted small">Last balance {fmt(b.balance, C)} on {shortDate(b.date)}</span>}
+            </div>
+          ) : (
+            <div>
+              <span className="hero">{b ? fmt(b.balance, C) : "—"}</span>
+              <span className="muted small">
+                {b ? `on ${shortDate(b.date)}` : "No balance yet"}
+                {b && C !== D ? ` · ${fmt(toDisplay(s, b.balance, C), D)} at ${s.settings.usdIls.toFixed(2)}` : ""}
+              </span>
+            </div>
+          )}
+          <div className="btn-row">
+            {lv?.how === "holdings" && !lv.missing.length && (
+              <button type="button" className="btn ghost" onClick={() => {
+                addSnapshot(source.id, todayStr(), Math.round(lv.value * 100) / 100);
+                showToast(`Saved ${fmt(lv.value, C)} as today's balance`);
+              }}>Save as balance</button>
+            )}
+            <button type="button" className="btn primary" onClick={() => setSnapSheet("new")}><IconPlus /> Add balance</button>
           </div>
-          <button type="button" className="btn primary" onClick={() => setSnapSheet("new")}><IconPlus /> Add balance</button>
         </div>
         <dl className="facts">
           <div><dt>Expected return</dt><dd>{pct(source.returnPct, 2)} a year</dd></div>
@@ -118,7 +151,9 @@ function SourcePage({ s, source }: { s: AppState; source: Source }) {
         {source.note && <p className="small note">{source.note}</p>}
       </header>
 
-      <SourceProjection s={s} source={source} />
+      <MarketCard s={s} source={source} lv={lv} onEdit={() => setMarket(true)} />
+
+      <SourceProjection s={s} source={source} live={live} />
 
       <section className="card" aria-labelledby="hist-title">
         <div className="card-head"><h2 id="hist-title">Balance history</h2></div>
@@ -151,6 +186,7 @@ function SourcePage({ s, source }: { s: AppState; source: Source }) {
       <button type="button" className="btn ghost danger" onClick={() => { deleteSource(source.id); location.hash = "#finance/investments"; }}>Remove {source.name}</button>
 
       {editing && <SourceSheet source={source} onClose={() => setEditing(false)} />}
+      {market && <MarketSheet source={source} onClose={() => setMarket(false)} />}
       {snapSheet && <SnapshotSheet source={source} snapshot={snapSheet === "new" ? undefined : snapSheet} onClose={() => setSnapSheet(null)} />}
     </>
   );

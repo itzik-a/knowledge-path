@@ -1,7 +1,8 @@
 /* A source's own projection on its page: 10 years with and without its contributions. */
 import { TimeChart, monthTicks } from "./TimeChart";
 import { addMonths, monthLabel } from "../lib/dates";
-import { balanceOf } from "../lib/finance";
+import { valueNow } from "../lib/finance";
+import type { LiveMap } from "../lib/market";
 import { project } from "../lib/compound";
 import { fmt } from "../lib/money";
 import type { AppState } from "../state/store";
@@ -11,8 +12,8 @@ import { WITHOUT_COLOR, WITH_COLOR } from "../views/Projection";
 
 const YEARS = 10;
 
-export function SourceProjection({ s, source }: { s: AppState; source: Source }) {
-  const b0 = balanceOf(s, source.id)?.balance ?? 0;
+export function SourceProjection({ s, source, live }: { s: AppState; source: Source; live?: LiveMap }) {
+  const b0 = valueNow(s, source.id, live) ?? 0;
   if (!b0 && !source.monthly) return null;
   const months = YEARS * 12;
   const w = project(source, b0, { months, contributions: true });

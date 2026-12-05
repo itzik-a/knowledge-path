@@ -11,6 +11,8 @@ import { b64, unb64 } from "../lib/crypto";
 const LOCK = "knowledgePath.finance.lock";
 const TRIES = "knowledgePath.finance.tries";
 export const DATA = "knowledgePath.finance.data";
+/** market prices fetched on this device (src/finance/state/market.ts), sealed with the same device key */
+export const MARKET = "knowledgePath.finance.market";
 export const PIN_ITER = 600_000;
 export const MAX_TRIES = 10;
 export const AUTO_LOCK_MS = 5 * 60_000;
@@ -92,6 +94,7 @@ export async function setUp(pin: string, init: { sync?: SyncCfg | null; state?: 
   pinLen = pin.length;
   pinKey = await keyFromPin(pin, pinSalt, PIN_ITER);
   localStorage.removeItem(DATA);
+  localStorage.removeItem(MARKET);
   localStorage.removeItem(TRIES);
   await seal();
   await open(init.state);
@@ -135,6 +138,7 @@ export function forget() {
   pinKey = null; secrets = null; localKey = null;
   localStorage.removeItem(LOCK);
   localStorage.removeItem(DATA);
+  localStorage.removeItem(MARKET);
   localStorage.removeItem(TRIES);
   closes.forEach((f) => f());
   set("none");

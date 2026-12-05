@@ -1,7 +1,8 @@
 /* Merging two copies of the state (this device and the gist). Type-only imports, so it can be tested alone.
    - every list (sources, snapshots, txns, categories, recurring, loans): per item, the newer `updatedAt` wins
      (soft deletes win the same way)
-   - settings: the copy with the newer `settings.updatedAt` */
+   - settings: the copy with the newer `settings.updatedAt`, except the market-price key (`quotesKey`), which comes
+     with the newer `quotesKeyAt`: a rate refresh on a device that hadn't seen the key yet mustn't drop it */
 import type { AppState } from "../types";
 
 function byId<T extends { id: string; updatedAt: number }>(a: T[], b: T[]): T[] {
@@ -14,6 +15,14 @@ function byId<T extends { id: string; updatedAt: number }>(a: T[], b: T[]): T[] 
   return [...out.values()];
 }
 
+function mergeSettings(local: AppState["settings"], remote: AppState["settings"]): AppState["settings"] {
+  const out = { ...((remote.updatedAt || 0) > (local.updatedAt || 0) ? remote : local) };
+  const k = (remote.quotesKeyAt || 0) > (local.quotesKeyAt || 0) ? remote : local;
+  if (k.quotesKey) out.quotesKey = k.quotesKey; else delete out.quotesKey;
+  if (k.quotesKeyAt) out.quotesKeyAt = k.quotesKeyAt; else delete out.quotesKeyAt;
+  return out;
+}
+
 export function merge(local: AppState, remote: AppState): AppState {
   return {
     v: 1,
@@ -23,7 +32,7 @@ export function merge(local: AppState, remote: AppState): AppState {
     categories: byId(local.categories, remote.categories),
     recurring: byId(local.recurring, remote.recurring),
     loans: byId(local.loans ?? [], remote.loans ?? []),
-    settings: (remote.settings.updatedAt || 0) > (local.settings.updatedAt || 0) ? remote.settings : local.settings,
+    settings: mergeSettings(local.settings, remote.settings),
     updatedAt: Math.max(local.updatedAt || 0, remote.updatedAt || 0),
   };
 }

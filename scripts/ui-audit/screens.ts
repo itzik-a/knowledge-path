@@ -28,6 +28,8 @@ export interface Screen {
 
 const doc = (path: string) => `#doc/${path.split("/").map(encodeURIComponent).join("/")}`;
 const sheet = (r: unknown) => async ({ p }: Ctx) => { await p.eval(`__audit.sheet(${JSON.stringify(r)})`); await sleep(700); };
+/** Finance's made-up market: holdings and a tracked pension, with prices. */
+const market = async ({ p }: Ctx) => { await p.eval(`__audit.financeMarket()`); await sleep(700); };
 const isOpen = (p: Page) => p.eval<boolean>(`!!document.querySelector("dialog[open]")`);
 /** Open a popup, then tap a link outside it: the tap should only close the popup, not open the link under it. */
 const tapOut = (opener: string, popup: string) => async ({ p, fail }: Ctx) => {
@@ -233,4 +235,11 @@ export const SCREENS: Screen[] = [
   { id: "fin-investments", name: "Finance → Investments", hash: "#finance/investments", finance: true },
   { id: "fin-projection", name: "Finance → Projection", hash: "#finance/projection", finance: true },
   { id: "fin-settings", name: "Finance → Settings", hash: "#finance/settings", finance: true, bottom: true },
+  { id: "fin-investments-live", name: "Finance → Investments at market prices", hash: "#finance/investments", finance: true, steps: market },
+  { id: "fin-holdings", name: "Finance → an investment's holdings", hash: "#finance/investments/ex-sp500", finance: true, bottom: true, steps: market },
+  { id: "fin-track", name: "Finance → a pension estimated from a fund", hash: "#finance/investments/ex-pension", finance: true, steps: market },
+  {
+    id: "fin-market-sheet", name: "Finance → edit the holdings", hash: "#finance/investments/ex-sp500", finance: true,
+    steps: async (c) => { await market(c); if (!(await c.p.tap(`button[aria-label="Edit the holdings"]`))) c.fail("No Edit the holdings button"); await sleep(700); },
+  },
 ];

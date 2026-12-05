@@ -10,6 +10,7 @@ import { netWorth, monthSum, upcoming } from "./lib/finance";
 import { fmt } from "./lib/money";
 import { thisMonth } from "./lib/dates";
 import { useLock } from "./state/lock";
+import { useLive } from "./state/market";
 import { useAppState } from "./state/store";
 import { finHref } from "./nav";
 
@@ -18,13 +19,14 @@ const HIDDEN = "••••••";
 function Amounts({ shown }: { shown: boolean }) {
   const s = useAppState();
   const D = s.settings.display;
+  const live = useLive(s);
   const v = useMemo(() => {
     if (!shown) return null;
-    const nw = netWorth(s);
+    const nw = netWorth(s, undefined, live);
     const m = monthSum(s, thisMonth());
     const up = upcoming(s);
     return { nw: nw.total, net: m.net, income: m.income, out: m.expense + m.invest, rest: up.restOfMonth };
-  }, [s, shown]);
+  }, [s, shown, live]);
   return (
     <dl className="fin-home">
       <div>

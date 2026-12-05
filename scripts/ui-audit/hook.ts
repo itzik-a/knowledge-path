@@ -13,6 +13,10 @@ import { createFromTemplate, createRoutine } from "../../src/workout/state/actio
 import { getState as trainState, update as trainUpdate } from "../../src/workout/state/store";
 import "../../src/finance/state/boot";
 import { setUp as finSetUp, unlock as finUnlock } from "../../src/finance/state/lock";
+import { editSource as finEditSource, setSettings as finSetSettings } from "../../src/finance/state/actions";
+import { snapshotsOf as finSnapshotsOf } from "../../src/finance/lib/finance";
+import { putMarket } from "../../src/finance/state/market";
+import { getState as finState } from "../../src/finance/state/store";
 import { fixtureFiles, fixtureFeed } from "./fixture";
 
 type Audit = {
@@ -26,6 +30,8 @@ type Audit = {
   training: () => void;
   /** Finance: set up with the PIN 1234 (the examples), or unlock it */
   finance: () => Promise<void>;
+  /** Finance's market values: the S&P example with holdings, the pension following SPY, made-up prices */
+  financeMarket: () => void;
   read: (path: string) => string | undefined;
   /** the synced accent (none = plum) */
   accent: (a: string | undefined) => void;
@@ -60,6 +66,26 @@ const audit: Audit = {
   },
   async finance() {
     try { await finUnlock("1234"); } catch { await finSetUp("1234"); }
+  },
+  financeMarket() {
+    finSetSettings((x) => { x.quotesKey = "audit-key"; x.quotesKeyAt = 1; });
+    finEditSource("ex-sp500", (x) => {
+      x.valueBy = "holdings";
+      x.holdings = [{ symbol: "VOO", qty: 42, cost: 18_500 }, { symbol: "AAPL", qty: 15 }, { symbol: "NOPE", qty: 3 }];
+      x.cash = 312.4;
+    });
+    finEditSource("ex-pension", (x) => { x.valueBy = "track"; x.track = { symbol: "SPY" }; });
+    const base = finSnapshotsOf(finState(), "ex-pension").at(-1)?.date ?? "2026-10-01";
+    const now = Date.now();
+    putMarket({
+      quotes: {
+        VOO: { price: 612.35, prev: 608.1, currency: "USD", time: now - 600_000, at: now, open: true },
+        AAPL: { price: 345.87, prev: 346.85, currency: "USD", time: now - 600_000, at: now, open: true },
+        SPY: { price: 667.2, prev: 663.9, currency: "USD", time: now - 600_000, at: now, open: true },
+      },
+      closes: { [`SPY@${base}`]: 641.5 },
+      rates: { [base]: 3.71 },
+    });
   },
   read: (path) => readFile(path),
   accent: (a) => writeSetting("accent", a),

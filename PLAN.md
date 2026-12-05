@@ -817,3 +817,13 @@ The Action itself stays: it still reads saved pages, recipes, rsarchive.org book
 99. The enricher and workflows without Claude; the vault's workflows updated; FEATURES.md, CLAUDE.md, README.
 
 Status 2026-12-03: 93–99 built, one commit each. Models per feature (Vault & settings → Claude): Ask about a note Sonnet (it was Opus through the Action), People's profiles Opus, Explore a topic Opus, Link summaries Haiku, Recipe from a page Haiku. Checked: typecheck and the tests (the prompts and what they send: a locked note or person never in a context, the cuts; the plain feed's topics, joined headlines, excerpts, Hebrew); a collector run against the seed sources made 39 plain entries. Not yet: a real Claude call for each from a device (no key in the session), and the screens seen in a browser. Then, with the user's OK, removed the code nothing used any more: `enricher/claude.ts`, `feed/claude.ts`, `feed/extract.ts` (only the summaries used it), `src/views/FeedAuto.tsx`, the schedule helpers in `shared/feed.ts` and `readVaultText` / `setWorkflowFile` in sync.ts. The user removes the vault's `ANTHROPIC_API_KEY` secret.
+
+## 22. Market values in Finance (planned and built 2026-12-05)
+
+Finance knew an investment's value only from balances copied off statements. Now an investment can get **today's value from the market**:
+
+- **Holdings** (brokerage, crypto): what it holds, by ticker and quantity (cost optional, for the gain), plus cash. Value = Σ quantity × price, in the source's currency at the dollar rate. Quantities are kept by hand (changed when buying or selling).
+- **A fund it follows** (pension, keren hishtalmut, gemel): the latest balance moved by the fund's change since that balance's date (SPY for an S&P 500 track), and by the dollar's unless the track is currency-hedged. An estimate, shown with "≈", until the next statement.
+- **Prices**: everything held is US-listed (the user's answer), so the browser asks directly, with no server: Twelve Data for stocks and funds (free key, 8 requests a minute, 800 a day; it also gives the close on a past date, which the estimate needs), CoinGecko for coins (no key), frankfurter.dev for the rate on a past date. The key is synced in Finance's encrypted gist. Only ticker symbols leave the device; prices are sealed on the device like the rest of Finance and are never synced.
+- Net worth, its chart's current month, the Home card and every projection start from today's value; past months stay on balances. A priced holdings value can be saved as today's balance.
+

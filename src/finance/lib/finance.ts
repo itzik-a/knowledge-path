@@ -3,6 +3,7 @@ import { dueIn, liveLoans, liveRecurring, liveSnapshots, liveSources, liveTxns, 
 import type { AppState, Currency, Loan, Recurring, Snapshot, Source, SourceKind, Txn, TxnKind } from "../types";
 import { addMonths, monthDiff, monthEnd, monthOf, thisMonth, todayStr } from "./dates";
 import { balanceOn, loanStatus, schedule, type LoanRow } from "./loan";
+import type { LiveMap } from "./market";
 import { convert } from "./money";
 
 export const KINDS: { id: SourceKind; label: string; returnPct: number }[] = [
@@ -36,19 +37,28 @@ export function balanceOf(s: AppState, sourceId: string, date?: string): Snapsho
 /** Amount in the display currency. */
 export const toDisplay = (s: AppState, amount: number, from: Currency) => convert(amount, from, s.settings.display, s.settings);
 
-/** Net worth on a date (default today), in the display currency: what's invested (`assets`, the latest balances) less
-    what's owed on loans (`debts`, from their schedules); `asOf` is the oldest "as of" among the sources. */
-export function netWorth(s: AppState, date?: string): { total: number; assets: number; debts: number; asOf?: string } {
-  let assets = 0;
+/** A source's value now: from the market when `live` has it, else its latest balance. In the source's currency. */
+export function valueNow(s: AppState, sourceId: string, live?: LiveMap): number | undefined {
+  return live?.get(sourceId)?.value ?? balanceOf(s, sourceId)?.balance;
+}
+
+/** Net worth on a date (default today), in the display currency: what's invested (`assets`, the latest balances,
+    or today's market value for sources in `live`, when no date is given) less what's owed on loans (`debts`, from
+    their schedules); `asOf` is the oldest "as of" among the sources valued by a balance, `market` how many are
+    valued from the market. */
+export function netWorth(s: AppState, date?: string, live?: LiveMap): { total: number; assets: number; debts: number; asOf?: string; market: number } {
+  let assets = 0, market = 0;
   let asOf: string | undefined;
   for (const src of liveSources(s)) {
+    const lv = date ? undefined : live?.get(src.id);
+    if (lv) { assets += toDisplay(s, lv.value, src.currency); market++; continue; }
     const b = balanceOf(s, src.id, date);
     if (!b) continue;
     assets += toDisplay(s, b.balance, src.currency);
     if (!asOf || b.date < asOf) asOf = b.date;
   }
   const debts = debtsOn(s, date ?? todayStr());
-  return { total: assets - debts, assets, debts, asOf };
+  return { total: assets - debts, assets, debts, asOf, market };
 }
 
 /** What's owed on every loan on a date, in the display currency. */
@@ -75,8 +85,9 @@ function valueOn(snaps: Snapshot[], date: string): number {
 }
 
 /** Months from the first balance to this month, with each source's value at each month's end (drawn straight
-    between recorded balances), in the display currency. `recorded[i]`: some source has a balance dated in month i. */
-export function netWorthSeries(s: AppState, maxMonths = 120): { months: string[]; recorded: boolean[]; bySource: { source: Source; values: number[] }[]; debts: number[] | null } {
+    between recorded balances; this month's is today's market value for sources in `live`), in the display currency.
+    `recorded[i]`: some source has a balance dated in month i. */
+export function netWorthSeries(s: AppState, maxMonths = 120, live?: LiveMap): { months: string[]; recorded: boolean[]; bySource: { source: Source; values: number[] }[]; debts: number[] | null } {
   const sources = liveSources(s);
   const dates = liveSnapshots(s).map((x) => x.date).sort();
   if (!dates.length) return { months: [], recorded: [], bySource: [], debts: null };
@@ -88,7 +99,8 @@ export function netWorthSeries(s: AppState, maxMonths = 120): { months: string[]
   const recorded = months.map((ym) => dates.some((d) => d.startsWith(ym)));
   const bySource = sources.map((source) => {
     const snaps = snapshotsOf(s, source.id);
-    const values = months.map((ym) => toDisplay(s, valueOn(snaps, ym === end ? todayStr() : monthEnd(ym)), source.currency));
+    const lv = live?.get(source.id);
+    const values = months.map((ym) => toDisplay(s, ym === end && lv ? lv.value : valueOn(snaps, ym === end ? todayStr() : monthEnd(ym)), source.currency));
     return { source, values };
   }).filter((x) => x.values.some((v) => v > 0));
   // what was owed on loans at each month's end (null when there are no loans)

@@ -10,6 +10,7 @@ import { byCategory, monthSum, netWorth, netWorthSeries, sourceColor, upcoming }
 import { fmt } from "../lib/money";
 import { runAll, sum } from "../lib/projection";
 import { liveLoans, liveSources, liveTxns } from "../state/actions";
+import { useLive } from "../state/market";
 import { useAppState, type AppState } from "../state/store";
 import { FLOW_COLOR } from "./CashFlow";
 import { WITHOUT_COLOR, WITH_COLOR } from "./Projection";
@@ -50,8 +51,9 @@ export function Overview() {
 
 function NetWorth({ s }: { s: AppState }) {
   const D = s.settings.display;
-  const nw = netWorth(s);
-  const series = useMemo(() => netWorthSeries(s), [s]);
+  const live = useLive(s);
+  const nw = netWorth(s, undefined, live);
+  const series = useMemo(() => netWorthSeries(s, 120, live), [s, live]);
   const yearAgo = netWorth(s, `${Number(todayStr().slice(0, 4)) - 1}${todayStr().slice(4)}`);
   const delta = yearAgo.total > 0 ? nw.total - yearAgo.total : null;
   const { months, recorded, bySource, debts } = series;
@@ -67,7 +69,8 @@ function NetWorth({ s }: { s: AppState }) {
         <span className="hero">{fmt(nw.total, D)}</span>
         <span className="muted small">
           {delta != null && <><b className={delta >= 0 ? "pos" : "neg"}>{fmt(delta, D, { sign: true })} ({delta >= 0 ? "+" : "−"}{Math.abs(Math.round((delta / yearAgo.total) * 100))}%)</b> in a year · </>}
-          {nw.asOf ? `latest balances as of ${shortDate(nw.asOf)}` : "no balances yet"}
+          {nw.market > 0 && `${nw.asOf ? `${nw.market} at market prices, the rest` : "at market prices"}`}
+          {nw.asOf ? `${nw.market > 0 ? " from balances" : "latest balances"} as of ${shortDate(nw.asOf)}` : nw.market > 0 ? "" : "no balances yet"}
         </span>
         {nw.debts > 0 && <span className="muted small">{fmt(nw.assets, D)} invested, less {fmt(nw.debts, D)} owed on loans</span>}
       </div>
@@ -206,7 +209,8 @@ const dayMonth = (date: string) => { const d = shortDate(date); return date.slic
 function Heading({ s }: { s: AppState }) {
   const D = s.settings.display;
   const years = 10, months = years * 12;
-  const runs = useMemo(() => runAll(s, null, months, { real: false, range: false, rangeWith: true }), [s, months]);
+  const live = useLive(s);
+  const runs = useMemo(() => runAll(s, null, months, { real: false, range: false, rangeWith: true }, live), [s, months, live]);
   const w = sum(runs.map((r) => r.with.balance), months + 1);
   const wo = sum(runs.map((r) => r.without.balance), months + 1);
   const put = sum(runs.map((r) => r.with.contributed), months + 1);

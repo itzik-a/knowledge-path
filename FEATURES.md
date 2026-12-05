@@ -182,6 +182,7 @@ The former Finance Path app, built in, and kept **out of the vault**:
 - **Overview**: net worth over time (net of loans), this month, upcoming payments.
 - **Cash flow**: transactions by day or category, categories, recurring items, purchases in payments, search, a 12-month chart.
 - **Investments**: sources with balance history and projections.
+- **Market value today**: an investment can list what it holds (US stocks and funds by ticker, coins by symbol, plus cash) and is then valued at market prices, with today's change and the gain on what it cost; or, for a pension or keren hishtalmut track, its latest balance is moved with the fund it follows (SPY for an S&P 500 track) and the dollar, marked as an estimate. Net worth, the Home card and the projections start from today's values. Prices from Twelve Data (a free key, set once in Finance settings and synced) and CoinGecko; only ticker symbols leave the device. **Save as balance** keeps a market value in the history.
 - **Loans**: fixed or prime-linked (Shpitzer), with schedules and payments added to cash flow automatically.
 - **10-year projection** with contributions, fees, inflation and low/high runs; ILS and USD with a daily exchange rate.
 - Encrypted backup files; a Home card that hides amounts until you choose to show them.

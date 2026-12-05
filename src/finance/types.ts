@@ -7,6 +7,20 @@ export type Currency = "ILS" | "USD";
 
 export type SourceKind = "pension" | "hishtalmut" | "gemel" | "brokerage" | "savings" | "crypto" | "cash" | "realestate" | "other";
 
+/** A position held in a source, valued at its market price (src/finance/lib/market.ts). */
+export interface Holding {
+  /** the ticker as Twelve Data knows it (VOO, AAPL), or for a coin its symbol as typed (BTC) */
+  symbol: string;
+  /** a coin's CoinGecko id ("bitcoin"): the holding is priced by CoinGecko */
+  coin?: string;
+  qty: number;
+  /** what it cost in all, in the source's currency (optional; gives the gain) */
+  cost?: number;
+}
+
+/** Today's value from the market: the holdings at their prices, or the latest balance moved as a fund moved since. */
+export type ValueBy = "holdings" | "track";
+
 /** One place money is invested. Its balance comes from snapshots; the rest drives the projection. */
 export interface Source {
   id: string;
@@ -28,6 +42,15 @@ export interface Source {
   /** categorical colour slot 0–7, fixed when the source is made (colour follows the source) */
   color: number;
   note?: string;
+  /** where today's value comes from (none: the latest balance) */
+  valueBy?: ValueBy;
+  /** for "holdings": what the account holds */
+  holdings?: Holding[];
+  /** for "holdings": cash in the account beside them, in the source's currency */
+  cash?: number;
+  /** for "track": a fund the source follows (SPY for an S&P 500 track); `hedged`: a currency-hedged track, so the
+      dollar's move doesn't count */
+  track?: { symbol: string; hedged?: boolean };
   /** part of the starter examples (shown with an "Example" tag, removable in one go) */
   example?: boolean;
   updatedAt: number;
@@ -152,6 +175,10 @@ export interface Settings {
   spreadPct: number;
   /** the prime rate's history, for prime-linked loans, oldest first */
   prime?: PrimeRate[];
+  /** Twelve Data API key for stock and fund prices; synced (in the encrypted gist) so every device has it */
+  quotesKey?: string;
+  /** when quotesKey was last set or removed: merged on its own, so another device's newer settings don't drop it */
+  quotesKeyAt?: number;
   updatedAt: number;
 }
 

@@ -11,6 +11,8 @@ import { hasExamples, removeExamples, setRate, setSettings } from "../state/acti
 import { forget, lock } from "../state/lock";
 import { getState, useAppState } from "../state/store";
 import { deviceKey, useSyncStatus } from "../state/sync";
+import { refreshMarket, testQuotesKey, useMarket } from "../state/market";
+import { valueWay } from "../lib/market";
 import type { Currency } from "../types";
 import { IconLock } from "../components/Icons";
 import { ChangePin } from "../components/PinPad";
@@ -27,6 +29,7 @@ export function FinSettings() {
         <PinSection />
         <SyncSection />
         <SettingsSection />
+        <MarketSection />
         <BackupSection />
       </div>
     </>
@@ -100,6 +103,74 @@ function SettingsSection() {
       </div>
       <p className="muted small">Inflation turns future amounts into today's money in the projection. The range shows the projection with the expected returns lower and higher by this much.</p>
       {hasExamples(s) && <button type="button" className="btn ghost" onClick={removeExamples}>Remove the examples</button>}
+    </section>
+  );
+}
+
+/** The Twelve Data key for stock and fund prices (synced, in the encrypted gist), and how the prices are doing. */
+function MarketSection() {
+  const s = useAppState();
+  const { status } = useMarket();
+  const key = s.settings.quotesKey ?? "";
+  const [text, setText] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const [err, setErr] = useState("");
+
+  const setKey = (k: string | undefined) => setSettings((x) => {
+    if (k) x.quotesKey = k; else delete x.quotesKey;
+    x.quotesKeyAt = Date.now();
+  });
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const k = text.trim();
+    if (!k) return;
+    setBusy(true); setErr(""); setNote("");
+    try {
+      await testQuotesKey(k);
+      setKey(k);
+      setText(""); setEditing(false);
+      setNote("Key works. Prices are on their way.");
+      void refreshMarket(true);
+    } catch (x) { setErr((x as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <section className="dlg-section" aria-labelledby="mkt-title">
+      <h3 id="mkt-title">Market prices</h3>
+      <p className="muted small">
+        Investments set up with holdings or a fund they follow get today's value from the market. Stocks and funds are priced by
+        {" "}<a href="https://twelvedata.com/pricing" target="_blank" rel="noreferrer">Twelve Data</a> (a free key: sign up, then API keys; 800 requests a day),
+        coins by CoinGecko (no key). Only ticker symbols are sent, never quantities or amounts. The key is kept in Finance's encrypted data, so your other devices get it too.
+      </p>
+      {key && !editing ? (
+        <div className="dlg-actions row">
+          <span className="small">Twelve Data key ••••{key.slice(-4)}</span>
+          <button type="button" className="btn ghost sm" onClick={() => { setEditing(true); setNote(""); }}>Change</button>
+          <button type="button" className="btn ghost sm danger" onClick={() => { setKey(undefined); setNote("Key removed."); }}>Remove</button>
+        </div>
+      ) : (
+        <form className="form-grid sub-form" onSubmit={save}>
+          <input type="password" className="text-input" autoComplete="off" spellCheck={false} placeholder="Twelve Data API key" aria-label="Twelve Data API key"
+            value={text} onChange={(e) => setText(e.target.value)} />
+          <div className="btn-row">
+            <button type="submit" className="btn primary" disabled={!text.trim() || busy}>{busy ? "Checking…" : "Check and save"}</button>
+            {key && <button type="button" className="btn ghost" onClick={() => { setEditing(false); setText(""); setErr(""); }}>Cancel</button>}
+          </div>
+        </form>
+      )}
+      {s.sources.some((x) => !x.deletedAt && valueWay(x)) && (
+        <span className="muted small">
+          {status.busy ? "Updating prices…" : status.at ? `Prices updated ${ago(status.at)}.` : ""}
+          {" "}<button type="button" className="text-btn" disabled={status.busy} onClick={() => void refreshMarket(true)}>Update now</button>
+        </span>
+      )}
+      {status.error && <p className="form-error small">{status.error}</p>}
+      {err && <p className="form-error small" role="alert">{err}</p>}
+      {note && <p className="small" role="status">{note}</p>}
     </section>
   );
 }

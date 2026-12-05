@@ -313,3 +313,17 @@
   .fin-home { grid-template-columns: 1fr 1fr; }
   .fin-home > div:first-child { grid-column: 1 / -1; }
 }
+
+/* market prices: the holdings editor (MarketSheet) and the source page's card (MarketCard) */
+.fin .hold-edit { display: grid; gap: 8px; }
+.fin .hold-edit li { display: grid; grid-template-columns: minmax(0, 5.5rem) minmax(0, 1fr) minmax(0, 1.2fr) 44px; gap: 6px; align-items: center; }
+.fin .hold-edit .hold-sym { text-transform: uppercase; font-weight: 650; }
+.fin .hold-edit .hold-cost .amount-box { min-width: 0; }
+.fin .hold-edit .icon-btn { justify-self: center; }
+.fin .mk-table th[scope="row"] b { display: block; }
+.fin .mk-table .mk-sub { display: block; font-weight: 450; white-space: nowrap; }
+.fin .mk-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 4px; }
+.fin .mk-foot .text-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
+.fin .hero-row > div > .small:empty { display: none; }
+.fin .hold-edit .hold-head { font-weight: 600; padding-inline: 4px; }
+.fin .mk-table td .mk-sub { font-weight: 550; }

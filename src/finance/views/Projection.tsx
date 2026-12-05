@@ -9,6 +9,7 @@ import { addMonths, monthEnd, monthLabel, monthTick, thisMonth } from "../lib/da
 import { balanceOf, snapshotsOf, sourceColor, toDisplay } from "../lib/finance";
 import { fmt, pct } from "../lib/money";
 import { runAll, sum, type SourceRun } from "../lib/projection";
+import { useLive } from "../state/market";
 import { liveSources } from "../state/actions";
 import { useAppState, type AppState } from "../state/store";
 import type { Currency } from "../types";
@@ -107,9 +108,10 @@ function ProjectionBody({ s, ids, prefs }: { s: AppState; ids: string[] | null; 
   const months = prefs.years * 12;
   const showWith = prefs.contrib !== "without";
   const showWithout = prefs.contrib !== "with";
+  const live = useLive(s);
   const runs = useMemo(
-    () => runAll(s, ids, months, { real: prefs.real, range: prefs.range, rangeWith: showWith }),
-    [s, ids, months, prefs.real, prefs.range, showWith],
+    () => runAll(s, ids, months, { real: prefs.real, range: prefs.range, rangeWith: showWith }, live),
+    [s, ids, months, prefs.real, prefs.range, showWith, live],
   );
   const now = thisMonth();
   const hist = useHistory(s, runs, months);

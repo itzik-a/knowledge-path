@@ -3,7 +3,8 @@
 import { liveSources } from "../state/actions";
 import type { AppState, Source } from "../types";
 import { deflate, project, type Projection } from "./compound";
-import { balanceOf, toDisplay } from "./finance";
+import { toDisplay, valueNow } from "./finance";
+import type { LiveMap } from "./market";
 
 export type { Projection };
 
@@ -18,8 +19,9 @@ export interface SourceRun {
 }
 
 /** Every selected source projected with and without contributions, converted to the display currency
-    (at today's rate: the rate is assumed to stay), optionally in today's money, with low / high scenarios. */
-export function runAll(s: AppState, ids: string[] | null, months: number, opts: { real: boolean; range: boolean; rangeWith: boolean }): SourceRun[] {
+    (at today's rate: the rate is assumed to stay), optionally in today's money, with low / high scenarios.
+    Each starts from today's market value when `live` has one, else the latest balance. */
+export function runAll(s: AppState, ids: string[] | null, months: number, opts: { real: boolean; range: boolean; rangeWith: boolean }, live?: LiveMap): SourceRun[] {
   const sources = liveSources(s).filter((x) => !ids || ids.includes(x.id));
   const conv = (src: Source, xs: number[]) => {
     const d = xs.map((v) => toDisplay(s, v, src.currency));
@@ -27,7 +29,7 @@ export function runAll(s: AppState, ids: string[] | null, months: number, opts: 
   };
   const convP = (src: Source, p: Projection): Projection => ({ balance: conv(src, p.balance), contributed: conv(src, p.contributed), fees: conv(src, p.fees) });
   return sources.map((src) => {
-    const b0 = balanceOf(s, src.id)?.balance ?? 0;
+    const b0 = valueNow(s, src.id, live) ?? 0;
     const run: SourceRun = {
       source: src,
       now: toDisplay(s, b0, src.currency),
