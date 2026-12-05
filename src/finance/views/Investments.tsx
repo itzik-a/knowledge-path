@@ -5,7 +5,8 @@ import { ExamplesNote } from "../components/ExamplesNote";
 import { IconBack, IconEdit, IconNext, IconPlus } from "../components/Icons";
 import { DayChange, MarketCard, priceTime } from "../components/MarketCard";
 import { MarketSheet } from "../components/MarketSheet";
-import { RsuCard } from "../components/Rsu";
+import { RsuCard, SellCard } from "../components/Rsu";
+import { ArrangeButton, FinCard, Ordered } from "../components/FinCards";
 import { SnapshotSheet } from "../components/SnapshotSheet";
 import { SourceSheet } from "../components/SourceSheet";
 import { SourceProjection } from "../components/SourceProjection";
@@ -44,26 +45,41 @@ function SourceList({ s }: { s: AppState }) {
           <h1 className="display">Investments</h1>
           {sources.length > 0 && <p className="muted">{fmt(nw.assets, D)} in {sources.length} {sources.length === 1 ? "place" : "places"}</p>}
         </div>
-        <button type="button" className="btn primary sm" onClick={() => setAdding(true)}><IconPlus /> Add</button>
+        <div className="head-tools">
+          <ArrangeButton page="investments" title="Investments" cards={LIST_CARDS} />
+          <button type="button" className="btn primary sm" onClick={() => setAdding(true)}><IconPlus /> Add</button>
+        </div>
       </header>
       <ExamplesNote />
 
-      {sources.length === 0 ? (
+      <Ordered page="investments" cards={[
+        ["sources", sources.length === 0 ? (
         <section className="card empty">
           <h2>Where is your money invested?</h2>
           <p className="muted">Add each place: a pension fund, keren hishtalmut, a brokerage account, savings. Give it a balance, an expected return and what you add each month, and the projection does the rest.</p>
           <button type="button" className="btn primary" onClick={() => setAdding(true)}><IconPlus /> Add an investment</button>
         </section>
       ) : (
-        <ul className="src-list">
-          {sources.map((x) => <li key={x.id}><SourceRow s={s} source={x} total={nw.assets} lv={live.get(x.id)} /></li>)}
-        </ul>
-      )}
-      <LoanList s={s} />
+        <FinCard page="investments" id="sources" bare title="Your investments" count={`${sources.length} · ${fmt(nw.assets, D)}`}>
+          <ul className="src-list">
+            {sources.map((x) => <li key={x.id}><SourceRow s={s} source={x} total={nw.assets} lv={live.get(x.id)} /></li>)}
+          </ul>
+        </FinCard>
+      )],
+        ["loans", <LoanList s={s} />],
+      ]} />
       {adding && <SourceSheet onClose={() => setAdding(false)} onSaved={(id) => { location.hash = `#finance/investments/${id}`; }} />}
     </>
   );
 }
+
+const LIST_CARDS = [{ id: "sources", name: "Your investments" }, { id: "loans", name: "Loans" }];
+const SOURCE_CARDS = [
+  { id: "market", name: "Today's value · Holdings · Vesting" },
+  { id: "sell", name: "Sell now or wait (RSUs)" },
+  { id: "projection", name: "In 10 years" },
+  { id: "history", name: "Balance history" },
+];
 
 function SourceRow({ s, source, total, lv }: { s: AppState; source: Source; total: number; lv?: LiveValue }) {
   const b = balanceOf(s, source.id);
@@ -111,7 +127,10 @@ function SourcePage({ s, source }: { s: AppState; source: Source }) {
             <span className="eyebrow"><span className="swatch sm" style={{ background: sourceColor(source) }} aria-hidden="true" /> {kindLabel(source.kind)}{source.example ? " · Example" : ""}</span>
             <h1 className="display">{source.name}</h1>
           </div>
-          <button type="button" className="icon-btn" aria-label={`Edit ${source.name}`} onClick={() => setEditing(true)}><IconEdit /></button>
+          <div className="head-tools">
+            <ArrangeButton page="source" title="an investment's page" cards={SOURCE_CARDS.filter((c) => c.id !== "sell" || source.kind === "rsu")} />
+            <button type="button" className="icon-btn" aria-label={`Edit ${source.name}`} onClick={() => setEditing(true)}><IconEdit /></button>
+          </div>
         </div>
         <div className="hero-row">
           {lv ? (
@@ -153,37 +172,12 @@ function SourcePage({ s, source }: { s: AppState; source: Source }) {
         {source.note && <p className="small note">{source.note}</p>}
       </header>
 
-      {source.kind === "rsu" ? <RsuCard source={source} lv={lv} /> : <MarketCard s={s} source={source} lv={lv} onEdit={() => setMarket(true)} />}
-
-      <SourceProjection s={s} source={source} live={live} />
-
-      <section className="card" aria-labelledby="hist-title">
-        <div className="card-head"><h2 id="hist-title">Balance history</h2></div>
-        {snaps.length === 0 ? (
-          <p className="muted small">Add a balance from a statement now and then (monthly or quarterly is plenty). They build this chart and show whether you're ahead of the projection.</p>
-        ) : (
-          <>
-            {snaps.length > 1 && <History snaps={snaps} source={source} />}
-            <ul className="snap-list">
-              {[...snaps].reverse().map((x, i, arr) => {
-                const prev = arr[i + 1];
-                const d = prev ? x.balance - prev.balance : null;
-                return (
-                  <li key={x.id}>
-                    <button type="button" className="snap-row" onClick={() => setSnapSheet(x)}>
-                      <span>{shortDate(x.date)}</span>
-                      <span className="snap-amt">
-                        <b>{fmt(x.balance, C)}</b>
-                        {d != null && <span className={`small ${d >= 0 ? "pos" : "neg"}`}>{fmt(d, C, { sign: true })}</span>}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </>
-        )}
-      </section>
+      <Ordered page="source" cards={[
+        ["market", source.kind === "rsu" ? <RsuCard source={source} lv={lv} /> : <MarketCard s={s} source={source} lv={lv} onEdit={() => setMarket(true)} />],
+        ["sell", source.kind === "rsu" && <SellCard s={s} source={source} lv={lv} />],
+        ["projection", <SourceProjection s={s} source={source} live={live} />],
+        ["history", <HistoryCard source={source} snaps={snaps} onSnap={setSnapSheet} />],
+      ]} />
 
       <button type="button" className="btn ghost danger" onClick={() => { deleteSource(source.id); location.hash = "#finance/investments"; }}>Remove {source.name}</button>
 
@@ -191,6 +185,39 @@ function SourcePage({ s, source }: { s: AppState; source: Source }) {
       {market && <MarketSheet source={source} onClose={() => setMarket(false)} />}
       {snapSheet && <SnapshotSheet source={source} snapshot={snapSheet === "new" ? undefined : snapSheet} onClose={() => setSnapSheet(null)} />}
     </>
+  );
+}
+
+/** An investment's balances from statements: a chart and the list (a tap edits one). */
+function HistoryCard({ source, snaps, onSnap }: { source: Source; snaps: Snapshot[]; onSnap: (x: Snapshot) => void }) {
+  const C = source.currency;
+  return (
+    <FinCard page="source" id="history" title="Balance history" count={snaps.length ? `${snaps.length} ${snaps.length === 1 ? "balance" : "balances"}` : undefined}>
+      {snaps.length === 0 ? (
+        <p className="muted small">Add a balance from a statement now and then (monthly or quarterly is plenty). They build this chart and show whether you're ahead of the projection.</p>
+      ) : (
+        <>
+          {snaps.length > 1 && <History snaps={snaps} source={source} />}
+          <ul className="snap-list">
+            {[...snaps].reverse().map((x, i, arr) => {
+              const prev = arr[i + 1];
+              const d = prev ? x.balance - prev.balance : null;
+              return (
+                <li key={x.id}>
+                  <button type="button" className="snap-row" onClick={() => onSnap(x)}>
+                    <span>{shortDate(x.date)}</span>
+                    <span className="snap-amt">
+                      <b>{fmt(x.balance, C)}</b>
+                      {d != null && <span className={`small ${d >= 0 ? "pos" : "neg"}`}>{fmt(d, C, { sign: true })}</span>}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </FinCard>
   );
 }
 

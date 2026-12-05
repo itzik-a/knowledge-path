@@ -145,3 +145,58 @@ export function parseVests(text: string, order: DateOrder = guessOrder(text)): {
   const vests = [...byDate.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, shares]) => ({ date, shares }));
   return { vests, bad };
 }
+
+// ── selling now or later ──────────────────────────────────────
+
+/** The tax on a sale and what it's made of. `early`: before the 102 date, so all of it is income. */
+export interface TaxSplit {
+  /** taxed as income: the amount and the tax on it */
+  incomeBase: number;
+  income: number;
+  /** taxed as capital gains: the amount and the tax on it */
+  capitalBase: number;
+  capital: number;
+  total: number;
+  early: boolean;
+  incomePct: number;
+  capitalPct: number;
+}
+
+/** Tax on selling `shares` of a grant at `price` on `date` (Section 102 capital-gains track): before the 102 date the
+    whole value is taxed as income; from it the part up to the price at grant as income and the rise above it as
+    capital gains (below the grant price, all of it as income). null when it needs the price at grant and has none. */
+export function taxOnSale(g: Grant, shares: number, price: number, date: string): TaxSplit | null {
+  const incomePct = g.incomePct ?? DEFAULT_INCOME_PCT, capitalPct = g.capitalPct ?? DEFAULT_CAPITAL_PCT;
+  const gross = shares * price;
+  if (date < date102(g.granted)) {
+    const income = gross * incomePct / 100;
+    return { incomeBase: gross, income, capitalBase: 0, capital: 0, total: income, early: true, incomePct, capitalPct };
+  }
+  if (!(g.grantPrice && g.grantPrice > 0)) return null;
+  const incomeBase = shares * Math.min(price, g.grantPrice), capitalBase = shares * Math.max(0, price - g.grantPrice);
+  const income = incomeBase * incomePct / 100, capital = capitalBase * capitalPct / 100;
+  return { incomeBase, income, capitalBase, capital, total: income + capital, early: false, incomePct, capitalPct };
+}
+
+export interface SaleScenario {
+  /** now: what's vested today; at102: what's vested by the 102 date, sold on it; all: every batch, sold on the last */
+  key: "now" | "at102" | "all";
+  date: string;
+  shares: number;
+  gross: number;
+  tax: TaxSplit | null;
+}
+
+/** When selling could happen, at one price (in the stock's currency): now, on the 102 date (if it's ahead), and once
+    every batch is in (if that's later still). Only shares still held count. */
+export function saleScenarios(g: Grant, price: number, today = todayStr()): SaleScenario[] {
+  const d102 = date102(g.granted);
+  const st = grantStatus(g, today);
+  const make = (key: SaleScenario["key"], date: string, shares: number): SaleScenario =>
+    ({ key, date, shares, gross: shares * price, tax: shares ? taxOnSale(g, shares, price, date) : null });
+  const out = [make("now", today, st.vested)];
+  if (d102 > today) out.push(make("at102", d102, grantStatus(g, d102).vested));
+  const last = st.last && st.last > (d102 > today ? d102 : today) ? st.last : undefined;
+  if (last && st.unvested) out.push(make("all", last, st.vested + st.unvested));
+  return out;
+}

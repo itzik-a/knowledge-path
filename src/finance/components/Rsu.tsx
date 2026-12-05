@@ -1,21 +1,25 @@
 /* An RSU source's page parts: the Vesting card (what's mine now and what's still to vest, by year, each grant's
-   batches), the grant sheet (ticker, grant date, vesting dates pasted from the equity portal, Section 102's tax
+   batches), the Sell now or wait card (before and after tax, now, on the 102 date, once all is in), the grant sheet (ticker, grant date, vesting dates pasted from the equity portal, Section 102's tax
    inputs) and a batch's sheet (shares sold). The math is lib/rsu.ts and lib/market.ts. */
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { dayLabel, shortDate, todayStr } from "../lib/dates";
 import { cleanSymbol, type GrantValue, type LiveValue } from "../lib/market";
-import { fmt, num, parseAmount } from "../lib/money";
-import { DEFAULT_CAPITAL_PCT, DEFAULT_INCOME_PCT, date102, grantStatus, guessOrder, heldOf, parseVests, type DateOrder } from "../lib/rsu";
-import { sourceColor } from "../lib/finance";
+import { convert, fmt, num, parseAmount, pct } from "../lib/money";
+import { DEFAULT_CAPITAL_PCT, DEFAULT_INCOME_PCT, date102, grantStatus, guessOrder, heldOf, parseVests, saleScenarios, taxOnSale, type DateOrder, type SaleScenario } from "../lib/rsu";
+
+import type { AppState } from "../state/store";
 import { deleteGrant, saveGrant, setVestSold } from "../state/actions";
 import { refreshMarket, useMarket } from "../state/market";
 import type { Currency, Grant, Source, Vest } from "../types";
 import { BarChart } from "./BarChart";
 import { IconEdit, IconPlus, IconRepeat } from "./Icons";
 import { priceTime } from "./MarketCard";
+import { FinCard } from "./FinCards";
 import { AmountInput, Field, PercentInput, Seg, Sheet, closeSheet } from "./ui";
 
-const STILL = "var(--s-other)";
+/** The two series of the vesting chart and tiles: fixed, so they never match each other or follow the source's colour. */
+const MINE = "var(--s1)";
+const STILL = "var(--s4)";
 
 /** Value of `shares` of a grant in the source's currency, from its priced row (null without a price). */
 const perShareOf = (g?: GrantValue) => (g?.quote && g.value != null && g.vested ? g.value / g.vested : g?.quote && g.unvestedValue != null && g.unvested ? g.unvestedValue / g.unvested : null);
@@ -53,11 +57,8 @@ export function RsuCard({ source, lv }: { source: Source; lv?: LiveValue }) {
   const fmtV = (v: number) => (years.priced ? fmt(v, C, { compact: true }) : `${num(v)} sh`);
 
   return (
-    <section className="card" aria-labelledby="rsu-title">
-      <div className="card-head">
-        <h2 id="rsu-title">Vesting</h2>
-        <button type="button" className="btn ghost sm" onClick={() => setGrantSheet("new")}><IconPlus /> Add a grant</button>
-      </div>
+    <FinCard page="source" id="market" title="Vesting" count={lv ? fmt(lv.value, C) : undefined}
+      link={<button type="button" className="btn ghost sm" onClick={() => setGrantSheet("new")}><IconPlus /> Add a grant</button>}>
 
       {!grants.length ? (
         <p className="muted small">Add a grant: the company's ticker, the grant date, and the vesting dates pasted from your equity portal (a date and the shares on each line). Each batch is yours from its date.</p>
@@ -65,7 +66,7 @@ export function RsuCard({ source, lv }: { source: Source; lv?: LiveValue }) {
         <>
           <div className="tiles">
             <div className="tile">
-              <span className="tile-label"><i className="key-rect" style={{ background: sourceColor(source) }} />Yours now</span>
+              <span className="tile-label"><i className="key-rect" style={{ background: MINE }} />Yours now</span>
               <b className="tile-value">{lv ? fmt(lv.value, C) : `${num(vestedShares)} shares`}</b>
               <span className="muted small">
                 {lv ? `${num(vestedShares)} shares` : ""}
@@ -89,7 +90,7 @@ export function RsuCard({ source, lv }: { source: Source; lv?: LiveValue }) {
               title={`${source.name}: ${years.priced ? "value" : "shares"} vesting each year`}
               labels={years.list.map(([y]) => y)} tipLabels={years.list.map(([y]) => y)}
               series={[
-                { id: "mine", label: "Yours now", color: sourceColor(source), values: years.list.map(([, x]) => x.vested) },
+                { id: "mine", label: "Yours now", color: MINE, values: years.list.map(([, x]) => x.vested) },
                 { id: "still", label: "Still vesting", color: STILL, values: years.list.map(([, x]) => x.unvested) },
               ]}
               format={years.priced ? (v) => fmt(v, C) : (v) => `${num(v)} shares`} tick={fmtV} height={180}
@@ -113,7 +114,91 @@ export function RsuCard({ source, lv }: { source: Source; lv?: LiveValue }) {
 
       {grantSheet && <GrantSheet source={source} grant={grantSheet === "new" ? undefined : grantSheet} onClose={() => setGrantSheet(null)} />}
       {vestSheet && <VestSheet source={source} grant={vestSheet.grant} vest={vestSheet.vest} onClose={() => setVestSheet(null)} />}
-    </section>
+    </FinCard>
+  );
+}
+
+// ── sell now or wait ──────────────────────────────────────────
+
+const SCENARIO: Record<SaleScenario["key"], string> = { now: "Sell now", at102: "Wait for the 102 date", all: "Wait until all has vested" };
+
+/** What selling would leave, before and after tax: now, on the 102 date, once every batch is in. At today's price,
+    or a price typed in to see another; amounts in the source's currency. */
+export function SellCard({ s, source, lv }: { s: AppState; source: Source; lv?: LiveValue }) {
+  const grants = (source.grants ?? []).filter((g) => g.vests.some((v) => heldOf(v) > 0));
+  const C = source.currency;
+  const [prices, setPrices] = useState<Record<string, number>>({});
+  if (!grants.length) return null;
+  const today = todayStr();
+  const quoteOf = (g: Grant) => lv?.rsu?.grants.find((r) => r.grant.id === g.id)?.quote;
+  const inC = (amount: number, g: Grant) => convert(amount, quoteOf(g)?.currency === "ILS" ? "ILS" : "USD", C, s.settings);
+  const money = (amount: number, g: Grant) => fmt(inC(amount, g), C);
+
+  return (
+    <FinCard page="source" id="sell" title="Sell now or wait">
+      {grants.map((g) => {
+        const q = quoteOf(g);
+        const typed = prices[g.id];
+        const price = typed > 0 ? typed : q?.price;
+        const sym = cleanSymbol(g.symbol);
+        const d102 = date102(g.granted);
+        if (!price) return <p key={g.id} className="muted small">{sym}: waiting for its price.</p>;
+        const sc = saleScenarios(g, price, today);
+        const now = sc[0];
+        // the shares held today, sold on the 102 date instead
+        const later = now.shares && d102 > today ? taxOnSale(g, now.shares, price, d102) : null;
+        return (
+          <div key={g.id} className="sell-grant">
+            {grants.length > 1 && <b>{sym}{g.name ? ` · ${g.name}` : ""}</b>}
+            <div className="sell-price">
+              <span className="small">At</span>
+              <div className="sell-price-box"><AmountInput currency={q?.currency === "ILS" ? "ILS" : "USD"} value={g.id in prices ? typed : price} onChange={(v) => setPrices((p) => ({ ...p, [g.id]: v }))} /></div>
+              <span className="small">{q && !(typed > 0 && typed !== q.price) ? "a share, today's price" : "a share"}</span>
+              {g.id in prices && q && typed !== q.price && <button type="button" className="text-btn small" onClick={() => setPrices((p) => { const x = { ...p }; delete x[g.id]; return x; })}>Today's price</button>}
+            </div>
+            <div className="sell-scenarios">
+              {sc.map((x) => (
+                <div key={x.key} className={`sell-sc${x.key === "now" ? "" : " later"}`}>
+                  <div className="sell-sc-head">
+                    <b>{SCENARIO[x.key]}</b>
+                    <span className="muted small">{x.key === "now" ? "today" : shortDate(x.date)} · {num(x.shares)} shares</span>
+                  </div>
+                  {!x.shares ? <p className="muted small">Nothing vested yet.</p> : (
+                    <dl className="breakdown">
+                      <div><dt>Before tax</dt><dd>{money(x.gross, g)}</dd></div>
+                      {x.tax ? (
+                        <>
+                          {x.tax.early ? (
+                            <div><dt>Income tax {pct(x.tax.incomePct)}, all of it (before the 102 date)</dt><dd className="neg">−{money(x.tax.income, g)}</dd></div>
+                          ) : (
+                            <>
+                              <div><dt>Income tax {pct(x.tax.incomePct)} on {money(x.tax.incomeBase, g)} (the price at grant)</dt><dd className="neg">−{money(x.tax.income, g)}</dd></div>
+                              <div><dt>Capital gains {pct(x.tax.capitalPct)} on {money(x.tax.capitalBase, g)} (the rise since)</dt><dd className="neg">−{money(x.tax.capital, g)}</dd></div>
+                            </>
+                          )}
+                          <div><dt>Tax in all <span className="muted">({pct((x.tax.total / x.gross) * 100)})</span></dt><dd className="neg">−{money(x.tax.total, g)}</dd></div>
+                          <div className="sell-net"><dt>After tax</dt><dd>{money(x.gross - x.tax.total, g)}</dd></div>
+                        </>
+                      ) : (
+                        <div><dt>Tax</dt><dd className="muted">Add the price at grant</dd></div>
+                      )}
+                    </dl>
+                  )}
+                </div>
+              ))}
+            </div>
+            {later && now.tax && (
+              <p className="small sell-diff">
+                The {num(now.shares)} shares you have now: sold today, <b>{money(now.tax.total, g)}</b> tax; held until {shortDate(d102)},{" "}
+                <b>{money(later.total, g)}</b>. Waiting leaves <b className={now.tax.total - later.total >= 0 ? "pos" : "neg"}>{fmt(inC(now.tax.total - later.total, g), C, { sign: true })}</b> more after tax, at this price.
+              </p>
+            )}
+            {later === null && now.shares > 0 && d102 > today && <p className="small muted">Add the price at grant (edit the grant) to see what waiting for the 102 date saves.</p>}
+          </div>
+        );
+      })}
+      <p className="muted small">An estimate under Section 102's capital-gains track: before 24 months from the grant the whole value is taxed as income; from then the price at grant as income and the rise as capital gains. Later dates use the price above, not a forecast. No surtax or national insurance; check with your company's plan or an advisor before selling.</p>
+    </FinCard>
   );
 }
 

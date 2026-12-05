@@ -254,6 +254,35 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    id: "fin-rsu-sell", name: "Finance → RSUs, sell now or wait", hash: "#finance/investments/audit-rsu", finance: true,
+    steps: async (c) => {
+      await rsu(c);
+      const ok = await c.p.eval<boolean>(`(() => { const h = [...document.querySelectorAll(".fold-title")].find((x) => x.textContent === "Sell now or wait"); h?.closest("section")?.scrollIntoView({ block: "start" }); scrollBy(0, -90); return !!h; })()`);
+      if (!ok) c.fail("No Sell now or wait card");
+      await sleep(400);
+    },
+  },
+  {
+    id: "fin-folded", name: "Finance → Overview with cards folded", hash: "#finance", finance: true,
+    steps: async (c) => {
+      for (const t of ["Net worth", "Upcoming payments"]) {
+        const ok = await c.p.eval<boolean>(`(() => { const b = [...document.querySelectorAll(".fold-btn")].find((x) => x.querySelector(".fold-title")?.textContent === ${JSON.stringify(t)}); b?.click(); return !!b; })()`);
+        if (!ok) c.fail(`No ${t} card to fold`);
+        await sleep(200);
+      }
+      const folded = await c.p.eval<number>(`document.querySelectorAll(".fin-card.folded").length`);
+      if (folded < 2) c.fail(`Only ${folded} cards folded`);
+    },
+  },
+  {
+    id: "fin-arrange", name: "Finance → arrange the Projection's cards", hash: "#finance/projection", finance: true,
+    steps: async (c) => {
+      if (!(await c.p.tap(`button[aria-label="Arrange the cards of Projection"]`))) c.fail("No Arrange button");
+      await sleep(700);
+      if (!(await isOpen(c.p))) c.fail("The Arrange sheet didn't open");
+    },
+  },
+  {
     id: "fin-market-sheet", name: "Finance → edit the holdings", hash: "#finance/investments/ex-sp500", finance: true,
     steps: async (c) => { await market(c); if (!(await c.p.tap(`button[aria-label="Edit the holdings"]`))) c.fail("No Edit the holdings button"); await sleep(700); },
   },

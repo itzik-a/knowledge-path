@@ -4,6 +4,7 @@
 import { useMemo, useState } from "react";
 import { BarChart } from "../components/BarChart";
 import { IconBack, IconEdit, IconNext, IconPlus } from "../components/Icons";
+import { FinCard } from "../components/FinCards";
 import { LoanBalanceSheet, LoanSheet, PrimeSheet } from "../components/LoanSheet";
 import { TimeChart, monthTicks } from "../components/TimeChart";
 import { monthDiff, monthLabel, monthTick, shortDate, thisMonth, todayStr } from "../lib/dates";
@@ -32,11 +33,9 @@ export function LoanList({ s }: { s: AppState }) {
   const today = todayStr();
   const owed = loans.reduce((a, l) => a + toDisplay(s, loanStatus(l, s.settings.prime, today).balance, l.currency), 0);
   return (
-    <section className="loans" aria-labelledby="loans-title">
-      <div className="card-head">
-        <h2 id="loans-title">Loans{loans.length > 0 && <span className="muted small"> · {fmt(owed, D)} owed</span>}</h2>
-        <button type="button" className="btn ghost sm" onClick={() => setAdding(true)}><IconPlus /> Add loan</button>
-      </div>
+    <FinCard page="investments" id="loans" bare className="loans"
+      title={<>Loans{loans.length > 0 && <span className="muted small"> · {fmt(owed, D)} owed</span>}</>}
+      link={<button type="button" className="btn ghost sm" onClick={() => setAdding(true)}><IconPlus /> Add loan</button>}>
       {loans.length === 0 ? (
         <p className="muted small">A mortgage or another loan: its payments go into Cash flow by themselves, with the interest worked out each month, and what's left comes off your net worth.</p>
       ) : (
@@ -62,7 +61,7 @@ export function LoanList({ s }: { s: AppState }) {
         </ul>
       )}
       {adding && <LoanSheet onClose={() => setAdding(false)} onSaved={(id) => { location.hash = `#finance/investments/loan/${id}`; }} />}
-    </section>
+    </FinCard>
   );
 }
 

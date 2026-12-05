@@ -1,7 +1,8 @@
 /* Projection (#projection, #projection/<source id>): where the money is heading, per source or combined,
    over a chosen period, with and / or without contributions, nominal or in today's money, with a low–high range. */
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { ExamplesNote } from "../components/ExamplesNote";
+import { ArrangeButton, FinCard, Ordered } from "../components/FinCards";
 import { IconPlus } from "../components/Icons";
 import { TimeChart, monthTicks, type ChartSeries } from "../components/TimeChart";
 import { Seg, Stepper, Switch, useLocalState } from "../components/ui";
@@ -18,6 +19,13 @@ type Contrib = "both" | "with" | "without";
 export interface ProjPrefs { years: number; contrib: Contrib; real: boolean; range: boolean; split: "total" | "sources"; ids: string[] | null }
 export const PROJ_DEFAULTS: ProjPrefs = { years: 10, contrib: "both", real: false, range: false, split: "total", ids: null };
 const PRESETS = [1, 5, 10, 20, 30];
+const CARDS = [
+  { id: "controls", name: "What to project" },
+  { id: "chart", name: "The chart" },
+  { id: "breakdown", name: "How it gets there" },
+  { id: "bysource", name: "By investment" },
+  { id: "years", name: "Year by year" },
+];
 
 export const WITH_COLOR = "var(--s1)";
 export const WITHOUT_COLOR = "var(--s2)";
@@ -60,12 +68,17 @@ export function Projection({ sub }: { sub?: string }) {
   return (
     <>
       <header className="page-head">
-        <h1 className="display">Projection</h1>
+        <div className="row-head">
+          <h1 className="display">Projection</h1>
+          <ArrangeButton page="projection" title="Projection" cards={CARDS} />
+        </div>
         <p className="muted">Where your investments are heading, if the returns hold.</p>
       </header>
       <ExamplesNote />
 
-      <section className="controls card" aria-label="What to project">
+      <ProjectionBody s={s} ids={ids} prefs={prefs} controls={
+      <FinCard page="projection" id="controls" className="controls" title="What to project"
+        count={`${ids ? `${ids.length} of ${sources.length}` : "All"} · ${prefs.years}y`}>
         <div className="chips" role="group" aria-label="Investments">
           <button type="button" className="chip" aria-pressed={!ids} onClick={() => pick(null)}>All</button>
           {sources.map((x) => (
@@ -96,14 +109,13 @@ export function Projection({ sub }: { sub?: string }) {
               <span>By investment</span></label>
           )}
         </div>
-      </section>
-
-      <ProjectionBody s={s} ids={ids} prefs={prefs} />
+      </FinCard>
+      } />
     </>
   );
 }
 
-function ProjectionBody({ s, ids, prefs }: { s: AppState; ids: string[] | null; prefs: ProjPrefs }) {
+function ProjectionBody({ s, ids, prefs, controls }: { s: AppState; ids: string[] | null; prefs: ProjPrefs; controls: ReactNode }) {
   const D = s.settings.display;
   const months = prefs.years * 12;
   const showWith = prefs.contrib !== "without";
@@ -149,11 +161,11 @@ function ProjectionBody({ s, ids, prefs }: { s: AppState; ids: string[] | null; 
   const realNote = prefs.real ? ` in today's money (${pct(s.settings.inflationPct)} inflation)` : "";
 
   return (
-    <>
-      <section className="card" aria-labelledby="proj-title">
-        <div className="card-head">
-          <h2 id="proj-title">{label}<span className="muted small"> · {monthLabel(endYm)}{realNote}</span></h2>
-        </div>
+    <Ordered page="projection" cards={[
+      ["controls", controls],
+      ["chart",
+      <FinCard page="projection" id="chart" title={<>{label}<span className="muted small"> · {monthLabel(endYm)}{realNote}</span></>}
+        count={fmtC(showWith ? withTotal[end] : withoutTotal[end])}>
         <div className="tiles">
           {showWith && (
             <div className="tile">
@@ -181,10 +193,10 @@ function ProjectionBody({ s, ids, prefs }: { s: AppState; ids: string[] | null; 
           format={fmtD} tick={fmtC} endLabels height={260}
         />
         {stacked && prefs.contrib === "both" && <p className="muted small">Stacked with contributions. Pick "Without" to stack those instead.</p>}
-      </section>
+      </FinCard>],
 
-      <section className="card" aria-labelledby="break-title">
-        <h2 id="break-title">How it gets there</h2>
+      ["breakdown",
+      <FinCard page="projection" id="breakdown" title="How it gets there">
         <dl className="breakdown">
           <div><dt>Today</dt><dd>{fmtD(start)}</dd></div>
           {showWith && <div><dt>You put in</dt><dd>+{fmtD(contributed[end])}</dd></div>}
@@ -197,11 +209,11 @@ function ProjectionBody({ s, ids, prefs }: { s: AppState; ids: string[] | null; 
         {runs.some((r) => r.source.currency !== D) && (
           <p className="muted small">{D === "ILS" ? "$" : "₪"} investments are projected in their own currency and shown at today's rate ({s.settings.usdIls.toFixed(2)} ₪ per $).</p>
         )}
-      </section>
+      </FinCard>],
 
-      {runs.length > 1 && <BySource runs={runs} end={end} D={D} showWith={showWith} showWithout={showWithout} label={label} />}
-      <YearTable years={prefs.years} D={D} showWith={showWith} showWithout={showWithout} withTotal={withTotal} withoutTotal={withoutTotal} contributed={contributed} />
-    </>
+      ["bysource", runs.length > 1 && <BySource runs={runs} end={end} D={D} showWith={showWith} showWithout={showWithout} label={label} />],
+      ["years", <YearTable years={prefs.years} D={D} showWith={showWith} showWithout={showWithout} withTotal={withTotal} withoutTotal={withoutTotal} contributed={contributed} />],
+    ]} />
   );
 }
 
@@ -237,8 +249,7 @@ function useHistory(s: AppState, runs: SourceRun[], months: number): { total: nu
 function BySource({ runs, end, D, showWith, showWithout, label }: { runs: SourceRun[]; end: number; D: Currency; showWith: boolean; showWithout: boolean; label: string }) {
   const tot = (f: (r: SourceRun) => number) => runs.reduce((a, r) => a + f(r), 0);
   return (
-    <section className="card" aria-labelledby="bys-title">
-      <h2 id="bys-title">By investment <span className="muted small">· {label.toLowerCase()}</span></h2>
+    <FinCard page="projection" id="bysource" title={<>By investment <span className="muted small">· {label.toLowerCase()}</span></>} count={`${runs.length}`}>
       <div className="table-wrap">
         <table className="table">
           <thead>
@@ -264,7 +275,7 @@ function BySource({ runs, end, D, showWith, showWithout, label }: { runs: Source
           </tfoot>
         </table>
       </div>
-    </section>
+    </FinCard>
   );
 }
 
@@ -274,8 +285,7 @@ function YearTable({ years, D, showWith, showWithout, withTotal, withoutTotal, c
   const now = thisMonth();
   const rows = Array.from({ length: years }, (_, k) => (k + 1) * 12);
   return (
-    <details className="card year-table">
-      <summary><h2>Year by year</h2><span className="muted small">{years} {years === 1 ? "row" : "rows"}</span></summary>
+    <FinCard page="projection" id="years" title="Year by year" defaultOpen={false} count={`${years} ${years === 1 ? "row" : "rows"}`}>
       <div className="table-wrap">
         <table className="table">
           <thead>
@@ -293,6 +303,6 @@ function YearTable({ years, D, showWith, showWithout, withTotal, withoutTotal, c
           </tbody>
         </table>
       </div>
-    </details>
+    </FinCard>
   );
 }

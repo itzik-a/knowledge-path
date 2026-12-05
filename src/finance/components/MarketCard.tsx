@@ -8,6 +8,7 @@ import { refreshMarket, useMarket } from "../state/market";
 import type { AppState } from "../state/store";
 import type { Currency, Source } from "../types";
 import { IconEdit, IconRepeat } from "./Icons";
+import { FinCard } from "./FinCards";
 
 /** "16:05" today, else "Fri 4 Dec 22:00" */
 export function priceTime(t: number): string {
@@ -38,17 +39,13 @@ export function MarketCard({ s, source, lv, onEdit }: { s: AppState; source: Sou
 
   if (!way) {
     return (
-      <section className="card" aria-labelledby="mk-title">
-        <div className="card-head">
-          <h2 id="mk-title">Today's value</h2>
-          <button type="button" className="btn ghost sm" onClick={onEdit}>Set up</button>
-        </div>
+      <FinCard page="source" id="market" title="Today's value" link={<button type="button" className="btn ghost sm" onClick={onEdit}>Set up</button>}>
         <p className="muted small">
           {["pension", "hishtalmut", "gemel"].includes(source.kind)
             ? "Estimate today's value between statements: the latest balance moves with the fund the track follows (SPY for an S&P 500 track)."
             : "Value it at market prices: list what the account holds (stocks, funds, coins) and the cash, and the value follows the market."}
         </p>
-      </section>
+      </FinCard>
     );
   }
 
@@ -70,11 +67,8 @@ export function MarketCard({ s, source, lv, onEdit }: { s: AppState; source: Sou
     const rows = lv?.rows ?? (source.holdings ?? []).map((holding) => ({ holding, quote: undefined, value: null, day: null }));
     const withCost = rows.some((r) => r.holding.cost);
     return (
-      <section className="card" aria-labelledby="mk-title">
-        <div className="card-head">
-          <h2 id="mk-title">Holdings</h2>
-          <button type="button" className="icon-btn" aria-label="Edit the holdings" onClick={onEdit}><IconEdit /></button>
-        </div>
+      <FinCard page="source" id="market" title="Holdings" count={lv ? fmt(lv.value, C) : undefined}
+        link={<button type="button" className="icon-btn" aria-label="Edit the holdings" onClick={onEdit}><IconEdit /></button>}>
         <div className="table-wrap">
           <table className="table mk-table">
             <thead>
@@ -127,7 +121,7 @@ export function MarketCard({ s, source, lv, onEdit }: { s: AppState; source: Sou
         {lv && lv.missing.length > 0 && <p className="small form-error">Not counted, no price: {lv.missing.join(", ")}.</p>}
         {problems}
         {foot}
-      </section>
+      </FinCard>
     );
   }
 
@@ -137,11 +131,8 @@ export function MarketCard({ s, source, lv, onEdit }: { s: AppState; source: Sou
   const badClose = base ? status.bad[closeKey(sym, base.date)] : undefined;
   const fxApplies = !source.track!.hedged && C === "ILS";
   return (
-    <section className="card" aria-labelledby="mk-title">
-      <div className="card-head">
-        <h2 id="mk-title">Estimate</h2>
-        <button type="button" className="icon-btn" aria-label="Change the estimate" onClick={onEdit}><IconEdit /></button>
-      </div>
+    <FinCard page="source" id="market" title="Estimate" count={lv ? `≈ ${fmt(lv.value, C)}` : undefined}
+      link={<button type="button" className="icon-btn" aria-label="Change the estimate" onClick={onEdit}><IconEdit /></button>}>
       {!base ? (
         <p className="muted small">Add a balance from a statement: the estimate moves it with {sym} after its date.</p>
       ) : lv ? (
@@ -157,6 +148,6 @@ export function MarketCard({ s, source, lv, onEdit }: { s: AppState; source: Sou
       <p className="muted small">Follows {sym}{source.track!.hedged ? ", currency-hedged" : ""}. Fees and the track's own mix aren't counted: the next statement's balance sets it right.</p>
       {problems}
       {foot}
-    </section>
+    </FinCard>
   );
 }

@@ -5,7 +5,7 @@ import { netWorth, snapshotsOf } from "../src/finance/lib/finance";
 import { emptyMarket, liveValue, liveValues, wants } from "../src/finance/lib/market";
 import { project } from "../src/finance/lib/compound";
 import { runAll, vestLumps } from "../src/finance/lib/projection";
-import { date102, grantStatus, guessOrder, parseVests, sharesByYear, taxPerShare, vestMonths } from "../src/finance/lib/rsu";
+import { date102, grantStatus, guessOrder, parseVests, saleScenarios, sharesByYear, taxOnSale, taxPerShare, vestMonths } from "../src/finance/lib/rsu";
 import { seedState } from "../src/finance/seed";
 import type { AppState, Grant, Source } from "../src/finance/types";
 
@@ -126,5 +126,46 @@ describe("the value at today's price", () => {
     const lv = liveValues(s, m, () => []);
     const run = runAll(s, ["r"], 120, { real: false, range: false, rangeWith: true }, lv)[0];
     expect(run.with.balance[120]).toBeGreaterThan(run.without.balance[120]);
+  });
+});
+
+describe("selling now or later", () => {
+  it("taxes it all as income before the 102 date, even without the price at grant", () => {
+    const t = taxOnSale(grant(), 10, 150, "2027-03-14")!;
+    expect(t.early).toBe(true);
+    expect(t.incomeBase).toBe(1500);
+    expect(t.income).toBeCloseTo(705);
+    expect(t.capital).toBe(0);
+    expect(t.total).toBeCloseTo(705);
+  });
+  it("from the 102 date: up to the grant price as income, the rise above it as capital gains", () => {
+    const t = taxOnSale(grant({ grantPrice: 100 }), 10, 150, "2027-03-15")!;
+    expect(t.early).toBe(false);
+    expect([t.incomeBase, t.capitalBase]).toEqual([1000, 500]);
+    expect(t.income).toBeCloseTo(470);
+    expect(t.capital).toBeCloseTo(125);
+    expect(t.total).toBeCloseTo(595);
+  });
+  it("below the grant price it's all income; the grant's own rates win", () => {
+    const t = taxOnSale(grant({ grantPrice: 100, incomePct: 50, capitalPct: 30 }), 10, 80, "2028-01-01")!;
+    expect([t.incomeBase, t.capitalBase, t.income, t.capital]).toEqual([800, 0, 400, 0]);
+    expect([t.incomePct, t.capitalPct]).toEqual([50, 30]);
+  });
+  it("needs the price at grant from the 102 date", () => {
+    expect(taxOnSale(grant(), 10, 150, "2027-03-15")).toBeNull();
+  });
+  it("offers now, the 102 date and once all has vested, with the shares held by each", () => {
+    const sc = saleScenarios(grant({ grantPrice: 100 }), 150, TODAY);
+    expect(sc.map((x) => [x.key, x.date, x.shares])).toEqual([["now", TODAY, 130], ["at102", "2027-03-15", 230], ["all", "2028-03-15", 330]]);
+    expect(sc[0].tax!.early).toBe(true);
+    expect(sc[1].gross).toBe(230 * 150);
+    expect(sc[1].tax!.total).toBeCloseTo(230 * 100 * 0.47 + 230 * 50 * 0.25);
+  });
+  it("skips the 102 date once it's past, and 'all' once nothing is left to vest", () => {
+    expect(saleScenarios(grant(), 150, "2027-06-01").map((x) => x.key)).toEqual(["now", "all"]);
+    expect(saleScenarios(grant(), 150, "2028-06-01").map((x) => x.key)).toEqual(["now"]);
+  });
+  it("has no tax for no shares", () => {
+    expect(saleScenarios(grant(), 150, "2025-06-01")[0]).toMatchObject({ shares: 0, gross: 0, tax: null });
   });
 });

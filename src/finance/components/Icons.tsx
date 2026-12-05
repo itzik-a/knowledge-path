@@ -69,3 +69,9 @@ export const IconEye = (p: P) => (
 export const IconEyeOff = (p: P) => (
   <svg {...base(p)}><path d="M10.6 5.6A9 9 0 0 1 12 5.5C18 5.5 21.5 12 21.5 12a16 16 0 0 1-2.6 3.4M6.6 6.6C3.9 8.3 2.5 12 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.4-1.1" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /><path d="M3 3l18 18" /></svg>
 );
+export const IconGrip = (p: P) => (
+  <svg {...base(p)}><path d="M5 9h14M5 15h14" /></svg>
+);
+export const IconSliders = (p: P) => (
+  <svg {...base({ width: 20, height: 20, ...p })}><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></svg>
+);

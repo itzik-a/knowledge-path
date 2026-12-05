@@ -206,6 +206,8 @@ export interface Settings {
   prime?: PrimeRate[];
   /** Twelve Data API key for stock and fund prices; synced (in the encrypted gist) so every device has it */
   quotesKey?: string;
+  /** the order of the cards on Finance's pages (components/FinCards.tsx), by page; none = the default */
+  cards?: Partial<Record<"overview" | "investments" | "source" | "projection", string[]>>;
   /** when quotesKey was last set or removed: merged on its own, so another device's newer settings don't drop it */
   quotesKeyAt?: number;
   updatedAt: number;

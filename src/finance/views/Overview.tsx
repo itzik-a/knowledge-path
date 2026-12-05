@@ -1,6 +1,7 @@
 /* Overview (#overview): net worth now and over time, this month's money, what's coming up to pay (purchases in payments, recurring expenses), and where it's heading. */
 import { useMemo, useState } from "react";
 import { ExamplesNote } from "../components/ExamplesNote";
+import { ArrangeButton, FinCard, Ordered } from "../components/FinCards";
 import { IconNext, IconPlus, IconRepeat } from "../components/Icons";
 import { TimeChart, monthTicks } from "../components/TimeChart";
 import { TxnSheet } from "../components/TxnSheet";
@@ -41,15 +42,27 @@ export function Overview() {
 
   return (
     <>
-      <header className="page-head"><h1 className="display">Overview</h1></header>
+      <header className="page-head row-head">
+        <h1 className="display">Overview</h1>
+        <ArrangeButton page="overview" title="Overview" cards={OVERVIEW_CARDS} />
+      </header>
       <ExamplesNote />
-      {(sources.length > 0 || hasLoans) && <NetWorth s={s} />}
-      <ThisMonth s={s} />
-      <Upcoming s={s} />
-      {sources.length > 0 && <Heading s={s} />}
+      <Ordered page="overview" cards={[
+        ["networth", (sources.length > 0 || hasLoans) && <NetWorth s={s} />],
+        ["month", <ThisMonth s={s} />],
+        ["upcoming", <Upcoming s={s} />],
+        ["heading", sources.length > 0 && <Heading s={s} />],
+      ]} />
     </>
   );
 }
+
+const OVERVIEW_CARDS = [
+  { id: "networth", name: "Net worth" },
+  { id: "month", name: "This month" },
+  { id: "upcoming", name: "Upcoming payments" },
+  { id: "heading", name: "In 10 years" },
+];
 
 function NetWorth({ s }: { s: AppState }) {
   const D = s.settings.display;
@@ -62,11 +75,8 @@ function NetWorth({ s }: { s: AppState }) {
   const n = months.length;
 
   return (
-    <section className="card" aria-labelledby="nw-title">
-      <div className="card-head">
-        <h2 id="nw-title">Net worth</h2>
-        <a className="link" href="#finance/investments">Investments <IconNext width={16} height={16} /></a>
-      </div>
+    <FinCard page="overview" id="networth" title="Net worth" count={fmt(nw.total, D)}
+      link={<a className="link" href="#finance/investments">Investments <IconNext width={16} height={16} /></a>}>
       <div className="hero-stack">
         <span className="hero">{fmt(nw.total, D)}</span>
         <span className="muted small">
@@ -89,7 +99,7 @@ function NetWorth({ s }: { s: AppState }) {
           format={(v) => fmt(v, D)} tick={(v) => fmt(v, D, { compact: true })} height={220}
         />
       )}
-    </section>
+    </FinCard>
   );
 }
 
@@ -126,11 +136,8 @@ function ThisMonth({ s }: { s: AppState }) {
   const day = Number(todayStr().slice(8, 10));
 
   return (
-    <section className="card" aria-labelledby="tm-title">
-      <div className="card-head">
-        <h2 id="tm-title">{monthLabel(ym)}</h2>
-        <a className="link" href="#finance/cashflow" onClick={() => sessionStorage.setItem("knowledgePath.finance.month", JSON.stringify(ym))}>Cash flow <IconNext width={16} height={16} /></a>
-      </div>
+    <FinCard page="overview" id="month" title={monthLabel(ym)} count={`${fmt(m.net, D, { sign: true })} left over`}
+      link={<a className="link" href="#finance/cashflow" onClick={() => sessionStorage.setItem("knowledgePath.finance.month", JSON.stringify(ym))}>Cash flow <IconNext width={16} height={16} /></a>}>
       <dl className="sum-grid">
         <div><dt><i className="key-rect" style={{ background: FLOW_COLOR.income }} />Income</dt><dd>{fmt(m.income, D)}</dd></div>
         <div><dt><i className="key-rect" style={{ background: FLOW_COLOR.expense }} />Expenses</dt><dd>{fmt(m.expense, D)}</dd></div>
@@ -157,7 +164,7 @@ function ThisMonth({ s }: { s: AppState }) {
           })}
         </ul>
       )}
-    </section>
+    </FinCard>
   );
 }
 
@@ -175,11 +182,8 @@ function Upcoming({ s }: { s: AppState }) {
     loans > 0 && <><b>{fmt(owedLoans, D)}</b> on {loans === 1 ? "1 loan" : `${loans} loans`}</>,
   ].filter(Boolean);
   return (
-    <section className="card" aria-labelledby="up-title">
-      <div className="card-head">
-        <h2 id="up-title">Upcoming payments</h2>
-        <b title={`Due in ${monthLabel(addMonths(ym, 1))}`}>{fmt(nextMonth, D)} in {monthLabel(addMonths(ym, 1), true).split(" ")[0]}</b>
-      </div>
+    <FinCard page="overview" id="upcoming" title="Upcoming payments"
+      link={<b title={`Due in ${monthLabel(addMonths(ym, 1))}`}>{fmt(nextMonth, D)} in {monthLabel(addMonths(ym, 1), true).split(" ")[0]}</b>}>
       {(restOfMonth > 0 || owing.length > 0) && (
         <p className="muted small">
           {restOfMonth > 0 && <><b>{fmt(restOfMonth, D)}</b> more due in {name(ym)}. </>}
@@ -226,7 +230,7 @@ function Upcoming({ s }: { s: AppState }) {
         })}
       </ul>
       {open && <TxnSheet txn={open.txn} recurring={open.recurring} onClose={() => setOpen(null)} />}
-    </section>
+    </FinCard>
   );
 }
 
@@ -243,11 +247,8 @@ function Heading({ s }: { s: AppState }) {
   const put = sum(runs.map((r) => r.with.contributed), months + 1);
   const now = thisMonth();
   return (
-    <section className="card" aria-labelledby="hd-title">
-      <div className="card-head">
-        <h2 id="hd-title">In {years} years</h2>
-        <a className="link" href="#finance/projection">Projection <IconNext width={16} height={16} /></a>
-      </div>
+    <FinCard page="overview" id="heading" title={`In ${years} years`} count={fmt(w[months], D, { compact: true })}
+      link={<a className="link" href="#finance/projection">Projection <IconNext width={16} height={16} /></a>}>
       <div className="tiles">
         <div className="tile">
           <span className="tile-label"><i className="key-line" style={{ background: WITH_COLOR }} />With contributions</span>
@@ -269,6 +270,6 @@ function Heading({ s }: { s: AppState }) {
         ]}
         format={(v) => fmt(v, D)} tick={(v) => fmt(v, D, { compact: true })} height={170} legend={false}
       />
-    </section>
+    </FinCard>
   );
 }

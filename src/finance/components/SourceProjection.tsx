@@ -1,5 +1,6 @@
 /* A source's own projection on its page: 10 years with and without its contributions. */
 import { TimeChart, monthTicks } from "./TimeChart";
+import { FinCard } from "./FinCards";
 import { addMonths, monthLabel } from "../lib/dates";
 import { valueNow } from "../lib/finance";
 import type { LiveMap } from "../lib/market";
@@ -27,11 +28,8 @@ export function SourceProjection({ s, source, live }: { s: AppState; source: Sou
   const withLabel = vests ? "With future vests" : "With contributions";
   const withoutLabel = vests ? "Vested only" : "Without contributions";
   return (
-    <section className="card" aria-labelledby="sp-title">
-      <div className="card-head">
-        <h2 id="sp-title">In {YEARS} years</h2>
-        <a className="btn ghost sm" href={`#finance/projection/${source.id}`}>More</a>
-      </div>
+    <FinCard page="source" id="projection" title={`In ${YEARS} years`} count={fmt(w.balance[months], C, { compact: true })}
+      link={<a className="btn ghost sm" href={`#finance/projection/${source.id}`}>More</a>}>
       <div className="tiles">
         {hasContrib && (
           <div className="tile">
@@ -55,6 +53,6 @@ export function SourceProjection({ s, source, live }: { s: AppState; source: Sou
         ]}
         format={(v) => fmt(v, C)} tick={(v) => fmt(v, C, { compact: true })} height={190} legend={false}
       />
-    </section>
+    </FinCard>
   );
 }
