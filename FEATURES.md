@@ -27,6 +27,7 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 19. [Organising: search, pins, select mode](#19-organising-search-pins-select-mode)
 20. [Home, appearance and settings](#20-home-appearance-and-settings)
 21. [Reminders](#21-reminders)
+22. [The Mac app](#22-the-mac-app)
 
 ---
 
@@ -37,9 +38,9 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 - **Sync with GitHub**: every change is kept on the device at once and goes to the vault on **⌘S**, on leaving the app or switching to another app or window, on Done (the editor, the drawing sheet), on leaving a page, and at the latest 10 minutes after the first change; a request to Claude or a link to fill in goes at once. The vault is read on start, when the app comes back, on **⌘⇧S** (a toast says what came in), and every minute while an answer from the vault's Action is due. Leaving with one small change sends it in a single request that finishes even as the iPhone suspends the app. Only changed files download; each device's changes go up as one commit. A file changed on two devices is merged line by line; if the same lines changed, a `(conflict <date>)` copy is kept beside it, so nothing is lost. Habit logs, recipe "cooked" logs, the anime list, flashcards, sketches and app data merge item by item without conflict copies. A status pill shows the sync state.
 - **Obsidian-compatible**: plain Markdown and YAML frontmatter, `[[links]]`, `#tags`, callouts, footnotes, `![[embeds]]`, aliases, templates. App-only data lives in `.hub/`.
 - **Hebrew and English** throughout: per-line text direction in notes, right-to-left lists, Hebrew-aware search, Hebrew recipe headings, ingredients and foods.
-- **Capture from anywhere**: the + sheet (link, note, recipe, PDF), a Mac bookmarklet, an iOS Shortcut, and the share sheet (`#capture?url=…`).
+- **Capture from anywhere**: the + sheet (link, note, recipe, PDF), quick capture in the Mac app (a shortcut over any app), a Mac bookmarklet, an iOS Shortcut, and the share sheet (`#capture?url=…`).
 - **Created and updated dates** are stamped on notes and saved links and shown under the title and on rows.
-- **External links** open in a new tab (in Chrome on the iPhone and iPad Home Screen app).
+- **External links** open in a new tab (in Chrome on the iPhone and iPad Home Screen app, in the default browser from the Mac app).
 - **Shortcuts sheet** (`?`) lists every key and editor command.
 
 ## 2. Topics, the Library and the Inbox
@@ -230,3 +231,13 @@ Always from the device, with its own key; the vault's GitHub Action never calls 
 - **Send a test**, now or in a minute (to lock the phone first); **Coming up** lists the next reminders for this device; other devices can be removed from any device.
 - **Private by design**: each reminder is encrypted on the device for the device it goes to, so the reminders server (your own Cloudflare Worker) and Apple's or Google's push services see only sealed bytes and when to send them.
 - The schedule reaches two weeks ahead and updates itself after a sync or a change (a tick, a fast, a review, a timer); a tap on a notification opens the habit, the review or the recipe.
+
+## 22. The Mac app
+
+- **Knowledge Hub for Mac**: the same app in its own window, with a Dock icon and its own menus (⌘N new, ⌘K search, ⌘, settings, Today's journal, Reload, Full screen). It shows the live site, so every update arrives without reinstalling; the vault is entered once, as on the iPhone.
+- **Quick capture from any app**: **⌃⌥Space** (changeable) opens a small window over whatever you're doing: a link (taken from the clipboard, or optionally from the Safari or Chrome tab in front) or a note, a topic and a status. ↩ saves (⌘↩ in a note), Esc closes, and you're back where you were. It's saved like the + sheet and goes to the vault at once.
+- **Menu bar icon**: Quick capture, Today's journal, Flashcards (with how many are due), a running fast's time so far, Open, Quit.
+- **Links open in your browser** (Chrome) instead of inside the app.
+- **Stays running**: closing the window (⌘W) keeps the app in the menu bar and the Dock, with the shortcut ready; ⌘Q sends anything unsent before quitting. Optionally **opens at login** (Vault & settings → Mac app, with the shortcut and the browser-tab option).
+- **Small**: about 10 MB, drawn by the same engine as the iPhone and iPad (WebKit).
+
