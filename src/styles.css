@@ -1179,6 +1179,39 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .explore-subs { display: grid; gap: 6px; }
 .explore-subs li { display: flex; align-items: center; gap: 10px; }
 .explore-subs .btn { flex: none; }
+.explore-tabs { margin-top: -10px; margin-bottom: 4px; }
+.explore-tabs button { display: inline-flex; align-items: center; gap: 6px; }
+.explore-map { display: grid; gap: 12px; }
+.explore-again { display: flex; justify-content: flex-end; margin-bottom: -6px; }
+
+/* roadmaps (PLAN.md §9): the Roadmap tab, its draft to review, the topic page's "now" card, the questions */
+.roadmap-tab { display: grid; gap: 10px; justify-items: start; }
+.roadmap-tab .item-list { justify-self: stretch; }
+.roadmap-draft { display: grid; gap: 14px; }
+.roadmap-draft-head { display: grid; gap: 6px; }
+.roadmap-draft-head h3 { margin: 0; font-size: 1.25rem; }
+.roadmap-draft-head p { margin: 0; }
+.roadmap-draft .stage { padding-top: 10px; }
+.roadmap-draft .stage.off { border-left-color: var(--line); }
+.roadmap-draft .stage.off h4 { color: var(--muted); }
+.stage-pick { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.stage-pick .step-check { margin-block: 0; }
+.stage-pick h4 { margin: 0; font-size: 1rem; font-weight: 650; }
+.stage-pick .task-box, .draft-steps .task-box, .roadmap-next .task-box { margin: 0; flex: none; }
+.draft-steps { display: grid; }
+.draft-steps li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.draft-steps li:first-child { border-top: 0; }
+.draft-steps .item-main { display: grid; gap: 2px; min-width: 0; }
+.draft-steps .item-main { flex: 1; }
+.draft-steps .icon-btn { flex: none; margin: -6px -8px -6px 0; }
+.draft-steps li.off .item-title, .draft-steps li.off .item-main > .small { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--axis); }
+.roadmap-now { display: grid; gap: 14px; }
+.roadmap-now-row { display: grid; gap: 4px; }
+.roadmap-now-row + .roadmap-now-row { padding-top: 14px; border-top: 1px solid var(--line); }
+.roadmap-now-title { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -10px 0; font-weight: 650; color: var(--ink); }
+.roadmap-now-title svg { color: var(--accent); flex: none; }
+.roadmap-next { display: flex; align-items: flex-start; gap: 10px; padding: 8px 12px; margin-top: 4px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.roadmap-next .step-main { min-width: 0; padding-top: 1px; }
 
 /* ---------- Habits ---------- */
 .habit-item { display: grid; }

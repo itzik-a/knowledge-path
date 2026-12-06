@@ -1,4 +1,4 @@
-/* Long Claude answers asked from this device (PLAN.md §21: a person's profile, Explore): each runs as a job outside
+/* Long Claude answers asked from this device (PLAN.md §21: a person's profile, Explore, a roadmap): each runs as a job outside
    the page, so the page can be left and come back to, and shows how far it is ("N words so far") with Stop. One job
    per key ("profile:<path>", "explore:<topic>"). A finished job writes its result into the vault itself and goes
    away; a failed one stays with its message until it's dismissed or asked again. Nothing survives closing the app:
@@ -10,6 +10,8 @@ export interface Job {
   started: number;
   /** characters received so far */
   chars: number;
+  /** what it's doing now, when it says ("Searching “…”") */
+  note?: string;
   error?: string;
 }
 interface Running extends Job { ac: AbortController }
@@ -22,15 +24,16 @@ const subscribe = (l: () => void) => { listeners.add(l); return () => { listener
 
 /** Start a job (replacing a failed one with the same key; nothing if one is running). `work` gets a callback for
     progress (characters so far) and the signal; it writes its own result. False when one was already running. */
-export function runJob(key: string, work: (progress: (chars: number) => void, signal: AbortSignal) => Promise<void>): boolean {
+export function runJob(key: string, work: (progress: (chars: number, note?: string) => void, signal: AbortSignal) => Promise<void>): boolean {
   const had = jobs.get(key);
   if (had && !had.error) return false;
   const job: Running = { key, started: Date.now(), chars: 0, ac: new AbortController() };
   jobs.set(key, job);
   emit();
   let last = 0;
-  const progress = (chars: number) => {
+  const progress = (chars: number, note?: string) => {
     job.chars = chars;
+    if (note && note !== job.note) { job.note = note; emit(); return; }
     // a re-render about every 200 characters is plenty
     if (chars - last >= 200) { last = chars; emit(); }
   };
@@ -57,7 +60,7 @@ export function stopJob(key: string) {
 
 export const jobOf = (key: string): Job | undefined => {
   const j = jobs.get(key);
-  return j && { key: j.key, started: j.started, chars: j.chars, error: j.error };
+  return j && { key: j.key, started: j.started, chars: j.chars, note: j.note, error: j.error };
 };
 
 /** The job for a key, kept up to date. */

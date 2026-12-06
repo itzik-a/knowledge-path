@@ -199,6 +199,32 @@ Feta on top is good.
     ],
   };
   f[".hub/feed/settings.json"] = JSON.stringify(settings, null, 1);
+
+  // ── a roadmap draft waiting for review (Longevity's Explore → Roadmap) ──
+  f[".hub/roadmap/longevity.json"] = JSON.stringify({
+    topic: "Longevity",
+    prefs: { why: "To live longer and better, with the evidence", depth: "solid", know: "Read Why We Sleep", hours: 3, formats: ["books", "podcasts"], lang: "en" },
+    draft: {
+      title: "Longevity roadmap", description: "From the basics of healthspan to the research, in three stages.",
+      intro: "Start with the big picture, then the four pillars one by one, and end with how to read the research yourself.",
+      at: `${dayISO(0)}T08:00:00Z`, model: "claude-opus-5-5", usd: 0.42, searches: 9,
+      stages: [
+        { name: "The big picture", weeks: 3, goal: "Know what healthspan is and what moves it.", steps: [
+          { kind: "new", title: "Outlive: The Science and Art of Longevity", author: "Peter Attia", type: "book", url: "https://peterattiamd.com/outlive/", about: "A doctor's guide to living longer and better, pillar by pillar.", what: "Parts 1 and 2" },
+          { kind: "have", title: "Why We Sleep", what: "Review chapters 1–4 with notes" },
+          { kind: "task", title: "Write a note: my own four pillars, where I stand today" },
+        ] },
+        { name: "Sleep and exercise in depth", weeks: 4, goal: "Turn the two strongest levers into habits.", steps: [
+          { kind: "have", title: "Huberman Lab: Sleep Toolkit" },
+          { kind: "new", title: "The Peter Attia Drive", author: "Peter Attia", type: "podcast", url: "https://peterattiamd.com/podcast/", about: "Long interviews with researchers on longevity.", what: "The episodes on zone 2 and VO2 max" },
+          { kind: "task", title: "A month of logging sleep and training", what: "with the Habits page" },
+        ] },
+        { name: "Reading the research", weeks: 3, goal: "Judge a new study on your own.", steps: [
+          { kind: "new", title: "Bad Science", author: "Ben Goldacre", type: "book", url: "https://en.wikipedia.org/wiki/Bad_Science_(Goldacre_book)", about: "How to tell good evidence from bad.", what: "All of it, quickly" },
+        ] },
+      ],
+    },
+  }, null, 1);
   return f;
 }
 

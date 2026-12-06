@@ -436,6 +436,15 @@ export function currentStage(stages: Stage[]): number {
   return i >= 0 ? i : stages.length - 1;
 }
 
+/** Where a roadmap is: its stages, the current one, the next step not done in it, and the counts. `stages` is empty
+   for a plain study path (then `cur` is -1). */
+export function roadmapState(body: string): { stages: Stage[]; cur: number; next?: Step; done: number; total: number } {
+  const { stages } = parseStages(body);
+  const all = stages.flatMap((s) => s.steps);
+  const cur = stages.length ? currentStage(stages) : -1;
+  return { stages, cur, next: cur >= 0 ? stages[cur].steps.find((s) => !s.done) : undefined, done: all.filter((s) => s.done).length, total: all.length };
+}
+
 /** Tick or untick the checkbox on a body line. */
 /** Tick or untick the task on `line`. With `sink` (Apple Notes style), the item moves with its sub-items to where the
    unticked items end: a ticked one becomes the first ticked item, an unticked one the last unticked item. "Its list" is the run of task items at

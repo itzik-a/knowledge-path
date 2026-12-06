@@ -1,6 +1,6 @@
 /* Explore a topic with Claude (PLAN.md §21): asked from this device with its own key (src/state/explore.ts), as a job
    the page can be left during; the answer goes to .hub/explore/<topic>.json, so every device shows it. Suggested
-   reads go into the library in one tap. */
+   reads go into the library in one tap. The Roadmap tab beside the map makes a roadmap (components/Roadmap.tsx). */
 import { useState, type FormEvent } from "react";
 import type { Index, Topic } from "../../shared/index.ts";
 import { explorePath, type ExploreResult } from "../../shared/vault.ts";
@@ -15,8 +15,31 @@ import { askExplore, exploreJob } from "../state/explore";
 import { readFile, useVault } from "../state/store";
 import { TYPE_EMOJI } from "./bits";
 import { IconPlus, IconSpark } from "./Icons";
+import { RoadmapTab } from "./Roadmap";
+import { roadmapJob, useRoadmap } from "../state/roadmap";
+import { useSessionState } from "./ui";
 
 export function Explore({ t, ix }: { t: Topic; ix: Index }) {
+  const [tab, setTab] = useSessionState<"map" | "roadmap">(`kp.explore.tab.${t.id}`, "map");
+  const rm = useRoadmap(t.id);
+  const rmJob = useJob(roadmapJob(t.id));
+  return (
+    <section className="card explore">
+      <div className="card-head">
+        <h2><IconSpark /> Explore</h2>
+      </div>
+      <div className="tabs explore-tabs" role="tablist" aria-label="Explore">
+        <button type="button" role="tab" aria-selected={tab === "map"} onClick={() => setTab("map")}>Map</button>
+        <button type="button" role="tab" aria-selected={tab === "roadmap"} onClick={() => setTab("roadmap")}>
+          Roadmap{rmJob && !rmJob.error ? <span className="dot busy" aria-label="being made" /> : rm.draft ? <span className="count">Draft</span> : null}
+        </button>
+      </div>
+      {tab === "map" ? <ExploreMap t={t} ix={ix} /> : <RoadmapTab t={t} ix={ix} />}
+    </section>
+  );
+}
+
+function ExploreMap({ t, ix }: { t: Topic; ix: Index }) {
   useVault();
   const raw = readFile(explorePath(t.id));
   let res: ExploreResult | null = null;
@@ -37,11 +60,8 @@ export function Explore({ t, ix }: { t: Topic; ix: Index }) {
   const have = new Set([...ix.docs.values()].filter((d) => d.kind === "resource").map((d) => d.title.toLowerCase()));
 
   return (
-    <section className="card explore">
-      <div className="card-head">
-        <h2><IconSpark /> Explore</h2>
-        {res && !job && <button type="button" className="btn ghost sm" onClick={() => setAsking((x) => !x)}>{asking ? "Cancel" : "Ask again"}</button>}
-      </div>
+    <div className="explore-map">
+      {res && !job && <div className="explore-again"><button type="button" className="btn ghost sm" onClick={() => setAsking((x) => !x)}>{asking ? "Cancel" : "Ask again"}</button></div>}
 
       {job?.error ? (
         <div className="explore-held">
@@ -141,6 +161,6 @@ export function Explore({ t, ix }: { t: Topic; ix: Index }) {
           <p className="muted small">By Claude ({res.model.replace("claude-", "").replace(/-(\d)-(\d)$/, " $1.$2").replace(/^\w/, (c) => c.toUpperCase())}) · {ago(Date.parse(res.at))}. Check anything important against a source.</p>
         </div>
       )}
-    </section>
+    </div>
   );
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildIndex, inbox, itemsIn, parseDoc, pinnedDocs, resolve, type Doc } from "../shared/index.ts";
 import { SEED } from "../shared/seed.ts";
 import {
-  parseStages, currentStage, withUpdated, touchUpdated,
+  parseStages, currentStage, roadmapState, withUpdated, touchUpdated,
   addHighlight, excerpt, extractLinks, extractTags, guessType, kindOf, parseHighlights, parseSteps, renameLinks, replaceHighlight,
   safeName, setBody, setFrontmatter, splitFrontmatter, strList, titleFromUrl, toggleStep, uniquePath,
 } from "../shared/vault.ts";
@@ -122,6 +122,16 @@ describe("study paths", () => {
     expect(currentStage(stages)).toBe(1);
     expect(currentStage(parseStages(toggleStep(b, 8)).stages)).toBe(1);
     expect(currentStage(parseStages(toggleStep(toggleStep(b, 8), 4)).stages)).toBe(0);
+  });
+
+  it("says where a roadmap is: the current stage, its next step, the counts", () => {
+    const b = "## One\n- [x] A\n- [x] B\n\n## Two\n- [x] C\n- [ ] [[D]]: ch. 2\n- [ ] E\n\n## Three\n- [ ] F\n";
+    const r = roadmapState(b);
+    expect([r.cur, r.next?.text, r.next?.link, r.done, r.total]).toEqual([1, "[[D]]: ch. 2", "D", 3, 6]);
+    const all = roadmapState("## One\n- [x] A\n## Two\n- [x] B\n");
+    expect([all.cur, all.next, all.done, all.total]).toEqual([1, undefined, 2, 2]);
+    const flat = roadmapState("- [ ] A\n- [x] B\n");
+    expect([flat.cur, flat.next, flat.stages.length]).toEqual([-1, undefined, 0]);
   });
 
   it("doesn't take ## Cards or ## Highlights for a stage", () => {

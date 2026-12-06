@@ -1,5 +1,5 @@
 /* Claude from this device (PLAN.md §16, §21): one key per device for every feature that asks Claude (Ask the vault,
-   /ask in a note, Explain, link summaries, profiles, Explore, flashcards, recipes, Nutrition's estimate and food lookup,
+   /ask in a note, Explain, link summaries, profiles, Explore, roadmaps, flashcards, recipes, Nutrition's estimate and food lookup,
    handwriting), kept in localStorage only, never in the vault, so what's sent goes from here
    to Anthropic and nowhere else (the vault's Action never calls Claude). The SDK is loaded the first time
    it's used. Which model each feature uses is one choice for all devices (`claudeModels` in `.hub/settings.json`, only
@@ -35,7 +35,7 @@ export const MODELS: { id: string; label: string; name: string; hint: string }[]
   { id: SONNET, label: "Sonnet", name: "Claude Sonnet", hint: "better answers, about 20× Haiku" },
   { id: OPUS, label: "Opus", name: "Claude Opus", hint: "the most capable, about 2× Sonnet" },
 ];
-export type ClaudeFeature = "ask" | "note" | "explain" | "summary" | "profile" | "explore" | "cards" | "recipe" | "recipePage" | "estimate" | "food" | "handwriting";
+export type ClaudeFeature = "ask" | "note" | "explain" | "summary" | "profile" | "explore" | "roadmap" | "cards" | "recipe" | "recipePage" | "estimate" | "food" | "handwriting";
 export const FEATURES: { id: ClaudeFeature; label: string }[] = [
   { id: "ask", label: "Ask the vault" },
   { id: "note", label: "Ask about a note" },
@@ -43,6 +43,7 @@ export const FEATURES: { id: ClaudeFeature; label: string }[] = [
   { id: "summary", label: "Link summaries" },
   { id: "profile", label: "People's profiles" },
   { id: "explore", label: "Explore a topic" },
+  { id: "roadmap", label: "Roadmaps" },
   { id: "cards", label: "Flashcards" },
   { id: "recipe", label: "Recipes" },
   { id: "recipePage", label: "Recipe from a page" },
@@ -51,7 +52,7 @@ export const FEATURES: { id: ClaudeFeature; label: string }[] = [
   { id: "handwriting", label: "Handwriting" },
 ];
 const DEFAULT_MODEL: Record<ClaudeFeature, string> = {
-  ask: SONNET, note: SONNET, cards: HAIKU, explain: SONNET, summary: HAIKU, profile: OPUS, explore: OPUS,
+  ask: SONNET, note: SONNET, cards: HAIKU, explain: SONNET, summary: HAIKU, profile: OPUS, explore: OPUS, roadmap: OPUS,
   recipe: SONNET, recipePage: HAIKU, estimate: HAIKU, food: SONNET, handwriting: HAIKU,
 };
 

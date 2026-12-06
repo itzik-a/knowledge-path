@@ -34,6 +34,7 @@ import { trainHref } from "../workout/nav";
 import { finHref } from "../finance/nav";
 import { IconWallet } from "../finance/components/Icons";
 import { IconWorkouts } from "../workout/components/Icons";
+import { RoadmapNextRow, roadmapsUnderWay } from "../components/Roadmap";
 
 // Training's card is loaded with Training's code (src/workout/HomeCard.tsx)
 const TrainHomeCard = lazyPart(() => import("../workout/HomeCard"));
@@ -164,6 +165,8 @@ export function Home() {
 
   const resources = useMemo(() => [...ix.docs.values()].filter((d) => d.kind === "resource"), [ix]);
   const now = resources.filter((d) => d.resource!.status === "in-progress").sort((a, b) => b.mtime - a.mtime);
+  // roadmaps under way, with their next step
+  const underWay = useMemo(() => roadmapsUnderWay(ix), [ix]);
   const next = resources.filter((d) => d.resource!.status === "next").sort((a, b) => b.mtime - a.mtime);
   const recent = [...resources].filter((d) => d.resource!.status === "saved").sort((a, b) => (b.resource!.added ?? "").localeCompare(a.resource!.added ?? "") || b.mtime - a.mtime).slice(0, 4);
   const pinned = useMemo(() => pinnedDocs(ix), [ix]);
@@ -266,9 +269,12 @@ export function Home() {
         <span className="chev">›</span>
       </a>
     ),
-    now: now.length > 0 && (
-      <HomeCard id="now" fold={fold} title="In progress" count={now.length} link={<a className="link" href="#library">Library</a>}>
-        <ul className="item-list">{now.slice(0, 5).map((d) => <ResourceRow key={d.path} d={d} ix={ix} />)}</ul>
+    now: (now.length > 0 || underWay.length > 0) && (
+      <HomeCard id="now" fold={fold} title="In progress" count={now.length + underWay.length} link={<a className="link" href="#library">Library</a>}>
+        <ul className="item-list">
+          {underWay.slice(0, 3).map(({ d }) => <RoadmapNextRow key={d.path} d={d} ix={ix} />)}
+          {now.slice(0, 5).map((d) => <ResourceRow key={d.path} d={d} ix={ix} />)}
+        </ul>
       </HomeCard>
     ),
     next: next.length > 0 && (

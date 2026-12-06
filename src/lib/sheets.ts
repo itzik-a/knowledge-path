@@ -59,7 +59,9 @@ export type SheetReq =
   /** Ask Claude for a recipe from what I describe (components/RecipeAskSheet.tsx) */
   | { kind: "recipeAsk"; text?: string; topics?: string[] }
   /** Make flashcards with Claude from a page (for a study path, a stage) (components/CardDraft.tsx) */
-  | { kind: "makeCards"; path: string; stage?: number };
+  | { kind: "makeCards"; path: string; stage?: number }
+  /** Make a roadmap for a topic: the questions (components/Roadmap.tsx) */
+  | { kind: "roadmap"; topic: string };
 
 let cur: SheetReq | null = null;
 const ls = new Set<() => void>();

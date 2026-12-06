@@ -5,6 +5,7 @@ import { peopleIn } from "../../shared/people.ts";
 import type { Status } from "../../shared/vault.ts";
 import { Breadcrumb, DocRow, PersonRow, STATUS_LABEL, topicColor } from "../components/bits";
 import { Explore } from "../components/Explore";
+import { RoadmapNow } from "../components/Roadmap";
 import { IconEdit, IconMore, IconPath, IconPeople, IconPlus, IconSpark } from "../components/Icons";
 import { NoteBody } from "../components/NoteBody";
 import { Menu, Switch, useSessionState } from "../components/ui";
@@ -160,6 +161,7 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
         )}
       </section>
 
+      <RoadmapNow t={t} ix={ix} />
       <Explore t={t} ix={ix} />
 
       <section className="card">

@@ -22,8 +22,9 @@ import { addDays, longDate, medDate } from "../lib/dates";
 import { back, docHref, go, graphHref, tagHref, topicHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
 import { attachTo } from "../lib/attach";
-import { addChapterHighlight, addHighlight, createResource, deleteDocs, editHighlight, inboxItem, makeBook, makeRecipe, pinItem, requestEpub, patchResource, retitle, setPinned, setStatus, setTopics, toggleStep } from "../state/actions";
+import { addChapterHighlight, addHighlight, createResource, deleteDocs, editHighlight, inboxItem, makeBook, makeRecipe, pinItem, requestEpub, patchResource, retitle, setPinned, setStatus, setTopics } from "../state/actions";
 import { summarise, summaryJob } from "../state/summary";
+import { tickPathStep } from "../state/roadmap";
 import { videoOf } from "../../shared/video.ts";
 import { VideoCard } from "../components/VideoCard";
 import { readFile, useIndex, useVault } from "../state/store";
@@ -1046,7 +1047,7 @@ function StepList({ d, ix, steps }: { d: Doc; ix: Index; steps: Step[] }) {
         const rest = s.text.replace(/\[\[[^\]]+\]\]:?\s*/, "").trim();
         return (
           <li key={s.line} className={s.done ? "done" : undefined}>
-            <label className="step-check"><input type="checkbox" className="task-box" checked={s.done} onChange={() => toggleStep(d.path, s.line)} aria-label={`Done: ${td?.title ?? s.text}`} /></label>
+            <label className="step-check"><input type="checkbox" className="task-box" checked={s.done} onChange={() => tickPathStep(d.path, s.line)} aria-label={`Done: ${td?.title ?? s.text}`} /></label>
             <div className="step-main">
               {td ? (
                 <a href={docHref(td.path)} className="step-link" dir="auto">

@@ -118,6 +118,16 @@ export const SCREENS: Screen[] = [
   { id: "topics", name: "Topics", hash: "#topics", bottom: true },
   { id: "topic", name: "A topic (Longevity)", hash: "#topics/Longevity", bottom: true },
   { id: "subtopic", name: "A subtopic (Longevity/Sleep)", hash: "#topics/Longevity/Sleep" },
+  { id: "topic-roadmap", name: "A roadmap draft to review (Explore → Roadmap)", hash: "#topics/Longevity", bottom: true, steps: async ({ p, fail }) => {
+    // on a phone the tab can sit under the tab bar: bring it up first
+    await p.eval(`document.querySelector(".explore-tabs")?.scrollIntoView({ block: "center" })`);
+    await sleep(300);
+    if (!(await p.tap(`.explore-tabs button[role="tab"]:nth-child(2)`))) return fail("No Roadmap tab in Explore");
+    await sleep(500);
+    if (!(await p.eval<boolean>(`!!document.querySelector(".roadmap-draft .draft-steps li")`))) fail("The draft didn't show");
+    await p.eval(`document.querySelector(".roadmap-draft")?.scrollIntoView({ block: "start" })`);
+    await sleep(300);
+  } },
   { id: "topic-he", name: "A Hebrew topic", hash: `#topics/${encodeURIComponent("פסיכולוגיה")}` },
   { id: "library", name: "Library", hash: "#library", bottom: true, core: true },
   { id: "notes", name: "Notes", hash: "#notes", bottom: true },
@@ -239,6 +249,28 @@ export const SCREENS: Screen[] = [
   { id: "sh-claude-key", name: "Claude key", hash: "#home", steps: sheet({ kind: "claudeKey" }) },
   { id: "sh-mentions", name: "Find links in this note", hash: doc("Notes/Long note.md"), steps: sheet({ kind: "mentions", path: "Notes/Long note.md" }) },
   { id: "sh-recipe-ask", name: "Ask Claude for a recipe", hash: "#recipes", steps: sheet({ kind: "recipeAsk" }) },
+  { id: "roadmap-made", name: "Make the roadmap from the draft (one stage left out)", hash: "#topics/Longevity", bottom: true, steps: async ({ p, fail }) => {
+    await p.eval(`document.querySelector(".explore-tabs")?.scrollIntoView({ block: "center" })`);
+    await sleep(300);
+    if (!(await p.tap(`.explore-tabs button[role="tab"]:nth-child(2)`))) return fail("No Roadmap tab in Explore");
+    await sleep(500);
+    // leave out stage 3 with its own box, then make it
+    await p.eval(`document.querySelectorAll(".roadmap-draft .stage-pick input")[2]?.click()`);
+    await sleep(200);
+    await p.eval(`[...document.querySelectorAll(".roadmap-draft .btn.primary")].find((b) => /Make the roadmap/.test(b.textContent))?.click()`);
+    await sleep(900);
+    const hash = await p.eval<string>("decodeURIComponent(location.hash)");
+    if (hash !== "#doc/Paths/Longevity roadmap.md") return fail(`Making it didn't open the path (${hash})`);
+    const path = await p.eval<string | undefined>(`__audit.read("Paths/Longevity roadmap.md")`);
+    if (!path?.includes("## Stage 2 · Sleep and exercise in depth (≈4 weeks)") || path.includes("Reading the research")) fail("The path isn't what the draft said");
+    if (!path?.includes("- [ ] [[Why We Sleep]]: Review chapters 1–4 with notes")) fail("A step from the library isn't linked to it");
+    const res = await p.eval<string | undefined>(`__audit.read("Resources/Outlive The Science and Art of Longevity.md")`);
+    if (!res?.includes("suggested: true") || !res.includes("enrich: pending")) fail("The new saved link isn't there, or isn't a suggestion");
+    if (await p.eval<boolean>(`!!__audit.read("Resources/Bad Science.md")`)) fail("A saved link from a stage left out was made");
+    if ((await p.eval<number>(`document.querySelectorAll(".stage").length`)) !== 2) fail("The path page doesn't show two stages");
+    await p.eval(`__audit.hideToast()`);
+  } },
+  { id: "sh-roadmap", name: "Make a roadmap: the questions", hash: "#topics/Longevity", steps: sheet({ kind: "roadmap", topic: "Longevity" }) },
   { id: "sh-make-cards", name: "Make flashcards", hash: doc("Notes/Flashcards on sleep.md"), steps: sheet({ kind: "makeCards", path: "Notes/Flashcards on sleep.md" }) },
   { id: "sh-sketch", name: "Drawing, a stroke drawn", hash: doc("Notes/Long note.md"), core: true, steps: async (c) => {
     await sheet({ kind: "sketch", note: "Notes/Long note.md" })(c);
