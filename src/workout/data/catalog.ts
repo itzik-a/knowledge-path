@@ -790,8 +790,20 @@ export const EXERCISES: Exercise[] = [
     variations: [
       { id: "top", name: "Top (chin over bar)" },
       { id: "mid", name: "Mid (elbows at 90°)" },
+      { id: "low", name: "Low (arms nearly straight)" },
     ],
     cue: "Hold the position still; chest up, legs quiet.",
+  },
+  {
+    id: "scapular-pull",
+    name: "Scapular pull hold",
+    section: "pull",
+    regions: ["upper"],
+    mode: "hold",
+    equipment: ["pull-up-bar"],
+    dose: { sets: 1, seconds: 5, repeats: 5, repeatRest: 5 },
+    cue: "From a dead hang with straight arms, pull the shoulder blades down and together so the body rises about an inch; hold, then lower back to the dead hang.",
+    aliases: ["Scapular pull-up", "Shoulder-blade hold"],
   },
 
   // ── Legs & Posterior Chain ─────────────────────────────────────

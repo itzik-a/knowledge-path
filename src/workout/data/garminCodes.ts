@@ -33,7 +33,7 @@ export const GARMIN_CODES: Record<string, string> = {
   "iso-strap-press": "SHOULDER_PRESS/SHOULDER_PRESS", "iso-strap-press:chest": "BENCH_PRESS/ISOMETRIC_BARBELL_BENCH_PRESS",
   "iso-strap-press:lateral": "LATERAL_RAISE/LATERAL_RAISE", "iso-strap-press:press-back": "SHOULDER_STABILITY/SHOULDER_STABILITY",
   "pull-up": "PULL_UP/PULL_UP", "pull-up:weighted": "PULL_UP/WEIGHTED_PULL_UP", "chin-up": "PULL_UP/CHIN_UP", "chin-up:weighted": "PULL_UP/WEIGHTED_CHIN_UP", hang: "PULL_UP/PULL_UP", "hang:l-sit": "CORE/HANGING_L_SIT",
-  "iso-pull-up": "PULL_UP/PULL_UP",
+  "iso-pull-up": "PULL_UP/PULL_UP", "scapular-pull": "PULL_UP/PULL_UP",
   "muscle-up": "PULL_UP/PULL_UP", "one-arm-pull-up": "PULL_UP/PULL_UP", "front-lever-pull-up": "PULL_UP/PULL_UP",
   "front-lever-row": "CORE/MODIFIED_FRONT_LEVER", "manna": "CORE/CORE", // the bridge, iron cross, skin the cat: Skills' "Total Body"
   "box-squat": "SQUAT/SQUAT", "pistol-squat": "SQUAT/SQUAT", bulgarian: "LUNGE/DUMBBELL_BULGARIAN_SPLIT_SQUAT", cossack: "LUNGE/SIDE_LUNGE",

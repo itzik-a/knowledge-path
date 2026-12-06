@@ -182,4 +182,22 @@ export const TEMPLATES: Template[] = [
       one({ ex: "hang", v: "dead", sets: 1, seconds: 45, rest: 0 }),
     ],
   },
+  {
+    id: "pull-up-holds",
+    name: "Pull-up holds",
+    blurb: "Three holds and a slow negative, 3 days a week for 12 weeks (tendons adapt slowly). Test your max dead hang first: under 30 s, do only the hangs and negatives; 30–60 s, the full plan; 60–90 s, add weight; over 90 s, weighted holds. Small clean sets, stop 1–2 reps before failure.",
+    blocks: [
+      one({ ex: "hang", v: "active", sets: 3, seconds: 30, rest: 60 }),
+      one({ ex: "scapular-pull", sets: 1, seconds: 5, rest: 60 }),
+      {
+        kind: "circuit", rounds: 3, restBetween: 60,
+        items: [
+          { ex: "iso-pull-up", v: "top", seconds: 5, rest: 0 },
+          { ex: "iso-pull-up", v: "mid", seconds: 5, rest: 0 },
+          { ex: "iso-pull-up", v: "low", seconds: 5, rest: 0 },
+        ],
+      },
+      one({ ex: "pull-up", v: "negative", sets: 1, reps: 5, rest: 0 }),
+    ],
+  },
 ];
