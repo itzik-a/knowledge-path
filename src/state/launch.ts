@@ -262,7 +262,9 @@ export function undoLaunch(): boolean {
 /** Open a web page in the browser: the default one from the Mac app, a new tab elsewhere (the iPhone's goes to Chrome
     through externalLinks, which listens for clicks on links). */
 export function openWeb(url: string) {
-  if (inMacApp()) { void openOutside(url); return; }
+  // window.open is the old Mac app's way out: its scope for the opener has no URLs, but its new-window handler
+  // sends other sites to the default browser
+  if (inMacApp()) { void openOutside(url).catch(() => window.open(url, "_blank", "noopener")); return; }
   const a = document.createElement("a");
   a.href = url; a.target = "_blank"; a.rel = "noopener";
   document.body.append(a);

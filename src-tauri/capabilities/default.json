@@ -9,6 +9,7 @@
   "permissions": [
     "core:default",
     "opener:allow-open-url",
+    "opener:allow-default-urls",
     "clipboard-manager:allow-write-text",
     "autostart:allow-enable",
     "autostart:allow-disable",
