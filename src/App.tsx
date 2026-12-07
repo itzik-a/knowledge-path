@@ -44,7 +44,7 @@ const NUTRITION_SHEETS = new Set(["foodAdd", "foodLine", "foodPick", "foodMe", "
 import { TopicSheet } from "./components/TopicSheet";
 import { docHref, readHash, tagHref, type Route } from "./lib/route";
 import { PrivateSheet } from "./components/PrivateNotes";
-import { closeSheetReq, openSheet, useSheet } from "./lib/sheets";
+import { closeSheetReq, currentSheet, openSheet, useSheet } from "./lib/sheets";
 import { useTimers } from "./lib/timers";
 import { useSit } from "./state/sit";
 import { useVault } from "./state/store";
@@ -306,7 +306,8 @@ export function App() {
       {sheet?.kind === "capture" && <CaptureSheet init={sheet.init} onClose={onCaptureClose} />}
       {sheet?.kind === "topic" && <TopicSheet id={sheet.id} parent={sheet.parent} onClose={closeSheetReq} />}
       {sheet?.kind === "habit" && <HabitSheet key={sheet.path ?? "new"} path={sheet.path} topics={sheet.topics} onClose={closeSheetReq} />}
-      {sheet?.kind === "search" && <SearchDialog onClose={closeSheetReq} />}
+      {/* a row may open another sheet as the dialog closes: close only the search */}
+      {sheet?.kind === "search" && <SearchDialog onClose={() => { if (currentSheet()?.kind === "search") closeSheetReq(); }} />}
       {sheet?.kind === "data" && <DataSheet onClose={closeSheetReq} section={sheet.section} />}
       {sheet?.kind === "private" && <PrivateSheet then={sheet.then} onClose={closeSheetReq} />}
       {sheet?.kind === "shortcuts" && <ShortcutsSheet onClose={closeSheetReq} />}

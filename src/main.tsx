@@ -18,12 +18,12 @@ import { startReminders } from "./state/reminders";
 import { watchViewport } from "./lib/kbbar";
 import { isCaptureWindow } from "./lib/native";
 import { startNative } from "./state/mac";
-import { QuickCapture } from "./components/QuickCapture";
+import { Launcher } from "./components/Launcher";
 
-// The Mac app's quick capture window (src-tauri/, `?capture=mac`): only the form; no vault, sync or service worker of
-// its own, so the main window stays the one copy of the store that writes.
+// The Mac app's launcher window (src-tauri/, `?capture=mac`, PLAN.md §26): only the launcher; no vault, sync or service
+// worker of its own, so the main window stays the one copy of the store that writes.
 if (isCaptureWindow()) {
-  createRoot(document.getElementById("root")!).render(<StrictMode><QuickCapture /></StrictMode>);
+  createRoot(document.getElementById("root")!).render(<StrictMode><Launcher /></StrictMode>);
 } else {
   startApp();
 }

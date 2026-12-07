@@ -195,6 +195,14 @@ export const SCREENS: Screen[] = [
   { id: "sh-capture-note", name: "+ sheet, Note", hash: "#home", steps: async (c) => { await sheet({ kind: "capture", init: {} })(c); if (!(await c.p.tapText("Note", "dialog[open]"))) c.fail("No Note choice in the + sheet"); await sleep(400); } },
   { id: "sh-search", name: "Search, typed", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("sleep"); await sleep(800); } },
   { id: "sh-search-he", name: "Search, Hebrew", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("שינה"); await sleep(800); } },
+  { id: "sh-search-empty", name: "Search, nothing typed (journal, what's going on, recents)", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await sleep(600); } },
+  { id: "sh-search-make", name: "Search, “buy …” (things to make)", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("buy milk, eggs and bread"); await sleep(800); } },
+  { id: "search-run", name: "Search, ↩ on “buy …” adds to the shopping list", hash: "#home", on: ["mac"], steps: async (c) => {
+    await sheet({ kind: "search" })(c); await c.p.type("buy oat milk, 2 lemons"); await sleep(600); await c.p.key("Enter"); await sleep(700);
+    const list = await c.p.eval<string | undefined>(`__audit.read("Shopping list.md")`);
+    if (!list?.includes("oat milk") || !list.includes("2 lemons")) c.fail("The items aren't on the shopping list");
+  } },
+  { id: "sh-search-web", name: "Search, a site's keyword", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("yt stoicism lecture"); await sleep(800); } },
   { id: "sh-settings", name: "Vault & settings", hash: "#home", steps: sheet({ kind: "data" }), core: true },
   ...["vault", "claude", "reminders", "appearance", "home", "notes", "capture", "more"].map((s): Screen => ({ id: `sh-settings-${s}`, name: `Settings → ${s}`, hash: "#home", steps: sheet({ kind: "data", section: s }) })),
   { id: "sh-topic", name: "New topic", hash: "#topics", steps: sheet({ kind: "topic" }) },

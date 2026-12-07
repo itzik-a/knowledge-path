@@ -5,10 +5,12 @@
    - The main window (`startNative` in src/state/mac.ts, from main.tsx once the vault is open): the app's menus (⌘N, ⌘K, ⌘,, Today's
      journal), the menu bar menu's live lines (flashcards due, a running fast), the sync told when the window hides,
      comes back and before quitting, and saving what the capture window sends.
-   - The capture window (`?capture=mac`, components/QuickCapture.tsx): opened by the global shortcut over any app;
-     it holds no vault of its own and sends what's typed to the main window (`sendCapture`), so only one copy of the
-     store ever writes. */
+   - The launcher window (`?capture=mac`, components/Launcher.tsx, PLAN.md §26): opened by the global shortcut over
+     any app; it holds no vault of its own: the main window builds its rows and runs them (`launchQuery`,
+     `launchRun`), and its capture form sends what's typed there (`sendCapture`), so only one copy of the store ever
+     writes. */
 
+import type { LaunchCtx, LaunchItem, LaunchResult } from "../../shared/launch.ts";
 import type { Status } from "../../shared/vault.ts";
 
 type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
@@ -21,8 +23,10 @@ interface Bridge {
 
 /** Inside the Mac app (Tauri puts its IPC on the window before the page's scripts run). */
 export const inMacApp = (): boolean => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-/** This page is the quick capture window. */
+/** This page is the launcher window (PLAN.md §26; it was the quick capture window, hence the name and `?capture=mac`). */
 export const isCaptureWindow = (): boolean => inMacApp() && new URLSearchParams(location.search).get("capture") === "mac";
+/** The launcher drawn as a floating panel in a see-through window (an app build since §26; older ones have a title bar). */
+export const isPanel = (): boolean => new URLSearchParams(location.search).get("panel") === "1";
 
 let bridge: Promise<Bridge> | null = null;
 export function mac(): Promise<Bridge> {
@@ -86,4 +90,45 @@ export async function sendCapture(c: Omit<CaptureSave, "id">): Promise<CaptureSa
       resolve(r);
     }).then((u) => { off = u; void emitTo("main", "kp:capture-save", { ...c, id }); });
   });
+}
+
+// ── the launcher (PLAN.md §26) ───────────────────────────────────────────────
+
+export interface LaunchQuery { id: string; q: string; ctx: LaunchCtx }
+export interface LaunchAnswer { id: string; items: LaunchItem[] }
+export interface LaunchRun { id: string; item: LaunchItem; action?: string; ctx: LaunchCtx }
+export interface LaunchDone { id: string; result: LaunchResult }
+
+/** Send `payload` to the main window and wait for the answer with the same id (null after `ms`). */
+async function request<A extends { id: string }>(send: string, reply: string, payload: Record<string, unknown>, ms: number): Promise<A | null> {
+  const { listen, emitTo } = await mac();
+  const id = Math.random().toString(36).slice(2);
+  return new Promise<A | null>((resolve) => {
+    let off: Unlisten | undefined;
+    const timer = setTimeout(() => { off?.(); resolve(null); }, ms);
+    void listen<A>(reply, (r) => {
+      if (r.id !== id) return;
+      clearTimeout(timer);
+      off?.();
+      resolve(r);
+    }).then((u) => { off = u; void emitTo("main", send, { ...payload, id }); });
+  });
+}
+
+/** The rows for what's typed (null: the main window didn't answer). */
+export const launchQuery = async (q: string, ctx: LaunchCtx) =>
+  (await request<LaunchAnswer>("kp:launch-query", "kp:launch-results", { q, ctx }, 2500))?.items ?? null;
+
+/** Run a row in the main window. */
+export const launchRun = async (item: LaunchItem, action: string | undefined, ctx: LaunchCtx): Promise<LaunchResult> =>
+  (await request<LaunchDone>("kp:launch-run", "kp:launch-done", { item, action, ctx }, 5000))?.result
+  ?? { ok: false, text: "The app's window isn't ready yet (still loading, or offline?). Try again in a moment." };
+
+/** Undo what the last row did. */
+export const launchUndo = async () => !!(await request<{ id: string; ok: boolean }>("kp:launch-undo", "kp:launch-undone", {}, 3000))?.ok;
+
+/** Put text on the clipboard (the app's clipboard plugin; the browser's in an app built before it was allowed). */
+export async function writeClipboard(text: string): Promise<void> {
+  try { await (await mac()).invoke("plugin:clipboard-manager|write_text", { text }); }
+  catch { await navigator.clipboard.writeText(text); }
 }

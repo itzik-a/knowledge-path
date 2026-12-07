@@ -1,0 +1,181 @@
+/* The Mac app's launcher (PLAN.md §26): the global shortcut (⌃⌥Space unless changed) opens it over whatever app is
+   in front. A search field and rows, which the main window builds (src/state/launch.ts) and runs: what's found,
+   pages and things to do by name, things to make from what's typed, Ask Claude and a web search; with nothing typed,
+   the link on the clipboard or in the front browser tab, what's going on and what I use most. ↑ ↓ choose, ↩ runs,
+   ⌘↩ asks Claude, ⌘K lists a row's other actions, Tab opens the capture form (components/QuickCapture.tsx), Esc
+   closes; after a change, ⌘Z undoes it. It holds no vault: only the main window writes. */
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import type { LaunchCtx, LaunchItem } from "../../shared/launch.ts";
+import { isHttpUrl } from "../../shared/vault.ts";
+import { isPanel, launchQuery, launchRun, launchUndo, mac, writeClipboard, type CaptureOpen } from "../lib/native";
+import { IconSearch } from "./Icons";
+import { LaunchRow } from "./LaunchRow";
+import { QuickCapture, type CaptureStart } from "./QuickCapture";
+
+interface Msg { text: string; undo?: boolean; error?: boolean }
+
+export function Launcher() {
+  const [ctx, setCtx] = useState<LaunchCtx>({ mac: true });
+  const [q, setQ] = useState("");
+  const [items, setItems] = useState<LaunchItem[] | null>(null);
+  const [late, setLate] = useState(false);
+  const [sel, setSel] = useState(0);
+  const [menu, setMenu] = useState<number | null>(null);
+  const [form, setForm] = useState<CaptureStart | null>(null);
+  const [msg, setMsg] = useState<Msg | null>(null);
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const applied = useRef(0);
+  const asked = useRef(0);
+  const closer = useRef(0);
+  const panel = isPanel();
+
+  useEffect(() => {
+    document.documentElement.classList.add("launcher-page");
+    if (panel) document.documentElement.classList.add("launcher-panel");
+  }, [panel]);
+
+  const focus = () => requestAnimationFrame(() => { input.current?.focus(); input.current?.select(); });
+
+  // each time the window opens: start again, with the clipboard and the front tab
+  const fill = useCallback(async () => {
+    const { invoke } = await mac();
+    const o = await invoke<CaptureOpen | null>("capture_take");
+    if (!o || o.seq === applied.current) { focus(); return; }
+    applied.current = o.seq;
+    clearTimeout(closer.current);
+    setCtx({ mac: true, clip: o.clip ?? null, pageUrl: o.pageUrl ?? null, pageTitle: o.pageTitle ?? null });
+    setQ(""); setForm(null); setMsg(null); setMenu(null); setSel(0); setBusy(false);
+    focus();
+  }, []);
+
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    void mac().then(async ({ listen }) => { off = await listen("kp:capture", () => void fill()); });
+    void fill();
+    return () => off?.();
+  }, [fill]);
+
+  // the rows, from the main window
+  useEffect(() => {
+    const my = ++asked.current;
+    void launchQuery(q, ctx).then((r) => {
+      if (my !== asked.current) return;
+      setLate(r == null);
+      if (r) { setItems(r); setSel(0); setMenu(null); }
+    });
+  }, [q, ctx]);
+
+  useEffect(() => { list.current?.querySelector(`#lr-${sel}`)?.scrollIntoView({ block: "nearest" }); }, [sel]);
+
+  const close = () => { clearTimeout(closer.current); void mac().then(({ invoke }) => invoke("capture_done")); };
+  const openApp = () => void mac().then(({ invoke }) => invoke("capture_open_app"));
+  const closeSoon = (ms: number) => { clearTimeout(closer.current); closer.current = window.setTimeout(close, ms); };
+  const say = (m: Msg, ms?: number) => { setMsg(m); if (ms) closeSoon(ms); };
+
+  function formFor(it?: LaunchItem): CaptureStart {
+    if (it?.id === "cap:link") return { mode: "link", url: it.arg, title: ctx.pageUrl === it.arg ? ctx.pageTitle ?? "" : "", from: ctx.pageUrl === it.arg ? "tab" : "clip" };
+    const s = q.trim();
+    if (isHttpUrl(s)) return { mode: "link", url: s };
+    if (s) return { mode: "note", note: s };
+    const link = items?.find((x) => x.id === "cap:link");
+    return link ? formFor(link) : { mode: "note" };
+  }
+
+  async function run(it: LaunchItem | undefined, action?: string) {
+    if (!it || busy) return;
+    setMenu(null);
+    const act = it.actions?.find((a) => a.id === action);
+    if (act?.copy != null) {
+      // here, inside the key press: the clipboard wants it so
+      try { await writeClipboard(act.copy); say({ text: "Copied" }, 900); } catch { say({ text: "Couldn't copy", error: true }); }
+      return;
+    }
+    if (it.id === "cap:link" && action === "form") { setForm(formFor(it)); return; }
+    setBusy(true);
+    const r = await launchRun(it, action, ctx);
+    setBusy(false);
+    if (!r.ok) { say({ text: r.text ?? "That didn't work", error: true }); return; }
+    if (r.copy != null) { try { await writeClipboard(r.copy); } catch { say({ text: "Couldn't copy", error: true }); return; } }
+    if (r.open) { openApp(); return; }
+    say({ text: r.text ?? "Done", undo: r.undo }, r.undo ? 2600 : 1100);
+  }
+
+  async function undo() {
+    clearTimeout(closer.current);
+    const ok = await launchUndo();
+    say({ text: ok ? "Undone" : "Nothing to undo" }, 800);
+  }
+
+  const cur = items?.[sel];
+  const actions = cur?.actions ?? [];
+
+  function onKey(e: KeyboardEvent) {
+    const cmd = e.metaKey || e.ctrlKey;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const d = e.key === "ArrowDown" ? 1 : -1;
+      if (menu != null) setMenu((m) => Math.max(0, Math.min(actions.length - 1, (m ?? 0) + d)));
+      else if (cmd) setSel(d > 0 ? (items?.length ?? 1) - 1 : 0);
+      else setSel((s) => Math.max(0, Math.min((items?.length ?? 1) - 1, s + d)));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (menu != null) void run(cur, actions[menu]?.id);
+      else if (cmd) void run(items?.find((x) => x.id === "ask"));
+      else void run(cur);
+    } else if (cmd && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      setMenu((m) => (m != null || !actions.length ? null : 0));
+    } else if (cmd && e.key.toLowerCase() === "z" && msg?.undo && !q) {
+      e.preventDefault();
+      void undo();
+    } else if (e.key === "Tab" && !e.shiftKey) {
+      e.preventDefault();
+      setForm(formFor(cur?.id === "cap:link" ? cur : undefined));
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      if (menu != null) setMenu(null); else close();
+    }
+  }
+
+  return (
+    <main className={`launcher${panel ? " panel" : ""}`} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div className="launcher-box">
+        {form ? (
+          <QuickCapture start={form} onBack={() => { setForm(null); focus(); }} onSaved={(t) => { setForm(null); say({ text: t }, 1100); }} />
+        ) : (
+          <>
+            <label className="launcher-search">
+              <IconSearch />
+              <input ref={input} type="text" dir="auto" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+                placeholder="Search, go to, or type to add…" aria-label="Search" value={q}
+                aria-controls="launcher-results" aria-activedescendant={cur ? `lr-${sel}` : undefined}
+                onChange={(e) => { setQ(e.target.value); if (msg) { clearTimeout(closer.current); setMsg(null); } }} onKeyDown={onKey} />
+            </label>
+            <ul ref={list} id="launcher-results" className="search-results launcher-results" role="listbox">
+              {items?.map((it, i) => <LaunchRow key={it.id} item={it} i={i} sel={i === sel} prefix="lr" onPick={(x) => void run(x)} onHover={setSel} />)}
+              {late && <li className="muted pad">The app's window isn't answering yet (still loading?).</li>}
+            </ul>
+            {menu != null && actions.length > 0 && (
+              <ul className="launcher-menu" role="menu" aria-label={`Actions for ${cur?.title}`}>
+                {actions.map((a, i) => (
+                  <li key={a.id} role="menuitem" aria-selected={i === menu} onMouseMove={() => setMenu(i)}
+                    onMouseDown={(e) => { e.preventDefault(); void run(cur, a.id); }}>{a.label}</li>
+                ))}
+              </ul>
+            )}
+            <div className="launcher-foot">
+              {msg ? (
+                <span className={msg.error ? "form-error" : "launcher-msg"} role="status">{msg.text}{msg.undo && <> · <kbd>⌘Z</kbd> Undo</>}</span>
+              ) : (
+                <span className="muted">↩ {cur?.verb ?? "Open"}{actions.length ? " · ⌘K actions" : ""} · Tab capture form · Esc closes</span>
+              )}
+              <button type="button" className="text-btn" onClick={openApp}>Open the app</button>
+            </div>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

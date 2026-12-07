@@ -5,7 +5,8 @@ import { collectCards, reviewQueue } from "../../shared/cards.ts";
 import { fmtHours, hoursSince, timerAim } from "../../shared/habits.ts";
 import type { Index } from "../../shared/index.ts";
 import { guessType, isHttpUrl, journalPath, titleFromUrl, todayISO } from "../../shared/vault.ts";
-import { inMacApp, isCaptureWindow, mac, type CaptureSave, type CaptureSaved, type TopicOption } from "../lib/native";
+import { inMacApp, isCaptureWindow, mac, type CaptureSave, type CaptureSaved, type LaunchQuery, type LaunchRun, type TopicOption } from "../lib/native";
+import { launchItems, runLaunch, undoLaunch } from "./launch";
 import { docHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
 import { createNote, createResource } from "./actions";
@@ -55,6 +56,23 @@ export async function startNative(): Promise<void> {
       reply = { id: c.id, ok: false, text: e instanceof Error ? e.message : "It couldn't be saved" };
     }
     void emitTo("capture", "kp:capture-saved", reply);
+  });
+
+  // the launcher (PLAN.md §26): its rows, built here from the vault, and running them
+  void listen<LaunchQuery>("kp:launch-query", (m) => {
+    let items: ReturnType<typeof launchItems> = [];
+    try { items = launchItems(getIndex(), m.q, { ...m.ctx, mac: true }, 12); } catch (e) { console.error(e); }
+    void emitTo("capture", "kp:launch-results", { id: m.id, items });
+  });
+  void listen<LaunchRun>("kp:launch-run", (m) => {
+    const result = runLaunch(m.item, m.action, { ...m.ctx, mac: true });
+    if (result.ok) uploadNow();
+    void emitTo("capture", "kp:launch-done", { id: m.id, result });
+  });
+  void listen<{ id: string }>("kp:launch-undo", (m) => {
+    const ok = undoLaunch();
+    if (ok) uploadNow();
+    void emitTo("capture", "kp:launch-undone", { id: m.id, ok });
   });
 
   // the menu bar menu: flashcards due and a running fast, every minute and after vault changes

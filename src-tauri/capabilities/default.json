@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The web app (the live site, or the dev server under npm run mac) may call the app's commands, open links in the browser and turn launch at login on and off. Nothing else gets the bridge.",
+  "description": "The web app (the live site, or the dev server under npm run mac) may call the app's commands, open links in the browser, put text on the clipboard (the launcher's Copy) and turn launch at login on and off. Nothing else gets the bridge.",
   "windows": ["main", "capture"],
   "remote": {
     "urls": ["https://itzik-a.github.io/*", "http://localhost:5173/*"]
@@ -9,6 +9,7 @@
   "permissions": [
     "core:default",
     "opener:allow-open-url",
+    "clipboard-manager:allow-write-text",
     "autostart:allow-enable",
     "autostart:allow-disable",
     "autostart:allow-is-enabled",

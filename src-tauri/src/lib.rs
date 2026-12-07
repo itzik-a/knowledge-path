@@ -30,9 +30,11 @@ fn base_url() -> Url {
   Url::parse(&s).expect("KP_URL must be a URL")
 }
 
+/// The launcher window (PLAN.md §26; it began as quick capture, hence the label and `capture=mac`). `panel=1`: the
+/// page draws a floating box in a see-through window (older pages ignore it and fill the window).
 fn capture_url() -> Url {
   let mut u = base_url();
-  u.set_query(Some("capture=mac"));
+  u.set_query(Some("capture=mac&panel=1"));
   u
 }
 
@@ -139,10 +141,17 @@ fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     .build()
 }
 
+/// The launcher's size: the page's box is inside it, with room for its shadow; the rest of the window is see-through.
+const LAUNCHER_W: f64 = 720.0;
+const LAUNCHER_H: f64 = 560.0;
+
 fn build_capture(app: &AppHandle) -> tauri::Result<WebviewWindow> {
   web_window(app, "capture", capture_url())
-    .title("Quick capture")
-    .inner_size(520.0, 500.0)
+    .title("Knowledge Hub")
+    .inner_size(LAUNCHER_W, LAUNCHER_H)
+    .decorations(false)
+    .transparent(true)
+    .shadow(false)
     .resizable(false)
     .minimizable(false)
     .maximizable(false)
@@ -224,11 +233,23 @@ fn open_capture(app: &AppHandle) {
       *h2.state::<Shell>().pending.lock().unwrap() = Some(open);
       let w = match h2.get_webview_window("capture") { Some(w) => w, None => match build_capture(&h2) { Ok(w) => w, Err(_) => return } };
       let _ = w.emit("kp:capture", ());
-      let _ = w.center();
+      place_launcher(&h2, &w);
       let _ = w.show();
       let _ = w.set_focus();
     });
   });
+}
+
+/// Like Spotlight: centred across the screen the pointer is on, a fifth of the way down.
+fn place_launcher(app: &AppHandle, w: &WebviewWindow) {
+  let mon = app.cursor_position().ok()
+    .and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten())
+    .or_else(|| app.primary_monitor().ok().flatten());
+  let (Some(m), Ok(size)) = (mon, w.outer_size()) else { let _ = w.center(); return; };
+  let (mp, ms) = (m.position(), m.size());
+  let x = mp.x + (ms.width as i32 - size.width as i32) / 2;
+  let y = mp.y + (ms.height as f64 * 0.16) as i32;
+  let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
 }
 
 /// Hide the capture window and give the focus back: to the main window if the app was in front, else to the app
@@ -287,7 +308,7 @@ fn set_shortcut(app: AppHandle, shortcut: String) -> Result<String, String> {
   p.shortcut = shortcut.clone();
   save_prefs(&app, &p);
   let label = shortcut_label(&shortcut);
-  let _ = st.capture_item.set_text(format!("Quick capture  {label}"));
+  let _ = st.capture_item.set_text(format!("Search & capture  {label}"));
   Ok(label)
 }
 
@@ -372,7 +393,7 @@ fn app_menu(app: &AppHandle, label: &str) -> tauri::Result<Menu<Wry>> {
     .build()?;
   let file = SubmenuBuilder::new(app, "File")
     .item(&MenuItemBuilder::with_id("new", "New…").accelerator("CmdOrCtrl+N").build(app)?)
-    .item(&MenuItemBuilder::with_id("capture", format!("Quick capture  {label}")).build(app)?)
+    .item(&MenuItemBuilder::with_id("capture", format!("Search & capture  {label}")).build(app)?)
     .separator()
     .item(&MenuItemBuilder::with_id("search", "Search…").accelerator("CmdOrCtrl+K").build(app)?)
     .item(&MenuItemBuilder::with_id("journal", "Today's journal").build(app)?)
@@ -438,7 +459,7 @@ pub fn run() {
       h.on_menu_event(on_menu);
 
       // the menu bar icon (a template image: macOS colours it for light and dark menu bars)
-      let capture_item = MenuItemBuilder::with_id("capture", format!("Quick capture  {label}")).build(&h)?;
+      let capture_item = MenuItemBuilder::with_id("capture", format!("Search & capture  {label}")).build(&h)?;
       let cards_item = MenuItemBuilder::with_id("review", "Flashcards").build(&h)?;
       let fast_item = MenuItemBuilder::with_id("fast", "Fast").build(&h)?;
       let tray_menu = MenuBuilder::new(&h)

@@ -2384,7 +2384,37 @@ button.recipe-card { position: relative; width: 100%; padding: 0; border: 0; fon
 
 
 /* ── The Mac app's quick capture window (components/QuickCapture.tsx, `?capture=mac`) ── */
+/* The launcher (PLAN.md §26, components/Launcher.tsx): the Mac app's ⌃⌥Space window. In an app build since §26 the window
+   is see-through and the box floats in it with its own corners and shadow (`?panel=1`); in an older one it fills a
+   window with a title bar. */
+html.launcher-page, html.launcher-page body { overscroll-behavior: none; }
+html.launcher-panel, html.launcher-panel body, html.launcher-panel #root { background: transparent !important; }
+.launcher { min-height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; }
+.launcher.panel { padding: 8px 18px 28px; }
+.launcher-box { position: relative; display: flex; flex-direction: column; background: var(--surface); min-height: 0; flex: 1; }
+.launcher.panel .launcher-box { flex: 0 1 auto; max-height: calc(100vh - 36px); border-radius: 14px; border: 1px solid var(--line); overflow: hidden;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, .30), 0 3px 10px rgba(0, 0, 0, .14); }
+.launcher-search { display: flex; align-items: center; gap: 12px; padding: 0 18px; min-height: 58px; border-bottom: 1px solid var(--line); color: var(--muted); flex: none; }
+.launcher-search input { flex: 1; min-width: 0; height: 56px; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 20px; }
+.launcher-search input::placeholder { color: var(--muted); }
+.launcher-results { flex: 1 1 auto; min-height: 0; max-height: none; padding: 6px; margin: 0; }
+.launcher-results li a { align-items: center; padding: 8px 10px; }
+.launcher-results .item-meta { -webkit-line-clamp: 1; }
+.sr-verb { margin-left: auto; padding-left: 8px; flex: none; align-self: center; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.launcher-foot { display: flex; align-items: center; gap: 12px; padding: 7px 14px; border-top: 1px solid var(--line); font-size: 12px; flex: none; min-height: 34px; }
+.launcher-foot > span { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.launcher-foot .form-error { margin: 0; }
+.launcher-msg { color: var(--ink); font-weight: 600; }
+.launcher-foot kbd, .launcher-msg kbd { font: inherit; padding: 0 5px; border-radius: 5px; background: var(--surface-2); }
+.launcher-menu { position: absolute; right: 12px; bottom: 42px; z-index: 2; min-width: 240px; max-width: 70%; margin: 0; padding: 5px; list-style: none;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 34px rgba(0, 0, 0, .22); }
+.launcher-menu li { padding: 8px 10px; border-radius: 8px; cursor: default; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.launcher-menu li[aria-selected="true"] { background: var(--surface-2); }
+.launcher .qc { min-height: 0; }
 .qc { padding: 16px 18px 18px; min-height: 100vh; box-sizing: border-box; background: var(--surface); }
+.qc-head-end { display: flex; gap: 14px; }
+.search-foot { margin: 0; padding-top: 0; }
+@media (pointer: coarse) { .search-foot { display: none; } }
 .qc .form-grid { gap: 12px; }
 .qc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .qc-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
