@@ -872,3 +872,28 @@ RSUs are an investment of their own kind, made of **grants**: the company's tick
 - **Settings** (Vault & settings → Locked notes): how many files, what's kept here and what waits to go, and files no note embeds any more, to delete (not offered while a locked note here is still sealed, since its embeds can't be seen).
 - Code: `shared/attachments.ts` (format, keys file, embeds; tests in `tests/attachments.test.ts`), `src/state/attachments.ts`, `components/Attachments.tsx` (`FileEmbed`, `FileViewer`; sheet `{ kind: "file" }`, and `{ kind: "pdf", file }`), `src/lib/attach.ts` (`attachTo` for the editor), audit screens `note-files`, `note-files-locked`, `sh-file-image`, `sh-file-text`, `sh-file-pdf`, `sh-private-files`.
 - **Later, if wanted**: lock an existing saved PDF (move it from `PDFs/` into a locked file); paste or drop a file into the editor; full-text search inside locked PDFs (would need a decrypted index).
+
+## 26. The launcher (planned 2026-12-07)
+
+**Asked by the user**: quick capture (⌃⌥Space) should also find, open and do things in the hub, like Raycast. **Decided with the user**: the vault plus web search, not a Raycast replacement (no app launching, clipboard history or window management; Raycast and Alfred stay for those); one shortcut, ⌃⌥Space, for everything.
+
+- **One window, a search field first.** ⌃⌥Space opens the launcher (the capture window, still `?capture=mac` and the window label `capture`, so a new page works in an older app build). It looks like Spotlight: no title bar, rounded, in the upper part of the screen the pointer is on. Typing searches; ↑ ↓ choose, ↩ runs, Esc closes, Tab (or "Choose a topic…") opens the old capture form with what's typed or the link.
+- **Capture is its first rows**: a link on the clipboard or in the front browser tab → "Save link: <title>" (↩ saves it to the Inbox at once); typed text → "New note", "Add to today's journal", "Add to the shopping list", after what was found.
+- **The main window answers**: the launcher holds no vault; it sends the query to the main window (`kp:launch-query`), which builds the rows from its index and its search (`kp:launch-results`) and runs the chosen one (`kp:launch-run` → `kp:launch-done`). The main window stays the one writer.
+- **The same rows in the app's ⌘K** (`SearchDialog`), on every device: `src/lib/launch.ts` builds them, so commands and recents come to the iPhone and iPad too. Nothing that needs the Mac (the clipboard, the browser tab) shows there.
+- **Rows**: what's found (topics, then MiniSearch's files, as ⌘K had them), commands whose name matches (go to a page; create; do), what's recent first when nothing is typed (per device, `knowledgePath.launchRecent`), then Ask Claude and a web search.
+- **Commands**: go to every page (Home, Inbox, Library, Notes, Journal, Topics, Study paths, People, Habits, Recipes, Shopping list, Anime, Nutrition, Flashcards with the number due, Graph, Training, Finance, Reminders, Ask the vault, Settings); create (note, today's journal line, shopping items (commas split), person, reminder, recipe, topic, food, a link from what's typed); do (tick a habit today or log its amount on its page, start or end a fast, +1 on a show I'm watching). Each change keeps its Undo toast in the main window.
+- **⌘K on a row** (in the launcher) lists what else it can do: open, open the web page (a saved link), copy as a `[[link]]`, copy the web address, add the clipboard to the end of this note, pin or unpin, ask Claude about it.
+- **Web search**: a keyword before the words picks the site (`g` Google, `ddg` DuckDuckGo, `yt` YouTube, `w` Wikipedia, `wh` Hebrew Wikipedia, `m` Google Maps, `gh` GitHub, `t` Google Translate), and a last row searches the default engine (Google unless changed, one choice for all devices in `.hub/settings.json`). It opens in the default browser (in a new tab elsewhere).
+- **Links from other apps**: `knowledgehub://` (Tauri's deep-link plugin): `search?q=`, `capture?url=&title=&text=` (the form, filled in), `note?text=`, `journal?text=`, `shop?text=` (saved at once, the launcher shows that it was), `open?path=` or `open?title=`. Raycast or Alfred quicklinks, Shortcuts and scripts can use them.
+- **Settings**: Vault & settings → Search & launcher: the default engine, the keywords, and in the Mac app the `knowledgehub://` links with examples.
+
+### Milestones
+100. **The launcher**: the window (Rust: no decorations, transparent, placed on the pointer's screen), the search field and rows, recents, the capture rows and Tab to the form, the query and run messages with the main window; ⌘K in the app builds its rows with the same code.
+101. **Commands and actions**: go to, create, do; ⌘K's action list on a row; tests for the command matching and the text parsing.
+102. **Web search**: keywords, the default engine's row, the setting.
+103. **`knowledgehub://` links**, then FEATURES.md, CLAUDE.md, the README and this plan updated; a Mac app build.
+
+### Not in this plan
+- Launching apps, files (Spotlight's `mdfind`), a calculator, clipboard history: Raycast's (the user's choice).
+- Pasting into the app in front (a non-activating panel and the Accessibility permission).
