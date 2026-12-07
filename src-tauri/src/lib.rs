@@ -6,7 +6,7 @@
 //! window holds the vault and syncs; the capture window (the same site with `?capture=mac`, which renders only the
 //! capture form) sends what's typed to it as an event. The page side of all this is `src/lib/native.ts`.
 
-use std::{fs, path::PathBuf, process::Command, sync::Mutex, thread, time::Duration};
+use std::{collections::BTreeMap, fs, path::PathBuf, process::Command, sync::Mutex, thread, time::Duration};
 
 use serde::{Deserialize, Serialize};
 use tauri::{
@@ -16,6 +16,7 @@ use tauri::{
   AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
 };
 use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use tauri_plugin_opener::OpenerExt;
 use url::Url;
@@ -76,7 +77,13 @@ struct CaptureOpen {
   clip: Option<String>,
   page_url: Option<String>,
   page_title: Option<String>,
+  /// what a `knowledgehub://` link asked the launcher for (PLAN.md §26)
+  intent: Option<Intent>,
 }
+
+/// `knowledgehub://<kind>?<params>`: search, capture, note, journal, shop (open is handled by the main window).
+#[derive(Serialize, Clone, Default)]
+struct Intent { kind: String, params: BTreeMap<String, String> }
 
 struct Shell {
   prefs: Mutex<Prefs>,
@@ -213,21 +220,24 @@ fn front_tab(app_name: &str) -> Option<(String, String)> {
   url.starts_with("http").then_some((url, title))
 }
 
-fn open_capture(app: &AppHandle) {
+fn open_capture(app: &AppHandle) { open_capture_with(app, None); }
+
+/// Open the launcher (the shortcut again closes it), or with a link's intent.
+fn open_capture_with(app: &AppHandle, intent: Option<Intent>) {
   let st = app.state::<Shell>();
   if let Some(w) = app.get_webview_window("capture") {
-    if w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false) { close_capture(app); return; }
+    if intent.is_none() && w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false) { close_capture(app); return; }
   }
   let main_front = app.get_webview_window("main").map(|w| w.is_focused().unwrap_or(false)).unwrap_or(false);
   *st.was_active.lock().unwrap() = main_front;
   let clip = app.clipboard().read_text().ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty() && s.len() < 4000);
-  let browser = st.prefs.lock().unwrap().browser_link && !main_front;
+  let browser = st.prefs.lock().unwrap().browser_link && !main_front && intent.is_none();
   let h = app.clone();
   // AppleScript can wait on macOS's permission prompt: off the main thread
   thread::spawn(move || {
     let tab = if browser { front_app().and_then(|a| front_tab(&a)) } else { None };
     let seq = { let st = h.state::<Shell>(); let mut n = st.seq.lock().unwrap(); *n += 1; *n };
-    let open = CaptureOpen { seq, clip, page_url: tab.as_ref().map(|t| t.0.clone()), page_title: tab.map(|t| t.1) };
+    let open = CaptureOpen { seq, clip, page_url: tab.as_ref().map(|t| t.0.clone()), page_title: tab.map(|t| t.1), intent };
     let h2 = h.clone();
     let _ = h.run_on_main_thread(move || {
       *h2.state::<Shell>().pending.lock().unwrap() = Some(open);
@@ -238,6 +248,22 @@ fn open_capture(app: &AppHandle) {
       let _ = w.set_focus();
     });
   });
+}
+
+/// A `knowledgehub://` link (Raycast, Alfred, Shortcuts, a script): `open` goes to the main window, the rest to the launcher.
+fn handle_link(app: &AppHandle, url: &Url) {
+  if url.scheme() != "knowledgehub" { return; }
+  // knowledgehub://search?q=… (host "search"), or knowledgehub:search?q=… (path "search")
+  let kind = url.host_str().map(str::to_string).filter(|h| !h.is_empty()).unwrap_or_else(|| url.path().trim_matches('/').to_string()).to_ascii_lowercase();
+  let params: BTreeMap<String, String> = url.query_pairs().map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
+  match kind.as_str() {
+    "open" => {
+      show_main(app);
+      if let Some(w) = app.get_webview_window("main") { let _ = w.emit("kp:open", params); }
+    }
+    "search" | "capture" | "note" | "journal" | "shop" => open_capture_with(app, Some(Intent { kind, params })),
+    _ => open_capture(app),
+  }
 }
 
 /// Like Spotlight: centred across the screen the pointer is on, a fifth of the way down.
@@ -444,6 +470,7 @@ pub fn run() {
     .plugin(tauri_plugin_single_instance::init(|app, _, _| show_main(app)))
     .plugin(tauri_plugin_window_state::Builder::default().with_denylist(&["capture"]).build())
     .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+    .plugin(tauri_plugin_deep_link::init())
     .plugin(tauri_plugin_opener::init())
     .plugin(tauri_plugin_clipboard_manager::init())
     .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
@@ -492,6 +519,11 @@ pub fn run() {
       build_main(&h)?;
       // loaded now, hidden, so the shortcut opens it at once
       build_capture(&h)?;
+
+      // knowledgehub:// links: those that started the app, then each one while it runs
+      let h2 = h.clone();
+      h.deep_link().on_open_url(move |ev| for u in ev.urls() { handle_link(&h2, &u); });
+      if let Ok(Some(urls)) = h.deep_link().get_current() { for u in urls { handle_link(&h, &u); } }
       Ok(())
     })
     .on_window_event(|w, ev| {

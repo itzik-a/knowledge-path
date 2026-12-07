@@ -873,7 +873,7 @@ RSUs are an investment of their own kind, made of **grants**: the company's tick
 - Code: `shared/attachments.ts` (format, keys file, embeds; tests in `tests/attachments.test.ts`), `src/state/attachments.ts`, `components/Attachments.tsx` (`FileEmbed`, `FileViewer`; sheet `{ kind: "file" }`, and `{ kind: "pdf", file }`), `src/lib/attach.ts` (`attachTo` for the editor), audit screens `note-files`, `note-files-locked`, `sh-file-image`, `sh-file-text`, `sh-file-pdf`, `sh-private-files`.
 - **Later, if wanted**: lock an existing saved PDF (move it from `PDFs/` into a locked file); paste or drop a file into the editor; full-text search inside locked PDFs (would need a decrypted index).
 
-## 26. The launcher (planned 2026-12-07)
+## 26. The launcher (planned and built 2026-12-07)
 
 **Asked by the user**: quick capture (⌃⌥Space) should also find, open and do things in the hub, like Raycast. **Decided with the user**: the vault plus web search, not a Raycast replacement (no app launching, clipboard history or window management; Raycast and Alfred stay for those); one shortcut, ⌃⌥Space, for everything.
 
@@ -893,6 +893,13 @@ RSUs are an investment of their own kind, made of **grants**: the company's tick
 101. **Commands and actions**: go to, create, do; ⌘K's action list on a row; tests for the command matching and the text parsing.
 102. **Web search**: keywords, the default engine's row, the setting.
 103. **`knowledgehub://` links**, then FEATURES.md, CLAUDE.md, the README and this plan updated; a Mac app build.
+
+### Status 2026-12-07
+100–103 built, one commit for 100–101 and one each for 102 and 103. How it fits together is in CLAUDE.md ("The Mac app", the launcher).
+- **Checked**: typecheck, the tests (`tests/launch.test.ts`: matching, keywords, verbs, text, recents), the UI audit's new screens (⌘K empty, "buy …", "yt …", the settings page; `search-run` presses ↩ on "buy oat milk, 2 lemons" and finds both on the shopping list), the launcher page in headless Chrome with a stand-in for the Mac app's bridge (light and dark: the rows, ⌘K's actions, the saved line with ⌘Z, the capture form), `cargo check` and `npm run mac:build` (x64 .app and .dmg; its Info.plist registers `knowledgehub`).
+- **Works with an older app build**: the page keeps `?capture=mac` and the window label, so the installed app shows the launcher at once after the deploy, in its old window with a title bar; the new build brings the floating panel, the screen the pointer is on, copying through the clipboard plugin and the links.
+- **Changes from the plan**: on an empty ⌘K, Today's journal comes first (↩ there would otherwise have ended a running fast); after a site keyword the vault is searched for the words alone and no new note / journal / shopping rows are offered.
+- **Not yet tried by hand** (needs the user, after installing the new .dmg): the panel's look and place over other apps, ⌃⌥Space twice to close, ⌘Z after a save, Copy, and the `knowledgehub://` links from Raycast or Terminal (`open "knowledgehub://note?text=Hello"`).
 
 ### Not in this plan
 - Launching apps, files (Spotlight's `mdfind`), a calculator, clipboard history: Raycast's (the user's choice).

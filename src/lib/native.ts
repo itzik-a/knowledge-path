@@ -46,7 +46,8 @@ export async function openOutside(url: string): Promise<void> {
 
 // ── what the capture window and the main window say to each other ─────────────
 
-export interface CaptureOpen { seq: number; clip?: string | null; pageUrl?: string | null; pageTitle?: string | null }
+/** What the launcher opens with; `intent`: what a `knowledgehub://` link asked for (search, capture, note, journal, shop). */
+export interface CaptureOpen { seq: number; clip?: string | null; pageUrl?: string | null; pageTitle?: string | null; intent?: { kind: string; params: Record<string, string> } | null }
 export interface CaptureSave { id: string; mode: "link" | "note"; url?: string; title?: string; note?: string; topics: string[]; status?: Status }
 export interface CaptureSaved { id: string; ok: boolean; text: string }
 export interface TopicOption { id: string; label: string }

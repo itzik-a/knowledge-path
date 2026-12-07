@@ -45,10 +45,28 @@ export function Launcher() {
     if (!o || o.seq === applied.current) { focus(); return; }
     applied.current = o.seq;
     clearTimeout(closer.current);
-    setCtx({ mac: true, clip: o.clip ?? null, pageUrl: o.pageUrl ?? null, pageTitle: o.pageTitle ?? null });
+    const c: LaunchCtx = { mac: true, clip: o.clip ?? null, pageUrl: o.pageUrl ?? null, pageTitle: o.pageTitle ?? null };
+    setCtx(c);
     setQ(""); setForm(null); setMsg(null); setMenu(null); setSel(0); setBusy(false);
     focus();
+    if (o.intent) void follow(o.intent, c);
   }, []);
+
+  // a knowledgehub:// link: search for it, open the form with it, or save it at once
+  async function follow({ kind, params: p }: { kind: string; params: Record<string, string> }, c: LaunchCtx) {
+    const text = p.text ?? p.q ?? "";
+    if (kind === "search") { setQ(p.q ?? p.text ?? ""); return; }
+    if (kind === "capture") { setForm(p.url ? { mode: "link", url: p.url, title: p.title, note: p.text } : { mode: "note", title: p.title, note: text }); return; }
+    if (!text.trim()) { setQ(""); return; }
+    // the app may have just started: wait for the main window (up to ~15 s)
+    setMsg({ text: "Saving…" });
+    for (let i = 0; i < 6 && (await launchQuery("", c)) == null; i++) { /* launchQuery waits 2.5 s */ }
+    const r = await launchRun({ id: "new:" + kind, icon: "", title: "", arg: text }, undefined, c);
+    if (!r.ok) { setMsg({ text: r.text ?? "That didn't work", error: true }); return; }
+    setMsg({ text: r.text ?? "Saved", undo: r.undo });
+    clearTimeout(closer.current);
+    closer.current = window.setTimeout(() => void mac().then(({ invoke }) => invoke("capture_done")), r.undo ? 2600 : 1300);
+  }
 
   useEffect(() => {
     let off: (() => void) | undefined;

@@ -10,7 +10,7 @@ My knowledge hub: topics of interest, the material I collect for each (articles,
 
 ## The Mac app
 
-`src-tauri/` is a small [Tauri 2](https://tauri.app) app around the live site: quick capture with a global shortcut (⌃⌥Space), a menu bar icon, links opening in the default browser, open at login (PLAN.md §7). It needs Rust (`rustup`, once) and the Xcode command-line tools.
+`src-tauri/` is a small [Tauri 2](https://tauri.app) app around the live site: a launcher with a global shortcut (⌃⌥Space: search, go to, make and do, capture; PLAN.md §26) and `knowledgehub://` links, a menu bar icon, links opening in the default browser, open at login (PLAN.md §7). It needs Rust (`rustup`, once) and the Xcode command-line tools.
 
 ```sh
 npm run mac          # the app against the dev server (npm run dev starts with it)

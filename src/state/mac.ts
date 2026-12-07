@@ -3,7 +3,8 @@
    hides, comes back and before quitting, and saving what the quick capture window sends. */
 import { collectCards, reviewQueue } from "../../shared/cards.ts";
 import { fmtHours, hoursSince, timerAim } from "../../shared/habits.ts";
-import type { Index } from "../../shared/index.ts";
+import { resolve, type Index } from "../../shared/index.ts";
+import { showToast } from "../lib/toast";
 import { guessType, isHttpUrl, journalPath, titleFromUrl, todayISO } from "../../shared/vault.ts";
 import { inMacApp, isCaptureWindow, mac, type CaptureSave, type CaptureSaved, type LaunchQuery, type LaunchRun, type TopicOption } from "../lib/native";
 import { launchItems, runLaunch, undoLaunch } from "./launch";
@@ -56,6 +57,14 @@ export async function startNative(): Promise<void> {
       reply = { id: c.id, ok: false, text: e instanceof Error ? e.message : "It couldn't be saved" };
     }
     void emitTo("capture", "kp:capture-saved", reply);
+  });
+
+  // knowledgehub://open?path=… or ?title=… (PLAN.md §26): the page, by its vault path or its title
+  void listen<Record<string, string>>("kp:open", (p) => {
+    const ix = getIndex();
+    const path = p.path && ix.docs.has(p.path) ? p.path : p.path && ix.docs.has(`${p.path}.md`) ? `${p.path}.md` : p.title ? resolve(ix, p.title) : undefined;
+    if (path) location.hash = docHref(path);
+    else showToast(p.title || p.path ? `Nothing called “${p.title ?? p.path}” in the vault` : "knowledgehub://open needs ?path= or ?title=");
   });
 
   // the launcher (PLAN.md §26): its rows, built here from the vault, and running them

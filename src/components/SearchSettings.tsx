@@ -16,6 +16,15 @@ const WORDS: [string, string][] = [
   ["recipe Shakshuka", "a new recipe"],
 ];
 
+const LINKS: [string, string][] = [
+  ["knowledgehub://search?q=stoicism", "the launcher, searching"],
+  ["knowledgehub://note?text=An%20idea", "a new note in the Inbox, saved at once"],
+  ["knowledgehub://journal?text=…", "a paragraph in today's journal"],
+  ["knowledgehub://shop?text=milk,%20eggs", "the shopping list"],
+  ["knowledgehub://capture?url=…&title=…&text=…", "the capture form, filled in"],
+  ["knowledgehub://open?title=Meditations", "a page by its title (or ?path= its vault path)"],
+];
+
 export function SearchSection() {
   const engine = useWebSearch();
   return (
@@ -46,6 +55,11 @@ export function SearchSection() {
           <h3 id="ln-title">The launcher</h3>
           <p className="small">Its shortcut opens it over any app (<button type="button" className="text-btn" onClick={() => openSheet({ kind: "data", section: "mac" })}>Mac app settings</button>).
             ↩ runs a row, ⌘↩ asks Claude, ⌘K lists a row's other actions, Tab opens the capture form, ⌘Z undoes what it just did.</p>
+          <p className="small">Other apps can open it with a link (a Raycast or Alfred quicklink, a Shortcut, <code>open "…"</code> in a script):</p>
+          <dl className="keys stack">
+            {LINKS.map(([l, what]) => <div key={l} className="key-row"><dt><code className="wrap-any">{l}</code></dt><dd>{what}</dd></div>)}
+          </dl>
+          <p className="muted small">The words after <code>=</code> are URL-encoded (Raycast's <code>{"{argument}"}</code> does it). In Raycast: Create Quicklink, the link with <code>{"{argument}"}</code> where the text goes, Open With Knowledge Hub.</p>
         </section>
       )}
     </>

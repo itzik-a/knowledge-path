@@ -16,6 +16,11 @@
     },
     "macOSPrivateApi": true
   },
+  "plugins": {
+    "deep-link": {
+      "desktop": { "schemes": ["knowledgehub"] }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": [
