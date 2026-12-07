@@ -1,6 +1,6 @@
 /* "Vault & settings": a list of groups (with what each is set to now), each its own page with a way back: the vault
    and locked notes, Claude (this device's key, the models, filling in saved links), appearance, Home, checklists,
-   saving from other apps, backup and more. `openSheet({ kind: "data", section })` opens a page straight away. */
+   search and the launcher, saving from other apps, backup and more. `openSheet({ kind: "data", section })` opens a page straight away. */
 import { ClaudeSection } from "./ClaudeKey";
 import { RemindersSection } from "./Reminders";
 import { usePushConfig } from "../lib/push";
@@ -16,11 +16,12 @@ import { removeSuggestions, suggestionCount } from "../state/actions";
 import { clearAll } from "../state/db";
 import { allRecords, readFile, useIndex, useVault, writeFiles } from "../state/store";
 import { DEFAULT_REPO, TOKEN_URL, checkRepo, connect, disconnect, getConfig, syncNow, useSyncStatus, type RepoCheck, type SyncStatus } from "../state/sync";
-import { IconBack, IconBell, IconCheckbox, IconDownload, IconExternal, IconGrip, IconHome, IconLaptop, IconLink, IconNext, IconRefresh, IconSliders, IconSpark } from "./Icons";
+import { IconBack, IconBell, IconCheckbox, IconDownload, IconExternal, IconGrip, IconHome, IconLaptop, IconLink, IconNext, IconRefresh, IconSearch, IconSliders, IconSpark } from "./Icons";
 import { MacSection } from "./MacSettings";
 import { inMacApp } from "../lib/native";
 import { AccentPicker, THEMES, ThemePicker } from "./ThemePicker";
-import { homeCards, resetHome, setHomeOrder, setHomeCardShown, setSinkChecked, useHomeLayout, useSinkChecked } from "../state/settings";
+import { homeCards, resetHome, setHomeOrder, setHomeCardShown, setSinkChecked, useHomeLayout, useSinkChecked, useWebSearch } from "../state/settings";
+import { SearchSection } from "./SearchSettings";
 import { PrivateForm } from "./PrivateNotes";
 import { Sheet, Switch, closeSheet } from "./ui";
 import { useFeed } from "../state/feed";
@@ -37,7 +38,7 @@ export function DataPill({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-type Page = "vault" | "claude" | "reminders" | "appearance" | "home" | "notes" | "capture" | "mac" | "more";
+type Page = "vault" | "claude" | "reminders" | "appearance" | "home" | "notes" | "search" | "capture" | "mac" | "more";
 const PAGES: { id: Page; label: string; icon: (p: { width?: number; height?: number }) => ReactNode }[] = [
   { id: "vault", label: "Vault & sync", icon: IconRefresh },
   { id: "claude", label: "Claude", icon: IconSpark },
@@ -45,6 +46,7 @@ const PAGES: { id: Page; label: string; icon: (p: { width?: number; height?: num
   { id: "appearance", label: "Appearance", icon: IconSliders },
   { id: "home", label: "Home", icon: IconHome },
   { id: "notes", label: "Checklists", icon: IconCheckbox },
+  { id: "search", label: "Search & launcher", icon: IconSearch },
   { id: "capture", label: "Save from other apps", icon: IconLink },
   // only inside the Mac app (src-tauri/)
   ...(inMacApp() ? [{ id: "mac" as const, label: "Mac app", icon: IconLaptop }] : []),
@@ -91,6 +93,7 @@ export function DataSheet({ onClose, section }: { onClose: () => void; section?:
             )}
             {page === "home" && <HomeSection />}
             {page === "notes" && <NotesSection />}
+            {page === "search" && <SearchSection />}
             {page === "capture" && <CaptureSection />}
             {page === "mac" && <MacSection />}
             {page === "more" && <MoreSection />}
@@ -115,6 +118,7 @@ function SettingsMenu({ onPick }: { onPick: (p: Page) => void }) {
   const { order, hidden } = useHomeLayout(cards);
   const sink = useSinkChecked();
   const push = usePushConfig();
+  const web = useWebSearch();
   const shown = order.filter((id) => !hidden.includes(id)).length;
   const cfg = getConfig();
   const repo = cfg ? `${cfg.owner}/${cfg.repo}` : undefined;
@@ -125,8 +129,9 @@ function SettingsMenu({ onPick }: { onPick: (p: Page) => void }) {
     appearance: `${THEMES.find((t) => t.id === theme)?.label ?? "System"} · ${ACCENTS.find((a) => a.id === accent)?.name ?? "Plum"}`,
     home: `${shown} of ${order.length} cards shown`,
     notes: sink ? "Ticked items move to the bottom" : "Ticked items stay in place",
+    search: `Web search with ${web.name} · type to add`,
     capture: "The bookmarklet and the iPhone Shortcut",
-    mac: "Quick capture shortcut, open at login",
+    mac: "The launcher's shortcut, open at login",
     more: "Backup, keyboard shortcuts, clear this device",
   };
   return (

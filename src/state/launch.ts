@@ -6,7 +6,7 @@ import { ANIME_PATH, nextEpisode, parseAnime } from "../../shared/anime.ts";
 import { fmtHours, hoursSince, timerAim } from "../../shared/habits.ts";
 import type { Doc, Index } from "../../shared/index.ts";
 import {
-  appendParagraph, byFrecency, countUse, engineById, matchScore, parseWeb, shoppingItems, titleAndBody, verbOf, webUrl,
+  appendParagraph, byFrecency, countUse, matchScore, parseWeb, shoppingItems, titleAndBody, verbOf, webUrl,
   type LaunchCtx, type LaunchItem, type LaunchResult, type Recent, type Verb,
 } from "../../shared/launch.ts";
 import { linkNameOf } from "../../shared/mentions.ts";
@@ -23,7 +23,7 @@ import { currentToast, hideToast, showToast } from "../lib/toast";
 import { addToShopping, createNote, createPerson, createResource, endTimer, logHabit, setPinned, unlogHabit } from "./actions";
 import { plusOne } from "./anime";
 import { readCards } from "./cards";
-import { readSettings } from "./settings";
+import { webSearchOf } from "./settings";
 import { getIndex, readFile, removeFiles, writeFile } from "./store";
 
 // ── pages to go to ───────────────────────────────────────────────────────────
@@ -178,25 +178,27 @@ export function launchItems(ix: Index, q: string, ctx: LaunchCtx, limit = 30): L
   ].filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
   for (const x of named) if (x.score >= 2) add(x.it);
 
-  const lower = s.toLowerCase();
+  // after a site's keyword, the vault is searched for the words alone
+  const words = w ? w.terms : s;
+  const lower = words.toLowerCase();
   for (const t of ix.topicOrder.map((id) => ix.topics.get(id)!).filter((t) => t.name.toLowerCase().includes(lower)).slice(0, 5)) {
     add({ id: "topic:" + t.id, icon: { color: t.color ? `var(--s${t.color})` : "var(--s-other)" }, title: t.name, sub: t.parent ? ix.topics.get(t.parent)?.name : "Topic", href: topicHref(t.id), verb: "Open" });
   }
-  for (const d of search(ix, s, limit)) {
+  for (const d of search(ix, words, limit)) {
     if (d.kind === "topic") continue;
     // a habit's row logs it (Open is in ⌘K)
     if (d.kind === "habit") { add(dos.find((x) => x.id === "habit:" + d.path || x.id === "fast:" + d.path)); continue; }
-    add(docItem(ix, d, s, ctx));
+    add(docItem(ix, d, words, ctx));
   }
   for (const x of named) if (x.score === 1) add(x.it);
 
-  if (!v) {
+  if (!v && !w) {
     add(makeItem("note", s));
     add(makeItem("journal", s));
     add(makeItem("shop", s));
   }
-  add({ id: "ask", icon: "✦", title: `Ask Claude: ${s}`, sub: "An answer from your vault, with sources", href: askHref(s), verb: "Ask" });
-  const e = engineById(readSettings().webSearch as string | undefined);
+  add({ id: "ask", icon: "✦", title: `Ask Claude: ${words}`, sub: "An answer from your vault, with sources", href: askHref(words), verb: "Ask" });
+  const e = webSearchOf();
   if (!w) add({ id: "web:" + e.id, icon: "🌐", title: `Search ${e.name} for “${s}”`, url: webUrl(e, s), verb: "Search" });
   return out;
 }

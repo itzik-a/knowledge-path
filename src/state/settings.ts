@@ -5,7 +5,9 @@
    `claudeModels` ({ explain?, recipe?, estimate? }: the model each device-key feature uses, src/lib/claude.ts) and
    `sketchPaper` ({ kind, gap }: the paper a new sketch starts on; none = plain) and `sketchColors` (pinned ink
    colours in the drawing sheet, "#rrggbb", at most 6) and `reminders` ({ cardsAt: "09:00", cardsMin: 1 }: when
-   flashcard reminders come and how many cards are worth one, PLAN.md §17). */
+   flashcard reminders come and how many cards are worth one, PLAN.md §17) and `webSearch` (the launcher's default web search
+   engine, shared/launch.ts ENGINES; none = Google, PLAN.md §26). */
+import { ENGINES, engineById } from "../../shared/launch.ts";
 import { useSyncExternalStore } from "react";
 import { showToast } from "../lib/toast";
 import type { Index } from "../../shared/index.ts";
@@ -146,3 +148,8 @@ export function setHomeOrder(order: string[], cards: HomeCardInfo[]) {
   writeHome({ ...l, order: homeLayout({ home: { order } }, cards).order }, cards);
 }
 export function resetHome(cards: HomeCardInfo[]) { writeHome({ order: cards.map((c) => c.id), hidden: [] }, cards, "Home cards back to the default"); }
+
+// the launcher's and ⌘K's web search (PLAN.md §26): the default engine, Google unless changed
+export const webSearchOf = (s = readSettings()) => engineById(typeof s.webSearch === "string" ? s.webSearch : undefined);
+export const useWebSearch = () => webSearchOf(useSettings());
+export const setWebSearch = (id: string) => changeSetting("webSearch", id === ENGINES[0].id ? undefined : id, `Web search: ${engineById(id).name}`);
