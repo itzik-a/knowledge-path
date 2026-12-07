@@ -2,7 +2,7 @@
    fund it follows; the prices' time, Refresh, and what's missing. Set up in MarketSheet. */
 import { dateStr, dayLabel, shortDate, todayStr } from "../lib/dates";
 import { snapshotsOf } from "../lib/finance";
-import { cleanSymbol, closeKey, trackBase, valueWay, type LiveValue } from "../lib/market";
+import { cleanSymbol, closeKey, trackBase, valueWay, type HoldingValue, type LiveValue } from "../lib/market";
 import { fmt, num } from "../lib/money";
 import { refreshMarket, useMarket } from "../state/market";
 import type { AppState } from "../state/store";
@@ -64,8 +64,8 @@ export function MarketCard({ s, source, lv, onEdit }: { s: AppState; source: Sou
   );
 
   if (way === "holdings") {
-    const rows = lv?.rows ?? (source.holdings ?? []).map((holding) => ({ holding, quote: undefined, value: null, day: null }));
-    const withCost = rows.some((r) => r.holding.cost);
+    const rows = lv?.rows ?? (source.holdings ?? []).map((holding): HoldingValue => ({ holding, value: null, day: null }));
+    const withCost = rows.some((r) => r.holding.avg || r.holding.cost);
     return (
       <FinCard page="source" id="market" title="Holdings" count={lv ? fmt(lv.value, C) : undefined}
         link={<button type="button" className="icon-btn" aria-label="Edit the holdings" onClick={onEdit}><IconEdit /></button>}>
@@ -78,13 +78,15 @@ export function MarketCard({ s, source, lv, onEdit }: { s: AppState; source: Sou
               {rows.map((r, i) => {
                 const q = r.quote;
                 const bad = status.bad[cleanSymbol(r.holding.symbol)];
-                const gain = r.value != null && r.holding.cost ? r.value - r.holding.cost : null;
+                const gain = r.gain ?? null;
+                const priceCur = q?.currency === "ILS" ? "ILS" : "USD";
                 return (
                   <tr key={i}>
                     <th scope="row">
                       <b>{r.holding.symbol}</b>
                       <span className="muted small mk-sub">
-                        {num(r.holding.qty, r.holding.qty % 1 ? 4 : 0)}{q ? ` × ${fmt(q.price, (q.currency === "ILS" ? "ILS" : "USD"), { cents: true })}` : ""}
+                        {num(r.holding.qty, r.holding.qty % 1 ? 4 : 0)}{q ? ` × ${fmt(q.price, priceCur, { cents: true })}` : ""}
+                        {r.holding.avg ? ` · avg ${fmt(r.holding.avg, priceCur, { cents: true })}` : ""}
                         {!q && (bad ? ` · ${bad}` : " · no price yet")}
                       </span>
                     </th>
@@ -94,7 +96,7 @@ export function MarketCard({ s, source, lv, onEdit }: { s: AppState; source: Sou
                     </td>
                     {withCost && (
                       <td className={gain == null ? undefined : gain >= 0 ? "pos" : "neg"}>
-                        {gain != null ? <>{fmt(gain, C, { sign: true, compact: true })}<span className="small mk-sub">{signedPct(gain / r.holding.cost!, 0)}</span></> : "—"}
+                        {gain != null ? <>{fmt(gain, C, { sign: true, compact: true })}{r.gainPct != null && <span className="small mk-sub">{signedPct(r.gainPct, 1)}</span>}</> : "—"}
                       </td>
                     )}
                   </tr>
@@ -112,7 +114,7 @@ export function MarketCard({ s, source, lv, onEdit }: { s: AppState; source: Sou
                     {fmt(lv.value, C)}
                     {lv.day != null && lv.value - lv.day > 0 ? <span className={`small mk-sub ${lv.day >= 0 ? "pos" : "neg"}`}>{signedPct(lv.day / (lv.value - lv.day))}</span> : null}
                   </td>
-                  {withCost && <td className={lv.cost ? (lv.cost.value >= lv.cost.cost ? "pos" : "neg") : undefined}>{lv.cost ? fmt(lv.cost.value - lv.cost.cost, C, { sign: true, compact: true }) : "—"}</td>}
+                  {withCost && <td className={lv.cost ? (lv.cost.value >= lv.cost.cost ? "pos" : "neg") : undefined}>{lv.cost ? <>{fmt(lv.cost.value - lv.cost.cost, C, { sign: true, compact: true })}<span className="small mk-sub">{signedPct(lv.cost.value / lv.cost.cost - 1, 1)}</span></> : "—"}</td>}
                 </tr>
               </tfoot>
             )}

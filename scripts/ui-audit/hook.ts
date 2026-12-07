@@ -82,7 +82,7 @@ const audit: Audit = {
     finSetSettings((x) => { x.quotesKey = "audit-key"; x.quotesKeyAt = 1; });
     finEditSource("ex-sp500", (x) => {
       x.valueBy = "holdings";
-      x.holdings = [{ symbol: "VOO", qty: 42, cost: 18_500 }, { symbol: "AAPL", qty: 15 }, { symbol: "NOPE", qty: 3 }];
+      x.holdings = [{ symbol: "VOO", qty: 42, cost: 18_500 }, { symbol: "AAPL", qty: 15, avg: 180 }, { symbol: "NOPE", qty: 3 }];
       x.cash = 312.4;
     });
     finEditSource("ex-pension", (x) => { x.valueBy = "track"; x.track = { symbol: "SPY" }; });

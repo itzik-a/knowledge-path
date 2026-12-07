@@ -69,6 +69,12 @@ export interface HoldingValue {
   value: number | null;
   /** today's change, in the source's currency */
   day: number | null;
+  /** what it cost, in the source's currency (the average price × quantity at today's rate, else the cost in all);
+      null without either or without a price */
+  basis?: number | null;
+  /** value − basis, and the percent: today's price against the average price (so the dollar's move isn't in it) */
+  gain?: number | null;
+  gainPct?: number | null;
 }
 
 export interface GrantValue {
@@ -96,7 +102,7 @@ export interface LiveValue {
   missing: string[];
   /** "holdings": each holding */
   rows?: HoldingValue[];
-  /** "holdings": what the holdings with a cost cost, and what they're worth now */
+  /** "holdings": what the holdings with an average price (or a cost) cost, and what they're worth now */
   cost?: { cost: number; value: number };
   /** "track": the balance it moved from, and by how much (× fund, × dollar; dollar is 1 when hedged or same currency) */
   base?: Snapshot;
@@ -114,7 +120,13 @@ export function holdingValues(src: Source, m: Market, usdIls: number): HoldingVa
     if (!quote) return { holding, value: null, day: null };
     const value = toCurrency(holding.qty * quote.price, quote.currency, src.currency, usdIls);
     const day = value != null && quote.prev ? toCurrency(holding.qty * (quote.price - quote.prev), quote.currency, src.currency, usdIls) : null;
-    return { holding, quote, value, day };
+    const avg = holding.avg != null && holding.avg > 0 ? holding.avg : null;
+    const basis = value == null ? null
+      : avg != null ? toCurrency(holding.qty * avg, quote.currency, src.currency, usdIls)
+      : holding.cost != null && holding.cost > 0 ? holding.cost : null;
+    const gain = value != null && basis != null ? value - basis : null;
+    const gainPct = avg != null ? quote.price / avg - 1 : gain != null && basis ? gain / basis : null;
+    return { holding, quote, value, day, basis, gain, gainPct };
   });
 }
 
@@ -159,7 +171,7 @@ export function liveValue(src: Source, snaps: Snapshot[], m: Market, usdIls: num
     const priced = rows.filter((r) => r.value != null);
     const cash = src.cash ?? 0;
     if (!priced.length && rows.length) return null;
-    const withCost = priced.filter((r) => r.holding.cost != null && r.holding.cost > 0);
+    const withCost = priced.filter((r) => r.basis != null && r.basis > 0);
     const days = priced.filter((r) => r.day != null);
     return {
       how: "holdings",
@@ -168,7 +180,7 @@ export function liveValue(src: Source, snaps: Snapshot[], m: Market, usdIls: num
       time: priced.length ? Math.min(...priced.map((r) => r.quote!.time)) : Date.now(),
       missing: rows.filter((r) => r.value == null).map((r) => r.holding.symbol),
       rows,
-      cost: withCost.length ? { cost: withCost.reduce((a, r) => a + r.holding.cost!, 0), value: withCost.reduce((a, r) => a + r.value!, 0) } : undefined,
+      cost: withCost.length ? { cost: withCost.reduce((a, r) => a + r.basis!, 0), value: withCost.reduce((a, r) => a + r.value!, 0) } : undefined,
     };
   }
   if (way === "track") {

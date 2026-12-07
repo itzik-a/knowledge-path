@@ -33,6 +33,23 @@ describe("holdings", () => {
     expect(v.missing).toEqual([]);
   });
 
+  it("gives each holding's gain from its average price, the percent without the dollar's move", () => {
+    const h = src({ currency: "ILS", valueBy: "holdings", holdings: [{ symbol: "VOO", qty: 10, avg: 400 }, { symbol: "AAPL", qty: 2, cost: 1000 }, { symbol: "QQQ", qty: 1 }] });
+    const m = market({ quotes: { VOO: q(500), AAPL: q(200), QQQ: q(450) } });
+    const v = liveValue(h, [], m, 3.5)!;
+    const [voo, aapl, qqq] = v.rows!;
+    expect(voo.basis).toBeCloseTo(4000 * 3.5);
+    expect(voo.gain).toBeCloseTo(1000 * 3.5);
+    expect(voo.gainPct).toBeCloseTo(0.25);
+    // an older copy's cost in all, in the account's currency
+    expect(aapl.basis).toBe(1000);
+    expect(aapl.gain).toBeCloseTo(400 * 3.5 - 1000);
+    expect(aapl.gainPct).toBeCloseTo((1400 - 1000) / 1000);
+    expect(qqq.gain).toBeNull();
+    expect(v.cost!.cost).toBeCloseTo(4000 * 3.5 + 1000);
+    expect(v.cost!.value).toBeCloseTo(5000 * 3.5 + 400 * 3.5);
+  });
+
   it("converts dollar prices for a shekel account", () => {
     const m = market({ quotes: { VOO: q(500), "coin:bitcoin": q(40_000) } });
     const v = liveValue({ ...s, currency: "ILS", cash: 0 }, [], m, 3.5)!;

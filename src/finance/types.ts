@@ -14,7 +14,10 @@ export interface Holding {
   /** a coin's CoinGecko id ("bitcoin"): the holding is priced by CoinGecko */
   coin?: string;
   qty: number;
-  /** what it cost in all, in the source's currency (optional; gives the gain) */
+  /** the average price paid for one, in the currency it's priced in (USD for a US ticker or a coin; optional;
+      gives the gain and its percent against today's price) */
+  avg?: number;
+  /** older copies: what it cost in all, in the source's currency (the gain when there's no `avg`) */
   cost?: number;
 }
 
