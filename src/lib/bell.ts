@@ -15,10 +15,8 @@ const PARTIALS: [number, number, number][] = [[1, 1, 9], [2.76, 0.45, 6], [5.4, 
 const BASE = 220;
 const DETUNE = [-0.6, 0.6];
 const ATTACK = 0.008;
-/** seconds between the end's three strikes */
-const GAP = 3.2;
-
-const strikes = (kind: BellKind) => (kind === "end" ? [0, GAP, 2 * GAP] : [0]);
+/** Every bell is a single strike (the end had three until 2026-12-09). */
+const strikes = (_kind: BellKind) => [0];
 const gainOf = (kind: BellKind, volume: BellVolume) => GAIN[volume] * (kind === "interval" ? 0.6 : 1);
 
 // ── rendering to a WAV ────────────────────────────────────────
@@ -89,7 +87,7 @@ export function primeBell() {
   void a.play().catch(() => {});
 }
 
-/** The start (one strike), a bell along the way (one, softer) or the end (three, a few seconds apart). */
+/** The start, a bell along the way (softer) or the end: one strike each. */
 export function ringBell(kind: BellKind, volume: BellVolume) {
   const a = element();
   if (!a) { ringWebAudio(kind, volume); return; }

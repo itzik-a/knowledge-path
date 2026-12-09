@@ -1,6 +1,6 @@
 /* The session timer for habits counted in minutes (meditation, practice, reading): one session at a time, kept
    in localStorage on this device so it survives closing the timer or reloading the app. Optional settling time
-   first, a bell at the start, bells along the way, three at the end; the minutes go in the habit's log (added to
+   first, a bell at the start, bells along the way, one at the end; the minutes go in the habit's log (added to
    the day's, so two sessions add up). Open-ended sessions count up until ended. The clock here runs whether the
    timer screen is open or not; a Home Screen app can't ring while closed, so the screen is kept on there. */
 import { useSyncExternalStore } from "react";
