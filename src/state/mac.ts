@@ -5,6 +5,8 @@ import { collectCards, reviewQueue } from "../../shared/cards.ts";
 import { fmtHours, hoursSince, timerAim } from "../../shared/habits.ts";
 import { resolve, type Index } from "../../shared/index.ts";
 import { showToast } from "../lib/toast";
+import { newVersionOut } from "../lib/update";
+import { canReloadForUpdate, reloadForUpdate } from "../lib/lazy";
 import { guessType, isHttpUrl, journalPath, titleFromUrl, todayISO } from "../../shared/vault.ts";
 import { inMacApp, isCaptureWindow, mac, type CaptureSave, type CaptureSaved, type LaunchQuery, type LaunchRun, type TopicOption } from "../lib/native";
 import { launchItems, runLaunch, undoLaunch } from "./launch";
@@ -37,8 +39,18 @@ export async function startNative(): Promise<void> {
   });
 
   // hiding the window is leaving; showing it again is coming back
-  void listen("kp:hidden", () => { void flush(); uploadNow(); });
-  void listen("kp:shown", () => { if (getConfig()) void syncNow(); });
+  // a new deploy (src/lib/update.ts): reloaded while the window is put away, offered while it's in front
+  let shown = true;
+  const update = async (gap: number) => {
+    if (!(await newVersionOut(gap)) || !canReloadForUpdate()) return;
+    if (!shown) { uploadNow(); void reloadForUpdate(); return; }
+    showToast("Knowledge Hub was updated", { label: "Reload", run: () => { uploadNow(); void reloadForUpdate(); } });
+  };
+  void listen("kp:hidden", () => { shown = false; void flush(); uploadNow(); void update(0); });
+  void listen("kp:shown", () => { shown = true; if (getConfig()) void syncNow(); void update(5 * 60_000); });
+  // the launcher asks each time it opens (it reloads itself)
+  void listen("kp:update-check", () => void update(5 * 60_000));
+  setInterval(() => { if (!shown) void update(0); }, 30 * 60_000);
   void listen("kp:quit", async () => {
     try {
       await flush();

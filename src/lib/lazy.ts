@@ -15,7 +15,8 @@ export function canReloadForUpdate(now = Date.now(), last = Number(sessionStorag
   return !last || now - last > GAP_MS;
 }
 
-async function reloadForUpdate(): Promise<never> {
+/** Save what's pending, remember the open sheet, and reload onto the new version. */
+export async function reloadForUpdate(): Promise<never> {
   sessionStorage.setItem(RELOADED, String(Date.now()));
   const s = currentSheet();
   if (s) sessionStorage.setItem(REOPEN, JSON.stringify(s));

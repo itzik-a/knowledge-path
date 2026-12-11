@@ -11,6 +11,7 @@ import { isPanel, launchQuery, launchRun, launchUndo, mac, wordAsk, writeClipboa
 import { IconSearch } from "./Icons";
 import { LaunchRow } from "./LaunchRow";
 import { QuickCapture, type CaptureStart } from "./QuickCapture";
+import { newVersionOut } from "../lib/update";
 import { WordView, type WordHost, type WordStart } from "./WordView";
 
 interface Msg { text: string; undo?: boolean; error?: boolean }
@@ -52,7 +53,15 @@ export function Launcher() {
     setQ(""); setForm(null); setWord(null); setMsg(null); setMenu(null); setSel(0); setBusy(false);
     focus();
     if (o.intent) void follow(o.intent, c);
+    else checkUpdate();
   }, []);
+
+  // a new deploy: this window is only ever hidden and shown, so it reloads itself onto it (when nothing's typed
+  // yet; the reloaded page takes the same opening from Rust) and asks the main window to look too
+  function checkUpdate() {
+    void mac().then(({ emitTo }) => emitTo("main", "kp:update-check", {}));
+    void newVersionOut(60_000).then((n) => { if (n && !input.current?.value && !document.querySelector(".word-view, .qc")) location.reload(); });
+  }
 
   // a knowledgehub:// link: search for it, open the form with it, or save it at once
   async function follow({ kind, params: p }: { kind: string; params: Record<string, string> }, c: LaunchCtx) {
@@ -80,11 +89,14 @@ export function Launcher() {
   // the rows, from the main window
   useEffect(() => {
     const my = ++asked.current;
-    void launchQuery(q, ctx).then((r) => {
+    // no answer: the main window may be loading (a reload onto a new version), so ask again for a while
+    const ask = (tries: number) => void launchQuery(q, ctx).then((r) => {
       if (my !== asked.current) return;
       setLate(r == null);
       if (r) { setItems(r); setSel(0); setMenu(null); }
+      else if (tries > 0) setTimeout(() => { if (my === asked.current) ask(tries - 1); }, 500);
     });
+    ask(6);
   }, [q, ctx]);
 
   useEffect(() => { list.current?.querySelector(`#lr-${sel}`)?.scrollIntoView({ block: "nearest" }); }, [sel]);
