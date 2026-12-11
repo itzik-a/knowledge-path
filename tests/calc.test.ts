@@ -1,0 +1,125 @@
+import { describe, expect, it } from "vitest";
+import { calcAnswer, currencyAnswer, currencyQuery, evaluate, fmtNum, unitAnswer } from "../shared/calc.ts";
+
+const calc = (q: string) => calcAnswer(q)?.copy;
+
+describe("the calculator", () => {
+  it("does arithmetic with precedence and parentheses", () => {
+    expect(calc("2+3*4")).toBe("14");
+    expect(calc("(2+3)*4")).toBe("20");
+    expect(calc("2^10")).toBe("1024");
+    expect(calc("2**3")).toBe("8");
+    expect(calc("-3 + 5")).toBe("2");
+    expect(calc("10 / 4")).toBe("2.5");
+    expect(calc("12.5 × 3")).toBe("37.5");
+    expect(calc("12 x 3")).toBe("36");
+    expect(calc("7 ÷ 2")).toBe("3.5");
+    expect(calc("2(3+4)")).toBe("14");
+  });
+  it("hides float noise", () => {
+    expect(calc("0.1+0.2")).toBe("0.3");
+    expect(calc("1/3")).toBe("0.3333333333");
+  });
+  it("reads percentages like a person would", () => {
+    expect(calc("15% of 340")).toBe("51");
+    expect(calc("340 + 17%")).toBe("397.8");
+    expect(calc("200 - 10%")).toBe("180");
+    expect(calc("50% * 30")).toBe("15");
+  });
+  it("reads commas, k, functions and π", () => {
+    expect(calc("1,200 * 2")).toBe("2400");
+    expect(calc("5k / 4")).toBe("1250");
+    expect(calc("sqrt 16")).toBe("4");
+    expect(calc("sqrt(2)*sqrt(2)")).toBe("2");
+    expect(calc("2pi")).toBe(String(Number((2 * Math.PI).toPrecision(10))));
+    expect(calc("round(2.6)")).toBe("3");
+  });
+  it("shows thousands commas but copies plain", () => {
+    const a = calcAnswer("1000*1000")!;
+    expect(a.title).toBe("1,000,000");
+    expect(a.copy).toBe("1000000");
+    expect(a.line).toBe("1000 × 1000 = 1,000,000");
+  });
+  it("isn't an answer for a lone number, words, dates or phone numbers", () => {
+    expect(calcAnswer("2026")).toBeNull();
+    expect(calcAnswer("hello world")).toBeNull();
+    expect(calcAnswer("2026-12-11")).toBeNull();
+    expect(calcAnswer("11/12/2026")).toBeNull();
+    expect(calcAnswer("054-1234567")).toBeNull();
+    expect(calcAnswer("1.2.3")).toBeNull();
+    expect(calcAnswer("2 +")).toBeNull();
+    expect(calcAnswer("buy 2 milk")).toBeNull();
+  });
+  it("counts operations", () => {
+    expect(evaluate("5")?.ops).toBe(0);
+    expect(evaluate("5+1")?.ops).toBe(1);
+  });
+  it("formats big and small numbers", () => {
+    expect(fmtNum(1e20)).toBe("1e+20");
+    expect(fmtNum(-0)).toBe("0");
+  });
+});
+
+describe("units", () => {
+  it("converts with in / to", () => {
+    expect(unitAnswer("5 km in mi")?.title).toBe("3.107 mi");
+    expect(unitAnswer("350f to c")?.title).toBe("176.7 °C");
+    expect(unitAnswer("350 °F in °C")?.title).toBe("176.7 °C");
+    expect(unitAnswer("100 degrees c in f")?.title).toBe("212 °F");
+    expect(unitAnswer("70 kg in lbs")?.title).toBe("154.3 lb");
+    expect(unitAnswer("100 km/h in mph")?.title).toBe("62.14 mph");
+    expect(unitAnswer("3 tb in gb")?.title).toBe("3,000 GB");
+    expect(unitAnswer("1 1/2 cups in ml")?.title).toBe("360 ml");
+    expect(unitAnswer("½ cup in tbsp")?.title).toBe("8 tbsp");
+    expect(unitAnswer("2 dunams in m2")?.title).toBe("2,000 m²");
+    expect(unitAnswer("90 min in hours")?.title).toBe("1.5 h");
+    expect(unitAnswer("6 ft in cm")?.title).toBe("182.9 cm");
+  });
+  it("goes to the other system when no unit is asked", () => {
+    expect(unitAnswer("5 km")?.title).toBe("3.107 mi");
+    expect(unitAnswer("10 miles")?.title).toBe("16.09 km");
+    expect(unitAnswer("180 c")?.title).toBe("356 °F");
+    expect(unitAnswer("1 cup")?.title).toBe("240 ml");
+  });
+  it("weighs a cup by what's in it", () => {
+    expect(unitAnswer("2 cups flour in g")?.title).toBe("250 g");
+    expect(unitAnswer("2 cups flour in g")?.sub).toContain("flour");
+    expect(unitAnswer("100 ml in g")?.title).toBe("100 g");
+    expect(unitAnswer("2 cups zzzunknown in g")).toBeNull();
+  });
+  it("isn't an answer for other things", () => {
+    expect(unitAnswer("5")).toBeNull();
+    expect(unitAnswer("5 km in kg")).toBeNull();
+    expect(unitAnswer("3 days")).toBeNull();
+    expect(unitAnswer("2 eggs")).toBeNull();
+    expect(unitAnswer("buy 2 kg apples")).toBeNull();
+  });
+});
+
+const RATES = { USD: 1.05, ILS: 3.9, GBP: 0.83 };
+
+describe("currency", () => {
+  it("reads codes, symbols and names", () => {
+    expect(currencyQuery("100 usd in ils")).toEqual({ amount: 100, from: "USD", to: "ILS" });
+    expect(currencyQuery("₪250 in $")).toEqual({ amount: 250, from: "ILS", to: "USD" });
+    expect(currencyQuery("$12")).toEqual({ amount: 12, from: "USD", to: "ILS" });
+    expect(currencyQuery("50 eur")).toEqual({ amount: 50, from: "EUR", to: "ILS" });
+    expect(currencyQuery("12.5 dollars to shekels")).toEqual({ amount: 12.5, from: "USD", to: "ILS" });
+    expect(currencyQuery("1,000 nis")).toEqual({ amount: 1000, from: "ILS", to: "USD" });
+    expect(currencyQuery("20$")).toEqual({ amount: 20, from: "USD", to: "ILS" });
+    expect(currencyQuery("$12*3")).toEqual({ amount: 36, from: "USD", to: "ILS" });
+  });
+  it("isn't a currency for other things", () => {
+    expect(currencyQuery("100")).toBeNull();
+    expect(currencyQuery("5 km")).toBeNull();
+    expect(currencyQuery("100 usd in km")).toBeNull();
+  });
+  it("converts through the euro", () => {
+    const a = currencyAnswer({ amount: 100, from: "USD", to: "ILS" }, RATES, "2026-12-11")!;
+    expect(a.title).toBe("₪371.43");
+    expect(a.copy).toBe("371.43");
+    expect(a.sub).toContain("1 USD = 3.7143 ILS");
+    expect(currencyAnswer({ amount: 10, from: "EUR", to: "GBP" }, RATES)?.title).toBe("£8.30");
+    expect(currencyAnswer({ amount: 10, from: "XXX", to: "GBP" }, RATES)).toBeNull();
+  });
+});

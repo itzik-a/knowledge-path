@@ -12,6 +12,7 @@ import { IconSearch } from "./Icons";
 import { LaunchRow } from "./LaunchRow";
 import { QuickCapture, type CaptureStart } from "./QuickCapture";
 import { newVersionOut } from "../lib/update";
+import { isAnswer, useAnswer } from "../lib/answers";
 import { WordView, type WordHost, type WordStart } from "./WordView";
 
 interface Msg { text: string; undo?: boolean; error?: boolean }
@@ -33,6 +34,9 @@ export function Launcher() {
   const asked = useRef(0);
   const closer = useRef(0);
   const panel = isPanel();
+  // a sum, a unit, a currency: worked out here, the first row (PLAN.md §28)
+  const answer = useAnswer(q);
+  const rows = answer ? [answer, ...(items ?? [])] : items;
 
   useEffect(() => {
     document.documentElement.classList.add("launcher-page");
@@ -126,6 +130,11 @@ export function Launcher() {
     }
     if (it.id === "cap:link" && action === "form") { setForm(formFor(it)); return; }
     if (it.id === "word:look") { setMsg(null); setWord(JSON.parse(it.arg ?? "{}") as WordStart); return; }
+    if (isAnswer(it)) {
+      if (it.arg == null) return;
+      try { await writeClipboard(it.arg); say({ text: `Copied ${it.arg}` }, 900); } catch { say({ text: "Couldn't copy", error: true }); }
+      return;
+    }
     setBusy(true);
     const r = await launchRun(it, action, ctx);
     setBusy(false);
@@ -148,7 +157,7 @@ export function Launcher() {
     ask: wordAsk,
   };
 
-  const cur = items?.[sel];
+  const cur = rows?.[sel];
   const actions = cur?.actions ?? [];
 
   function onKey(e: KeyboardEvent) {
@@ -157,8 +166,8 @@ export function Launcher() {
       e.preventDefault();
       const d = e.key === "ArrowDown" ? 1 : -1;
       if (menu != null) setMenu((m) => Math.max(0, Math.min(actions.length - 1, (m ?? 0) + d)));
-      else if (cmd) setSel(d > 0 ? (items?.length ?? 1) - 1 : 0);
-      else setSel((s) => Math.max(0, Math.min((items?.length ?? 1) - 1, s + d)));
+      else if (cmd) setSel(d > 0 ? (rows?.length ?? 1) - 1 : 0);
+      else setSel((s) => Math.max(0, Math.min((rows?.length ?? 1) - 1, s + d)));
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (menu != null) void run(cur, actions[menu]?.id);
@@ -196,7 +205,7 @@ export function Launcher() {
                 onChange={(e) => { setQ(e.target.value); if (msg) { clearTimeout(closer.current); setMsg(null); } }} onKeyDown={onKey} />
             </label>
             <ul ref={list} id="launcher-results" className="search-results launcher-results" role="listbox">
-              {items?.map((it, i) => <LaunchRow key={it.id} item={it} i={i} sel={i === sel} prefix="lr" onPick={(x) => void run(x)} onHover={setSel} />)}
+              {rows?.map((it, i) => <LaunchRow key={it.id} item={it} i={i} sel={i === sel} prefix="lr" onPick={(x) => void run(x)} onHover={setSel} />)}
               {late && <li className="muted pad">The app's window isn't answering yet (still loading?).</li>}
             </ul>
             {menu != null && actions.length > 0 && (

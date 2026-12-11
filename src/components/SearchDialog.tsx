@@ -10,6 +10,8 @@ import { useIndex } from "../state/store";
 import { IconSearch } from "./Icons";
 import { LaunchRow } from "./LaunchRow";
 import { backdropClose } from "../lib/backdrop";
+import { isAnswer, useAnswer } from "../lib/answers";
+import { showToast } from "../lib/toast";
 
 const CTX = { mac: false };
 
@@ -30,7 +32,10 @@ export function SearchDialog({ onClose, word: startWord }: { onClose: () => void
     return () => document.documentElement.classList.remove("sheet-open");
   }, []);
 
-  const hits = useMemo(() => launchItems(ix, q, CTX), [ix, q]);
+  const found = useMemo(() => launchItems(ix, q, CTX), [ix, q]);
+  // a sum, a unit, a currency: the first row (PLAN.md §28)
+  const answer = useAnswer(q);
+  const hits = useMemo(() => (answer ? [answer, ...found] : found), [answer, found]);
   useEffect(() => { setSel(0); }, [q]);
   useEffect(() => { list.current?.querySelector(`#sr-${sel}`)?.scrollIntoView({ block: "nearest" }); }, [sel]);
 
@@ -39,9 +44,14 @@ export function SearchDialog({ onClose, word: startWord }: { onClose: () => void
     if (!h) return;
     // a word opens here, in place of the rows
     if (h.id === "word:look") { setWord(JSON.parse(h.arg ?? "{}") as WordStart); return; }
+    if (isAnswer(h)) { if (h.arg != null) void copy(h.arg); return; }
     ref.current?.close();
     runLaunch(h, undefined, CTX);
   };
+  async function copy(text: string) {
+    try { await navigator.clipboard.writeText(text); showToast(`Copied ${text}`); ref.current?.close(); }
+    catch { showToast("Couldn't copy"); }
+  }
   const wordHost: WordHost = {
     save: async (code, front, back) => runLaunch({ id: "word:save", icon: "", title: "", arg: JSON.stringify({ code, front, back }) }, undefined, CTX),
     undo: async () => undoLaunch(),
@@ -72,7 +82,7 @@ export function SearchDialog({ onClose, word: startWord }: { onClose: () => void
         <ul ref={list} id="search-results" className="search-results" role="listbox">
           {hits.map((h, i) => <LaunchRow key={h.id} item={h} i={i} sel={i === sel} prefix="sr" onPick={open} onHover={setSel} />)}
         </ul>
-        <p className="muted small pad search-foot">↩ opens · ⌘↩ asks Claude · “buy milk”, “def kot”, “tr cat to greek”, “yt …” work too</p>
+        <p className="muted small pad search-foot">↩ opens · ⌘↩ asks Claude · “buy milk”, “def kot”, “12*3”, “100 usd in ils”, “yt …” work too</p>
       </div>
       )}
     </dialog>
