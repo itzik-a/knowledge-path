@@ -34,7 +34,8 @@ const FINALS = /[ךםןףץ]/;
 const HE_LETTER_KEYS = /^[a-z,;.]+$/i;
 
 /** Text that can't be what was meant: Hebrew with a final letter inside a word (ך ם ן ף ץ before another letter), or
-    English letters with "," ";" "." inside a word, or a long run of letters with no vowel. */
+    English letters with "," (ת) inside a word, or a long run of letters with no vowel. "." and ";" are the keys of
+    ץ and ף, final letters, which can't be inside a Hebrew word: "github.com", "node.js" and "Mr.Smith" are English. */
 export function looksMistyped(s: string): boolean {
   const d = direction(s);
   if (!d) return false;
@@ -44,8 +45,7 @@ export function looksMistyped(s: string): boolean {
   }
   return words.some((w) => {
     if (!HE_LETTER_KEYS.test(w)) return false;
-    // "e.g." and "i.e." are abbreviations
-    if (/[a-z][,;.][a-z]/i.test(w) && !/^([a-z]\.){2,}$/i.test(w)) return true;
+    if (/[a-z],[a-z]/i.test(w)) return true;
     const letters = w.replace(/[^a-z]/gi, "");
     return letters.length >= 5 && !/[aeiouy]/i.test(letters);
   });

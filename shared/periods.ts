@@ -82,6 +82,14 @@ export function periodOf(v: unknown): Period | undefined {
   const now = new Date().getFullYear();
   let b = /^(present|today|now)$/i.test(right) ? { start: now, end: now } as Side : side(right);
   if (!a || !b) return undefined;
+  // "1914–18", "1878–9", "1998–02": the end written short is in the start's century (or the next, when that's earlier)
+  const short = /^\d{1,2}$/.exec(right);
+  if (short && !b.era && !a.century && a.decade == null && a.start >= 100) {
+    const mod = 10 ** short[0].length;
+    let y = a.start - (a.start % mod) + Number(short[0]);
+    if (y < a.start) y += mod;
+    b = { start: y, end: y };
+  }
   // "427–347 BC", "5th–3rd century BC": the era written once at the end is both sides'
   if (b.era === "bc" && !a.era && a.start > 0) a = asBc(a);
   // "5th–3rd century": the first side is a bare number that means a century too

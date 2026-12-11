@@ -35,4 +35,7 @@ describe("looksMistyped", () => {
     expect(looksMistyped("e.g. this")).toBe(false);
     expect(looksMistyped(",usv")).toBe(false);
   });
+  it("leaves domains, file names and dotted names alone (. and ; are final letters' keys)", () => {
+    for (const s of ["github.com", "node.js", "file.txt", "Mr.Smith", "a;b", "i.e.", "u.s.", "end."]) expect(looksMistyped(s)).toBe(false);
+  });
 });

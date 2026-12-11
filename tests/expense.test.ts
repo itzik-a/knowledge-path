@@ -43,6 +43,19 @@ describe("guessCategory", () => {
     expect(guessCategory("something odd", CATS, [])).toBe("c-expense-other");
     expect(guessCategory("", CATS, [])).toBe("c-expense-other");
   });
+  it("matches keywords as whole words, the longest first", () => {
+    const all = ["c-eating", "c-groceries", "c-transport", "c-bills", "c-health", "c-travel", "c-education", "c-expense-other"].map((id) => ({ id, name: id }));
+    expect(guessCategory("סופר פארם", all, [])).toBe("c-health");
+    expect(guessCategory("gas bill", all, [])).toBe("c-bills");
+    expect(guessCategory("watermelon", all, [])).toBe("c-expense-other");
+    expect(guessCategory("training", all, [])).toBe("c-expense-other");
+    expect(guessCategory("facebook ads", all, [])).toBe("c-expense-other");
+    expect(guessCategory("booking.com", all, [])).toBe("c-travel");
+    expect(guessCategory("two books", all, [])).toBe("c-education");
+    expect(guessCategory("בסופר", all, [])).toBe("c-groceries");
+    expect(guessCategory("מספר", all, [])).toBe("c-expense-other");
+    expect(guessCategory("coffee, cake", all, [])).toBe("c-eating");
+  });
   it("ignores a past category that's gone", () => {
     expect(guessCategory("coffee", CATS, [{ note: "coffee", categoryId: "c-deleted" }])).toBe("c-eating");
   });

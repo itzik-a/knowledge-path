@@ -27,6 +27,18 @@ describe("periods", () => {
     expect(years("1948–present")?.[1]).toBe(new Date().getFullYear());
   });
 
+  it("reads an end year written short", () => {
+    expect(years("1914–18")).toEqual([1914, 1918]);
+    expect(years("1939-45")).toEqual([1939, 1945]);
+    expect(years("1878–9")).toEqual([1878, 1879]);
+    expect(years("1998–02")).toEqual([1998, 2002]);
+    expect(years("c. 1450–90")).toEqual([1450, 1490]);
+    // not a short year: an era, a century, BC
+    expect(years("427–347 BC")).toEqual([-427, -347]);
+    expect(years("5–3rd century BC")).toEqual([-500, -201]);
+    expect(years("27 BC–14")).toEqual([-27, 14]);
+  });
+
   it("reads centuries and decades", () => {
     expect(years("19th century")).toEqual([1801, 1900]);
     expect(years("5th century BC")).toEqual([-500, -401]);

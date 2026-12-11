@@ -32,6 +32,7 @@
     "allow-quit-now",
     "allow-mac-log",
     "allow-scratch-show",
-    "allow-scratch-hide"
+    "allow-scratch-hide",
+    "allow-open-take"
   ]
 }

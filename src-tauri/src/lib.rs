@@ -110,6 +110,8 @@ struct Shell {
   /// the same for the scratch note
   scratch_was_active: Mutex<bool>,
   pending: Mutex<Option<CaptureOpen>>,
+  /// a `knowledgehub://open` link's params, until the main window takes them
+  open_pending: Mutex<Option<BTreeMap<String, String>>>,
   seq: Mutex<u64>,
   quitting: Mutex<bool>,
 }
@@ -282,6 +284,16 @@ fn front_tab(app_name: &str) -> Option<(String, String)> {
 
 fn open_capture(app: &AppHandle) { open_capture_with(app, None); }
 
+/// Claude on the clipboard reads at most 12,000 characters (`CLIP_MAX` in shared/clip.ts): a longer clipboard is cut one
+/// past that, so the page still sees it's longer and marks the cut (dropping it hid the clipboard rows for long text).
+const CLIP_CHARS: usize = 12_001;
+
+/// The clipboard as the launcher gets it: trimmed, cut to `CLIP_CHARS`, nothing when it's empty.
+fn clip_text(s: &str) -> Option<String> {
+  let t = s.trim();
+  (!t.is_empty()).then(|| t.chars().take(CLIP_CHARS).collect())
+}
+
 /// Open the launcher (the shortcut again closes it), or with a link's intent.
 fn open_capture_with(app: &AppHandle, intent: Option<Intent>) {
   let st = app.state::<Shell>();
@@ -290,7 +302,7 @@ fn open_capture_with(app: &AppHandle, intent: Option<Intent>) {
   }
   let main_front = app.get_webview_window("main").map(|w| w.is_focused().unwrap_or(false)).unwrap_or(false);
   *st.was_active.lock().unwrap() = main_front;
-  let clip = app.clipboard().read_text().ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty() && s.len() < 4000);
+  let clip = app.clipboard().read_text().ok().and_then(|s| clip_text(&s));
   let browser = st.prefs.lock().unwrap().browser_link && !main_front && intent.is_none();
   let h = app.clone();
   // AppleScript can wait on macOS's permission prompt: off the main thread
@@ -318,6 +330,8 @@ fn handle_link(app: &AppHandle, url: &Url) {
   let params: BTreeMap<String, String> = url.query_pairs().map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
   match kind.as_str() {
     "open" => {
+      // kept until the page takes it (`open_take`): the main window may not have loaded yet (the link started the app)
+      *app.state::<Shell>().open_pending.lock().unwrap() = Some(params.clone());
       show_main(app);
       if let Some(w) = app.get_webview_window("main") { let _ = w.emit("kp:open", params); }
     }
@@ -444,7 +458,12 @@ fn tray_status(app: AppHandle, cards: u32, fast: Option<String>) {
   match fast {
     Some(t) => {
       let _ = st.fast_item.set_text(t);
-      if !*shown { let _ = st.tray_menu.insert(&st.fast_item, 3); *shown = true; }
+      if !*shown {
+        // right after Flashcards, wherever that is in the menu
+        let at = st.tray_menu.items().ok().and_then(|items| items.iter().position(|i| i.id() == st.cards_item.id())).map_or(4, |i| i + 1);
+        let _ = st.tray_menu.insert(&st.fast_item, at);
+        *shown = true;
+      }
     }
     None => if *shown { let _ = st.tray_menu.remove(&st.fast_item); *shown = false; },
   }
@@ -455,6 +474,10 @@ fn capture_take(app: AppHandle) -> Option<CaptureOpen> { app.state::<Shell>().pe
 
 #[tauri::command]
 fn capture_done(app: AppHandle) { close_capture(&app); }
+
+/// The page a `knowledgehub://open` link asked for, once (the main window asks when it starts and on `kp:open`).
+#[tauri::command]
+fn open_take(app: AppHandle) -> Option<BTreeMap<String, String>> { app.state::<Shell>().open_pending.lock().unwrap().take() }
 
 #[tauri::command]
 fn capture_open_app(app: AppHandle) {
@@ -558,7 +581,7 @@ pub fn run() {
     .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
     .invoke_handler(tauri::generate_handler![
       mac_info, set_shortcut, set_browser_link, try_browser_link, tray_status, capture_take, capture_done, capture_open_app, quit_now, mac_log,
-      scratch_show, scratch_hide
+      scratch_show, scratch_hide, open_take
     ])
     .setup(|app| {
       let h = app.handle().clone();
@@ -597,6 +620,7 @@ pub fn run() {
         was_active: Mutex::new(false),
         scratch_was_active: Mutex::new(false),
         pending: Mutex::new(None),
+        open_pending: Mutex::new(None),
         seq: Mutex::new(0),
         quitting: Mutex::new(false),
       });
@@ -640,4 +664,19 @@ pub fn run() {
       }
       _ => {}
     });
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn clip_text_cuts_a_long_clipboard_instead_of_dropping_it() {
+    assert_eq!(clip_text("  \n "), None);
+    assert_eq!(clip_text("  hello \n").as_deref(), Some("hello"));
+    let long = "שלום ".repeat(5_000); // 25,000 characters, 45,000 bytes
+    let cut = clip_text(&long).unwrap();
+    assert_eq!(cut.chars().count(), CLIP_CHARS);
+    assert!(long.starts_with(&cut));
+  }
 }

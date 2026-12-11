@@ -79,13 +79,19 @@ export async function startNative(): Promise<void> {
     void emitTo("capture", "kp:capture-saved", reply);
   });
 
-  // knowledgehub://open?path=… or ?title=… (PLAN.md §26): the page, by its vault path or its title
-  void listen<Record<string, string>>("kp:open", (p) => {
+  // knowledgehub://open?path=… or ?title=… (PLAN.md §26): the page, by its vault path or its title. Rust keeps the link
+  // until it's taken (`open_take`), so one that started the app opens here once the vault is ready; an app built
+  // before that has no open_take, and the event's own params are used
+  const openPage = (p: Record<string, string>) => {
     const ix = getIndex();
     const path = p.path && ix.docs.has(p.path) ? p.path : p.path && ix.docs.has(`${p.path}.md`) ? `${p.path}.md` : p.title ? resolve(ix, p.title) : undefined;
     if (path) location.hash = docHref(path);
     else showToast(p.title || p.path ? `Nothing called “${p.title ?? p.path}” in the vault` : "knowledgehub://open needs ?path= or ?title=");
-  });
+  };
+  const takeOpen = (fallback?: Record<string, string>) =>
+    invoke<Record<string, string> | null>("open_take").then((p) => { if (p) openPage(p); }, () => { if (fallback) openPage(fallback); });
+  void listen<Record<string, string>>("kp:open", (p) => void takeOpen(p));
+  void takeOpen();
 
   // the launcher (PLAN.md §26): its rows, built here from the vault, and running them
   void listen<LaunchQuery>("kp:launch-query", (m) => {

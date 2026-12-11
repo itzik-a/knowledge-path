@@ -42,6 +42,8 @@ export function ExpenseView({ start, host, onBack, onDone }: {
   const [picked, setPicked] = useState<string | null>(null);
   const [msg, setMsg] = useState<Msg | null>(null);
   const [busy, setBusy] = useState(false);
+  const [added, setAdded] = useState(false);
+  const adding = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const pinRef = useRef<HTMLInputElement>(null);
   const noteRef = useRef<HTMLInputElement>(null);
@@ -72,17 +74,24 @@ export function ExpenseView({ start, host, onBack, onDone }: {
   }
 
   async function add() {
-    if (busy || st?.lock !== "open" || !cat) return;
+    // once added, ↩ again does nothing (the Add button is gone too) until it's undone
+    if (busy || adding.current || added || st?.lock !== "open" || !cat) return;
     if (!(n > 0)) { setMsg({ text: "The amount should be more than 0", error: true }); return; }
+    adding.current = true;
     setBusy(true);
-    const r = await host.add({ amount: n, currency, note: note.trim(), categoryId: cat, date: d.date });
-    setBusy(false);
-    setMsg(r.ok ? { text: r.text ?? "Added", undo: r.undo } : { text: r.text ?? "That didn't work", error: true });
-    if (r.ok) onDone?.(r.undo ? 2600 : 1200);
+    try {
+      const r = await host.add({ amount: n, currency, note: note.trim(), categoryId: cat, date: d.date });
+      setMsg(r.ok ? { text: r.text ?? "Added", undo: r.undo } : { text: r.text ?? "That didn't work", error: true });
+      if (r.ok) { setAdded(true); onDone?.(r.undo ? 2600 : 1200); }
+    } finally {
+      adding.current = false;
+      setBusy(false);
+    }
   }
 
   async function undo() {
     const ok = await host.undo();
+    if (ok) setAdded(false);
     setMsg({ text: ok ? "Undone" : "Nothing to undo" });
     onDone?.(900);
   }
@@ -168,7 +177,7 @@ export function ExpenseView({ start, host, onBack, onDone }: {
         ) : (
           <span className="muted">Esc back</span>
         )}
-        {st?.lock === "open" && !msg?.undo && <button type="button" className="btn primary sm" disabled={busy || !(n > 0)} onClick={() => void add()}>Add</button>}
+        {st?.lock === "open" && !added && <button type="button" className="btn primary sm" disabled={busy || !(n > 0)} onClick={() => void add()}>Add</button>}
       </div>
     </div>
   );

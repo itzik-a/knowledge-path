@@ -60,6 +60,25 @@ const KEYWORDS: [string, string[]][] = [
   ["c-housing", ["rent", "mortgage", "repair", "plumber", "furniture", "שכירות", "משכנתא"]],
 ];
 
+const HEB = /[א-ת]/;
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** A keyword as a whole word: English with a plural "s", Hebrew of 4+ letters after up to two prefix letters ("בסופר";
+    not shorter ones, where "מספר" would be "ספר"). */
+const KEYWORD_RES: [string, string, RegExp][] = KEYWORDS.flatMap(([id, words]) => words.map((w): [string, string, RegExp] => [
+  id, w, HEB.test(w)
+    ? new RegExp(`(?:^|[^\\p{L}])${w.length >= 4 ? "[בהולמשכ]{0,2}" : ""}${esc(w)}(?![\\p{L}])`, "u")
+    : new RegExp(`(?:^|[^\\p{L}\\d])${esc(w)}s?(?![\\p{L}\\d])`, "u"),
+]));
+
+/** The category of the longest keyword in `n` ("סופר פארם" is the pharmacy, not "סופר"; "gas bill" a bill, not fuel). */
+function keywordCategory(n: string, ids: Set<string>): string | undefined {
+  let best: { id: string; len: number } | undefined;
+  for (const [id, w, re] of KEYWORD_RES) {
+    if (ids.has(id) && w.length > (best?.len ?? 0) && re.test(n)) best = { id, len: w.length };
+  }
+  return best?.id;
+}
+
 const fold = (s: string) => s.toLowerCase().replace(/[֑-ׇ]/g, "").replace(/\s+/g, " ").trim();
 const firstWord = (s: string) => fold(s).split(" ")[0] ?? "";
 
@@ -75,10 +94,9 @@ export function guessCategory(note: string, cats: ExpCategory[], past: PastExpen
   const fw = firstWord(n);
   const like = fw.length >= 3 ? past.find((p) => firstWord(p.note) === fw && ids.has(p.categoryId)) : undefined;
   if (like) return like.categoryId;
+  const kw = keywordCategory(n, ids);
+  if (kw) return kw;
   const padded = ` ${n} `;
-  for (const [id, words] of KEYWORDS) {
-    if (ids.has(id) && words.some((w) => padded.includes(` ${w} `) || (w.length >= 4 && n.includes(w)))) return id;
-  }
   const named = cats.find((c) => fold(c.name).split(/[\s&,]+/).some((w) => w.length >= 3 && padded.includes(` ${w} `)));
   return named?.id ?? other;
 }
