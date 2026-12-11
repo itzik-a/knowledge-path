@@ -16,14 +16,18 @@ import { startFeed } from "./state/feed";
 import { startExternalLinks } from "./lib/externalLinks";
 import { startReminders } from "./state/reminders";
 import { watchViewport } from "./lib/kbbar";
-import { isCaptureWindow } from "./lib/native";
+import { isCaptureWindow, isScratchWindow } from "./lib/native";
 import { startNative } from "./state/mac";
 import { Launcher } from "./components/Launcher";
+import { Scratchpad } from "./components/Scratchpad";
 
 // The Mac app's launcher window (src-tauri/, `?capture=mac`, PLAN.md §26): only the launcher; no vault, sync or service
 // worker of its own, so the main window stays the one copy of the store that writes.
 if (isCaptureWindow()) {
   createRoot(document.getElementById("root")!).render(<StrictMode><Launcher /></StrictMode>);
+} else if (isScratchWindow()) {
+  // the floating scratch note (PLAN.md §28): the same, for one note
+  createRoot(document.getElementById("root")!).render(<StrictMode><Scratchpad /></StrictMode>);
 } else {
   startApp();
 }

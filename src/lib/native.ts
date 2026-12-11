@@ -27,6 +27,8 @@ interface Bridge {
 export const inMacApp = (): boolean => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 /** This page is the launcher window (PLAN.md §26; it was the quick capture window, hence the name and `?capture=mac`). */
 export const isCaptureWindow = (): boolean => inMacApp() && new URLSearchParams(location.search).get("capture") === "mac";
+/** This page is the floating scratch note's window (PLAN.md §28). */
+export const isScratchWindow = (): boolean => inMacApp() && new URLSearchParams(location.search).get("scratch") === "mac";
 /** The launcher drawn as a floating panel in a see-through window (an app build since §26; older ones have a title bar). */
 export const isPanel = (): boolean => new URLSearchParams(location.search).get("panel") === "1";
 
@@ -54,10 +56,10 @@ export interface CaptureSave { id: string; mode: "link" | "note"; url?: string; 
 export interface CaptureSaved { id: string; ok: boolean; text: string }
 export interface TopicOption { id: string; label: string }
 
-export interface MacInfo { shortcut: string; shortcutLabel: string; browserLink: boolean; version: string }
+export interface MacInfo { shortcut: string; shortcutLabel: string; browserLink: boolean; version: string; scratchShortcut?: string; scratchShortcutLabel?: string }
 export const macInfo = async () => (await mac()).invoke<MacInfo>("mac_info");
 /** The capture shortcut, as the global-shortcut plugin writes it ("Control+Alt+Space"); resolves to its label. */
-export const setShortcut = async (shortcut: string) => (await mac()).invoke<string>("set_shortcut", { shortcut });
+export const setShortcut = async (shortcut: string, which?: "scratch") => (await mac()).invoke<string>("set_shortcut", { shortcut, which: which ?? null });
 export const setBrowserLink = async (on: boolean) => (await mac()).invoke<void>("set_browser_link", { on });
 export const tryBrowserLink = async () => (await mac()).invoke<string | null>("try_browser_link");
 export const autostartOn = async () => (await mac()).invoke<boolean>("plugin:autostart|is_enabled");
@@ -168,6 +170,34 @@ export async function clipAsk(req: ClipReq, text: string, onText: (soFar: string
     ]).then((u) => { offs.push(...u); if (over) offs.forEach((f) => f()); else void emitTo("main", "kp:clip-ask", { id, req, text }); });
   });
 }
+
+// ── the floating scratch note (PLAN.md §28): it holds no vault either ─────────
+
+/** Ask the main window and wait for the answer sent back to the scratch window (null after `ms`). */
+async function askMain<A extends { id: string }>(send: string, reply: string, payload: Record<string, unknown>, ms: number): Promise<A | null> {
+  const { listen, emitTo } = await mac();
+  const id = Math.random().toString(36).slice(2);
+  return new Promise<A | null>((resolve) => {
+    let off: Unlisten | undefined;
+    const timer = setTimeout(() => { off?.(); resolve(null); }, ms);
+    void listen<A>(reply, (r) => {
+      if (r.id !== id) return;
+      clearTimeout(timer);
+      off?.();
+      resolve(r);
+    }).then((u) => { off = u; void emitTo("main", send, { ...payload, id }); });
+  });
+}
+
+export const scratchLoad = () => askMain<{ id: string; text: string; locked?: boolean }>("kp:scratch-load", "kp:scratch-loaded", {}, 2500);
+export const scratchSave = async (text: string) => (await mac()).emitTo("main", "kp:scratch-save", { text });
+export const scratchToNote = async (text: string) =>
+  (await askMain<{ id: string; ok: boolean; text: string }>("kp:scratch-note", "kp:scratch-noted", { text }, 4000))
+  ?? { id: "", ok: false, text: "The app's window didn't answer" };
+export const scratchUndo = async () => !!(await askMain<{ id: string; ok: boolean }>("kp:scratch-undo", "kp:scratch-undone", {}, 3000))?.ok;
+export const scratchHide = async () => (await mac()).invoke("scratch_hide");
+/** From the launcher: show the scratch note (false: an app built before it). */
+export const scratchShow = async () => { try { await (await mac()).invoke("scratch_show"); return true; } catch { return false; } };
 
 /** Undo what the last row did. */
 export const launchUndo = async () => !!(await request<{ id: string; ok: boolean }>("kp:launch-undo", "kp:launch-undone", {}, 3000))?.ok;

@@ -30,6 +30,7 @@ import { looksMistyped, swapLayout } from "../../shared/layout.ts";
 import { expenseQuery, type ExpenseQuery } from "../../shared/expense.ts";
 import { CLIP_CMDS, clipLabel, clipQuery, translateTo, type ClipReq } from "../../shared/clip.ts";
 import { saveClipNote } from "./clip";
+import { ensureScratch } from "./scratch";
 import { getIndex, readFile, removeFiles, writeFile } from "./store";
 
 // ── pages to go to ───────────────────────────────────────────────────────────
@@ -58,6 +59,7 @@ const PAGES: { id: string; title: string; icon: string; href?: string; keys?: st
   { id: "train", title: "Training", icon: "🏋️", href: "#train", keys: "workout exercise" },
   { id: "finance", title: "Finance", icon: "💰", href: "#finance", keys: "money net worth" },
   { id: "settings", title: "Settings", icon: "⚙️", keys: "vault preferences options" },
+  { id: "scratch", title: "Scratchpad", icon: "🗒️", keys: "scratch notes jot floating" },
 ];
 
 /** Things to make, and the word before the text that picks them ("buy milk"). */
@@ -397,6 +399,8 @@ function run(item: LaunchItem, action: string | undefined, ctx: LaunchCtx, nav: 
     case "topic": nav(item.href ?? topicHref(rest)); return ok();
     case "go":
       if (rest === "settings") sheet({ kind: "data" });
+      // the scratch note's page (the Mac launcher shows its floating window instead)
+      else if (rest === "scratch") nav(docHref(ensureScratch()));
       else if (rest === "journal") nav(docHref(journalPath(todayISO())));
       else nav(item.href ?? "#home");
       return ok();

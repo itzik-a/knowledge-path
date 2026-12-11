@@ -12,6 +12,7 @@ import { inMacApp, isCaptureWindow, mac, type CaptureSave, type CaptureSaved, ty
 import { launchItems, runLaunch, setLaunchUndo, undoLaunch } from "./launch";
 import { previewOf } from "./preview";
 import { askClip } from "./clip";
+import { saveScratch, scratchText, scratchToNote } from "./scratch";
 import type { ClipReq } from "../../shared/clip.ts";
 import type { LaunchResult } from "../../shared/launch.ts";
 import type { QuickExpense } from "../finance/quick";
@@ -120,6 +121,43 @@ export async function startNative(): Promise<void> {
     ).finally(() => clipJobs.delete(m.id));
   });
   void listen<{ id: string }>("kp:clip-stop", (m) => { clipJobs.get(m.id)?.abort(); });
+  // the floating scratch note (PLAN.md §28): its text, written here as it's typed; a change from elsewhere (the sync,
+  // the app) is sent to it; its own saves aren't echoed back
+  let scratchLast: string | null = null;
+  void listen<{ id: string }>("kp:scratch-load", (m) => {
+    const r = scratchText();
+    scratchLast = r.text;
+    void emitTo("scratch", "kp:scratch-loaded", { id: m.id, ...r });
+  });
+  void listen<{ text: string }>("kp:scratch-save", (m) => {
+    try { saveScratch(m.text); scratchLast = m.text; } catch (e) { console.error(e); }
+  });
+  void listen<{ id: string; text: string }>("kp:scratch-note", (m) => {
+    let reply: { id: string; ok: boolean; text: string };
+    try {
+      const r = scratchToNote(m.text);
+      setLaunchUndo(r.undo);
+      scratchLast = "";
+      uploadNow();
+      reply = { id: m.id, ok: true, text: r.text };
+    } catch (e) {
+      reply = { id: m.id, ok: false, text: e instanceof Error ? e.message : "It couldn't be saved" };
+    }
+    void emitTo("scratch", "kp:scratch-noted", reply);
+  });
+  void listen<{ id: string }>("kp:scratch-undo", (m) => {
+    const ok = undoLaunch();
+    if (ok) uploadNow();
+    void emitTo("scratch", "kp:scratch-undone", { id: m.id, ok });
+  });
+  void listen("kp:scratch-hidden", () => { void flush(); uploadNow(); });
+  subscribe(() => {
+    if (scratchLast == null) return;
+    const r = scratchText();
+    if (r.text === scratchLast) return;
+    scratchLast = r.text;
+    void emitTo("scratch", "kp:scratch-changed", r);
+  });
   // the launcher's preview pane (PLAN.md §28)
   void listen<{ id: string; rowId: string }>("kp:launch-preview", (m) => {
     let preview = null;

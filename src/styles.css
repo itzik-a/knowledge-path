@@ -2414,6 +2414,16 @@ html.launcher-panel, html.launcher-panel body, html.launcher-panel #root { backg
 .launcher-menu li[aria-selected="true"] { background: var(--surface-2); }
 .launcher .qc { min-height: 0; }
 
+/* The floating scratch note (PLAN.md §28, components/Scratchpad.tsx): the Mac app's small window */
+html.scratch-page, html.scratch-page body, html.scratch-page #root { height: 100%; overscroll-behavior: none; }
+.scratch { display: flex; flex-direction: column; height: 100%; background: var(--surface); }
+.scratch-text { flex: 1 1 auto; min-height: 0; width: 100%; box-sizing: border-box; resize: none; border: 0; outline: 0; padding: 12px 14px;
+  background: transparent; color: var(--ink); font: inherit; font-size: 15px; line-height: 1.5; }
+.scratch-text::placeholder { color: var(--muted); }
+.scratch-foot { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-top: 1px solid var(--line); font-size: 12px; flex: none; }
+.scratch-foot > span { margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scratch-foot .form-error { margin: 0; }
+
 /* The preview pane beside the rows (PLAN.md §28, components/LaunchPreview.tsx): the launcher in a wide window, ⌘K on a wide screen */
 .launcher.panel .launcher-box { width: 100%; max-width: 944px; margin: 0 auto; box-sizing: border-box; }
 .launcher.panel .launcher-box.narrow { max-width: 700px; }

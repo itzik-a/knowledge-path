@@ -4,7 +4,8 @@
 //! The main window loads the live site (https://itzik-a.github.io/knowledge-path/; `npm run mac` loads the dev
 //! server instead, and `KP_URL` overrides both), so every deploy reaches the app without a new build. Only the main
 //! window holds the vault and syncs; the capture window (the same site with `?capture=mac`, which renders only the
-//! capture form) sends what's typed to it as an event. The page side of all this is `src/lib/native.ts`.
+//! capture form) sends what's typed to it as an event. The page side of all this is `src/lib/native.ts`. The floating
+//! scratch note (`scratch`, `?scratch=mac`, PLAN.md §28) edits one note the same way, through the main window.
 
 use std::{collections::BTreeMap, fs, path::PathBuf, process::Command, sync::Mutex, thread, time::Duration};
 
@@ -24,11 +25,20 @@ use url::Url;
 const LIVE: &str = "https://itzik-a.github.io/knowledge-path/";
 const DEV: &str = "http://localhost:5173/";
 const DEFAULT_SHORTCUT: &str = "Control+Alt+Space";
+/// The floating scratch note's shortcut (PLAN.md §28).
+const DEFAULT_SCRATCH: &str = "Control+Alt+N";
 
 /// Where the app is: the live site in a release build, the dev server under `npm run mac`, or `KP_URL`.
 fn base_url() -> Url {
   let s = std::env::var("KP_URL").unwrap_or_else(|_| (if cfg!(debug_assertions) { DEV } else { LIVE }).into());
   Url::parse(&s).expect("KP_URL must be a URL")
+}
+
+/// The floating scratch note (PLAN.md §28).
+fn scratch_url() -> Url {
+  let mut u = base_url();
+  u.set_query(Some("scratch=mac"));
+  u
 }
 
 /// The launcher window (PLAN.md §26; it began as quick capture, hence the label and `capture=mac`). `panel=1`: the
@@ -42,15 +52,17 @@ fn capture_url() -> Url {
 // ── prefs (this Mac only; the web app's settings sync, these don't) ──────────
 
 #[derive(Serialize, Deserialize, Clone)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 struct Prefs {
   shortcut: String,
   /// take the link from the front Safari or Chrome tab (macOS asks for Automation permission the first time)
   browser_link: bool,
+  /// opens and hides the floating scratch note (PLAN.md §28; a prefs file from before it gets the default)
+  scratch_shortcut: String,
 }
 
 impl Default for Prefs {
-  fn default() -> Self { Prefs { shortcut: DEFAULT_SHORTCUT.into(), browser_link: false } }
+  fn default() -> Self { Prefs { shortcut: DEFAULT_SHORTCUT.into(), browser_link: false, scratch_shortcut: DEFAULT_SCRATCH.into() } }
 }
 
 fn prefs_path(app: &AppHandle) -> Option<PathBuf> { app.path().app_config_dir().ok().map(|d| d.join("prefs.json")) }
@@ -89,11 +101,14 @@ struct Shell {
   prefs: Mutex<Prefs>,
   tray_menu: Menu<Wry>,
   capture_item: MenuItem<Wry>,
+  scratch_item: MenuItem<Wry>,
   cards_item: MenuItem<Wry>,
   fast_item: MenuItem<Wry>,
   fast_shown: Mutex<bool>,
   /// the app was in front when the capture window opened (else closing it hides the app, so focus goes back)
   was_active: Mutex<bool>,
+  /// the same for the scratch note
+  scratch_was_active: Mutex<bool>,
   pending: Mutex<Option<CaptureOpen>>,
   seq: Mutex<u64>,
   quitting: Mutex<bool>,
@@ -169,6 +184,50 @@ fn build_capture(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     .visible(false)
     .center()
     .build()
+}
+
+/// The floating scratch note: a small window over everything, on every Space, where it was left (window-state).
+fn build_scratch(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+  web_window(app, "scratch", scratch_url())
+    .title("Scratchpad")
+    .inner_size(380.0, 460.0)
+    .min_inner_size(260.0, 200.0)
+    .always_on_top(true)
+    .visible_on_all_workspaces(true)
+    .skip_taskbar(true)
+    .minimizable(false)
+    .maximizable(false)
+    .visible(false)
+    .build()
+}
+
+fn show_scratch(app: &AppHandle) {
+  let st = app.state::<Shell>();
+  let app_front = ["main", "capture"].iter().any(|l| app.get_webview_window(l).map(|w| w.is_focused().unwrap_or(false)).unwrap_or(false));
+  *st.scratch_was_active.lock().unwrap() = app_front;
+  let w = match app.get_webview_window("scratch") { Some(w) => w, None => match build_scratch(app) { Ok(w) => w, Err(_) => return } };
+  let _ = w.show();
+  let _ = w.set_focus();
+  let _ = w.emit("kp:scratch-shown", ());
+}
+
+/// Hide it and give the focus back (as the launcher does); the main window sends what was written.
+fn hide_scratch(app: &AppHandle) {
+  if let Some(w) = app.get_webview_window("scratch") { let _ = w.hide(); }
+  if let Some(m) = app.get_webview_window("main") { let _ = m.emit("kp:scratch-hidden", ()); }
+  let was_active = *app.state::<Shell>().scratch_was_active.lock().unwrap();
+  if !was_active {
+    #[cfg(target_os = "macos")]
+    let _ = app.hide();
+  }
+}
+
+/// The shortcut again hides it when it's in front.
+fn toggle_scratch(app: &AppHandle) {
+  if let Some(w) = app.get_webview_window("scratch") {
+    if w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false) { hide_scratch(app); return; }
+  }
+  show_scratch(app);
 }
 
 fn show_main(app: &AppHandle) {
@@ -263,6 +322,7 @@ fn handle_link(app: &AppHandle, url: &Url) {
       if let Some(w) = app.get_webview_window("main") { let _ = w.emit("kp:open", params); }
     }
     "search" | "capture" | "note" | "journal" | "shop" => open_capture_with(app, Some(Intent { kind, params })),
+    "scratch" => show_scratch(app),
     _ => open_capture(app),
   }
 }
@@ -284,18 +344,21 @@ fn place_launcher(app: &AppHandle, w: &WebviewWindow) {
 fn close_capture(app: &AppHandle) {
   if let Some(w) = app.get_webview_window("capture") { let _ = w.hide(); }
   let was_active = *app.state::<Shell>().was_active.lock().unwrap();
+  let scratch_open = app.get_webview_window("scratch").map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false);
   if was_active {
     if let Some(m) = app.get_webview_window("main") { let _ = m.set_focus(); }
-  } else {
+  } else if !scratch_open {
+    // hiding the app hides the floating scratch note too, so not while it's out
     #[cfg(target_os = "macos")]
     let _ = app.hide();
   }
 }
 
-fn register_shortcut(app: &AppHandle, s: &str) -> Result<(), String> {
+/// `scratch`: the scratch note's shortcut, else the launcher's.
+fn register_shortcut(app: &AppHandle, s: &str, scratch: bool) -> Result<(), String> {
   let sc: Shortcut = s.parse().map_err(|e| format!("{e}"))?;
-  app.global_shortcut().on_shortcut(sc, |app, _, ev| {
-    if ev.state() == ShortcutState::Pressed { open_capture(app); }
+  app.global_shortcut().on_shortcut(sc, move |app, _, ev| {
+    if ev.state() == ShortcutState::Pressed { if scratch { toggle_scratch(app) } else { open_capture(app) } }
   }).map_err(|e| format!("{e}"))
 }
 
@@ -314,30 +377,46 @@ fn shortcut_label(s: &str) -> String {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct MacInfo { shortcut: String, shortcut_label: String, browser_link: bool, version: String }
+struct MacInfo { shortcut: String, shortcut_label: String, browser_link: bool, version: String, scratch_shortcut: String, scratch_shortcut_label: String }
 
 #[tauri::command]
 fn mac_info(app: AppHandle) -> MacInfo {
   let p = app.state::<Shell>().prefs.lock().unwrap().clone();
-  MacInfo { shortcut_label: shortcut_label(&p.shortcut), shortcut: p.shortcut, browser_link: p.browser_link, version: app.package_info().version.to_string() }
+  MacInfo {
+    shortcut_label: shortcut_label(&p.shortcut), shortcut: p.shortcut, browser_link: p.browser_link, version: app.package_info().version.to_string(),
+    scratch_shortcut_label: shortcut_label(&p.scratch_shortcut), scratch_shortcut: p.scratch_shortcut,
+  }
 }
 
+/// `which`: "scratch" for the scratch note's shortcut (PLAN.md §28), else the launcher's (pages from before ask without it).
 #[tauri::command]
-fn set_shortcut(app: AppHandle, shortcut: String) -> Result<String, String> {
+fn set_shortcut(app: AppHandle, shortcut: String, which: Option<String>) -> Result<String, String> {
   let st = app.state::<Shell>();
-  let old = st.prefs.lock().unwrap().shortcut.clone();
+  let scratch = which.as_deref() == Some("scratch");
+  let (old, other) = {
+    let p = st.prefs.lock().unwrap();
+    if scratch { (p.scratch_shortcut.clone(), p.shortcut.clone()) } else { (p.shortcut.clone(), p.scratch_shortcut.clone()) }
+  };
+  if shortcut.eq_ignore_ascii_case(&other) { return Err("it's the other shortcut already".into()); }
   if let Ok(sc) = old.parse::<Shortcut>() { let _ = app.global_shortcut().unregister(sc); }
-  if let Err(e) = register_shortcut(&app, &shortcut) {
-    let _ = register_shortcut(&app, &old);
+  if let Err(e) = register_shortcut(&app, &shortcut, scratch) {
+    let _ = register_shortcut(&app, &old, scratch);
     return Err(e);
   }
   let mut p = st.prefs.lock().unwrap();
-  p.shortcut = shortcut.clone();
+  if scratch { p.scratch_shortcut = shortcut.clone(); } else { p.shortcut = shortcut.clone(); }
   save_prefs(&app, &p);
   let label = shortcut_label(&shortcut);
-  let _ = st.capture_item.set_text(format!("Search & capture  {label}"));
+  if scratch { let _ = st.scratch_item.set_text(format!("Scratchpad  {label}")); }
+  else { let _ = st.capture_item.set_text(format!("Search & capture  {label}")); }
   Ok(label)
 }
+
+#[tauri::command]
+fn scratch_show(app: AppHandle) { show_scratch(&app); }
+
+#[tauri::command]
+fn scratch_hide(app: AppHandle) { hide_scratch(&app); }
 
 #[tauri::command]
 fn set_browser_link(app: AppHandle, on: bool) {
@@ -408,7 +487,7 @@ fn request_quit(app: &AppHandle) {
 
 // ── menus ───────────────────────────────────────────────────────────────────
 
-fn app_menu(app: &AppHandle, label: &str) -> tauri::Result<Menu<Wry>> {
+fn app_menu(app: &AppHandle, label: &str, scratch_label: &str) -> tauri::Result<Menu<Wry>> {
   let about = PredefinedMenuItem::about(app, Some("About Knowledge Hub"), None)?;
   let settings = MenuItemBuilder::with_id("settings", "Settings…").accelerator("CmdOrCtrl+,").build(app)?;
   let quit = MenuItemBuilder::with_id("quit", "Quit Knowledge Hub").accelerator("CmdOrCtrl+Q").build(app)?;
@@ -421,6 +500,7 @@ fn app_menu(app: &AppHandle, label: &str) -> tauri::Result<Menu<Wry>> {
   let file = SubmenuBuilder::new(app, "File")
     .item(&MenuItemBuilder::with_id("new", "New…").accelerator("CmdOrCtrl+N").build(app)?)
     .item(&MenuItemBuilder::with_id("capture", format!("Search & capture  {label}")).build(app)?)
+    .item(&MenuItemBuilder::with_id("scratch", format!("Scratchpad  {scratch_label}")).build(app)?)
     .separator()
     .item(&MenuItemBuilder::with_id("search", "Search…").accelerator("CmdOrCtrl+K").build(app)?)
     .item(&MenuItemBuilder::with_id("journal", "Today's journal").build(app)?)
@@ -451,6 +531,7 @@ fn on_menu(app: &AppHandle, ev: MenuEvent) {
   match ev.id().as_ref() {
     "quit" => request_quit(app),
     "capture" => open_capture(app),
+    "scratch" => show_scratch(app),
     "main" | "open" => show_main(app),
     "reload" => if let Some(w) = app.get_webview_window("main") { let _ = w.eval("location.reload()"); },
     "devtools" => {
@@ -476,22 +557,26 @@ pub fn run() {
     .plugin(tauri_plugin_clipboard_manager::init())
     .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
     .invoke_handler(tauri::generate_handler![
-      mac_info, set_shortcut, set_browser_link, try_browser_link, tray_status, capture_take, capture_done, capture_open_app, quit_now, mac_log
+      mac_info, set_shortcut, set_browser_link, try_browser_link, tray_status, capture_take, capture_done, capture_open_app, quit_now, mac_log,
+      scratch_show, scratch_hide
     ])
     .setup(|app| {
       let h = app.handle().clone();
       let prefs = load_prefs(&h);
       let label = shortcut_label(&prefs.shortcut);
+      let scratch_label = shortcut_label(&prefs.scratch_shortcut);
 
-      h.set_menu(app_menu(&h, &label)?)?;
+      h.set_menu(app_menu(&h, &label, &scratch_label)?)?;
       h.on_menu_event(on_menu);
 
       // the menu bar icon (a template image: macOS colours it for light and dark menu bars)
       let capture_item = MenuItemBuilder::with_id("capture", format!("Search & capture  {label}")).build(&h)?;
+      let scratch_item = MenuItemBuilder::with_id("scratch", format!("Scratchpad  {scratch_label}")).build(&h)?;
       let cards_item = MenuItemBuilder::with_id("review", "Flashcards").build(&h)?;
       let fast_item = MenuItemBuilder::with_id("fast", "Fast").build(&h)?;
       let tray_menu = MenuBuilder::new(&h)
         .item(&capture_item)
+        .item(&scratch_item)
         .item(&MenuItemBuilder::with_id("journal", "Today's journal").build(&h)?)
         .item(&cards_item)
         .separator()
@@ -507,15 +592,17 @@ pub fn run() {
 
       app.manage(Shell {
         prefs: Mutex::new(prefs.clone()),
-        tray_menu, capture_item, cards_item, fast_item,
+        tray_menu, capture_item, scratch_item, cards_item, fast_item,
         fast_shown: Mutex::new(false),
         was_active: Mutex::new(false),
+        scratch_was_active: Mutex::new(false),
         pending: Mutex::new(None),
         seq: Mutex::new(0),
         quitting: Mutex::new(false),
       });
 
-      if let Err(e) = register_shortcut(&h, &prefs.shortcut) { eprintln!("Couldn't register {}: {e}", prefs.shortcut); }
+      if let Err(e) = register_shortcut(&h, &prefs.shortcut, false) { eprintln!("Couldn't register {}: {e}", prefs.shortcut); }
+      if let Err(e) = register_shortcut(&h, &prefs.scratch_shortcut, true) { eprintln!("Couldn't register {}: {e}", prefs.scratch_shortcut); }
 
       build_main(&h)?;
       // loaded now, hidden, so the shortcut opens it at once
@@ -530,7 +617,11 @@ pub fn run() {
     .on_window_event(|w, ev| {
       if let WindowEvent::CloseRequested { api, .. } = ev {
         api.prevent_close();
-        if w.label() == "main" { hide_main(w) } else { close_capture(w.app_handle()) }
+        match w.label() {
+          "main" => hide_main(w),
+          "scratch" => hide_scratch(w.app_handle()),
+          _ => close_capture(w.app_handle()),
+        }
       }
       if let WindowEvent::Focused(false) = ev {
         // the capture window is a panel: clicking elsewhere puts it away

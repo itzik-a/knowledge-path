@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { LaunchCtx, LaunchItem } from "../../shared/launch.ts";
 import { isHttpUrl } from "../../shared/vault.ts";
-import { clipAsk, finRequest, isPanel, launchPreview, launchQuery, launchRun, launchUndo, mac, wordAsk, writeClipboard, type CaptureOpen } from "../lib/native";
+import { clipAsk, finRequest, isPanel, scratchShow, launchPreview, launchQuery, launchRun, launchUndo, mac, wordAsk, writeClipboard, type CaptureOpen } from "../lib/native";
 import { ExpenseView, type ExpenseHost } from "./ExpenseView";
 import { ClipView, type ClipHost, type ClipStart } from "./ClipView";
 import type { ClipReq } from "../../shared/clip.ts";
@@ -147,6 +147,8 @@ export function Launcher() {
     }
     if (it.id === "cap:link" && action === "form") { setForm(formFor(it)); return; }
     if (it.id === "word:look") { setMsg(null); setWord(JSON.parse(it.arg ?? "{}") as WordStart); return; }
+    // the floating scratch note (PLAN.md §28); an app built before it opens the note in the main window
+    if (it.id === "go:scratch" && !action) { if (await scratchShow()) { close(); return; } }
     if (it.id.startsWith("clip:")) {
       if (!ctx.clip?.trim()) { say({ text: "The clipboard has no text", error: true }); return; }
       setMsg(null); setClip({ req: JSON.parse(it.arg ?? "{}") as ClipReq, text: ctx.clip.trim() }); return;

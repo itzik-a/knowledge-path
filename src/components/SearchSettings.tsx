@@ -25,6 +25,7 @@ const LINKS: [string, string][] = [
   ["knowledgehub://shop?text=milk,%20eggs", "the shopping list"],
   ["knowledgehub://capture?url=…&title=…&text=…", "the capture form, filled in"],
   ["knowledgehub://open?title=Meditations", "a page by its title (or ?path= its vault path)"],
+  ["knowledgehub://scratch", "the floating scratch note"],
 ];
 
 export function SearchSection() {
