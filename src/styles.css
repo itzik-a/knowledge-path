@@ -650,7 +650,7 @@ html.sheet-open .fab { visibility: hidden; }
 /* Edit / Done as a floating icon (DocPage's FloatEdit): while reading once the page's own button is scrolled away, and
    all the while editing; placed from the top by the visual viewport (above the tab bar, or the keyboard's bar) */
 .edit-float {
-  position: fixed; top: 0; right: calc(16px + env(safe-area-inset-right)); z-index: 61; will-change: transform;
+  position: fixed; top: 0; right: calc(16px + env(safe-area-inset-right)); z-index: 61; will-change: translate;
   width: 48px; height: 48px; display: grid; place-items: center; padding: 0;
   border: 0; border-radius: 50%; background: var(--raised, var(--surface)); color: var(--ink);
   box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--line); cursor: pointer; touch-action: manipulation;

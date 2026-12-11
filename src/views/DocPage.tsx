@@ -291,7 +291,9 @@ function FloatEdit({ editing, label, onClick }: { editing: boolean; label: strin
   }, [editing]);
   return (
     <button type="button" className={`edit-float${editing ? " on" : ""}`} aria-label={label} title={`${label} (⌘E)`}
-      style={{ transform: `translateY(${y ?? 0}px)`, visibility: y == null ? "hidden" : undefined }}
+      // `translate`, not `transform`: :active's `scale` would scale a transform's offset too, and the button jumped ~50px up
+      // on a mouse press, so the release (and the click) missed it
+      style={{ translate: `0 ${y ?? 0}px`, visibility: y == null ? "hidden" : undefined }}
       onPointerDown={(e) => { e.preventDefault(); press.current = e.pointerType === "mouse" ? null : { id: e.pointerId, x: e.clientX, y: e.clientY }; }}
       onPointerCancel={() => { press.current = null; }}
       onPointerUp={(e) => {

@@ -214,6 +214,16 @@ export const SCREENS: Screen[] = [
     await p.eval(`document.querySelector(".cm-line")?.scrollIntoView({ block: "start" })`);
     await sleep(300);
   } },
+  { id: "edit-done-float", name: "Editing → the floating check (Done) ends editing", hash: doc("Notes/Long note.md"), steps: async (c) => {
+    const { p, fail } = c;
+    await editNote(c);
+    await sleep(500);
+    const at = await p.eval<[number, number] | null>(`(() => { const b = document.querySelector(".edit-float.on"); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    if (!at) return fail("No floating check while editing");
+    await p.tapAt(at[0], at[1]);
+    await sleep(700);
+    if (await p.eval<boolean>(`!!document.querySelector(".cm-content")`)) fail("The floating check didn't end editing");
+  } },
   { id: "edit-note-scrolled", name: "Editing, scrolled down", hash: doc("Notes/Long note.md"), steps: async (c) => { await editNote(c); await c.p.eval(`(document.querySelector(".cm-scroller")?.scrollHeight > innerHeight ? document.querySelector(".cm-scroller") : document.scrollingElement).scrollBy(0, 900)`); await sleep(800); } },
   { id: "float-edit", name: "Reading, scrolled (floating pencil)", hash: doc("Notes/Long note.md"), on: ["phone", "tablet"], steps: async ({ p }) => { await p.eval(`scrollBy(0, 1400)`); await sleep(700); } },
   { id: "select-library", name: "Library, two selected", hash: "#library", steps: selectTwo, bottom: true },
