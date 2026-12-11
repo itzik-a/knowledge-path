@@ -247,6 +247,6 @@ Portuguese is European Portuguese (pt-PT). Spanish is Spain's. Keep everything s
 
 /** The question for Claude. */
 export function wordsPrompt(r: WordReq): string {
-  if (r.to) return `Translate the English ${r.word.includes(" ") ? "phrase" : "word"} “${r.word}” into ${langName(r.to)}. Give one entry per common translation (at most 3), each as a ${langName(r.to)} word.`;
+  if (r.to) return `Translate “${r.word}” into ${langName(r.to)}. Give one entry per common ${langName(r.to)} translation (at most 3), each entry's word in ${langName(r.to)} and its language "${r.to}". If “${r.word}” is already a ${langName(r.to)} word and not English, give its meanings in English instead.`;
   return `Look up “${r.word}”${r.lang ? ` (${langName(r.lang)})` : ""}. Give one entry per part of speech or clearly different meaning (at most 3).`;
 }

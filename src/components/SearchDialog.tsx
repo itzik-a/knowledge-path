@@ -13,11 +13,12 @@ import { backdropClose } from "../lib/backdrop";
 
 const CTX = { mac: false };
 
-export function SearchDialog({ onClose }: { onClose: () => void }) {
+/** `word`: open on a word straight away (the Mac launcher hands one over, PLAN.md §27). */
+export function SearchDialog({ onClose, word: startWord }: { onClose: () => void; word?: WordStart }) {
   const ix = useIndex();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
-  const [word, setWord] = useState<WordStart | null>(null);
+  const [word, setWord] = useState<WordStart | null>(startWord ?? null);
   const ref = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);

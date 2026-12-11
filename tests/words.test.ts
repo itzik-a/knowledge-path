@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  byLanguage, claudeBack, langOf, lookupWorthy, plainText, readWiktionary, senseBack, wordCardLine, wordFront, wordQuery, wordsTitle,
+  byLanguage, claudeBack, wordsPrompt, langOf, lookupWorthy, plainText, readWiktionary, senseBack, wordCardLine, wordFront, wordQuery, wordsTitle,
 } from "../shared/words.ts";
 
 // trimmed from Wiktionary's real answers (2026-12-11)
@@ -121,6 +121,13 @@ describe("cards", () => {
     expect(claudeBack({ word: "kot", lang: "pl", pos: "noun", gender: "m.", forms: "pl. koty", meaning: "cat", example: "Kot śpi.", exampleTranslation: "The cat is sleeping." }))
       .toBe("cat · m., pl. koty — Kot śpi. (The cat is sleeping.)");
     expect(claudeBack({ word: "be", lang: "en", pos: "verb", meaning: "exist" })).toBe("exist");
+  });
+  it("asks Claude for the target language's word, whatever Wiktionary has", () => {
+    const p = wordsPrompt({ word: "house", to: "es" });
+    expect(p).toContain("into Spanish");
+    expect(p).toContain('its language "es"');
+    expect(wordsPrompt({ word: "house", to: "pl" })).toContain("into Polish");
+    expect(wordsPrompt({ word: "kot", lang: "pl" })).toBe("Look up “kot” (Polish). Give one entry per part of speech or clearly different meaning (at most 3).");
   });
   it("names the note", () => {
     expect(wordsTitle("el")).toBe("Greek words");

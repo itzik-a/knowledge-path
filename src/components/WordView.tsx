@@ -51,7 +51,9 @@ export function WordView({ start, host, onBack }: { start: WordStart; host: Word
     lookupWiktionary(req.word, ac.signal).then(
       (r) => {
         setWik({ state: "done", ...r });
-        if (req.to && !r.entries.some((e) => e.code === req.to)) void askClaude();
+        // translating into a language is Claude's: Wiktionary lists many English words as loanwords elsewhere
+        // ("house" in Spanish, Polish…), glossed in English, which isn't the translation
+        if (req.to) void askClaude();
       },
       (e: unknown) => { if (!ac.signal.aborted) setWik({ state: "error", text: e instanceof LookupError ? e.message : "Wiktionary didn't answer." }); },
     );
@@ -75,7 +77,7 @@ export function WordView({ start, host, onBack }: { start: WordStart; host: Word
   }
 
   const word = wik.state === "done" ? wik.word : req.word;
-  const groups = useMemo(() => wik.state === "done" ? byLanguage(wik.entries, start.langs, req.to ?? req.lang) : [], [wik, start.langs, req]);
+  const groups = useMemo(() => wik.state === "done" ? byLanguage(wik.entries, start.langs, req.to ? "en" : req.lang) : [], [wik, start.langs, req]);
   const mine = groups.filter((g) => g.mine);
   const rest = groups.filter((g) => !g.mine);
   const shownGroups = mine.length && !other ? mine : groups;

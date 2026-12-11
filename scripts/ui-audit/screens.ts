@@ -210,6 +210,11 @@ export const SCREENS: Screen[] = [
     const n = await c.p.eval<number>(`document.querySelectorAll(".word-sense").length`);
     if (!n) c.fail("No meanings shown");
   } },
+  { id: "word-handover", name: "A word handed over by the launcher (⌘K opens on it)", hash: "#home", steps: async (c) => {
+    await sheet({ kind: "search", word: { word: "gato", langs: ["pt", "es", "en"] } })(c); await sleep(900);
+    const n = await c.p.eval<number>(`document.querySelectorAll(".word-view .word-sense").length`);
+    if (!n) c.fail("⌘K didn't open on the word");
+  } },
   { id: "word-form", name: "A word that's a form of another", hash: "#home", steps: async (c) => {
     await sheet({ kind: "search" })(c); await c.p.type("def kota"); await sleep(600); await c.p.key("Enter"); await sleep(900);
     const t = await c.p.eval<string>(`document.querySelector(".word-sense")?.textContent ?? ""`);

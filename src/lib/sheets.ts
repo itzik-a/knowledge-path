@@ -7,7 +7,7 @@ export type SheetReq =
   | { kind: "capture"; init: CaptureInit }
   | { kind: "topic"; id?: string; parent?: string }
   | { kind: "habit"; path?: string; topics?: string[] }
-  | { kind: "search" }
+  | { kind: "search"; word?: unknown }
   /** vault & settings; `section`: scroll to it ("home") */
   | { kind: "data"; section?: string }
   /** draw: a new sketch for `note`, or change the sketch at `path` */

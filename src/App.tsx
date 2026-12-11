@@ -19,6 +19,7 @@ import { AnimeAddSheet, AnimeSheet } from "./components/AnimeSheet";
 import { AnimeImportSheet } from "./components/AnimeImport";
 import { IconBell, IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconSpark, IconTopics, IconNutrition, IconTv } from "./components/Icons";
 import { SearchDialog } from "./components/SearchDialog";
+import type { WordStart } from "./components/WordView";
 import { Toast } from "./components/Toast";
 import { ListenDock } from "./components/Listen";
 import { MentionsSheet } from "./components/Mentions";
@@ -307,7 +308,7 @@ export function App() {
       {sheet?.kind === "topic" && <TopicSheet id={sheet.id} parent={sheet.parent} onClose={closeSheetReq} />}
       {sheet?.kind === "habit" && <HabitSheet key={sheet.path ?? "new"} path={sheet.path} topics={sheet.topics} onClose={closeSheetReq} />}
       {/* a row may open another sheet as the dialog closes: close only the search */}
-      {sheet?.kind === "search" && <SearchDialog onClose={() => { if (currentSheet()?.kind === "search") closeSheetReq(); }} />}
+      {sheet?.kind === "search" && <SearchDialog key={sheet.word ? JSON.stringify(sheet.word) : "search"} word={sheet.word as WordStart | undefined} onClose={() => { if (currentSheet()?.kind === "search") closeSheetReq(); }} />}
       {sheet?.kind === "data" && <DataSheet onClose={closeSheetReq} section={sheet.section} />}
       {sheet?.kind === "private" && <PrivateSheet then={sheet.then} onClose={closeSheetReq} />}
       {sheet?.kind === "shortcuts" && <ShortcutsSheet onClose={closeSheetReq} />}
