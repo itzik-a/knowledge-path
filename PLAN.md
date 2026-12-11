@@ -907,7 +907,7 @@ RSUs are an investment of their own kind, made of **grants**: the company's tick
 - Launching apps, files (Spotlight's `mdfind`), a calculator, clipboard history: Raycast's (the user's choice).
 - Pasting into the app in front (a non-activating panel and the Accessibility permission).
 
-## 27. Words: look up, translate, keep as flashcards (planned 2026-12-11)
+## 27. Words: look up, translate, keep as flashcards (planned and built 2026-12-11)
 
 **Asked by the user**: quick capture (the launcher, ⌃⌥Space) should translate and define words, and keep them as flashcards. **Decided with the user**: a note per language holds the cards; one card per word, word → meaning; Wiktionary first (free), with a "More with Claude" button; macOS's own Dictionary not now (native code, private API, a new .dmg).
 
@@ -924,6 +924,12 @@ RSUs are an investment of their own kind, made of **grants**: the company's tick
 105. **The word view** in ⌘K and the launcher: the rows, `WordView`, keys, the launcher's `kp:word` / `kp:word-result` messages to the main window (it looks up and saves, as with rows), speech.
 106. **Word notes and review**: the per-language note, `#review?of=`, Review N due on a word note, 🔊 on word cards, the "Words" model and the languages setting (Search & launcher).
 107. **Docs and checks**: FEATURES.md, CLAUDE.md, this plan's status; UI audit screens (`sh-search-word`, `word-view`, `word-saved`); deploy.
+
+### Status 2026-12-11
+104–107 built, one commit each. How it fits together is in CLAUDE.md ("Words").
+- **Checked**: typecheck, the tests (`tests/words.test.ts`: what's typed, Wiktionary's HTML (form-of, ruby, styles, entities), the order of languages, the card lines), the UI audit's new screens on every device and theme (⌘K's "def …" row, the word view, a form-of word, ↩ saving `gato (Portuguese, noun)::cat …` into `Words/Portuguese words.md`, Tab's edit form, a word note with Review, #review?of=, the settings), answered by made-up Wiktionary data; the real API answered for Polish, Greek, Japanese, Arabic and Portuguese words while planning (CORS open).
+- **Changes from the plan**: "Review N due" is a line under the word note's title (words, to review, Review); the filtered #review's picker shows whenever cards come from two or more pages; Space says the word in the word view.
+- **Not yet tried by hand** (needs the user): the launcher's word view in the Mac app (no new build needed: the page is the live site), More with Claude with the real key, Say it on the iPhone, iPad and Mac.
 
 ### Not in this plan
 - macOS's built-in Dictionary and Apple Translation (both native; Apple Translation has no Greek and only Brazilian Portuguese).

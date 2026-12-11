@@ -19,6 +19,14 @@ const APP_KEYS: { keys: string; what: string }[] = [
   { keys: "↑ ↓ ↩", what: "In search: move through the results and open one" },
   { keys: "⌘↩", what: "In a form with a big text box (Ask Claude): send" },
 ];
+const WORD_KEYS: { keys: string; what: string }[] = [
+  { keys: "↑ ↓ ↩", what: "Choose a meaning and keep it as a flashcard (search “def kot”)" },
+  { keys: "Tab", what: "Edit the card before keeping it" },
+  { keys: "⌘↩", what: "More with Claude: gender, forms, an example" },
+  { keys: "Space", what: "Say the word" },
+  { keys: "⌘Z", what: "Undo the card just kept" },
+  { keys: "Esc", what: "Back to the search" },
+];
 const SKETCH_KEYS: { keys: string; what: string }[] = [
   { keys: "⌘S", what: "Save the sketch and keep drawing" },
   { keys: "⌘Z / ⌘⇧Z", what: "Undo / redo a stroke" },
@@ -78,6 +86,7 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
       </section>
       <section className="dlg-section" aria-labelledby="k-sk"><h3 id="k-sk">Drawing</h3><KeyTable rows={SKETCH_KEYS} /></section>
       <section className="dlg-section" aria-labelledby="k-cards"><h3 id="k-cards">Flashcards</h3><KeyTable rows={CARD_KEYS} /></section>
+      <section className="dlg-section" aria-labelledby="k-words"><h3 id="k-words">A word looked up</h3><KeyTable rows={WORD_KEYS} /></section>
       <section className="dlg-section" aria-labelledby="k-cook"><h3 id="k-cook">Cook mode</h3><KeyTable rows={COOK_KEYS} /></section>
     </Sheet>
   );

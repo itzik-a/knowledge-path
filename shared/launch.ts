@@ -103,7 +103,7 @@ export type LaunchIcon = string | { color: string };
 
 /** One row of the launcher or ⌘K. Plain data: the Mac app sends rows between its two windows. */
 export interface LaunchItem {
-  /** what it is: "doc:<path>", "topic:<id>", "go:<page>", "habit:<path>", "fast:<path>", "anime:<key>", "new:<what>", "cap:link", "ask", "web:<engine>" */
+  /** what it is: "doc:<path>", "topic:<id>", "go:<page>", "habit:<path>", "fast:<path>", "anime:<key>", "new:<what>", "cap:link", "ask", "web:<engine>", "word:look" (opens the word view), "word:save" */
   id: string;
   icon: LaunchIcon;
   title: string;
