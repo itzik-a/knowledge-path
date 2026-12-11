@@ -27,6 +27,7 @@ import { webSearchOf } from "./settings";
 import { langName, lookupWorthy, wordQuery, type WordReq } from "../../shared/words.ts";
 import { saveWordCard, wordLangsOf } from "./words";
 import { looksMistyped, swapLayout } from "../../shared/layout.ts";
+import { expenseQuery, type ExpenseQuery } from "../../shared/expense.ts";
 import { getIndex, readFile, removeFiles, writeFile } from "./store";
 
 // ── pages to go to ───────────────────────────────────────────────────────────
@@ -173,6 +174,9 @@ export function launchItems(ix: Index, q: string, ctx: LaunchCtx, limit = 30): L
   const w = parseWeb(s);
   if (w) add({ id: "web:" + w.engine.id, icon: "🌐", title: `Search ${w.engine.name} for “${w.terms}”`, url: webUrl(w.engine, w.terms), verb: "Search" });
   if (isHttpUrl(s)) add(makeItem("link", s));
+  // "spent 45 coffee": an expense for Finance (PLAN.md §28)
+  const ex = expenseQuery(s);
+  if (ex) add(expenseItem(ex));
   // a word to look up: "def kot", "tr cat to greek"
   const wq = wordQuery(s);
   if (wq) add(wordItem(wq));
@@ -221,6 +225,17 @@ export function launchItems(ix: Index, q: string, ctx: LaunchCtx, limit = 30): L
   const e = webSearchOf();
   if (!w) add({ id: "web:" + e.id, icon: "🌐", title: `Search ${e.name} for “${s}”`, url: webUrl(e, s), verb: "Search" });
   return out;
+}
+
+/** The row that opens the expense view (⌘K and the launcher open it themselves). */
+function expenseItem(e: ExpenseQuery): LaunchItem {
+  const amount = `${e.currency === "USD" ? "$" : "₪"}${e.amount.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+  const setUp = (() => { try { return !!localStorage.getItem("knowledgePath.finance.lock"); } catch { return false; } })();
+  return {
+    id: "fin:expense", icon: "💸", title: `Add an expense: ${amount}${e.note ? ` · ${e.note}` : ""}`,
+    sub: setUp ? "Finance · choose the category, then ↩" : "Finance isn't set up on this device yet",
+    arg: JSON.stringify(e), verb: "Add",
+  };
 }
 
 /** "Did you mean “שלום”?": ↩ puts it in the search field (the launcher and ⌘K do that themselves). */
@@ -287,6 +302,9 @@ function fromId(ix: Index, id: string, ctx: LaunchCtx, dos: LaunchItem[]): Launc
 // ── running a row ────────────────────────────────────────────────────────────
 
 let undoNext: (() => void) | null = null;
+
+/** What ⌘Z in the launcher undoes, for a change made outside a row (a quick expense). */
+export function setLaunchUndo(f: (() => void) | null) { undoNext = f; }
 
 /** Run the last row's Undo (⌘Z in the launcher). */
 export function undoLaunch(): boolean {

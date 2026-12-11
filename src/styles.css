@@ -2447,6 +2447,21 @@ html.launcher-panel, html.launcher-panel body, html.launcher-panel #root { backg
 .words-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0 0; }
 .words-line kbd { font: inherit; padding: 0 5px; border-radius: 5px; background: var(--surface-2); }
 @media (pointer: coarse) { .words-line > span:last-child { display: none; } }
+/* A quick expense (PLAN.md §28, components/ExpenseView.tsx), in ⌘K and the launcher */
+.expense-view { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; outline: 0; }
+.search-dlg .expense-view { max-height: 85dvh; padding-top: env(safe-area-inset-top); }
+.expense-body { display: grid; gap: 12px; padding: 12px 14px; overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+.expense-body > p { margin: 0; }
+.expense-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.expense-row .grow { flex: 1 1 160px; min-width: 0; }
+.expense-amount { width: 7.5em; font-size: 18px; font-variant-numeric: tabular-nums; }
+.expense-day { min-width: 7em; text-align: center; font-weight: 600; }
+.expense-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.expense-pin { display: grid; gap: 8px; max-width: 320px; }
+.expense-pin input { font-size: 22px; letter-spacing: .3em; }
+.expense-pin .form-error, .expense-pin .muted { margin: 0; }
+.word-foot.expense-foot > span { margin-right: auto; }
+@media (pointer: coarse) { .word-foot.expense-foot { display: flex; padding-bottom: calc(7px + env(safe-area-inset-bottom)); } }
 .fc-source { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
 .fc-source > span { white-space: nowrap; }
 .fc-source select { max-width: 100%; min-width: 0; }

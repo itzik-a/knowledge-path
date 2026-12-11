@@ -7,7 +7,11 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { LaunchCtx, LaunchItem } from "../../shared/launch.ts";
 import { isHttpUrl } from "../../shared/vault.ts";
-import { isPanel, launchQuery, launchRun, launchUndo, mac, wordAsk, writeClipboard, type CaptureOpen } from "../lib/native";
+import { finRequest, isPanel, launchQuery, launchRun, launchUndo, mac, wordAsk, writeClipboard, type CaptureOpen } from "../lib/native";
+import { ExpenseView, type ExpenseHost } from "./ExpenseView";
+import type { ExpenseQuery } from "../../shared/expense.ts";
+import type { LaunchResult } from "../../shared/launch.ts";
+import type { QuickState } from "../finance/quick";
 import { IconSearch } from "./Icons";
 import { LaunchRow } from "./LaunchRow";
 import { QuickCapture, type CaptureStart } from "./QuickCapture";
@@ -26,6 +30,7 @@ export function Launcher() {
   const [menu, setMenu] = useState<number | null>(null);
   const [form, setForm] = useState<CaptureStart | null>(null);
   const [word, setWord] = useState<WordStart | null>(null);
+  const [expense, setExpense] = useState<ExpenseQuery | null>(null);
   const [msg, setMsg] = useState<Msg | null>(null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -54,7 +59,7 @@ export function Launcher() {
     clearTimeout(closer.current);
     const c: LaunchCtx = { mac: true, clip: o.clip ?? null, pageUrl: o.pageUrl ?? null, pageTitle: o.pageTitle ?? null };
     setCtx(c);
-    setQ(""); setForm(null); setWord(null); setMsg(null); setMenu(null); setSel(0); setBusy(false);
+    setQ(""); setForm(null); setWord(null); setExpense(null); setMsg(null); setMenu(null); setSel(0); setBusy(false);
     focus();
     if (o.intent) void follow(o.intent, c);
     else checkUpdate();
@@ -130,6 +135,7 @@ export function Launcher() {
     }
     if (it.id === "cap:link" && action === "form") { setForm(formFor(it)); return; }
     if (it.id === "word:look") { setMsg(null); setWord(JSON.parse(it.arg ?? "{}") as WordStart); return; }
+    if (it.id === "fin:expense") { setMsg(null); setExpense(JSON.parse(it.arg ?? "{}") as ExpenseQuery); return; }
     if (it.id.startsWith("layout:")) { setQ(it.arg ?? ""); setMsg(null); focus(); return; }
     if (isAnswer(it)) {
       if (it.arg == null) return;
@@ -156,6 +162,15 @@ export function Launcher() {
     save: (code, front, back) => launchRun({ id: "word:save", icon: "", title: "", arg: JSON.stringify({ code, front, back }) }, undefined, ctx),
     undo: launchUndo,
     ask: wordAsk,
+  };
+
+  // a quick expense goes to Finance in the main window (PLAN.md §28)
+  const expenseHost: ExpenseHost = {
+    state: () => finRequest<QuickState>("state"),
+    unlock: (pin) => finRequest<{ ok: boolean; text?: string; state?: QuickState }>("unlock", { pin }),
+    add: (e) => finRequest<LaunchResult>("add", { expense: e }),
+    undo: launchUndo,
+    openFinance: () => void launchRun({ id: "go:finance", icon: "", title: "", href: "#finance" }, undefined, ctx).then(openApp),
   };
 
   const cur = rows?.[sel];
@@ -192,7 +207,9 @@ export function Launcher() {
   return (
     <main className={`launcher${panel ? " panel" : ""}`} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="launcher-box">
-        {word ? (
+        {expense ? (
+          <ExpenseView start={expense} host={expenseHost} onBack={() => { setExpense(null); focus(); }} onDone={closeSoon} />
+        ) : word ? (
           <WordView start={word} host={wordHost} onBack={() => { setWord(null); focus(); }} />
         ) : form ? (
           <QuickCapture start={form} onBack={() => { setForm(null); focus(); }} onSaved={(t) => { setForm(null); say({ text: t }, 1100); }} />

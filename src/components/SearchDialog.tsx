@@ -6,6 +6,10 @@ import type { LaunchItem } from "../../shared/launch.ts";
 import { launchItems, runLaunch, undoLaunch } from "../state/launch";
 import { askWord } from "../state/words";
 import { WordView, type WordHost, type WordStart } from "./WordView";
+import { ExpenseView, type ExpenseHost } from "./ExpenseView";
+import type { ExpenseQuery } from "../../shared/expense.ts";
+import { go } from "../lib/route";
+import { hideToast } from "../lib/toast";
 import { useIndex } from "../state/store";
 import { IconSearch } from "./Icons";
 import { LaunchRow } from "./LaunchRow";
@@ -21,6 +25,8 @@ export function SearchDialog({ onClose, word: startWord }: { onClose: () => void
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const [word, setWord] = useState<WordStart | null>(startWord ?? null);
+  const [expense, setExpense] = useState<ExpenseQuery | null>(null);
+  const expUndo = useRef<(() => void) | null>(null);
   const ref = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -44,11 +50,30 @@ export function SearchDialog({ onClose, word: startWord }: { onClose: () => void
     if (!h) return;
     // a word opens here, in place of the rows
     if (h.id === "word:look") { setWord(JSON.parse(h.arg ?? "{}") as WordStart); return; }
+    if (h.id === "fin:expense") { setExpense(JSON.parse(h.arg ?? "{}") as ExpenseQuery); return; }
     if (h.id.startsWith("layout:")) { setQ(h.arg ?? ""); input.current?.focus(); return; }
     if (isAnswer(h)) { if (h.arg != null) void copy(h.arg); return; }
     ref.current?.close();
     runLaunch(h, undefined, CTX);
   };
+  // a quick expense (PLAN.md §28): Finance's code is loaded only now
+  const fin = () => import("../finance/quick");
+  const expenseHost: ExpenseHost = {
+    state: async () => (await fin()).quickState(),
+    unlock: async (pin) => (await fin()).quickUnlock(pin),
+    add: async (e) => {
+      const r = (await fin()).quickAdd(e);
+      if (r.ok && r.undo) {
+        const u = r.undo;
+        expUndo.current = u;
+        showToast(r.text, { label: "Undo", run: () => { expUndo.current = null; u(); } });
+      }
+      return { ok: r.ok, text: r.text, undo: !!r.undo };
+    },
+    undo: async () => { const u = expUndo.current; expUndo.current = null; if (!u) return false; hideToast(); u(); return true; },
+    openFinance: () => { ref.current?.close(); go("#finance"); },
+  };
+
   async function copy(text: string) {
     try { await navigator.clipboard.writeText(text); showToast(`Copied ${text}`); ref.current?.close(); }
     catch { showToast("Couldn't copy"); }
@@ -69,8 +94,11 @@ export function SearchDialog({ onClose, word: startWord }: { onClose: () => void
 
   return (
     <dialog ref={ref} className="dlg search-dlg" aria-label="Search" onClose={onClose} {...backdropClose(ref)}
-      onCancel={(e) => { if (word) e.preventDefault(); }}>
-      {word ? (
+      onCancel={(e) => { if (word || expense) e.preventDefault(); }}>
+      {expense ? (
+        <ExpenseView start={expense} host={expenseHost} onBack={() => { setExpense(null); requestAnimationFrame(() => input.current?.focus()); }}
+          onDone={(ms) => setTimeout(() => ref.current?.close(), Math.min(ms, 1200))} />
+      ) : word ? (
         <WordView start={word} host={wordHost} onBack={() => { setWord(null); requestAnimationFrame(() => input.current?.focus()); }} />
       ) : (
       <div className="search-dlg-body">

@@ -9,7 +9,9 @@ import { newVersionOut } from "../lib/update";
 import { canReloadForUpdate, reloadForUpdate } from "../lib/lazy";
 import { guessType, isHttpUrl, journalPath, titleFromUrl, todayISO } from "../../shared/vault.ts";
 import { inMacApp, isCaptureWindow, mac, type CaptureSave, type CaptureSaved, type LaunchQuery, type LaunchRun, type TopicOption } from "../lib/native";
-import { launchItems, runLaunch, undoLaunch } from "./launch";
+import { launchItems, runLaunch, setLaunchUndo, undoLaunch } from "./launch";
+import type { LaunchResult } from "../../shared/launch.ts";
+import type { QuickExpense } from "../finance/quick";
 import { askWord } from "./words";
 import type { WordReq } from "../../shared/words.ts";
 import { docHref } from "../lib/route";
@@ -97,6 +99,20 @@ export async function startNative(): Promise<void> {
     askWord(m.req).then(
       (r) => void emitTo("capture", "kp:word-answer", { id: m.id, words: r.words, model: r.model }),
       (e: unknown) => void emitTo("capture", "kp:word-answer", { id: m.id, error: e instanceof Error ? e.message : "Claude didn't answer" }),
+    );
+  });
+  // a quick expense from the launcher (PLAN.md §28): Finance is loaded, unlocked and written here
+  void listen<{ id: string; op: "state" | "unlock" | "add"; pin?: string; expense?: QuickExpense }>("kp:fin", (m) => {
+    void (async () => {
+      const q = await import("../finance/quick");
+      if (m.op === "state") return q.quickState();
+      if (m.op === "unlock") return q.quickUnlock(m.pin ?? "");
+      const r = q.quickAdd(m.expense!);
+      if (r.ok) { setLaunchUndo(r.undo ?? null); uploadNow(); }
+      return { ok: r.ok, text: r.text, undo: !!r.undo } satisfies LaunchResult;
+    })().then(
+      (result) => void emitTo("capture", "kp:fin-answer", { id: m.id, result }),
+      (e: unknown) => void emitTo("capture", "kp:fin-answer", { id: m.id, error: e instanceof Error ? e.message : "Finance didn't answer" }),
     );
   });
   void listen<{ id: string }>("kp:launch-undo", (m) => {

@@ -134,6 +134,14 @@ export async function wordAsk(req: unknown): Promise<{ words: ClaudeWord[]; mode
   return { words: r.words, model: r.model ?? "" };
 }
 
+/** Finance for a quick expense (PLAN.md §28), in the main window: `state`, `unlock` (with `pin`), `add` (with `expense`). */
+export async function finRequest<T>(op: "state" | "unlock" | "add", payload: Record<string, unknown> = {}): Promise<T> {
+  const r = await request<{ id: string; result?: T; error?: string }>("kp:fin", "kp:fin-answer", { op, ...payload }, 20_000);
+  if (!r) throw new Error("The app's window didn't answer");
+  if (r.error || r.result === undefined) throw new Error(r.error ?? "Finance didn't answer");
+  return r.result;
+}
+
 /** Undo what the last row did. */
 export const launchUndo = async () => !!(await request<{ id: string; ok: boolean }>("kp:launch-undo", "kp:launch-undone", {}, 3000))?.ok;
 
