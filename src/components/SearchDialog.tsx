@@ -44,6 +44,7 @@ export function SearchDialog({ onClose, word: startWord }: { onClose: () => void
     if (!h) return;
     // a word opens here, in place of the rows
     if (h.id === "word:look") { setWord(JSON.parse(h.arg ?? "{}") as WordStart); return; }
+    if (h.id.startsWith("layout:")) { setQ(h.arg ?? ""); input.current?.focus(); return; }
     if (isAnswer(h)) { if (h.arg != null) void copy(h.arg); return; }
     ref.current?.close();
     runLaunch(h, undefined, CTX);

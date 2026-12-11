@@ -26,6 +26,7 @@ import { readCards } from "./cards";
 import { webSearchOf } from "./settings";
 import { langName, lookupWorthy, wordQuery, type WordReq } from "../../shared/words.ts";
 import { saveWordCard, wordLangsOf } from "./words";
+import { looksMistyped, swapLayout } from "../../shared/layout.ts";
 import { getIndex, readFile, removeFiles, writeFile } from "./store";
 
 // ── pages to go to ───────────────────────────────────────────────────────────
@@ -184,12 +185,25 @@ export function launchItems(ix: Index, q: string, ctx: LaunchCtx, limit = 30): L
   for (const x of named) if (x.score >= 2) add(x.it);
 
   // after a site's keyword, the vault is searched for the words alone
-  const words = w ? w.terms : s;
+  let words = w ? w.terms : s;
+  let found = search(ix, words, limit);
+  // typed with the other keyboard layout (PLAN.md §28): "akuo" for "שלום"; its results when it finds better ones
+  const alt = !w && !v ? swapLayout(s) : null;
+  if (alt) {
+    const odd = looksMistyped(s);
+    const altFound = search(ix, alt, limit);
+    const inTitle = (d: Doc | undefined, t: string) => !!d && d.title.toLowerCase().includes(t.toLowerCase());
+    if (altFound.length && (!found.length || odd || (inTitle(altFound[0], alt) && !inTitle(found[0], s)))) {
+      add(layoutItem(alt, true));
+      words = alt;
+      found = altFound;
+    } else if (odd) add(layoutItem(alt, false));
+  }
   const lower = words.toLowerCase();
   for (const t of ix.topicOrder.map((id) => ix.topics.get(id)!).filter((t) => t.name.toLowerCase().includes(lower)).slice(0, 5)) {
     add({ id: "topic:" + t.id, icon: { color: t.color ? `var(--s${t.color})` : "var(--s-other)" }, title: t.name, sub: t.parent ? ix.topics.get(t.parent)?.name : "Topic", href: topicHref(t.id), verb: "Open" });
   }
-  for (const d of search(ix, words, limit)) {
+  for (const d of found) {
     if (d.kind === "topic") continue;
     // a habit's row logs it (Open is in ⌘K)
     if (d.kind === "habit") { add(dos.find((x) => x.id === "habit:" + d.path || x.id === "fast:" + d.path)); continue; }
@@ -207,6 +221,15 @@ export function launchItems(ix: Index, q: string, ctx: LaunchCtx, limit = 30): L
   const e = webSearchOf();
   if (!w) add({ id: "web:" + e.id, icon: "🌐", title: `Search ${e.name} for “${s}”`, url: webUrl(e, s), verb: "Search" });
   return out;
+}
+
+/** "Did you mean “שלום”?": ↩ puts it in the search field (the launcher and ⌘K do that themselves). */
+function layoutItem(alt: string, swapped: boolean): LaunchItem {
+  const he = /[\u05d0-\u05ea]/.test(alt);
+  return {
+    id: "layout:" + alt, icon: "⌨️", title: `Did you mean “${alt}”?`, arg: alt, verb: "Use it",
+    sub: `Typed with the ${he ? "English" : "Hebrew"} keyboard${swapped ? "; below, what “" + alt + "” finds" : ""}`,
+  };
 }
 
 /** The row that opens the word view (PLAN.md §27): ⌘K and the launcher open it themselves, with my languages. */

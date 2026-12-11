@@ -130,6 +130,7 @@ export function Launcher() {
     }
     if (it.id === "cap:link" && action === "form") { setForm(formFor(it)); return; }
     if (it.id === "word:look") { setMsg(null); setWord(JSON.parse(it.arg ?? "{}") as WordStart); return; }
+    if (it.id.startsWith("layout:")) { setQ(it.arg ?? ""); setMsg(null); focus(); return; }
     if (isAnswer(it)) {
       if (it.arg == null) return;
       try { await writeClipboard(it.arg); say({ text: `Copied ${it.arg}` }, 900); } catch { say({ text: "Couldn't copy", error: true }); }
