@@ -3,7 +3,9 @@
 import { DEFAULT_ENGINES, ENGINES } from "../../shared/launch.ts";
 import { inMacApp } from "../lib/native";
 import { openSheet } from "../lib/sheets";
-import { setWebSearch, useWebSearch } from "../state/settings";
+import { setWebSearch, useSettings, useWebSearch } from "../state/settings";
+import { setWordLangs, wordLangsOf } from "../state/words";
+import { LANGS } from "../../shared/words.ts";
 import { Select } from "./ui";
 
 const WORDS: [string, string][] = [
@@ -42,6 +44,7 @@ export function SearchSection() {
           {ENGINES.map((e) => <div key={e.id} className="key-row"><dt><kbd>{e.key}</kbd> <span className="muted">words</span></dt><dd>{e.name}</dd></div>)}
         </dl>
       </section>
+      <WordsSection />
       <section className="dlg-section" aria-labelledby="lw-title">
         <h3 id="lw-title">Type to add</h3>
         <p className="small">A word first makes something from the rest:</p>
@@ -63,5 +66,26 @@ export function SearchSection() {
         </section>
       )}
     </>
+  );
+}
+
+/** Looking words up (PLAN.md §27): the words that do it, and the languages shown first. */
+function WordsSection() {
+  const langs = wordLangsOf(useSettings());
+  const toggle = (code: string) => setWordLangs(langs.includes(code) ? langs.filter((c) => c !== code) : [...langs, code]);
+  return (
+    <section className="dlg-section" aria-labelledby="wd-title">
+      <h3 id="wd-title">Words</h3>
+      <dl className="keys">
+        <div className="key-row"><dt><kbd>def</kbd> <span className="muted">kot</span></dt><dd>its meanings from Wiktionary, in every language that has the word</dd></div>
+        <div className="key-row"><dt><kbd>def</kbd> <span className="muted">gato pt</span></dt><dd>a language after the word comes first</dd></div>
+        <div className="key-row"><dt><kbd>tr</kbd> <span className="muted">cat to greek</span></dt><dd>English into another language, with Claude</dd></div>
+      </dl>
+      <p className="muted small">One or two words typed alone also offer Look up. In the word view ↩ keeps a meaning as a flashcard in that language's note (Words/Polish words…), Tab edits it first, ⌘↩ asks Claude for gender, forms and an example.</p>
+      <p className="small">Shown first, the rest folded under Other languages:</p>
+      <div className="chips">
+        {LANGS.map((l) => <button key={l.code} type="button" className="chip" aria-pressed={langs.includes(l.code)} onClick={() => toggle(l.code)}>{l.name}</button>)}
+      </div>
+    </section>
   );
 }

@@ -12,6 +12,11 @@ import { showToast } from "../lib/toast";
 import { gradeCard, removeCard, useCards } from "../state/cards";
 import { Switch, useLocalState } from "../components/ui";
 import { medDate } from "../lib/dates";
+import { canSay, sayWord } from "../lib/sayword";
+import { IconListen } from "../components/Icons";
+import { useIndex } from "../state/store";
+import { wordsLangOf } from "../state/words";
+import { reviewOf } from "../components/Words";
 
 const GRADES: { g: Grade; label: string; key: string }[] = [
   { g: Rating.Again, label: "Again", key: "1" },
@@ -28,8 +33,16 @@ export function useDueCount(): number {
   return useMemo(() => reviewQueue(cards, now).length, [cards, now]);
 }
 
-export function Review() {
-  const cards = useCards();
+/** `of`: only this page's cards (a word note's Review, or the page picker). */
+export function Review({ of }: { of?: string }) {
+  const everyCard = useCards();
+  const sources = useMemo(() => {
+    const m = new Map<string, { title: string; n: number }>();
+    for (const c of everyCard) m.set(c.path, { title: c.title, n: (m.get(c.path)?.n ?? 0) + 1 });
+    return [...m.entries()].sort((a, b) => a[1].title.localeCompare(b[1].title));
+  }, [everyCard]);
+  const cards = useMemo(() => of ? everyCard.filter((c) => c.path === of) : everyCard, [everyCard, of]);
+  const ofTitle = of ? sources.find(([p]) => p === of)?.[1].title : undefined;
   const [now, setNow] = useState(Date.now);
   // early: also what comes back within the next half hour (cards still being learnt)
   const [ahead, setAhead] = useState(false);
@@ -53,11 +66,21 @@ export function Review() {
     <>
       <div className="page-head row-head">
         <div>
-          <span className="eyebrow">From your highlights and pages</span>
+          <span className="eyebrow">{ofTitle ? `Only ${ofTitle}` : "From your highlights and pages"}</span>
           <h1 className="display">Flashcards</h1>
         </div>
         {hasQa && <label className="switch-row small"><Switch on={typing} onChange={setTyping} label="Type the answer" /> Type the answer</label>}
       </div>
+
+      {sources.length > 1 && (
+        <label className="fc-source small">
+          <span className="muted">Cards from</span>
+          <select className="text-input" value={of ?? ""} onChange={(e) => { location.hash = e.target.value ? reviewOf(e.target.value) : "#review"; }}>
+            <option value="">Every page ({everyCard.length})</option>
+            {sources.map(([p, s]) => <option key={p} value={p}>{s.title} ({s.n})</option>)}
+          </select>
+        </label>
+      )}
 
       {card ? (
         <FlashCard key={`${card.key}-${card.rec.at}`} card={card} left={queue.length} done={done} typing={typing} onAnswer={(g) => answer(card, g)} />
@@ -100,6 +123,9 @@ function FlashCard({ card, left, done, typing, onAnswer }: { card: Card; left: n
   const typeIt = typing && !!qa;
   useEffect(() => { if (typeIt && !shown) typeBox.current?.focus(); }, [typeIt, shown]);
   const times = useMemo(() => preview(card.rec.srs), [card]);
+  // a word note's card: its word can be said in the note's language
+  const lang = wordsLangOf(useIndex().docs.get(card.path));
+  const sayable = qa && lang && canSay() ? qa.q.replace(/\s*\([^)]*\)\s*$/, "") : "";
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -124,7 +150,10 @@ function FlashCard({ card, left, done, typing, onAnswer }: { card: Card; left: n
       </div>
       {qa ? (
         <div className="fc-front">
-          <p className="fc-question" dir="auto">{qa.q}</p>
+          <div className="fc-question-row">
+            <p className="fc-question" dir="auto">{qa.q}</p>
+            {sayable && <button type="button" className="icon-btn" aria-label="Say it" title="Say it" onClick={() => sayWord(sayable, lang!)}><IconListen /></button>}
+          </div>
           {typeIt && !shown && (
             <form className="fc-type" onSubmit={(e) => { e.preventDefault(); setShown(true); }}>
               <input ref={typeBox} className="text-input" dir="auto" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Your answer" aria-label="Your answer" />

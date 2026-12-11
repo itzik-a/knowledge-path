@@ -18,6 +18,7 @@ import { OutlineButton } from "../components/editor/outline";
 import { ResourceSheet } from "../components/ResourceSheet";
 import { Menu, Seg } from "../components/ui";
 import { ReminderLine, remindItem } from "../components/NoteRemind";
+import { WordsLine } from "../components/Words";
 import { addDays, longDate, medDate } from "../lib/dates";
 import { back, docHref, go, graphHref, tagHref, topicHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
@@ -710,6 +711,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
             <TitleInput d={d} />
             <DocDates d={d} />
             <ReminderLine d={d} />
+            <WordsLine d={d} />
             {typeof d.fm.exercise === "string" && <a className="link" href={`#train/exercises/${encodeURIComponent(d.fm.exercise)}`}>The exercise in Training</a>}
           </div>
           {!narrow && tools}

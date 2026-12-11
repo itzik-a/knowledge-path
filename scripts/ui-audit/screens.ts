@@ -148,6 +148,8 @@ export const SCREENS: Screen[] = [
   { id: "nutrition", name: "Nutrition (today)", hash: "#nutrition", bottom: true },
   { id: "nutrition-week", name: "Nutrition (7 days)", hash: "#nutrition", steps: async ({ p, fail }) => { if (!(await p.tapText("7 days"))) fail("No 7 days switch"); await sleep(500); } },
   { id: "review", name: "Flashcards", hash: "#review", core: true },
+  { id: "review-of", name: "Flashcards of one page (a word note)", hash: "#review?of=" + encodeURIComponent("Words/Polish words.md") },
+  { id: "words-note", name: "A word note (Polish words)", hash: "#doc/Words/" + encodeURIComponent("Polish words.md") },
   { id: "review-show", name: "Flashcards → Show", hash: "#review", steps: async ({ p, fail }) => { if (!(await p.tapText("Show"))) fail("No Show button on a flashcard"); await sleep(400); } },
   { id: "reminders", name: "Reminders", hash: "#reminders" },
   { id: "ask", name: "Ask the vault", hash: "#ask" },

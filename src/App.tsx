@@ -291,7 +291,7 @@ export function App() {
           : route.view === "shopping" ? <Shopping />
           : route.view === "anime" ? <Anime sub={route.sub} />
           : route.view === "nutrition" ? <Boundary><Suspense fallback={null}><Nutrition sub={route.sub} /></Suspense></Boundary>
-          : route.view === "review" ? <Review />
+          : route.view === "review" ? <Review of={route.params.get("of") ?? undefined} />
           : route.view === "reminders" ? <RemindersPage />
           : route.view === "ask" ? <Ask params={route.params} />
           : route.view === "tag" && route.sub ? <TagPage tag={route.sub} />

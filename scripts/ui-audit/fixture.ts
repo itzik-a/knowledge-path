@@ -168,6 +168,7 @@ Feta on top is good.
   put("Habits/Walk.md", { icon: "🚶", goal: "whenever" }, log([3, 9]));
 
   // ── one-note lists ──────────────────────────────────────────
+  f["Words/Polish words.md"] = "---\nwords: pl\ninbox: false\ncreated: " + dayISO(-20) + "\n---\nWords in Polish, kept from look-ups.\n\n## Cards\n\nkot (Polish, noun)::cat · m., pl. koty — Kot śpi na kanapie. (The cat is sleeping on the sofa.)\nksiążka (Polish, noun)::book · f., pl. książki\nprzepraszam (Polish, interjection)::excuse me; sorry\nzdecydowanie (Polish, adverb)::decidedly, definitely — Zdecydowanie wolę herbatę. (I definitely prefer tea.)\n";
   f["Anime.md"] = "## Watching\n- [Frieren](https://anilist.co/anime/154587) · 14/28 · ★ 9\n- [Dandadan](https://anilist.co/anime/171018) · 3/12\n\n## Want to watch\n- [Mushishi](https://anilist.co/anime/457)\n- Some show typed by hand\n\n## Watched\n- [Cowboy Bebop](https://anilist.co/anime/1) · 26/26 · ★ 10 · " + dayISO(-100) + " — still the best\n";
   f["Shopping list.md"] = "## Produce\n- [ ] 2 onions ([[Shakshuka]])\n- [ ] 1 bunch parsley\n- [x] bananas\n\n## Dairy & eggs\n- [ ] 6 eggs ([[Shakshuka]])\n- [ ] חלב\n\n## Pantry\n- [ ] crushed tomatoes\n";
 

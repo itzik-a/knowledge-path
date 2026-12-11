@@ -2442,6 +2442,14 @@ html.launcher-panel, html.launcher-panel body, html.launcher-panel #root { backg
 .word-edit label { display: grid; gap: 3px; }
 .word-edit input { width: 100%; box-sizing: border-box; }
 .word-edit-acts { display: flex; align-items: center; gap: 8px; }
+.words-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 6px 0 0; }
+.words-line kbd { font: inherit; padding: 0 5px; border-radius: 5px; background: var(--surface-2); }
+@media (pointer: coarse) { .words-line > span:last-child { display: none; } }
+.fc-source { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.fc-source > span { white-space: nowrap; }
+.fc-source select { max-width: 100%; min-width: 0; }
+.fc-question-row { display: flex; align-items: flex-start; gap: 8px; }
+.fc-question-row .fc-question { flex: 1; min-width: 0; }
 .qc { padding: 16px 18px 18px; min-height: 100vh; box-sizing: border-box; background: var(--surface); }
 .qc-head-end { display: flex; gap: 14px; }
 .search-foot { margin: 0; padding-top: 0; }
