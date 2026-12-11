@@ -10,6 +10,7 @@ import { canReloadForUpdate, reloadForUpdate } from "../lib/lazy";
 import { guessType, isHttpUrl, journalPath, titleFromUrl, todayISO } from "../../shared/vault.ts";
 import { inMacApp, isCaptureWindow, mac, type CaptureSave, type CaptureSaved, type LaunchQuery, type LaunchRun, type TopicOption } from "../lib/native";
 import { launchItems, runLaunch, setLaunchUndo, undoLaunch } from "./launch";
+import { previewOf } from "./preview";
 import type { LaunchResult } from "../../shared/launch.ts";
 import type { QuickExpense } from "../finance/quick";
 import { askWord } from "./words";
@@ -100,6 +101,12 @@ export async function startNative(): Promise<void> {
       (r) => void emitTo("capture", "kp:word-answer", { id: m.id, words: r.words, model: r.model }),
       (e: unknown) => void emitTo("capture", "kp:word-answer", { id: m.id, error: e instanceof Error ? e.message : "Claude didn't answer" }),
     );
+  });
+  // the launcher's preview pane (PLAN.md §28)
+  void listen<{ id: string; rowId: string }>("kp:launch-preview", (m) => {
+    let preview = null;
+    try { preview = previewOf(getIndex(), m.rowId); } catch (e) { console.error(e); }
+    void emitTo("capture", "kp:launch-preview-done", { id: m.id, preview });
   });
   // a quick expense from the launcher (PLAN.md §28): Finance is loaded, unlocked and written here
   void listen<{ id: string; op: "state" | "unlock" | "add"; pin?: string; expense?: QuickExpense }>("kp:fin", (m) => {

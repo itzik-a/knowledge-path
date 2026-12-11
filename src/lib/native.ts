@@ -10,7 +10,7 @@
      `launchRun`), and its capture form sends what's typed there (`sendCapture`), so only one copy of the store ever
      writes. */
 
-import type { LaunchCtx, LaunchItem, LaunchResult } from "../../shared/launch.ts";
+import type { LaunchCtx, LaunchItem, LaunchPreview, LaunchResult } from "../../shared/launch.ts";
 import type { Status } from "../../shared/vault.ts";
 import type { ClaudeWord } from "../../shared/words.ts";
 
@@ -125,6 +125,10 @@ export const launchQuery = async (q: string, ctx: LaunchCtx) =>
 export const launchRun = async (item: LaunchItem, action: string | undefined, ctx: LaunchCtx): Promise<LaunchResult> =>
   (await request<LaunchDone>("kp:launch-run", "kp:launch-done", { item, action, ctx }, 5000))?.result
   ?? { ok: false, text: "The app's window isn't ready yet (still loading, or offline?). Try again in a moment." };
+
+/** The chosen row's page for the preview pane (PLAN.md §28; null: not a page, or no answer). */
+export const launchPreview = async (rowId: string) =>
+  (await request<{ id: string; preview: LaunchPreview | null }>("kp:launch-preview", "kp:launch-preview-done", { rowId }, 2500))?.preview ?? null;
 
 /** Ask Claude about a word in the main window (it has the key and the model chosen); throws with its message. */
 export async function wordAsk(req: unknown): Promise<{ words: ClaudeWord[]; model: string }> {

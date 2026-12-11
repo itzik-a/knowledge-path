@@ -149,7 +149,8 @@ fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
 }
 
 /// The launcher's size: the page's box is inside it, with room for its shadow; the rest of the window is see-through.
-const LAUNCHER_W: f64 = 720.0;
+/// Wide enough for the preview pane beside the rows (PLAN.md §28); without it the page draws a narrower box.
+const LAUNCHER_W: f64 = 980.0;
 const LAUNCHER_H: f64 = 560.0;
 
 fn build_capture(app: &AppHandle) -> tauri::Result<WebviewWindow> {

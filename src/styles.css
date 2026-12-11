@@ -2414,6 +2414,29 @@ html.launcher-panel, html.launcher-panel body, html.launcher-panel #root { backg
 .launcher-menu li[aria-selected="true"] { background: var(--surface-2); }
 .launcher .qc { min-height: 0; }
 
+/* The preview pane beside the rows (PLAN.md §28, components/LaunchPreview.tsx): the launcher in a wide window, ⌘K on a wide screen */
+.launcher.panel .launcher-box { width: 100%; max-width: 944px; margin: 0 auto; box-sizing: border-box; }
+.launcher.panel .launcher-box.narrow { max-width: 700px; }
+.launcher-split { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.launcher-split.on { flex-direction: row; }
+.launcher-split.on > .search-results { flex: 0 0 48%; min-width: 0; border-right: 1px solid var(--line); }
+.launch-preview { flex: 1 1 auto; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 18px 18px; font-size: 14px; }
+.launch-preview h3 { margin: 0 0 4px; font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
+.launch-preview .lp-meta { margin: 0 0 10px; }
+.launch-preview .lp-image { display: block; max-width: 100%; max-height: 140px; object-fit: cover; border-radius: 10px; margin: 0 0 10px; }
+.launch-preview .lp-body { font-size: 14px; line-height: 1.5; }
+.launch-preview .lp-body > :first-child { margin-top: 0; }
+.launch-preview .lp-body h1, .launch-preview .lp-body h2 { font-size: 16px; }
+.launch-preview .lp-body h3, .launch-preview .lp-body h4 { font-size: 14px; }
+.launch-preview a, .launch-preview input { pointer-events: none; }
+.launch-preview.cmd { display: grid; align-content: start; justify-items: start; gap: 6px; padding-top: 28px; }
+.launch-preview.cmd .lp-icon { font-size: 28px; line-height: 1; }
+.launch-preview.cmd .lp-icon .swatch { width: 22px; height: 22px; }
+.launch-preview.cmd p { margin: 0; overflow-wrap: anywhere; }
+.search-dlg.has-preview { max-width: 980px; }
+.search-dlg.has-preview .launcher-split.on { height: min(62dvh, 560px); }
+.search-dlg.has-preview .launcher-split.on > .search-results { max-height: none; overflow-y: auto; }
+
 /* A word looked up (PLAN.md §27, components/WordView.tsx), in ⌘K and the launcher */
 .word-view { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; outline: 0; }
 .search-dlg .word-view { max-height: 85dvh; padding-top: env(safe-area-inset-top); }

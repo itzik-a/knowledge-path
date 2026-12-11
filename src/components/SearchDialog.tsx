@@ -7,6 +7,8 @@ import { launchItems, runLaunch, undoLaunch } from "../state/launch";
 import { askWord } from "../state/words";
 import { WordView, type WordHost, type WordStart } from "./WordView";
 import { ExpenseView, type ExpenseHost } from "./ExpenseView";
+import { canPreview, PreviewPane, useMedia, usePreviewPref } from "./LaunchPreview";
+import { previewOf } from "../state/preview";
 import type { ExpenseQuery } from "../../shared/expense.ts";
 import { go } from "../lib/route";
 import { hideToast } from "../lib/toast";
@@ -42,6 +44,12 @@ export function SearchDialog({ onClose, word: startWord }: { onClose: () => void
   // a sum, a unit, a currency: the first row (PLAN.md §28)
   const answer = useAnswer(q);
   const hits = useMemo(() => (answer ? [answer, ...found] : found), [answer, found]);
+  // the preview pane (PLAN.md §28), on a wide screen
+  const [previewOn, togglePreview] = usePreviewPref();
+  const wide = useMedia("(min-width: 1000px) and (pointer: fine)");
+  const pane = previewOn && wide;
+  const cur = hits[sel];
+  const preview = useMemo(() => (pane && canPreview(cur) ? previewOf(ix, cur!.id) : null), [pane, cur, ix]);
   useEffect(() => { setSel(0); }, [q]);
   useEffect(() => { list.current?.querySelector(`#sr-${sel}`)?.scrollIntoView({ block: "nearest" }); }, [sel]);
 
@@ -88,12 +96,13 @@ export function SearchDialog({ onClose, word: startWord }: { onClose: () => void
     else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
     else if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && q.trim()) { e.preventDefault(); open(hits.find((h) => h.id === "ask")); }
     else if (e.key === "Enter") { e.preventDefault(); open(hits[sel]); }
+    else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "p") { e.preventDefault(); togglePreview(); }
     // A search field takes Esc for itself (clearing it), so the dialog never sees it: close here.
     else if (e.key === "Escape") { e.preventDefault(); ref.current?.close(); }
   }
 
   return (
-    <dialog ref={ref} className="dlg search-dlg" aria-label="Search" onClose={onClose} {...backdropClose(ref)}
+    <dialog ref={ref} className={`dlg search-dlg${pane && !word && !expense ? " has-preview" : ""}`} aria-label="Search" onClose={onClose} {...backdropClose(ref)}
       onCancel={(e) => { if (word || expense) e.preventDefault(); }}>
       {expense ? (
         <ExpenseView start={expense} host={expenseHost} onBack={() => { setExpense(null); requestAnimationFrame(() => input.current?.focus()); }}
@@ -108,10 +117,13 @@ export function SearchDialog({ onClose, word: startWord }: { onClose: () => void
             aria-label="Search" aria-controls="search-results" aria-activedescendant={hits[sel] ? `sr-${sel}` : undefined} enterKeyHint="go" />
           <button type="button" className="btn ghost sm" onClick={() => ref.current?.close()}>Cancel</button>
         </label>
-        <ul ref={list} id="search-results" className="search-results" role="listbox">
-          {hits.map((h, i) => <LaunchRow key={h.id} item={h} i={i} sel={i === sel} prefix="sr" onPick={open} onHover={setSel} />)}
-        </ul>
-        <p className="muted small pad search-foot">↩ opens · ⌘↩ asks Claude · “buy milk”, “def kot”, “12*3”, “100 usd in ils”, “yt …” work too</p>
+        <div className={`launcher-split${pane ? " on" : ""}`}>
+          <ul ref={list} id="search-results" className="search-results" role="listbox">
+            {hits.map((h, i) => <LaunchRow key={h.id} item={h} i={i} sel={i === sel} prefix="sr" onPick={open} onHover={setSel} />)}
+          </ul>
+          {pane && <PreviewPane item={cur} preview={preview} />}
+        </div>
+        <p className="muted small pad search-foot">↩ opens · ⌘↩ asks Claude{wide ? " · ⌘P preview" : ""} · “buy milk”, “def kot”, “12*3”, “100 usd in ils”, “yt …” work too</p>
       </div>
       )}
     </dialog>

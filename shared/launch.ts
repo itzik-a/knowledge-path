@@ -141,6 +141,17 @@ export interface LaunchResult {
   copy?: string;
 }
 
+/** The chosen row's page in the preview pane (PLAN.md §28): HTML rendered by the window that has the vault. */
+export interface LaunchPreview {
+  title: string;
+  meta?: string;
+  /** the page's text, rendered (markdown-it with HTML off, so only what the renderer makes) */
+  html: string;
+  /** a saved link's picture (https only) */
+  image?: string;
+  locked?: boolean;
+}
+
 // ── a word first: "buy milk", "remind call mom" ──────────────────────────────
 
 export type Verb = "note" | "journal" | "shop" | "person" | "recipe" | "reminder" | "food" | "link";

@@ -7,8 +7,10 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { LaunchCtx, LaunchItem } from "../../shared/launch.ts";
 import { isHttpUrl } from "../../shared/vault.ts";
-import { finRequest, isPanel, launchQuery, launchRun, launchUndo, mac, wordAsk, writeClipboard, type CaptureOpen } from "../lib/native";
+import { finRequest, isPanel, launchPreview, launchQuery, launchRun, launchUndo, mac, wordAsk, writeClipboard, type CaptureOpen } from "../lib/native";
 import { ExpenseView, type ExpenseHost } from "./ExpenseView";
+import { canPreview, PreviewPane, useMedia, usePreviewPref } from "./LaunchPreview";
+import type { LaunchPreview } from "../../shared/launch.ts";
 import type { ExpenseQuery } from "../../shared/expense.ts";
 import type { LaunchResult } from "../../shared/launch.ts";
 import type { QuickState } from "../finance/quick";
@@ -42,6 +44,12 @@ export function Launcher() {
   // a sum, a unit, a currency: worked out here, the first row (PLAN.md §28)
   const answer = useAnswer(q);
   const rows = answer ? [answer, ...(items ?? [])] : items;
+  // the preview pane (PLAN.md §28): only in a window wide enough for it (an app build since §28)
+  const [previewOn, togglePreview] = usePreviewPref();
+  const wide = useMedia("(min-width: 800px)");
+  const pane = previewOn && wide;
+  const [preview, setPreview] = useState<LaunchPreview | null | undefined>(undefined);
+  const previews = useRef(new Map<string, LaunchPreview | null>());
 
   useEffect(() => {
     document.documentElement.classList.add("launcher-page");
@@ -56,6 +64,7 @@ export function Launcher() {
     const o = await invoke<CaptureOpen | null>("capture_take");
     if (!o || o.seq === applied.current) { focus(); return; }
     applied.current = o.seq;
+    previews.current.clear();
     clearTimeout(closer.current);
     const c: LaunchCtx = { mac: true, clip: o.clip ?? null, pageUrl: o.pageUrl ?? null, pageTitle: o.pageTitle ?? null };
     setCtx(c);
@@ -174,6 +183,17 @@ export function Launcher() {
   };
 
   const cur = rows?.[sel];
+
+  useEffect(() => {
+    if (!pane || !cur || !canPreview(cur)) { setPreview(null); return; }
+    const id = cur.id;
+    const have = previews.current.get(id);
+    if (have !== undefined) { setPreview(have); return; }
+    setPreview(undefined);
+    let on = true;
+    const t = setTimeout(() => void launchPreview(id).then((p) => { previews.current.set(id, p); if (on) setPreview(p); }), 60);
+    return () => { on = false; clearTimeout(t); };
+  }, [pane, cur?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const actions = cur?.actions ?? [];
 
   function onKey(e: KeyboardEvent) {
@@ -189,6 +209,9 @@ export function Launcher() {
       if (menu != null) void run(cur, actions[menu]?.id);
       else if (cmd) void run(items?.find((x) => x.id === "ask"));
       else void run(cur);
+    } else if (cmd && e.key.toLowerCase() === "p") {
+      e.preventDefault();
+      togglePreview();
     } else if (cmd && e.key.toLowerCase() === "k") {
       e.preventDefault();
       setMenu((m) => (m != null || !actions.length ? null : 0));
@@ -206,7 +229,7 @@ export function Launcher() {
 
   return (
     <main className={`launcher${panel ? " panel" : ""}`} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="launcher-box">
+      <div className={`launcher-box${pane && !word && !form && !expense ? "" : " narrow"}`}>
         {expense ? (
           <ExpenseView start={expense} host={expenseHost} onBack={() => { setExpense(null); focus(); }} onDone={closeSoon} />
         ) : word ? (
@@ -222,10 +245,13 @@ export function Launcher() {
                 aria-controls="launcher-results" aria-activedescendant={cur ? `lr-${sel}` : undefined}
                 onChange={(e) => { setQ(e.target.value); if (msg) { clearTimeout(closer.current); setMsg(null); } }} onKeyDown={onKey} />
             </label>
-            <ul ref={list} id="launcher-results" className="search-results launcher-results" role="listbox">
-              {rows?.map((it, i) => <LaunchRow key={it.id} item={it} i={i} sel={i === sel} prefix="lr" onPick={(x) => void run(x)} onHover={setSel} />)}
-              {late && <li className="muted pad">The app's window isn't answering yet (still loading?).</li>}
-            </ul>
+            <div className={`launcher-split${pane ? " on" : ""}`}>
+              <ul ref={list} id="launcher-results" className="search-results launcher-results" role="listbox">
+                {rows?.map((it, i) => <LaunchRow key={it.id} item={it} i={i} sel={i === sel} prefix="lr" onPick={(x) => void run(x)} onHover={setSel} />)}
+                {late && <li className="muted pad">The app's window isn't answering yet (still loading?).</li>}
+              </ul>
+              {pane && <PreviewPane item={cur} preview={preview} />}
+            </div>
             {menu != null && actions.length > 0 && (
               <ul className="launcher-menu" role="menu" aria-label={`Actions for ${cur?.title}`}>
                 {actions.map((a, i) => (
@@ -238,7 +264,7 @@ export function Launcher() {
               {msg ? (
                 <span className={msg.error ? "form-error" : "launcher-msg"} role="status">{msg.text}{msg.undo && <> · <kbd>⌘Z</kbd> Undo</>}</span>
               ) : (
-                <span className="muted">↩ {cur?.verb ?? "Open"}{actions.length ? " · ⌘K actions" : ""} · Tab capture form · Esc closes</span>
+                <span className="muted">↩ {cur?.verb ?? "Open"}{actions.length ? " · ⌘K actions" : ""} · Tab capture form{wide ? ` · ⌘P ${pane ? "hide" : "show"} preview` : ""} · Esc closes</span>
               )}
               <button type="button" className="text-btn" onClick={openApp}>Open the app</button>
             </div>

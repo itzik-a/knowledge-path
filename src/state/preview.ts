@@ -1,0 +1,63 @@
+/* The launcher's and ⌘K's preview pane (PLAN.md §28): the chosen row's page, rendered where the vault is (the main
+   window answers the launcher's `kp:launch-preview`). A note's text (its first PREVIEW_CHARS), a saved link's
+   summary and my notes, a recipe, a person's life line, a topic's overview; a locked note shows only that it's locked. */
+import { resolve, type Index } from "../../shared/index.ts";
+import type { LaunchPreview } from "../../shared/launch.ts";
+import { lifeText } from "../../shared/people.ts";
+import { isLockedName } from "../../shared/private.ts";
+import { renderMarkdown } from "../lib/markdown";
+import { shortDate } from "../lib/dates";
+
+export const PREVIEW_CHARS = 4000;
+
+const STATUS: Record<string, string> = { saved: "To read", reading: "Reading", done: "Done", dropped: "Dropped" };
+
+function cut(body: string): string {
+  if (body.length <= PREVIEW_CHARS) return body;
+  const end = body.lastIndexOf("\n\n", PREVIEW_CHARS);
+  return body.slice(0, end > PREVIEW_CHARS / 2 ? end : PREVIEW_CHARS) + "\n\n…";
+}
+
+function render(ix: Index, body: string, from: string): string {
+  return renderMarkdown(cut(body), {
+    resolve: (t) => resolve(ix, t, from),
+    title: (p) => { const d = ix.docs.get(p); return d && isLockedName(d.name) ? d.title : undefined; },
+    self: from,
+  });
+}
+
+/** The preview for a row's id ("doc:<path>", "topic:<id>"); null for rows that aren't a page. */
+export function previewOf(ix: Index, id: string): LaunchPreview | null {
+  if (id.startsWith("topic:")) {
+    const t = ix.topics.get(id.slice(6));
+    if (!t) return null;
+    const d = ix.docs.get(t.path);
+    const parent = t.parent ? ix.topics.get(t.parent)?.name : undefined;
+    const n = ix.itemsOf.get(t.id)?.length;
+    return {
+      title: `${t.icon ? t.icon + " " : ""}${t.name}`,
+      meta: [parent ? `In ${parent}` : "Topic", t.children.length ? `${t.children.length} subtopic${t.children.length === 1 ? "" : "s"}` : "", n ? `${n} item${n === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · "),
+      html: d?.body.trim() ? render(ix, d.body, d.path) : t.description ? render(ix, t.description, t.path) : "",
+    };
+  }
+  if (!id.startsWith("doc:")) return null;
+  const d = ix.docs.get(id.slice(4));
+  if (!d) return null;
+  if (d.sealed || (d.private && !d.body.trim())) return { title: d.title, meta: "Locked note", html: "", locked: true };
+  const r = d.resource;
+  if (r) {
+    const parts = [r.summary ? `> ${r.summary.replace(/\n+/g, "\n> ")}` : "", d.body.trim()].filter(Boolean).join("\n\n");
+    return {
+      title: d.title,
+      meta: [r.author, r.site, STATUS[r.status] ?? r.status, r.rating ? "★".repeat(r.rating) : ""].filter(Boolean).join(" · "),
+      html: render(ix, parts, d.path),
+      image: r.image && /^https:\/\//.test(r.image) ? r.image : undefined,
+    };
+  }
+  const meta = d.person ? [lifeText(d.person), d.person.role].filter(Boolean).join(" · ")
+    : d.kind === "journal" && d.date ? `Journal · ${shortDate(d.date)}`
+    : d.kind === "recipe" && d.recipe ? [d.recipe.servings ? `Serves ${d.recipe.servings}` : "", d.cooking?.minutes ? `${d.cooking.minutes} min` : ""].filter(Boolean).join(" · ") || "Recipe"
+    : d.kind === "chapter" && d.chapter ? "Chapter"
+    : d.updated ? `Updated ${shortDate(d.updated.slice(0, 10))}` : d.created ? `Created ${shortDate(d.created)}` : undefined;
+  return { title: d.title, meta, html: render(ix, d.body, d.path) };
+}
