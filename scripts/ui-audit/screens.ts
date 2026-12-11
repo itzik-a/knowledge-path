@@ -128,6 +128,19 @@ export const SCREENS: Screen[] = [
     await p.eval(`document.querySelector(".roadmap-draft")?.scrollIntoView({ block: "start" })`);
     await sleep(300);
   } },
+  { id: "topic-timeline", name: "A topic's Timeline (Eras)", hash: "#topics/Eras", steps: async ({ p, fail }) => {
+    const tabs = `.tabs[aria-label="In this topic"]`;
+    await p.eval(`document.querySelector(${JSON.stringify(tabs)})?.scrollIntoView({ block: "center" })`);
+    await sleep(200);
+    if (!(await p.tapText("Timeline", tabs))) return fail("No Timeline tab on the topic page");
+    await sleep(500);
+    const bars = await p.eval<number>(`document.querySelectorAll(".topic-timeline .life-bar").length`);
+    if (bars < 6) fail(`The timeline shows ${bars} bars (expected the eras, 4 links, a note and a person)`);
+    if (!(await p.eval<boolean>(`!!document.querySelector(".topic-timeline .life-bar.era")`))) fail("No subtopic era band");
+    if (!(await p.eval<boolean>(`[...document.querySelectorAll(".topic-timeline .chip")].some((c) => c.textContent.includes("A Short History"))`))) fail("A link without a period isn't under No period yet");
+    await p.eval(`document.querySelector(".topic-timeline")?.scrollIntoView({ block: "start" })`);
+    await sleep(300);
+  } },
   { id: "topic-he", name: "A Hebrew topic", hash: `#topics/${encodeURIComponent("פסיכולוגיה")}` },
   { id: "library", name: "Library", hash: "#library", bottom: true, core: true },
   { id: "notes", name: "Notes", hash: "#notes", bottom: true },
@@ -176,6 +189,31 @@ export const SCREENS: Screen[] = [
 
   // ── flows ───────────────────────────────────────────────────
   { id: "edit-note", name: "Editing a note (keyboard up on the iPhone)", hash: doc("Notes/Long note.md"), steps: editNote, core: true },
+  { id: "edit-live", name: "Live preview while editing", hash: doc("Notes/Live preview.md"), steps: async (c) => {
+    const { p, fail } = c;
+    if (!(await p.tap(`button[aria-pressed][title*="⌘E"]`))) return fail("No Edit button on the note page");
+    if (!(await p.waitFor(`document.querySelector(".cm-content")`, 8000))) return fail("The editor didn't open");
+    await sleep(300);
+    const last = `[...document.querySelectorAll(".cm-line")].find((l) => l.textContent === "The last line.")`;
+    const at = await p.eval<[number, number] | null>(`(() => { const l = ${last}; if (!l) return null; l.scrollIntoView({ block: "center" }); const r = l.getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]; })()`);
+    if (!at) return fail("The note's last line isn't in the editor");
+    await p.tapAt(at[0], at[1]);
+    await sleep(400);
+    const raw = await p.eval<string>(`[...document.querySelectorAll(".cm-line")].slice(0, 4).map((l) => l.textContent).join("\\n")`);
+    if (/\*\*|\[\[|==|^# /m.test(raw)) fail("Markdown's marks still show off the cursor's line: " + raw.slice(0, 120));
+    if (!(await p.eval<boolean>(`!!document.querySelector(".cm-lp-task")`))) fail("No task box in live preview");
+    const before = await p.eval<string>(`document.querySelector(".cm-lp-task:not(.done)")?.getAttribute("aria-checked") || ""`);
+    if (before !== "false") fail("No unticked box to tick");
+    const box = await p.eval<[number, number] | null>(`(() => { const b = document.querySelector(".cm-lp-task:not(.done)"); if (!b) return null; b.scrollIntoView({ block: "center" }); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    if (box) { await sleep(200); await p.tapAt(box[0], box[1]); }
+    await sleep(300);
+    const done = await p.eval<number>(`document.querySelectorAll(".cm-lp-task.done").length`);
+    if (done !== 2) fail(`Tapping the box didn't tick it (${done} ticked)`);
+    const raw2 = await p.eval<string>(`[...document.querySelectorAll(".cm-line")].slice(0, 4).map((l) => l.textContent).join("\\n")`);
+    if (/\*\*|\[\[|==/.test(raw2)) fail("After ticking, the marks show again: " + raw2.slice(0, 120));
+    await p.eval(`document.querySelector(".cm-line")?.scrollIntoView({ block: "start" })`);
+    await sleep(300);
+  } },
   { id: "edit-note-scrolled", name: "Editing, scrolled down", hash: doc("Notes/Long note.md"), steps: async (c) => { await editNote(c); await c.p.eval(`(document.querySelector(".cm-scroller")?.scrollHeight > innerHeight ? document.querySelector(".cm-scroller") : document.scrollingElement).scrollBy(0, 900)`); await sleep(800); } },
   { id: "float-edit", name: "Reading, scrolled (floating pencil)", hash: doc("Notes/Long note.md"), on: ["phone", "tablet"], steps: async ({ p }) => { await p.eval(`scrollBy(0, 1400)`); await sleep(700); } },
   { id: "select-library", name: "Library, two selected", hash: "#library", steps: selectTwo, bottom: true },
@@ -319,6 +357,8 @@ export const SCREENS: Screen[] = [
   { id: "sh-timer", name: "Start a fast", hash: doc("Habits/Fast.md"), steps: sheet({ kind: "timer", path: "Habits/Fast.md" }) },
   { id: "sh-sit", name: "Session timer", hash: doc("Habits/Meditation.md"), steps: sheet({ kind: "sit", path: "Habits/Meditation.md" }) },
   { id: "sh-person", name: "A person's details", hash: doc("People/Matthew Walker.md"), steps: sheet({ kind: "person", path: "People/Matthew Walker.md" }) },
+  { id: "sh-period", name: "Period", hash: doc("Resources/Citizens.md"), steps: sheet({ kind: "period", path: "Resources/Citizens.md" }) },
+  { id: "link-period", name: "A saved link with a period", hash: doc("Resources/Citizens.md") },
   { id: "sh-remind", name: "Reminder", hash: doc("Notes/Remind me.md"), steps: sheet({ kind: "remind", path: "Notes/Remind me.md" }) },
   { id: "sh-anime-add", name: "Add a show", hash: "#anime", steps: sheet({ kind: "animeAdd", status: "watching" }) },
   { id: "sh-food-add", name: "Add food", hash: "#nutrition", steps: ({ today, ...c }) => sheet({ kind: "foodAdd", date: today })({ today, ...c }) },

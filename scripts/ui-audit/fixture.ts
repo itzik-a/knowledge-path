@@ -35,6 +35,22 @@ export function fixtureFiles(): Record<string, string> {
     "What I want to know: what actually moves the needle, and what's noise.\n\n## Questions\n- How much sleep is enough?\n- Zone 2 or intervals?");
   put("Topics/Longevity/Sleep.md", { description: "How sleep works and how to get more of the good kind." }, "Notes on sleep.");
   put("Topics/Longevity/Exercise.md", { description: "Strength, endurance and mobility." }, "");
+  // a topic with periods (a topic's Timeline tab); not the seed's History, whose files the app's seed brings back
+  put("Topics/Eras.md", { icon: "🏛️", color: 2, description: "Periods of history, on one timeline." }, "");
+  put("Topics/Eras/Antiquity.md", { description: "The ancient world, to about AD 500.", period: "3000 BC–476" }, "");
+  put("Topics/Eras/Modern Times.md", { description: "From about 1500.", period: "1500–present" }, "");
+  put("Resources/Rome in Seven Sieges.md", { type: "book", author: "A. Historian", year: "2015", status: "next", topics: L("Antiquity"), added: dayISO(-8), period: "753 BC–212" }, "");
+  put("Resources/Persian Wars.md", { type: "book", author: "B. Writer", status: "saved", topics: L("Antiquity"), added: dayISO(-9), period: "5th century BC" }, "");
+  put("Resources/Citizens.md", { type: "book", author: "Simon Schama", year: "1989", status: "saved", topics: L("Modern Times"), added: dayISO(-10), period: "1789–1794" }, "");
+  put("Resources/Summer 1914.md", { type: "article", author: "C. Author", status: "done", topics: L("Modern Times"), added: dayISO(-50), period: 1914 }, "");
+  put("Resources/A Short History of Everything Else.md", { type: "book", author: "D. Writer", status: "saved", topics: L("Eras"), added: dayISO(-60) }, "");
+  put("Notes/The French Revolution.md", { created: dayISO(-5), topics: L("Modern Times"), period: "1789–1799" }, "From the Estates-General to Napoleon's coup.");
+  put("People/Thucydides.md", { born: "460 BC", died: "400 BC", role: "Historian", topics: L("Antiquity") }, "");
+  put("Notes/Live preview.md", { created: dayISO(-2) }, [
+    "# A heading", "", "Some **bold**, some *italic*, ~~struck~~, `code` and ==a highlight==.",
+    "A [link](https://example.com) and a [[Why We Sleep]] and [[Matthew Walker|Walker]].", "",
+    "## Lists", "- one", "- two", "  - nested", "- [ ] a task", "- [x] done", "1. first", "2. second", "",
+    "> A quote that goes on for a while.", "", "> [!tip] A callout", "> Its text.", "", "---", "", "```js", "const x = 1;", "```", "", "The last line."].join("\n"));
   put("Topics/פסיכולוגיה.md", { icon: "🧠", color: 5, description: "איך הנפש עובדת: רגשות, הרגלים, זיכרון." }, "מה מעניין אותי: **הרגלים**, זיכרון, ו-attachment theory.");
 
   // ── saved links ─────────────────────────────────────────────

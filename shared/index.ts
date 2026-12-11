@@ -1,6 +1,7 @@
 /* Everything the app knows about the vault, worked out from the files: topics and their tree,
    which items are in which topic, links, backlinks and tags. Rebuilt after every change; each
    file is only parsed again when its text changed (parseDoc is cached by the caller). */
+import { periodOf, type Period } from "./periods.ts";
 import {
   basename, dirname, excerpt, extractLinks, extractTags, firstLine, FOLDER, journalDate, kindOf, refTarget, resourceOf,
   slug, splitFrontmatter, strList, type Kind, type Link, type Resource,
@@ -55,6 +56,8 @@ export interface Doc {
   updated?: string;
   /** `remind:` (+ `repeat:`): a reminder set on the page (PLAN.md §20); never on a habit */
   remind?: NoteRemind;
+  /** `period:` the years a page is about (a saved link, a note, a topic), for a topic's timeline (shared/periods.ts) */
+  period?: Period;
 }
 
 const dayOf = (v: unknown): string | undefined => {
@@ -110,6 +113,7 @@ export function parseDoc(path: string, content: string, mtime = 0): Doc {
     ...pinOf(kind, fm.pinned),
     created: dayOf(fm.created) ?? dayOf(fm.added), updated: parseStamp(fm.updated) ?? dayOf(fm.updated),
     remind: remindOf(kind, fm),
+    period: kind === "hub" || kind === "journal" || kind === "person" ? undefined : periodOf(fm.period),
     // a locked note's file name is neutral: its title is in its frontmatter (or its first line, or just "Locked note")
     title: fmTitle ?? (isLockedName(name) ? firstLine(body) || "Locked note" : name === "Untitled" ? firstLine(body) || name : name),
     links: kind === "hub" ? [] : extractLinks(body),

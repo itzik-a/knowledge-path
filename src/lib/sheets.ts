@@ -28,6 +28,8 @@ export type SheetReq =
   | { kind: "sit"; path: string }
   /** a person's details: born, died, other names, role */
   | { kind: "person"; path: string }
+  /** the years a page is about (`period:`), for its topics' timelines */
+  | { kind: "period"; path: string }
   /** set, change or remove a page's reminder (PLAN.md §20) */
   | { kind: "remind"; path: string }
   /** a show on the anime list (by its key); `finish`: just watched the last episode, ask to move it to Watched */

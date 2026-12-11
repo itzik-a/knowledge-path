@@ -1,4 +1,5 @@
-/* The Markdown editor: CodeMirror 6 (the engine Obsidian uses). Wraps lines, picks each line's
+/* The Markdown editor: CodeMirror 6 (the engine Obsidian uses). Live preview (editor/livePreview.ts: Markdown's marks
+   hidden off the cursor's lines; the Aa panel's Editor switch), wraps lines, picks each line's
    direction from its text (Hebrew right-to-left), completes [[links]], #tags and /commands (editor/slash.ts),
    Markdown shortcuts (editor/commands.ts), a toolbar above the on-screen keyboard (editor/Toolbar.tsx), pasted
    links (editor/paste.ts), and saves as I type.
@@ -11,10 +12,13 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirro
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { openSearchPanel, search, searchKeymap } from "@codemirror/search";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { EditorState } from "@codemirror/state";
+import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder as ph } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
-import { useReading } from "../lib/reading";
+import { getReading, useReading } from "../lib/reading";
+import { resolve } from "../../shared/index.ts";
+import { docHref, go } from "../lib/route";
+import { livePreview } from "./editor/livePreview";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getIndex } from "../state/store";
 import { slashSource } from "./editor/slash";
@@ -111,6 +115,12 @@ function complete(ctx: CompletionContext) {
   return null;
 }
 
+/** A [[link]]'s target opened from the editor (⌘-click in live preview): the page it resolves to, from this note. */
+const openLinkFrom = (path?: string) => (target: string) => {
+  const p = resolve(getIndex(), target.split("#")[0], path);
+  if (p) go(docHref(p));
+};
+
 /** ⌘F / "Find on page" while a note is being edited: the editor's own find and replace (src/lib/find.ts). */
 export function openEditorFind(el: HTMLElement): boolean {
   const view = EditorView.findFromDOM(el);
@@ -138,6 +148,7 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
   const [touch] = useState(touchScreen);
   const [menu, setMenu] = useState<Menu | null>(null);
   const mine = useRef<string[]>([value]);
+  const preview = useRef(new Compartment());
   const cb = useRef({ onChange, onBlur });
   cb.current = { onChange, onBlur };
 
@@ -157,6 +168,7 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
           EditorView.scrollMargins.of(() => (touch ? { bottom: (document.querySelector<HTMLElement>(".kb-bar")?.offsetHeight ?? 48) + 28 } : null)),
           markdown({ base: markdownLanguage }),
           syntaxHighlighting(style),
+          preview.current.of(getReading().editor === "live" ? livePreview(openLinkFrom(path)) : []),
           // on a touch screen CodeMirror's own menu is hidden (it can't place itself above the iPhone keyboard): the
           // keyboard bar shows the same choices (editor/Toolbar.tsx, from `menuOf`)
           autocompletion({ override: [complete, slashSource({ path })], icons: false, maxRenderedOptions: 60, tooltipClass: () => (touch ? "cm-menu-in-bar" : "") }),
@@ -208,6 +220,10 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
   // the Aa panel changed the font, size or spacing: measure the lines again
   const reading = useReading();
   useEffect(() => { view.current?.requestMeasure(); }, [reading]);
+  // the Aa panel's Editor: Live preview or the Markdown as written
+  useEffect(() => {
+    view.current?.dispatch({ effects: preview.current.reconfigure(reading.editor === "live" ? livePreview(openLinkFrom(path)) : []) });
+  }, [reading.editor, path]);
 
   useEffect(() => {
     const v = view.current;

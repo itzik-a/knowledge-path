@@ -6,6 +6,7 @@ import type { Status } from "../../shared/vault.ts";
 import { Breadcrumb, DocRow, PersonRow, STATUS_LABEL, topicColor } from "../components/bits";
 import { Explore } from "../components/Explore";
 import { RoadmapNow } from "../components/Roadmap";
+import { TopicTimeline, timelineCount } from "../components/TopicTimeline";
 import { IconEdit, IconMore, IconPath, IconPeople, IconPlus, IconSpark } from "../components/Icons";
 import { NoteBody } from "../components/NoteBody";
 import { Menu, Switch, useSessionState } from "../components/ui";
@@ -14,6 +15,7 @@ import { openSheet } from "../lib/sheets";
 import { createNote, createPath, createPerson } from "../state/actions";
 import { useIndex } from "../state/store";
 import { ReminderLine, remindItem } from "../components/NoteRemind";
+import { PeriodLine, periodItem } from "../components/PeriodSheet";
 
 const count = (docs: Doc[]) => ({
   resources: docs.filter((d) => d.kind === "resource").length,
@@ -77,7 +79,8 @@ function NoTopic({ id }: { id: string }) {
   );
 }
 
-type Section = "resources" | "notes" | "journal" | "paths" | "people" | "habits" | "recipes";
+type Section = "resources" | "notes" | "journal" | "paths" | "people" | "habits" | "recipes" | "timeline";
+type ListSection = Exclude<Section, "timeline">;
 type Filter = "all" | Status;
 
 function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
@@ -90,7 +93,7 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
   // people who list this topic, or have a work in it
   const people = useMemo(() => peopleIn(ix, deep ? subtree(ix, t.id) : [t.id]), [ix, t.id, deep]);
 
-  const groups: Record<Section, Doc[]> = useMemo(() => {
+  const groups: Record<ListSection, Doc[]> = useMemo(() => {
     const byRecent = (a: Doc, b: Doc) => (b.resource?.added ?? "").localeCompare(a.resource?.added ?? "") || b.mtime - a.mtime || a.title.localeCompare(b.title);
     return {
       resources: items.filter((d) => d.kind === "resource").sort((a, b) => rank(a) - rank(b) || byRecent(a, b)),
@@ -104,13 +107,15 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
   }, [items, people]);
   const section: Section = (chosen === "habits" || chosen === "recipes" || chosen === "people") && !groups[chosen].length ? "resources" : chosen;
   const resources = filter === "all" ? groups.resources : groups.resources.filter((d) => d.resource!.status === filter);
-  const list = section === "resources" ? resources : groups[section];
+  const list = section === "resources" ? resources : section === "timeline" ? [] : groups[section];
   const tabs: { id: Section; label: string }[] = [
     { id: "resources", label: "Resources" }, { id: "notes", label: "Notes" }, { id: "journal", label: "Journal" }, { id: "paths", label: "Paths" },
     ...(groups.people.length ? [{ id: "people" as Section, label: "People" }] : []),
     ...(groups.habits.length ? [{ id: "habits" as Section, label: "Habits" }] : []),
     ...(groups.recipes.length ? [{ id: "recipes" as Section, label: "Recipes" }] : []),
+    { id: "timeline", label: "Timeline" },
   ];
+  const counts: Record<Section, number> = { ...Object.fromEntries(Object.entries(groups).map(([k, v]) => [k, v.length])) as Record<ListSection, number>, timeline: timelineCount(items, groups.people) };
 
   function add() {
     if (section === "resources") openSheet({ kind: "capture", init: { topics: [t.id], mode: "link" } });
@@ -131,6 +136,7 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
             <h1 className="display" dir="auto">{t.name}</h1>
             {t.description && <p className="muted" dir="auto">{t.description}</p>}
             {overview && <ReminderLine d={overview} />}
+            {overview && <PeriodLine d={overview} />}
           </div>
           <div className="head-tools">
             {editing
@@ -142,6 +148,7 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
               { label: "Add a subtopic", run: () => openSheet({ kind: "topic", parent: t.id }) },
               { label: "Show in graph", run: () => go(graphHref(t.path)) },
               overview && remindItem(overview),
+              overview && periodItem(overview),
             ]} />
           </div>
         </div>
@@ -168,7 +175,7 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
         <div className="tabs" role="tablist" aria-label="In this topic">
           {tabs.map((x) => (
             <button key={x.id} type="button" role="tab" aria-selected={section === x.id} onClick={() => setSection(x.id)}>
-              {x.label} <span className="count">{groups[x.id].length}</span>
+              {x.label} <span className="count">{counts[x.id]}</span>
             </button>
           ))}
         </div>
@@ -184,14 +191,16 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
             <label className="switch-row small"><Switch on={deep} onChange={setDeep} label="Include subtopics" /> Subtopics too</label>
           )}
         </div>
-        {list.length ? (
+        {section === "timeline" ? (
+          <TopicTimeline t={t} ix={ix} items={items} people={groups.people} deep={deep} />
+        ) : list.length ? (
           <ul className="item-list">{section === "people"
             ? people.map(({ d, viaWorks }) => <PersonRow key={d.path} d={d} ix={ix} viaWorks={viaWorks} showTopics={deep && t.children.length > 0} />)
             : list.map((d) => <DocRow key={d.path} d={d} ix={ix} showTopics={deep && t.children.length > 0} />)}</ul>
         ) : (
-          <p className="muted small">{EMPTY[section]}</p>
+          <p className="muted small">{EMPTY[section as ListSection]}</p>
         )}
-        {section !== "journal" && (
+        {section !== "journal" && section !== "timeline" && (
           <button type="button" className="btn ghost sm" onClick={add}><IconPlus /> {section === "resources" ? "Add a resource" : section === "notes" ? "New note" : section === "habits" ? "New habit" : section === "recipes" ? "New recipe" : section === "people" ? "New person" : "New study path"}</button>
         )}
       </section>
@@ -199,7 +208,7 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
   );
 }
 
-const EMPTY: Record<Section, string> = {
+const EMPTY: Record<ListSection, string> = {
   resources: "Nothing here yet.",
   notes: "No notes yet. Notes join a topic when they list it in their topics or link to it.",
   journal: "Journal entries that mention this topic (with [[its name]] or #its-tag) show up here.",

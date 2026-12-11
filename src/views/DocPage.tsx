@@ -18,6 +18,7 @@ import { OutlineButton } from "../components/editor/outline";
 import { ResourceSheet } from "../components/ResourceSheet";
 import { Menu, Seg } from "../components/ui";
 import { ReminderLine, remindItem } from "../components/NoteRemind";
+import { PeriodLine, periodItem } from "../components/PeriodSheet";
 import { WordsLine } from "../components/Words";
 import { addDays, longDate, medDate } from "../lib/dates";
 import { back, docHref, go, graphHref, tagHref, topicHref } from "../lib/route";
@@ -351,11 +352,13 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
             <AboutLine ix={ix} d={d} />
             <DocDates d={d} />
             <ReminderLine d={d} />
+            <PeriodLine d={d} />
           </div>
           <Menu label="More" icon={<IconMore />} items={[
             findItem,
             pinItem(d),
             remindItem(d),
+            periodItem(d),
             inboxItem(d),
             { label: "Show in graph", run: () => go(graphHref(d.path)) },
             { label: "Edit details", run: () => setDetails(true) },
@@ -696,6 +699,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
           !d.sealed && findLinksItem(d.path),
           cardsItem(d),
           remindItem(d),
+          periodItem(d),
           inboxItem(d),
           { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#notes"); } },
         ]} />
@@ -711,6 +715,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
             <TitleInput d={d} />
             <DocDates d={d} />
             <ReminderLine d={d} />
+            <PeriodLine d={d} />
             <WordsLine d={d} />
             {typeof d.fm.exercise === "string" && <a className="link" href={`#train/exercises/${encodeURIComponent(d.fm.exercise)}`}>The exercise in Training</a>}
           </div>

@@ -2,9 +2,10 @@
    and by name; as a list (select mode, bulk actions) or as a timeline of lives on one axis of years. */
 import { useMemo, useState } from "react";
 import { subtree, type Doc } from "../../shared/index.ts";
-import { axisOf, lifeText, namesOf, nameKey, peopleIn, yearText } from "../../shared/people.ts";
+import { lifeSpan, lifeText, namesOf, nameKey, peopleIn } from "../../shared/people.ts";
 import { PersonAvatar, PersonRow } from "../components/bits";
 import { IconClose, IconPlus, IconSearch } from "../components/Icons";
+import { TimelineBars } from "../components/Timeline";
 import { SelectBar, SelectButton, useSelection } from "../components/Select";
 import { Seg, Select, useSessionState } from "../components/ui";
 import { docHref, go } from "../lib/route";
@@ -76,41 +77,16 @@ export function People() {
 
 /** Lives as bars on one axis of years, oldest first, so contemporaries line up. People with no years are listed below. */
 function Timeline({ rows }: { rows: Doc[] }) {
-  const now = new Date().getFullYear();
-  const dated = rows.filter((d) => d.person?.born || d.person?.died)
-    .map((d) => {
-      const b = d.person!.born?.year, x = d.person!.died?.year;
-      // a missing end: living if born within 110 years, else a short stub (unknown); a missing start: a stub before death
-      const start = b ?? x! - 60, end = x ?? (b! > now - 110 ? now : b! + 60);
-      return { d, start, end, open: x == null, guessStart: b == null };
-    })
+  const dated = rows.flatMap((d) => { const l = d.person && lifeSpan(d.person); return l ? [{ d, ...l }] : []; })
     .sort((a, b) => a.start - b.start || a.d.title.localeCompare(b.d.title));
   const undated = rows.filter((d) => !d.person?.born && !d.person?.died);
   if (!dated.length) return <div className="card empty"><p className="muted">Nobody here has life dates yet. Add them in a person's Details.</p></div>;
-  const { pos, ticks, breaks } = axisOf(dated);
-  const pct = (y: number) => `${pos(y)}%`;
   return (
     <section className="card timeline-card">
-      <div className="lives">
-        <div className="lives-axis" aria-hidden="true">
-          {ticks.map((t) => <span key={t.year} className={t.at < 6 ? "start" : t.at > 94 ? "end" : undefined} style={{ left: `${t.at}%` }}>{t.year === 0 ? "AD 1" : yearText(t.year)}</span>)}
-          {breaks.map((b) => <b key={b} className="axis-break" style={{ left: `${b}%` }}>≈</b>)}
-        </div>
-        <ul className="lives-list">
-          {dated.map(({ d, start, end, open, guessStart }) => (
-            <li key={d.path}>
-              <a href={docHref(d.path)} className="life" title={`${d.title}: ${lifeText(d.person!) ?? ""}`}>
-                <span className="life-grid" aria-hidden="true">{ticks.map((t) => <i key={t.year} style={{ left: `${t.at}%` }} />)}{breaks.map((b) => <i key={"b" + b} className="gap" style={{ left: `${b}%` }} />)}</span>
-                <span className={`life-bar${open ? " open" : ""}${guessStart ? " guess" : ""}`} style={{ left: pct(start), width: `calc(${pct(end)} - ${pct(start)})` }} />
-                <span className="life-label" style={{ ["--at" as string]: pct(start) }}>
-                  <span className="life-name" dir="auto">{d.title}</span>
-                  <span className="muted small">{lifeText(d.person!)}</span>
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <TimelineBars spans={dated.map(({ d, start, end, open, guess }) => ({
+        key: d.path, href: docHref(d.path), title: d.title, sub: lifeText(d.person!), start, end,
+        cls: `${open ? "open" : ""}${guess ? " guess" : ""}`.trim() || undefined,
+      }))} />
       {undated.length > 0 && (
         <>
           <h3 className="sub-head">No dates yet <span className="muted">· {undated.length}</span></h3>

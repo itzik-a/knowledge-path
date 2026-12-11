@@ -150,5 +150,6 @@ export const EDITOR_KEYS: { keys: string; what: string }[] = [
   { keys: "* _ = ~ `", what: "Typed over selected text: wraps it (* twice: bold)" },
   { keys: "/", what: "Slash commands" },
   { keys: "[[", what: "Link a note or topic" },
+  { keys: "⌘-click", what: "Open a link (live preview; a plain click edits it)" },
   { keys: "#", what: "A tag" },
 ];

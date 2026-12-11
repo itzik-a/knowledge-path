@@ -1,9 +1,10 @@
-/* The Aa button and its panel, like a Kindle's: theme, font, text size, line spacing, alignment and page width, all for this
+/* The Aa button and its panel, like a Kindle's: theme, font, text size, line spacing, alignment, page width and the editor
+   (Live preview or Markdown), all for this
    device (src/lib/reading.ts, src/lib/theme.ts). Not modal: each choice shows on the page behind at once. From 768 px it's a
    popover by the button; below, a panel along the bottom of the screen. Esc or a tap outside closes it. */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { ALIGNS, FONTS, SIZES, SPACINGS, WIDTHS, isDefaultReading, resetReading, setReading, useReading } from "../lib/reading";
+import { ALIGNS, EDITOR_MODES, FONTS, SIZES, SPACINGS, WIDTHS, isDefaultReading, resetReading, setReading, useReading } from "../lib/reading";
 import { setTheme, useTheme } from "../lib/theme";
 import { THEMES } from "./ThemePicker";
 import { Select, Seg, useMedia } from "./ui";
@@ -98,6 +99,11 @@ function ReadingPanel({ anchor, onClose }: { anchor: React.RefObject<HTMLButtonE
           <Seg value={r.width} options={WIDTHS} onChange={(width) => setReading({ width })} label="Page width" />
         </div>
       )}
+
+      <div className="read-row">
+        <span className="eyebrow">Editor</span>
+        <Seg value={r.editor} options={EDITOR_MODES} onChange={(editor) => setReading({ editor })} label="Editor" />
+      </div>
 
       {canListen() && <ListenRows />}
 

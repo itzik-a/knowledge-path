@@ -60,6 +60,14 @@ export function lifeText(p: Pick<Person, "born" | "died">): string | undefined {
   return undefined;
 }
 
+/** A life as a span for a timeline: a missing end is now for someone born within 110 years (`open`), else a 60-year
+    stub; a missing start a 60-year stub before death (`guess`). Nothing without either date. */
+export function lifeSpan(p: Pick<Person, "born" | "died">, now = new Date().getFullYear()): { start: number; end: number; open: boolean; guess: boolean } | undefined {
+  const b = p.born?.year, x = p.died?.year;
+  if (b == null && x == null) return undefined;
+  return { start: b ?? x! - 60, end: x ?? (b! > now - 110 ? now : b! + 60), open: x == null, guess: b == null };
+}
+
 const ymd = (l: LifeDate) => (l.date ? l.date.split("-").map(Number) : undefined);
 
 /** Age at death, or now for someone living (born within the last 120 years). Exact when both dates are full. */

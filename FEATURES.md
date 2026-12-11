@@ -46,6 +46,7 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 ## 2. Topics, the Library and the Inbox
 
 - **Topics**: nestable subjects (folders make subtopics), each with an icon, a colour and an overview note. A topic page gathers its subtopics, saved links by status, notes, journal entries that mention it, study paths, recipes, people and **Explore** (Claude's suggestions of what to read next).
+- **A topic's Timeline** (a tab on every topic page, made for History): saved links and notes placed by the years they're *about* (`period:`, e.g. `1789–1799`, `27 BC–476`, `5th century BC`, `1960s`, `1948–present`), people by their lives, and subtopics with a period as bands behind them (Ancient, Medieval, Modern…), on one axis whose long empty stretches are squeezed. What has no period yet is listed below it, a tap away from the **Period** sheet (also in the More menu of saved links, notes and topics, and as a line under their title).
 - An item belongs to a topic through its `topics:` property, a link to the topic's note, or the topic's tag, so journal entries and loose notes get filed just by linking.
 - **Saved links (resources)**: articles, videos, books, podcasts, papers, courses, sites. Each has status (saved · up next · in progress · done), progress, rating, author, topics, summary, my notes and highlights.
 - **The enricher** (a GitHub Action in the vault) fills in new links: title, author, image, site, the readable article text, and with a Claude key a summary and suggested topics. Summaries can be automatic or on request only. iOS Shortcut captures are renamed to their real title.
@@ -56,6 +57,7 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 ## 3. Notes, the journal and the editor
 
 - **Notes** by folder, a **Journal** with a calendar (one file per day), a **Tags** tab (every tag with its count and page) and the **Graph** tab.
+- **Live preview**, like Obsidian's: while writing, Markdown's marks are hidden except on the line the cursor is on, so headings, **bold**, *italic*, ~~struck~~, `code`, ==highlights==, links and `[[links]]` read formatted; lists get bullets, `- [ ]` a box that ticks with a tap, quotes a side bar, callouts their kind, `---` a rule. ⌘-click opens a link. The Aa panel's **Editor** switch turns it off (Markdown as written), per device.
 - **The editor** (CodeMirror): per-line direction, `[[` and `#` completion (aliases too), Markdown shortcuts (⌘B ⌘I ⌘K, ⌘↩ toggles a task, ⌘⌥1–3 headings, ⌥↑/⌥↓ moves list items), wrap-on-type for `*` `_` `=` `~` `` ` ``.
 - **Slash commands**: `/todo`, `/h1`–`/h3`, lists, quotes, callouts, tables, code, dividers, `/footnote`, `/today` `/yesterday` `/tomorrow`, `/sketch`, `/dictate`, `/ask`, `/shortcuts`, and one per template.
 - **Keyboard bar** above the iPhone/iPad on-screen keyboard: a floating rounded bar, like Apple Notes', that scrolls sideways and also shows the completion menu. On the iPad it sits over the page, beside the sidebar.
@@ -83,7 +85,7 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 ## 5. Reading, highlights and flashcards
 
 - **Article reader** for a saved link's text; **select a passage → Highlight** (with a comment), also in book chapters and PDFs.
-- **Aa reading panel**: theme, font (System, New York, Iowan, Rounded), size, line spacing, justified text and page width, per device.
+- **Aa reading panel**: theme, font (System, New York, Iowan, Rounded), size, line spacing, justified text, page width and the editor (Live preview or Markdown), per device.
 - **Listen**: read any article, chapter, note, journal entry or summary aloud with the device's own voices (Hebrew and English chosen per paragraph); the paragraph being read is marked; a dock plays across pages with speed, skip and "pick up where I stopped".
 - **Find on page** (⌘F) with highlighted matches; a search result opens with its words found.
 - **Flashcards**: turn any highlight into a card; `==words==` become a cloze. Spaced repetition with FSRS, a due count in the sidebar and on Home, cards that follow edited highlights.

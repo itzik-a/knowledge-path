@@ -14,6 +14,7 @@ import { TimerStartSheet } from "./components/TimerStartSheet";
 import { AskSheet } from "./components/AskSheet";
 import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { PersonSheet } from "./components/PersonSheet";
+import { PeriodSheet } from "./components/PeriodSheet";
 import { RemindSheet } from "./components/NoteRemind";
 import { AnimeAddSheet, AnimeSheet } from "./components/AnimeSheet";
 import { AnimeImportSheet } from "./components/AnimeImport";
@@ -322,6 +323,7 @@ export function App() {
       {sheet?.kind === "timer" && <TimerStartSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "shop" && <ShoppingSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "person" && <PersonSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
+      {sheet?.kind === "period" && <PeriodSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "remind" && <RemindSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "anime" && <AnimeSheet key={sheet.key + (sheet.finish ? ":finish" : "")} showKey={sheet.key} finish={sheet.finish} onClose={closeSheetReq} />}
       {sheet?.kind === "animeAdd" && <AnimeAddSheet status={sheet.status} onClose={closeSheetReq} />}

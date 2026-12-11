@@ -595,3 +595,15 @@ export function setReminder(path: string, r: { at: string; repeat?: string } | n
   patch(path, { remind: r?.at, repeat: r?.repeat });
   showToast(said ?? (r ? "Reminder set" : "Reminder cleared"), { label: "Undo", run: () => patch(path, was) });
 }
+
+/** `period:` the years a page is about (shared/periods.ts), or none; with Undo. A plain year is written as a number. */
+export function setPeriod(path: string, text: string | null) {
+  const c = readFile(path);
+  if (c == null) return;
+  const was = splitFrontmatter(c).fm.period ?? undefined;
+  const t = text?.trim().replace(/\s+/g, " ") || undefined;
+  const value = t && /^-?\d{1,4}$/.test(t) ? Number(t) : t;
+  if (path.startsWith(FOLDER.resources + "/")) patchResource(path, { period: value });
+  else patch(path, { period: value });
+  showToast(t ? "Period set" : "Period removed", { label: "Undo", run: () => patch(path, { period: was }) });
+}
