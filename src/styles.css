@@ -2413,6 +2413,35 @@ html.launcher-panel, html.launcher-panel body, html.launcher-panel #root { backg
 .launcher-menu li { padding: 8px 10px; border-radius: 8px; cursor: default; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .launcher-menu li[aria-selected="true"] { background: var(--surface-2); }
 .launcher .qc { min-height: 0; }
+
+/* A word looked up (PLAN.md §27, components/WordView.tsx), in ⌘K and the launcher */
+.word-view { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; outline: 0; }
+.search-dlg .word-view { max-height: 85dvh; padding-top: env(safe-area-inset-top); }
+.word-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); flex: none; }
+.word-head h2 { margin: 0; font-size: 22px; min-width: 0; overflow-wrap: anywhere; }
+.word-head .icon-btn { flex: none; }
+.word-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 8px; }
+.word-group h3 { margin: 12px 8px 2px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.word-entry + .word-entry { margin-top: 4px; }
+.word-pos { margin: 6px 8px 0; font-size: 13px; font-style: italic; color: var(--muted); }
+.word-senses { margin: 2px 0 0; padding: 0; list-style: none; counter-reset: sense; }
+.word-sense { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; padding: 8px 8px 8px 34px; border-radius: 10px; position: relative; cursor: default; counter-increment: sense; }
+.word-sense::before { content: counter(sense) "."; position: absolute; left: 10px; top: 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.word-sense[aria-selected="true"] { background: var(--surface-2); }
+.word-sense-text { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.word-sense-acts { display: flex; gap: 6px; flex: none; margin-left: auto; }
+.word-ex { margin-top: 3px; font-size: 14px; font-style: italic; }
+.word-ex .muted { font-style: normal; }
+.word-body > .text-btn.pad { display: block; text-align: left; }
+@media (pointer: coarse) { .word-credit a { display: inline-block; padding: 13px 4px; margin: -13px -4px; } .word-body > .text-btn.pad { min-height: 44px; } }
+.word-foot { display: flex; align-items: center; gap: 12px; padding: 7px 14px; border-top: 1px solid var(--line); font-size: 12px; flex: none; min-height: 34px; }
+.word-foot > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.word-foot kbd { font: inherit; padding: 0 5px; border-radius: 5px; background: var(--surface-2); }
+@media (pointer: coarse) { .word-foot > span.muted { display: none; } .word-foot:not(:has(> span:not(.muted))) { display: none; } }
+.word-edit { display: grid; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--line); flex: none; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.word-edit label { display: grid; gap: 3px; }
+.word-edit input { width: 100%; box-sizing: border-box; }
+.word-edit-acts { display: flex; align-items: center; gap: 8px; }
 .qc { padding: 16px 18px 18px; min-height: 100vh; box-sizing: border-box; background: var(--surface); }
 .qc-head-end { display: flex; gap: 14px; }
 .search-foot { margin: 0; padding-top: 0; }

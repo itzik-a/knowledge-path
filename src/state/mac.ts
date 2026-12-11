@@ -8,6 +8,8 @@ import { showToast } from "../lib/toast";
 import { guessType, isHttpUrl, journalPath, titleFromUrl, todayISO } from "../../shared/vault.ts";
 import { inMacApp, isCaptureWindow, mac, type CaptureSave, type CaptureSaved, type LaunchQuery, type LaunchRun, type TopicOption } from "../lib/native";
 import { launchItems, runLaunch, undoLaunch } from "./launch";
+import { askWord } from "./words";
+import type { WordReq } from "../../shared/words.ts";
 import { docHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
 import { createNote, createResource } from "./actions";
@@ -77,6 +79,13 @@ export async function startNative(): Promise<void> {
     const result = runLaunch(m.item, m.action, { ...m.ctx, mac: true });
     if (result.ok) uploadNow();
     void emitTo("capture", "kp:launch-done", { id: m.id, result });
+  });
+  // the launcher's word view (PLAN.md §27): Claude from this window, which has the key and the model chosen
+  void listen<{ id: string; req: WordReq }>("kp:word-ask", (m) => {
+    askWord(m.req).then(
+      (r) => void emitTo("capture", "kp:word-answer", { id: m.id, words: r.words, model: r.model }),
+      (e: unknown) => void emitTo("capture", "kp:word-answer", { id: m.id, error: e instanceof Error ? e.message : "Claude didn't answer" }),
+    );
   });
   void listen<{ id: string }>("kp:launch-undo", (m) => {
     const ok = undoLaunch();

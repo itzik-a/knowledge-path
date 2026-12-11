@@ -3,6 +3,7 @@
    console errors. */
 import { spawn, type ChildProcess } from "node:child_process";
 import { writeFileSync } from "node:fs";
+import { mockFor } from "./mocks.ts";
 
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
@@ -55,9 +56,16 @@ export class Page {
       const p = m.params as { type: string; args: { value?: unknown; description?: string }[] };
       if (p.type === "error") this.errors.push(p.args.map((a) => String(a.value ?? a.description ?? "")).join(" ").slice(0, 300));
     } else if (m.method === "Fetch.requestPaused") {
-      // nothing leaves this Mac: every web request fails as if offline (the app runs from file://)
-      const id = (m.params as { requestId: string }).requestId;
-      void this.send("Fetch.failRequest", { requestId: id, errorReason: "InternetDisconnected" }).catch(() => {});
+      // nothing leaves this Mac: every web request fails as if offline (the app runs from file://), except the
+      // made-up answers in mocks.ts
+      const { requestId: id, request } = m.params as { requestId: string; request: { url: string } };
+      const body = mockFor(request.url);
+      if (body != null) {
+        void this.send("Fetch.fulfillRequest", {
+          requestId: id, responseCode: 200, body: Buffer.from(body).toString("base64"),
+          responseHeaders: [{ name: "Content-Type", value: "application/json" }, { name: "Access-Control-Allow-Origin", value: "*" }],
+        }).catch(() => {});
+      } else void this.send("Fetch.failRequest", { requestId: id, errorReason: "InternetDisconnected" }).catch(() => {});
     } else if (m.method === "Log.entryAdded") {
       const e = (m.params as { entry: { level: string; text: string; url?: string } }).entry;
       // offline fetches to other sites are expected here (no network for the app's images and APIs)

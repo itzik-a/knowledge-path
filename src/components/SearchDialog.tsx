@@ -3,7 +3,9 @@
    Claude and a web search; with nothing typed, today's journal, what's going on and what I use most. */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { LaunchItem } from "../../shared/launch.ts";
-import { launchItems, runLaunch } from "../state/launch";
+import { launchItems, runLaunch, undoLaunch } from "../state/launch";
+import { askWord } from "../state/words";
+import { WordView, type WordHost, type WordStart } from "./WordView";
 import { useIndex } from "../state/store";
 import { IconSearch } from "./Icons";
 import { LaunchRow } from "./LaunchRow";
@@ -15,6 +17,7 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
   const ix = useIndex();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
+  const [word, setWord] = useState<WordStart | null>(null);
   const ref = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -31,7 +34,18 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => { list.current?.querySelector(`#sr-${sel}`)?.scrollIntoView({ block: "nearest" }); }, [sel]);
 
   // close first, so a page or sheet it opens isn't under the dialog
-  const open = (h?: LaunchItem) => { if (!h) return; ref.current?.close(); runLaunch(h, undefined, CTX); };
+  const open = (h?: LaunchItem) => {
+    if (!h) return;
+    // a word opens here, in place of the rows
+    if (h.id === "word:look") { setWord(JSON.parse(h.arg ?? "{}") as WordStart); return; }
+    ref.current?.close();
+    runLaunch(h, undefined, CTX);
+  };
+  const wordHost: WordHost = {
+    save: async (code, front, back) => runLaunch({ id: "word:save", icon: "", title: "", arg: JSON.stringify({ code, front, back }) }, undefined, CTX),
+    undo: async () => undoLaunch(),
+    ask: askWord,
+  };
   function onKey(e: KeyboardEvent) {
     if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(hits.length - 1, s + 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
@@ -42,7 +56,11 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <dialog ref={ref} className="dlg search-dlg" aria-label="Search" onClose={onClose} {...backdropClose(ref)}>
+    <dialog ref={ref} className="dlg search-dlg" aria-label="Search" onClose={onClose} {...backdropClose(ref)}
+      onCancel={(e) => { if (word) e.preventDefault(); }}>
+      {word ? (
+        <WordView start={word} host={wordHost} onBack={() => { setWord(null); requestAnimationFrame(() => input.current?.focus()); }} />
+      ) : (
       <div className="search-dlg-body">
         <label className="search big">
           <IconSearch />
@@ -53,8 +71,9 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
         <ul ref={list} id="search-results" className="search-results" role="listbox">
           {hits.map((h, i) => <LaunchRow key={h.id} item={h} i={i} sel={i === sel} prefix="sr" onPick={open} onHover={setSel} />)}
         </ul>
-        <p className="muted small pad search-foot">↩ opens · ⌘↩ asks Claude · “buy milk”, “j …”, “remind …”, “yt …” work too</p>
+        <p className="muted small pad search-foot">↩ opens · ⌘↩ asks Claude · “buy milk”, “def kot”, “tr cat to greek”, “yt …” work too</p>
       </div>
+      )}
     </dialog>
   );
 }

@@ -7,10 +7,11 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { LaunchCtx, LaunchItem } from "../../shared/launch.ts";
 import { isHttpUrl } from "../../shared/vault.ts";
-import { isPanel, launchQuery, launchRun, launchUndo, mac, writeClipboard, type CaptureOpen } from "../lib/native";
+import { isPanel, launchQuery, launchRun, launchUndo, mac, wordAsk, writeClipboard, type CaptureOpen } from "../lib/native";
 import { IconSearch } from "./Icons";
 import { LaunchRow } from "./LaunchRow";
 import { QuickCapture, type CaptureStart } from "./QuickCapture";
+import { WordView, type WordHost, type WordStart } from "./WordView";
 
 interface Msg { text: string; undo?: boolean; error?: boolean }
 
@@ -22,6 +23,7 @@ export function Launcher() {
   const [sel, setSel] = useState(0);
   const [menu, setMenu] = useState<number | null>(null);
   const [form, setForm] = useState<CaptureStart | null>(null);
+  const [word, setWord] = useState<WordStart | null>(null);
   const [msg, setMsg] = useState<Msg | null>(null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -47,7 +49,7 @@ export function Launcher() {
     clearTimeout(closer.current);
     const c: LaunchCtx = { mac: true, clip: o.clip ?? null, pageUrl: o.pageUrl ?? null, pageTitle: o.pageTitle ?? null };
     setCtx(c);
-    setQ(""); setForm(null); setMsg(null); setMenu(null); setSel(0); setBusy(false);
+    setQ(""); setForm(null); setWord(null); setMsg(null); setMenu(null); setSel(0); setBusy(false);
     focus();
     if (o.intent) void follow(o.intent, c);
   }, []);
@@ -111,6 +113,7 @@ export function Launcher() {
       return;
     }
     if (it.id === "cap:link" && action === "form") { setForm(formFor(it)); return; }
+    if (it.id === "word:look") { setMsg(null); setWord(JSON.parse(it.arg ?? "{}") as WordStart); return; }
     setBusy(true);
     const r = await launchRun(it, action, ctx);
     setBusy(false);
@@ -125,6 +128,13 @@ export function Launcher() {
     const ok = await launchUndo();
     say({ text: ok ? "Undone" : "Nothing to undo" }, 800);
   }
+
+  // the word view saves and asks Claude through the main window
+  const wordHost: WordHost = {
+    save: (code, front, back) => launchRun({ id: "word:save", icon: "", title: "", arg: JSON.stringify({ code, front, back }) }, undefined, ctx),
+    undo: launchUndo,
+    ask: wordAsk,
+  };
 
   const cur = items?.[sel];
   const actions = cur?.actions ?? [];
@@ -160,7 +170,9 @@ export function Launcher() {
   return (
     <main className={`launcher${panel ? " panel" : ""}`} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="launcher-box">
-        {form ? (
+        {word ? (
+          <WordView start={word} host={wordHost} onBack={() => { setWord(null); focus(); }} />
+        ) : form ? (
           <QuickCapture start={form} onBack={() => { setForm(null); focus(); }} onSaved={(t) => { setForm(null); say({ text: t }, 1100); }} />
         ) : (
           <>

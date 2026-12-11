@@ -202,6 +202,24 @@ export const SCREENS: Screen[] = [
     const list = await c.p.eval<string | undefined>(`__audit.read("Shopping list.md")`);
     if (!list?.includes("oat milk") || !list.includes("2 lemons")) c.fail("The items aren't on the shopping list");
   } },
+  { id: "sh-search-word", name: "Search, “def …” (a word to look up)", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("def gato pt"); await sleep(800); } },
+  { id: "word-view", name: "A word looked up (Wiktionary)", hash: "#home", steps: async (c) => {
+    await sheet({ kind: "search" })(c); await c.p.type("def gato pt"); await sleep(600); await c.p.key("Enter"); await sleep(900);
+    const n = await c.p.eval<number>(`document.querySelectorAll(".word-sense").length`);
+    if (!n) c.fail("No meanings shown");
+  } },
+  { id: "word-form", name: "A word that's a form of another", hash: "#home", steps: async (c) => {
+    await sheet({ kind: "search" })(c); await c.p.type("def kota"); await sleep(600); await c.p.key("Enter"); await sleep(900);
+    const t = await c.p.eval<string>(`document.querySelector(".word-sense")?.textContent ?? ""`);
+    if (!t.includes("Look up kot")) c.fail("The form-of link isn't there");
+  } },
+  { id: "word-saved", name: "A word saved as a card", hash: "#home", on: ["mac"], steps: async (c) => {
+    await sheet({ kind: "search" })(c); await c.p.type("def gato pt"); await sleep(600); await c.p.key("Enter"); await sleep(900);
+    await c.p.key("Enter"); await sleep(700);
+    const note = await c.p.eval<string | undefined>(`__audit.read("Words/Portuguese words.md")`);
+    if (!note?.includes("gato (Portuguese, noun)::cat")) c.fail("The card isn't in Words/Portuguese words.md");
+    await c.p.key("Tab"); await sleep(400);
+  } },
   { id: "sh-search-web", name: "Search, a site's keyword", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("yt stoicism lecture"); await sleep(800); } },
   { id: "sh-settings", name: "Vault & settings", hash: "#home", steps: sheet({ kind: "data" }), core: true },
   ...["vault", "claude", "reminders", "appearance", "home", "notes", "search", "capture", "more"].map((s): Screen => ({ id: `sh-settings-${s}`, name: `Settings → ${s}`, hash: "#home", steps: sheet({ kind: "data", section: s }) })),

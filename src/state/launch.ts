@@ -24,6 +24,8 @@ import { addToShopping, createNote, createPerson, createResource, endTimer, logH
 import { plusOne } from "./anime";
 import { readCards } from "./cards";
 import { webSearchOf } from "./settings";
+import { langName, lookupWorthy, wordQuery, type WordReq } from "../../shared/words.ts";
+import { saveWordCard, wordLangsOf } from "./words";
 import { getIndex, readFile, removeFiles, writeFile } from "./store";
 
 // ── pages to go to ───────────────────────────────────────────────────────────
@@ -170,6 +172,9 @@ export function launchItems(ix: Index, q: string, ctx: LaunchCtx, limit = 30): L
   const w = parseWeb(s);
   if (w) add({ id: "web:" + w.engine.id, icon: "🌐", title: `Search ${w.engine.name} for “${w.terms}”`, url: webUrl(w.engine, w.terms), verb: "Search" });
   if (isHttpUrl(s)) add(makeItem("link", s));
+  // a word to look up: "def kot", "tr cat to greek"
+  const wq = wordQuery(s);
+  if (wq) add(wordItem(wq));
 
   // commands named by what's typed: pages, habits, fasts, shows
   const named = [
@@ -197,10 +202,21 @@ export function launchItems(ix: Index, q: string, ctx: LaunchCtx, limit = 30): L
     add(makeItem("journal", s));
     add(makeItem("shop", s));
   }
+  if (!v && !w && !wq && lookupWorthy(s)) add(wordItem({ word: s }));
   add({ id: "ask", icon: "✦", title: `Ask Claude: ${words}`, sub: "An answer from your vault, with sources", href: askHref(words), verb: "Ask" });
   const e = webSearchOf();
   if (!w) add({ id: "web:" + e.id, icon: "🌐", title: `Search ${e.name} for “${s}”`, url: webUrl(e, s), verb: "Search" });
   return out;
+}
+
+/** The row that opens the word view (PLAN.md §27): ⌘K and the launcher open it themselves, with my languages. */
+function wordItem(r: WordReq): LaunchItem {
+  return {
+    id: "word:look", icon: "📖",
+    title: r.to ? `Translate “${r.word}” into ${langName(r.to)}` : `Look up “${r.word}”${r.lang ? ` (${langName(r.lang)})` : ""}`,
+    sub: r.to ? "With Claude, and Wiktionary when it's a word there" : "Wiktionary's meanings, to keep as flashcards",
+    arg: JSON.stringify({ ...r, langs: wordLangsOf() }), verb: "Look up",
+  };
 }
 
 function makeItem(verb: Verb, arg: string): LaunchItem {
@@ -357,6 +373,13 @@ function run(item: LaunchItem, action: string | undefined, ctx: LaunchCtx, nav: 
     case "new": return make(rest as Verb, item.arg ?? "", ctx, nav, sheet);
     case "ask": nav(item.href ?? askHref()); return ok();
     case "web": if (item.url) openWeb(item.url); return ok();
+    case "word": {
+      // a word's card, from the word view (the view itself opens in ⌘K and the launcher, never here)
+      if (rest !== "save") return { ok: false, text: "Open it from the search" };
+      const a = JSON.parse(item.arg ?? "{}") as { code?: string; front?: string; back?: string };
+      const r = saveWordCard(a.code ?? "", a.front ?? "", a.back ?? "");
+      return r.ok ? ok(r.text) : { ok: false, text: r.text };
+    }
   }
   return { ok: false, text: "Nothing to do" };
 }

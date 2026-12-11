@@ -12,6 +12,7 @@
 
 import type { LaunchCtx, LaunchItem, LaunchResult } from "../../shared/launch.ts";
 import type { Status } from "../../shared/vault.ts";
+import type { ClaudeWord } from "../../shared/words.ts";
 
 type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 type Unlisten = () => void;
@@ -124,6 +125,14 @@ export const launchQuery = async (q: string, ctx: LaunchCtx) =>
 export const launchRun = async (item: LaunchItem, action: string | undefined, ctx: LaunchCtx): Promise<LaunchResult> =>
   (await request<LaunchDone>("kp:launch-run", "kp:launch-done", { item, action, ctx }, 5000))?.result
   ?? { ok: false, text: "The app's window isn't ready yet (still loading, or offline?). Try again in a moment." };
+
+/** Ask Claude about a word in the main window (it has the key and the model chosen); throws with its message. */
+export async function wordAsk(req: unknown): Promise<{ words: ClaudeWord[]; model: string }> {
+  const r = await request<{ id: string; words?: ClaudeWord[]; model?: string; error?: string }>("kp:word-ask", "kp:word-answer", { req }, 90_000);
+  if (!r) throw new Error("The app's window didn't answer");
+  if (r.error || !r.words) throw new Error(r.error ?? "Claude didn't answer");
+  return { words: r.words, model: r.model ?? "" };
+}
 
 /** Undo what the last row did. */
 export const launchUndo = async () => !!(await request<{ id: string; ok: boolean }>("kp:launch-undo", "kp:launch-undone", {}, 3000))?.ok;

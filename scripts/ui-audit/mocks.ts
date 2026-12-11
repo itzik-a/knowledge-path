@@ -1,0 +1,34 @@
+/* Made-up answers for the few web APIs a screen needs (everything else fails as if offline): Wiktionary's
+   definitions for the word view (PLAN.md §27). Shaped like the real ones, trimmed. */
+
+const a = (w: string) => `<a rel="mw:WikiLink" href="/wiki/${w}" title="${w}">${w}</a>`;
+
+const WIKTIONARY: Record<string, unknown> = {
+  gato: {
+    pt: [
+      { partOfSpeech: "Noun", language: "Portuguese", definitions: [
+        { definition: `${a("cat")} (${a("domestic cat")}: <i>Felis silvestris catus</i>)`, parsedExamples: [{ example: "O <b>gato</b> dorme no sofá.", translation: "The <b>cat</b> sleeps on the sofa." }] },
+        { definition: `<span class="usage-label-sense"></span> ${a("feline")}, ${a("felid")}` },
+        { definition: `(<i>slang</i>) a good-looking man` },
+      ] },
+      { partOfSpeech: "Adjective", language: "Portuguese", definitions: [{ definition: "physically attractive", parsedExamples: [{ example: "Ela é muito <b>gata</b>.", translation: "She is very <b>beautiful</b>." }] }] },
+    ],
+    es: [{ partOfSpeech: "Noun", language: "Spanish", definitions: [{ definition: `${a("cat")} (unspecified gender)` }, { definition: `${a("jack")} (device for raising a heavy object)` }] }],
+    en: [{ partOfSpeech: "Noun", language: "English", definitions: [{ definition: `(<i>US, regional</i>) ${a("cat")}, ${a("kitty")}` }] }],
+    other: [
+      { partOfSpeech: "Noun", language: "Haitian Creole", definitions: [{ definition: a("cake") }] },
+      { partOfSpeech: "Noun", language: "Galician", definitions: [{ definition: a("cat") }] },
+    ],
+  },
+  kota: {
+    pl: [{ partOfSpeech: "Noun", language: "Polish", definitions: [{ definition: `<span class="form-of-definition use-with-mention">genitive/accusative singular of <span class="form-of-definition-link"><i class="Latn mention" lang="pl"><a rel="mw:WikiLink" href="/wiki/kot#Polish" title="kot">kot</a></i></span></span>` }] }],
+  },
+};
+
+/** The body for a request the audit answers, else undefined (it fails offline). */
+export function mockFor(url: string): string | undefined {
+  const m = /^https:\/\/en\.wiktionary\.org\/api\/rest_v1\/page\/definition\/([^?#]+)/.exec(url);
+  if (!m) return undefined;
+  const body = WIKTIONARY[decodeURIComponent(m[1])];
+  return body ? JSON.stringify(body) : undefined;
+}
