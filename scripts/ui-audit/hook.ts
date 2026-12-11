@@ -33,6 +33,8 @@ type Audit = {
   training: () => void;
   /** Finance: set up with the PIN 1234 (the examples), or unlock it */
   finance: () => Promise<void>;
+  /** How many live Finance transactions have a note with this text (the quick expense's screen). */
+  financeTxns: (text: string) => number;
   /** Finance's market values: the S&P example with holdings, the pension following SPY, made-up prices */
   financeMarket: () => void;
   /** Finance's RSUs: an RSU investment "audit-rsu" with two grants around today, and a price */
@@ -77,6 +79,9 @@ const audit: Audit = {
   },
   async finance() {
     try { await finUnlock("1234"); } catch { await finSetUp("1234"); }
+  },
+  financeTxns(text) {
+    return finState().txns.filter((t) => !t.deletedAt && (t.note ?? "").includes(text)).length;
   },
   financeMarket() {
     finSetSettings((x) => { x.quotesKey = "audit-key"; x.quotesKeyAt = 1; });

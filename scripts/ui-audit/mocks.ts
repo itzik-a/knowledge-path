@@ -1,5 +1,6 @@
 /* Made-up answers for the few web APIs a screen needs (everything else fails as if offline): Wiktionary's
-   definitions for the word view (PLAN.md §27). Shaped like the real ones, trimmed. */
+   definitions for the word view (PLAN.md §27), and frankfurter.dev's rates for the launcher's currency answers (§28).
+   Shaped like the real ones, trimmed. */
 
 const a = (w: string) => `<a rel="mw:WikiLink" href="/wiki/${w}" title="${w}">${w}</a>`;
 
@@ -27,6 +28,9 @@ const WIKTIONARY: Record<string, unknown> = {
 
 /** The body for a request the audit answers, else undefined (it fails offline). */
 export function mockFor(url: string): string | undefined {
+  if (url.startsWith("https://api.frankfurter.dev/v1/latest")) {
+    return JSON.stringify({ amount: 1, base: "EUR", date: "2026-12-10", rates: { USD: 1.0512, ILS: 3.8721, GBP: 0.8334, JPY: 162.41, CHF: 0.9402 } });
+  }
   const m = /^https:\/\/en\.wiktionary\.org\/api\/rest_v1\/page\/definition\/([^?#]+)/.exec(url);
   if (!m) return undefined;
   const body = WIKTIONARY[decodeURIComponent(m[1])];

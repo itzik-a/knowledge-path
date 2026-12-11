@@ -233,6 +233,44 @@ export const SCREENS: Screen[] = [
     if (!note?.includes("gato (Portuguese, noun)::cat")) c.fail("The card isn't in Words/Portuguese words.md");
     await c.p.key("Tab"); await sleep(400);
   } },
+  { id: "sh-search-calc", name: "Search, a sum (the answer row)", hash: "#home", steps: async (c) => {
+    await sheet({ kind: "search" })(c); await c.p.type("15% of 340 + 12*3"); await sleep(700);
+    const t = await c.p.eval<string>(`document.querySelector(".search-dlg")?.textContent ?? ""`);
+    if (!t.includes("87")) c.fail("No answer of 87");
+  } },
+  { id: "sh-search-money", name: "Search, a currency (rates mocked)", hash: "#home", steps: async (c) => {
+    await sheet({ kind: "search" })(c); await c.p.type("100 usd in ils"); await sleep(1200);
+    const t = await c.p.eval<string>(`document.querySelector(".search-dlg")?.textContent ?? ""`);
+    if (!t.includes("₪368")) c.fail("No ₪368 answer for 100 USD");
+  } },
+  { id: "sh-search-unit", name: "Search, a unit", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("2 cups flour in g"); await sleep(700); } },
+  { id: "sh-search-time", name: "Search, a time zone", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("3pm new york in tokyo"); await sleep(700); } },
+  { id: "sh-search-layout", name: "Search, typed in the wrong layout", hash: "#home", steps: async (c) => {
+    await sheet({ kind: "search" })(c); await c.p.type("ahbv"); await sleep(800);
+    const t = await c.p.eval<string>(`document.querySelector(".search-dlg")?.textContent ?? ""`);
+    if (!t.includes("שינה")) c.fail("No row offering שינה for ahbv");
+  } },
+  { id: "sh-search-clip", name: "Search, “clip” (Claude on the clipboard)", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("clip"); await sleep(700); } },
+  { id: "expense-locked", name: "Quick expense, Finance locked (the PIN in place)", hash: "#home", steps: async (c) => {
+    await sheet({ kind: "search" })(c); await c.p.type("spent 45 coffee"); await sleep(600); await c.p.key("Enter"); await sleep(1500);
+    if (!(await c.p.eval<boolean>(`!!document.querySelector(".expense-view input[type=password], .expense-view input[inputmode=numeric]")`))) c.fail("No PIN field in the expense view");
+  } },
+  { id: "expense-view", name: "Quick expense, Finance open", hash: "#home", finance: true, steps: async (c) => {
+    await sheet({ kind: "search" })(c); await c.p.type("spent 45 coffee"); await sleep(600); await c.p.key("Enter"); await sleep(1500);
+    if (!(await c.p.eval<number>(`document.querySelectorAll(".expense-view .chip").length`))) c.fail("No category chips");
+    if (!(await c.p.eval<boolean>(`(() => { const b = [...document.querySelectorAll(".expense-foot button")].find((x) => x.textContent === "Add"); return !!b && b.getBoundingClientRect().height > 0; })()`))) c.fail("No Add button to tap");
+  } },
+  { id: "expense-added", name: "Quick expense, added", hash: "#home", on: ["mac"], finance: true, steps: async (c) => {
+    await sheet({ kind: "search" })(c); await c.p.type("spent 45 coffee"); await sleep(600); await c.p.key("Enter"); await sleep(1500);
+    await c.p.key("Enter"); await sleep(900);
+    const n = await c.p.eval<number>(`__audit.financeTxns("coffee")`);
+    if (n < 1) c.fail("The expense isn't in Finance");
+  } },
+  { id: "search-preview", name: "Search with the preview pane (Mac)", hash: "#home", on: ["mac"], steps: async (c) => {
+    await sheet({ kind: "search" })(c); await c.p.type("sleep"); await sleep(900);
+    if (!(await c.p.eval<boolean>(`!!document.querySelector(".search-dlg .launch-preview")`))) c.fail("No preview pane at the Mac's width");
+  } },
+  { id: "scratchpad", name: "The Scratchpad note", hash: "#doc/Scratchpad.md" },
   { id: "sh-search-web", name: "Search, a site's keyword", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("yt stoicism lecture"); await sleep(800); } },
   { id: "sh-settings", name: "Vault & settings", hash: "#home", steps: sheet({ kind: "data" }), core: true },
   ...["vault", "claude", "reminders", "appearance", "home", "notes", "search", "capture", "more"].map((s): Screen => ({ id: `sh-settings-${s}`, name: `Settings → ${s}`, hash: "#home", steps: sheet({ kind: "data", section: s }) })),

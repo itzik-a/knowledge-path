@@ -19,6 +19,17 @@ const APP_KEYS: { keys: string; what: string }[] = [
   { keys: "↑ ↓ ↩", what: "In search: move through the results and open one" },
   { keys: "⌘↩", what: "In a form with a big text box (Ask Claude): send" },
 ];
+const SEARCH_KEYS: { keys: string; what: string }[] = [
+  { keys: "↩", what: "On an answer (12*3, 5 km in mi, 100 usd in ils, time in tokyo): copy it" },
+  { keys: "⌘P", what: "Show or hide the preview beside the rows (Mac and a wide iPad)" },
+  { keys: "↑ ↓ ↩", what: "A quick expense (spent 45 coffee): choose the category, add it" },
+  { keys: "⌘← / ⌘→", what: "A quick expense: a day earlier / later" },
+  { keys: "⌘Z", what: "Undo the expense just added, or the note just saved" },
+  { keys: "↩", what: "Claude on the clipboard (clip …): copy the answer" },
+  { keys: "⌘S", what: "Claude on the clipboard: keep the text and the answer as a note" },
+  { keys: "⌘↩", what: "Claude on the clipboard: ask again" },
+  { keys: "⌃⌥N", what: "Mac app: show or hide the floating Scratchpad (changeable); in it ⌘↩ saves it as a note, Esc hides it" },
+];
 const WORD_KEYS: { keys: string; what: string }[] = [
   { keys: "↑ ↓ ↩", what: "Choose a meaning and keep it as a flashcard (search “def kot”)" },
   { keys: "Tab", what: "Edit the card before keeping it" },
@@ -86,6 +97,7 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
       </section>
       <section className="dlg-section" aria-labelledby="k-sk"><h3 id="k-sk">Drawing</h3><KeyTable rows={SKETCH_KEYS} /></section>
       <section className="dlg-section" aria-labelledby="k-cards"><h3 id="k-cards">Flashcards</h3><KeyTable rows={CARD_KEYS} /></section>
+      <section className="dlg-section" aria-labelledby="k-search"><h3 id="k-search">Search and the launcher</h3><KeyTable rows={SEARCH_KEYS} /></section>
       <section className="dlg-section" aria-labelledby="k-words"><h3 id="k-words">A word looked up</h3><KeyTable rows={WORD_KEYS} /></section>
       <section className="dlg-section" aria-labelledby="k-cook"><h3 id="k-cook">Cook mode</h3><KeyTable rows={COOK_KEYS} /></section>
     </Sheet>

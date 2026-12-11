@@ -2472,7 +2472,7 @@ html.scratch-page, html.scratch-page body, html.scratch-page #root { height: 100
 .word-foot { display: flex; align-items: center; gap: 12px; padding: 7px 14px; border-top: 1px solid var(--line); font-size: 12px; flex: none; min-height: 34px; }
 .word-foot > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .word-foot kbd { font: inherit; padding: 0 5px; border-radius: 5px; background: var(--surface-2); }
-@media (pointer: coarse) { .word-foot > span.muted { display: none; } .word-foot:not(:has(> span:not(.muted))) { display: none; } }
+@media (pointer: coarse) { .word-foot > span.muted { display: none; } .word-foot:not(.expense-foot):not(:has(> span:not(.muted))) { display: none; } }
 .word-edit { display: grid; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--line); flex: none; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 .word-edit label { display: grid; gap: 3px; }
 .word-edit input { width: 100%; box-sizing: border-box; }
@@ -2498,14 +2498,17 @@ html.scratch-page, html.scratch-page body, html.scratch-page #root { height: 100
 .expense-body > p { margin: 0; }
 .expense-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .expense-row .grow { flex: 1 1 160px; min-width: 0; }
+@media (pointer: coarse) { .expense-row .seg button { min-width: 44px; } }
 .expense-amount { width: 7.5em; font-size: 18px; font-variant-numeric: tabular-nums; }
 .expense-day { min-width: 7em; text-align: center; font-weight: 600; }
 .expense-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+.expense-cats .chip[aria-checked="true"] { background: var(--ink); color: var(--bg); }
+.word-foot.expense-foot > .btn { margin-left: auto; }
 .expense-pin { display: grid; gap: 8px; max-width: 320px; }
 .expense-pin input { font-size: 22px; letter-spacing: .3em; }
 .expense-pin .form-error, .expense-pin .muted { margin: 0; }
 .word-foot.expense-foot > span { margin-right: auto; }
-@media (pointer: coarse) { .word-foot.expense-foot { display: flex; padding-bottom: calc(7px + env(safe-area-inset-bottom)); } }
+@media (pointer: coarse) { .word-foot.expense-foot { padding-bottom: calc(7px + env(safe-area-inset-bottom)); } .word-foot.expense-foot:not(:has(button, > span:not(.muted))) { display: none; } }
 .fc-source { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
 .fc-source > span { white-space: nowrap; }
 .fc-source select { max-width: 100%; min-width: 0; }
