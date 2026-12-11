@@ -7,8 +7,10 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { LaunchCtx, LaunchItem } from "../../shared/launch.ts";
 import { isHttpUrl } from "../../shared/vault.ts";
-import { finRequest, isPanel, launchPreview, launchQuery, launchRun, launchUndo, mac, wordAsk, writeClipboard, type CaptureOpen } from "../lib/native";
+import { clipAsk, finRequest, isPanel, launchPreview, launchQuery, launchRun, launchUndo, mac, wordAsk, writeClipboard, type CaptureOpen } from "../lib/native";
 import { ExpenseView, type ExpenseHost } from "./ExpenseView";
+import { ClipView, type ClipHost, type ClipStart } from "./ClipView";
+import type { ClipReq } from "../../shared/clip.ts";
 import { canPreview, PreviewPane, useMedia, usePreviewPref } from "./LaunchPreview";
 import type { LaunchPreview } from "../../shared/launch.ts";
 import type { ExpenseQuery } from "../../shared/expense.ts";
@@ -33,6 +35,7 @@ export function Launcher() {
   const [form, setForm] = useState<CaptureStart | null>(null);
   const [word, setWord] = useState<WordStart | null>(null);
   const [expense, setExpense] = useState<ExpenseQuery | null>(null);
+  const [clip, setClip] = useState<ClipStart | null>(null);
   const [msg, setMsg] = useState<Msg | null>(null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -68,7 +71,7 @@ export function Launcher() {
     clearTimeout(closer.current);
     const c: LaunchCtx = { mac: true, clip: o.clip ?? null, pageUrl: o.pageUrl ?? null, pageTitle: o.pageTitle ?? null };
     setCtx(c);
-    setQ(""); setForm(null); setWord(null); setExpense(null); setMsg(null); setMenu(null); setSel(0); setBusy(false);
+    setQ(""); setForm(null); setWord(null); setExpense(null); setClip(null); setMsg(null); setMenu(null); setSel(0); setBusy(false);
     focus();
     if (o.intent) void follow(o.intent, c);
     else checkUpdate();
@@ -144,6 +147,10 @@ export function Launcher() {
     }
     if (it.id === "cap:link" && action === "form") { setForm(formFor(it)); return; }
     if (it.id === "word:look") { setMsg(null); setWord(JSON.parse(it.arg ?? "{}") as WordStart); return; }
+    if (it.id.startsWith("clip:")) {
+      if (!ctx.clip?.trim()) { say({ text: "The clipboard has no text", error: true }); return; }
+      setMsg(null); setClip({ req: JSON.parse(it.arg ?? "{}") as ClipReq, text: ctx.clip.trim() }); return;
+    }
     if (it.id === "fin:expense") { setMsg(null); setExpense(JSON.parse(it.arg ?? "{}") as ExpenseQuery); return; }
     if (it.id.startsWith("layout:")) { setQ(it.arg ?? ""); setMsg(null); focus(); return; }
     if (isAnswer(it)) {
@@ -180,6 +187,14 @@ export function Launcher() {
     add: (e) => finRequest<LaunchResult>("add", { expense: e }),
     undo: launchUndo,
     openFinance: () => void launchRun({ id: "go:finance", icon: "", title: "", href: "#finance" }, undefined, ctx).then(openApp),
+  };
+
+  // Claude on the clipboard: asked by the main window, which has the key (PLAN.md §28)
+  const clipHost: ClipHost = {
+    ask: clipAsk,
+    save: (req, text, answer, model) => launchRun({ id: "clip:save", icon: "", title: "", arg: JSON.stringify({ req, text, answer, model }) }, undefined, ctx),
+    copy: writeClipboard,
+    undo: launchUndo,
   };
 
   const cur = rows?.[sel];
@@ -229,8 +244,10 @@ export function Launcher() {
 
   return (
     <main className={`launcher${panel ? " panel" : ""}`} onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className={`launcher-box${pane && !word && !form && !expense ? "" : " narrow"}`}>
-        {expense ? (
+      <div className={`launcher-box${pane && !word && !form && !expense && !clip ? "" : " narrow"}`}>
+        {clip ? (
+          <ClipView start={clip} host={clipHost} onBack={() => { setClip(null); focus(); }} onDone={closeSoon} />
+        ) : expense ? (
           <ExpenseView start={expense} host={expenseHost} onBack={() => { setExpense(null); focus(); }} onDone={closeSoon} />
         ) : word ? (
           <WordView start={word} host={wordHost} onBack={() => { setWord(null); focus(); }} />

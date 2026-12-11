@@ -13,6 +13,7 @@
 import type { LaunchCtx, LaunchItem, LaunchPreview, LaunchResult } from "../../shared/launch.ts";
 import type { Status } from "../../shared/vault.ts";
 import type { ClaudeWord } from "../../shared/words.ts";
+import type { ClipReq } from "../../shared/clip.ts";
 
 type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 type Unlisten = () => void;
@@ -144,6 +145,28 @@ export async function finRequest<T>(op: "state" | "unlock" | "add", payload: Rec
   if (!r) throw new Error("The app's window didn't answer");
   if (r.error || r.result === undefined) throw new Error(r.error ?? "Finance didn't answer");
   return r.result;
+}
+
+/** Claude on the clipboard (PLAN.md §28), asked by the main window (it has the key): the answer so far comes as it's
+    written; the signal stops it there. */
+export async function clipAsk(req: ClipReq, text: string, onText: (soFar: string) => void, signal: AbortSignal): Promise<{ answer: string; model: string }> {
+  const { listen, emitTo } = await mac();
+  const id = Math.random().toString(36).slice(2);
+  return new Promise((resolve, reject) => {
+    const offs: Unlisten[] = [];
+    let over = false;
+    const end = () => { over = true; offs.forEach((f) => f()); };
+    signal.addEventListener("abort", () => { if (over) return; end(); void emitTo("main", "kp:clip-stop", { id }); reject(new Error("Stopped")); });
+    void Promise.all([
+      listen<{ id: string; text: string }>("kp:clip-chunk", (m) => { if (m.id === id && !over) onText(m.text); }),
+      listen<{ id: string; answer?: string; model?: string; error?: string }>("kp:clip-done", (m) => {
+        if (m.id !== id || over) return;
+        end();
+        if (m.error || !m.answer) reject(new Error(m.error ?? "Claude didn't answer"));
+        else resolve({ answer: m.answer, model: m.model ?? "" });
+      }),
+    ]).then((u) => { offs.push(...u); if (over) offs.forEach((f) => f()); else void emitTo("main", "kp:clip-ask", { id, req, text }); });
+  });
 }
 
 /** Undo what the last row did. */

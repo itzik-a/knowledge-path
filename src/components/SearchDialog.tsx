@@ -7,6 +7,9 @@ import { launchItems, runLaunch, undoLaunch } from "../state/launch";
 import { askWord } from "../state/words";
 import { WordView, type WordHost, type WordStart } from "./WordView";
 import { ExpenseView, type ExpenseHost } from "./ExpenseView";
+import { ClipView, type ClipHost, type ClipStart } from "./ClipView";
+import type { ClipReq } from "../../shared/clip.ts";
+import { askClip } from "../state/clip";
 import { canPreview, PreviewPane, useMedia, usePreviewPref } from "./LaunchPreview";
 import { previewOf } from "../state/preview";
 import type { ExpenseQuery } from "../../shared/expense.ts";
@@ -28,6 +31,7 @@ export function SearchDialog({ onClose, word: startWord }: { onClose: () => void
   const [sel, setSel] = useState(0);
   const [word, setWord] = useState<WordStart | null>(startWord ?? null);
   const [expense, setExpense] = useState<ExpenseQuery | null>(null);
+  const [clip, setClip] = useState<ClipStart | null>(null);
   const expUndo = useRef<(() => void) | null>(null);
   const ref = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -58,6 +62,15 @@ export function SearchDialog({ onClose, word: startWord }: { onClose: () => void
     if (!h) return;
     // a word opens here, in place of the rows
     if (h.id === "word:look") { setWord(JSON.parse(h.arg ?? "{}") as WordStart); return; }
+    if (h.id.startsWith("clip:")) {
+      // read inside the key press or tap, which the browser asks for
+      const req = JSON.parse(h.arg ?? "{}") as ClipReq;
+      navigator.clipboard.readText().then(
+        (t) => { if (t.trim()) setClip({ req, text: t.trim() }); else showToast("The clipboard has no text"); },
+        () => showToast("Couldn't read the clipboard (the browser didn't allow it)"),
+      );
+      return;
+    }
     if (h.id === "fin:expense") { setExpense(JSON.parse(h.arg ?? "{}") as ExpenseQuery); return; }
     if (h.id.startsWith("layout:")) { setQ(h.arg ?? ""); input.current?.focus(); return; }
     if (isAnswer(h)) { if (h.arg != null) void copy(h.arg); return; }
@@ -82,6 +95,13 @@ export function SearchDialog({ onClose, word: startWord }: { onClose: () => void
     openFinance: () => { ref.current?.close(); go("#finance"); },
   };
 
+  const clipHost: ClipHost = {
+    ask: askClip,
+    save: async (req, text, answer, model) => runLaunch({ id: "clip:save", icon: "", title: "", arg: JSON.stringify({ req, text, answer, model }) }, undefined, CTX),
+    copy: (t) => navigator.clipboard.writeText(t),
+    undo: async () => undoLaunch(),
+  };
+
   async function copy(text: string) {
     try { await navigator.clipboard.writeText(text); showToast(`Copied ${text}`); ref.current?.close(); }
     catch { showToast("Couldn't copy"); }
@@ -102,9 +122,12 @@ export function SearchDialog({ onClose, word: startWord }: { onClose: () => void
   }
 
   return (
-    <dialog ref={ref} className={`dlg search-dlg${pane && !word && !expense ? " has-preview" : ""}`} aria-label="Search" onClose={onClose} {...backdropClose(ref)}
-      onCancel={(e) => { if (word || expense) e.preventDefault(); }}>
-      {expense ? (
+    <dialog ref={ref} className={`dlg search-dlg${pane && !word && !expense && !clip ? " has-preview" : ""}`} aria-label="Search" onClose={onClose} {...backdropClose(ref)}
+      onCancel={(e) => { if (word || expense || clip) e.preventDefault(); }}>
+      {clip ? (
+        <ClipView start={clip} host={clipHost} onBack={() => { setClip(null); requestAnimationFrame(() => input.current?.focus()); }}
+          onDone={(ms) => setTimeout(() => ref.current?.close(), Math.min(ms, 1200))} />
+      ) : expense ? (
         <ExpenseView start={expense} host={expenseHost} onBack={() => { setExpense(null); requestAnimationFrame(() => input.current?.focus()); }}
           onDone={(ms) => setTimeout(() => ref.current?.close(), Math.min(ms, 1200))} />
       ) : word ? (

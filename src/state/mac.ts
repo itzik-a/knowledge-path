@@ -11,6 +11,8 @@ import { guessType, isHttpUrl, journalPath, titleFromUrl, todayISO } from "../..
 import { inMacApp, isCaptureWindow, mac, type CaptureSave, type CaptureSaved, type LaunchQuery, type LaunchRun, type TopicOption } from "../lib/native";
 import { launchItems, runLaunch, setLaunchUndo, undoLaunch } from "./launch";
 import { previewOf } from "./preview";
+import { askClip } from "./clip";
+import type { ClipReq } from "../../shared/clip.ts";
 import type { LaunchResult } from "../../shared/launch.ts";
 import type { QuickExpense } from "../finance/quick";
 import { askWord } from "./words";
@@ -102,6 +104,22 @@ export async function startNative(): Promise<void> {
       (e: unknown) => void emitTo("capture", "kp:word-answer", { id: m.id, error: e instanceof Error ? e.message : "Claude didn't answer" }),
     );
   });
+  // Claude on the clipboard from the launcher (PLAN.md §28): asked here, the answer sent as it comes (every 60 ms)
+  const clipJobs = new Map<string, AbortController>();
+  void listen<{ id: string; req: ClipReq; text: string }>("kp:clip-ask", (m) => {
+    const ac = new AbortController();
+    clipJobs.set(m.id, ac);
+    let soFar = "";
+    let timer = 0;
+    askClip(m.req, m.text, (t) => {
+      soFar = t;
+      timer ||= window.setTimeout(() => { timer = 0; void emitTo("capture", "kp:clip-chunk", { id: m.id, text: soFar }); }, 60);
+    }, ac.signal).then(
+      (r) => { clearTimeout(timer); void emitTo("capture", "kp:clip-done", { id: m.id, answer: r.answer, model: r.model }); },
+      (e: unknown) => { clearTimeout(timer); void emitTo("capture", "kp:clip-done", { id: m.id, error: e instanceof Error ? e.message : "Claude didn't answer" }); },
+    ).finally(() => clipJobs.delete(m.id));
+  });
+  void listen<{ id: string }>("kp:clip-stop", (m) => { clipJobs.get(m.id)?.abort(); });
   // the launcher's preview pane (PLAN.md §28)
   void listen<{ id: string; rowId: string }>("kp:launch-preview", (m) => {
     let preview = null;

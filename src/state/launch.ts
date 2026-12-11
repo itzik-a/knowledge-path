@@ -28,6 +28,8 @@ import { langName, lookupWorthy, wordQuery, type WordReq } from "../../shared/wo
 import { saveWordCard, wordLangsOf } from "./words";
 import { looksMistyped, swapLayout } from "../../shared/layout.ts";
 import { expenseQuery, type ExpenseQuery } from "../../shared/expense.ts";
+import { CLIP_CMDS, clipLabel, clipQuery, translateTo, type ClipReq } from "../../shared/clip.ts";
+import { saveClipNote } from "./clip";
 import { getIndex, readFile, removeFiles, writeFile } from "./store";
 
 // ── pages to go to ───────────────────────────────────────────────────────────
@@ -187,6 +189,15 @@ export function launchItems(ix: Index, q: string, ctx: LaunchCtx, limit = 30): L
     ...dos.map((d) => ({ it: d as LaunchItem, score: matchScore(s, d.title, d.keys) })),
   ].filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
   for (const x of named) if (x.score >= 2) add(x.it);
+  // Claude on the clipboard (PLAN.md §28): "clip", "clip <question>", or a command's name; the launcher has the
+  // clipboard's text already, ⌘K reads it on ↩
+  const clip = ctx.mac ? (ctx.clip ?? "").trim() : undefined;
+  if (!ctx.mac || clip) {
+    const cq = clipQuery(s);
+    if (cq && "all" in cq) for (const c of CLIP_CMDS) add(clipItem({ cmd: c.cmd }, clip));
+    else if (cq) add(clipItem(cq, clip));
+    else for (const c of CLIP_CMDS) { const sc = matchScore(s, c.title, c.keys); if (sc >= 2 || (sc === 1 && s.length >= 4)) add(clipItem({ cmd: c.cmd }, clip)); }
+  }
 
   // after a site's keyword, the vault is searched for the words alone
   let words = w ? w.terms : s;
@@ -235,6 +246,17 @@ function expenseItem(e: ExpenseQuery): LaunchItem {
     id: "fin:expense", icon: "💸", title: `Add an expense: ${amount}${e.note ? ` · ${e.note}` : ""}`,
     sub: setUp ? "Finance · choose the category, then ↩" : "Finance isn't set up on this device yet",
     arg: JSON.stringify(e), verb: "Add",
+  };
+}
+
+/** A Claude command on the clipboard; ⌘K and the launcher open the clip view themselves. */
+function clipItem(r: ClipReq, text: string | undefined): LaunchItem {
+  const icon = r.cmd === "ask" ? "✦" : CLIP_CMDS.find((c) => c.cmd === r.cmd)!.icon;
+  const title = r.cmd === "translate" && text ? `Translate the clipboard into ${translateTo(text)}` : clipLabel(r);
+  const shown = text ? text.replace(/\s+/g, " ").slice(0, 90) : "";
+  return {
+    id: `clip:${r.cmd}`, icon, title, arg: JSON.stringify(r), verb: "Ask Claude",
+    sub: text ? `“${shown}${text.length > 90 ? "…" : ""}” · Claude` : "Claude reads the clipboard when you press ↩",
   };
 }
 
@@ -414,6 +436,13 @@ function run(item: LaunchItem, action: string | undefined, ctx: LaunchCtx, nav: 
     case "new": return make(rest as Verb, item.arg ?? "", ctx, nav, sheet);
     case "ask": nav(item.href ?? askHref()); return ok();
     case "web": if (item.url) openWeb(item.url); return ok();
+    case "clip": {
+      // keeping an answer (the clip view runs Claude itself)
+      if (rest !== "save") return { ok: false, text: "Nothing to do" };
+      const a = JSON.parse(item.arg ?? "{}") as { req: ClipReq; text: string; answer: string; model: string };
+      saveClipNote(a.req, a.text, a.answer, a.model);
+      return ok();
+    }
     case "word": {
       // a word's card, from the word view (the view itself opens in ⌘K and the launcher, never here)
       // a launcher from before the word view (the Mac app's launcher window keeps the code it started with) hands the
