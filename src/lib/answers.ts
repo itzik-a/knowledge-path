@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { calcAnswer, currencyAnswer, currencyQuery, unitAnswer, type Answer, type Rates } from "../../shared/calc.ts";
 import type { LaunchItem } from "../../shared/launch.ts";
+import { timeAnswer } from "../../shared/timezones.ts";
 
 const KEY = "knowledgePath.rates";
 const URL = "https://api.frankfurter.dev/v1/latest";
@@ -54,6 +55,8 @@ function row(kind: keyof typeof ICON, a: Answer): LaunchItem {
 export function answerFor(q: string, rates: Stored | null): { item: LaunchItem | null; pending?: boolean } {
   const s = q.trim();
   if (!s || s.length > 120) return { item: null };
+  const t = timeAnswer(s, new Date());
+  if (t) return { item: row("time", t) };
   const c = currencyQuery(s);
   if (c) {
     if (!rates) return { item: { id: "answer:money", icon: ICON.money, title: `${c.amount} ${c.from} in ${c.to}`, sub: "Getting today's rate…", verb: "Copy" }, pending: true };
