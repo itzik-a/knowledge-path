@@ -906,3 +906,25 @@ RSUs are an investment of their own kind, made of **grants**: the company's tick
 ### Not in this plan
 - Launching apps, files (Spotlight's `mdfind`), a calculator, clipboard history: Raycast's (the user's choice).
 - Pasting into the app in front (a non-activating panel and the Accessibility permission).
+
+## 27. Words: look up, translate, keep as flashcards (planned 2026-12-11)
+
+**Asked by the user**: quick capture (the launcher, ⌃⌥Space) should translate and define words, and keep them as flashcards. **Decided with the user**: a note per language holds the cards; one card per word, word → meaning; Wiktionary first (free), with a "More with Claude" button; macOS's own Dictionary not now (native code, private API, a new .dmg).
+
+- **Where**: the launcher on the Mac and ⌘K on every device (the same rows, `src/state/launch.ts`). Web only: no Rust, so a deploy brings it to the Mac app with no new build.
+- **How it's asked**: `def kot`, `define kot`, `tr kot` → the word view at once. A language after the word picks it (`def gato pt`, `tr kot polish`). Any one or two words typed without a verb also get a lower row "Look up “kot”". `tr cat pl` / `tr cat to greek` (English → another language) goes to Claude, since Wiktionary's translation tables aren't reliable to read.
+- **Wiktionary** (`en.wiktionary.org/api/rest_v1/page/definition/<word>`, no key, CORS open, only the word is sent): every language's entries for the word, glossed in English. The word as typed, then lower case. My languages first (Japanese, Polish, Arabic, Greek, Portuguese, Russian, Spanish, French, Italian, German, Dutch, English; a setting), the rest folded under "Other languages". An inflected form ("kota: genitive of kot") offers the lemma. Results kept in memory for the session.
+- **The word view** (`components/WordView.tsx`, in the launcher and in ⌘K): the word, a 🔊 (the browser's own speech in that language: free, offline), each language's entries with part of speech and numbered senses; ↑ ↓ choose a sense, ↩ saves it as a card, Tab edits the card first (front and back), ⌘↩ More with Claude, Esc back to the search. A link to the Wiktionary page (CC BY-SA).
+- **More with Claude** (from this device's key only; a new feature "Words" in the model choice, Haiku 5.5 by default, effort low, structured output): the lemma, language, part of speech, gender, a few key forms, the meanings in English and one short example sentence with its translation; for English → X, the translations. Its back of card is richer: `cat · m., pl. koty — Kot śpi. (The cat is sleeping.)`. No key: the view says so and offers to add one.
+- **The cards**: `Words/<Language> words.md` (a note, `words: <code>` in its frontmatter so it's found after a rename, `inbox: false`, the topic named after the language or "Languages" when the vault has one), made on the first save. Each word is a `## Cards` line `kot (Polish, noun)::cat` through `addCardsToPage` (a word already there is skipped, so it says "Already a card"). One Undo for the note and the card (⌘Z in the launcher).
+- **Reviewing**: `#review?of=<path>` reviews one page's cards; a word note shows "Review N due" and #review offers a page filter when there's more than one source. Word cards get a 🔊 on the question (the page's `words:` gives the language).
+
+### Milestones
+104. **Lookup**: `shared/words.ts` (languages and names, `wordQuery` (verbs, a language after the word), reading Wiktionary's JSON into entries (HTML out, "form of" lemmas), the card line) with `tests/words.test.ts`; `src/state/words.ts` (fetch with the fallbacks and the cache, `askWord` with Claude, `saveWordCard`).
+105. **The word view** in ⌘K and the launcher: the rows, `WordView`, keys, the launcher's `kp:word` / `kp:word-result` messages to the main window (it looks up and saves, as with rows), speech.
+106. **Word notes and review**: the per-language note, `#review?of=`, Review N due on a word note, 🔊 on word cards, the "Words" model and the languages setting (Search & launcher).
+107. **Docs and checks**: FEATURES.md, CLAUDE.md, this plan's status; UI audit screens (`sh-search-word`, `word-view`, `word-saved`); deploy.
+
+### Not in this plan
+- macOS's built-in Dictionary and Apple Translation (both native; Apple Translation has no Greek and only Brazilian Portuguese).
+- Sending words to Language Path's deck.
