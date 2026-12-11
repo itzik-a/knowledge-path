@@ -449,7 +449,7 @@ function useHighlighter(onHighlight: ((quote: string, block?: string) => void) |
     <div className="hl-float text-actions">
       {explain && (
         <button type="button" className={`btn ${onHighlight ? "" : "primary"}`} {...buttonProps((v) => openSheet({ kind: "explain", target: { ...explain, quote: clean(v.text), around: v.around } }))}>
-          <IconSpark /> Explain
+          <IconSpark /> Claude
         </button>
       )}
       {onHighlight && (

@@ -1,5 +1,5 @@
-/* Explain a selected passage (PLAN.md §16, milestone 60): the sheet (Explain / Define / Context / my own question),
-   the answer streamed from this device with its own Claude key (no key here: the sheet offers to add one; nothing goes
+/* Explain a selected passage (PLAN.md §16, milestone 60): the sheet (Explain / Define / Context / my own question;
+   nothing is asked until one is picked), the answer streamed from this device with its own Claude key (no key here: the sheet offers to add one; nothing goes
    through the vault); Keep puts it in the page's notes, Highlight with it keeps the passage with the answer as its
    comment. */
 import { useEffect, useRef, useState } from "react";
@@ -43,7 +43,7 @@ const money = (usd: number) => `$${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2)}
 export function ExplainSheet({ target, onClose }: { target: ExplainTarget; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const key = useClaudeKey();
-  const [mode, setMode] = useState<ExplainMode>("explain");
+  const [mode, setMode] = useState<ExplainMode | null>(null);
   const [question, setQuestion] = useState("");
   const [st, setSt] = useState<State>({ kind: "idle" });
   const [asked, setAsked] = useState<ExplainInput | null>(null);
@@ -66,8 +66,6 @@ export function ExplainSheet({ target, onClose }: { target: ExplainTarget; onClo
     }
   };
 
-  // Explain starts at once (well under a cent), also when a key is added from the sheet
-  useEffect(() => { if (key && st.kind === "idle" && mode !== "ask") void run(mode); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => abort.current?.abort(), []);
   const close = () => { abort.current?.abort(); onClose(); };
 
@@ -75,12 +73,12 @@ export function ExplainSheet({ target, onClose }: { target: ExplainTarget; onClo
   const answer = st.kind === "done" ? st.answer : st.kind === "running" ? st.text : "";
 
   return (
-    <Sheet title="Explain" onClose={close}>
+    <Sheet title="Claude" onClose={close}>
       <div ref={box} className="form-grid explain">
         <blockquote className="explain-quote" dir="auto">{target.quote.length > 400 ? target.quote.slice(0, 398) + "…" : target.quote}</blockquote>
         {!key ? (
           <div className="explain-idle">
-            <p className="muted small">Explain asks Claude from this device, with its own Claude key: only the passage and the text around it go, straight to Anthropic.</p>
+            <p className="muted small">Claude is asked from this device, with its own Claude key: only the passage and the text around it go, straight to Anthropic.</p>
             <button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "claudeKey" })}>Add a Claude key for this device</button>
           </div>
         ) : (
@@ -90,6 +88,7 @@ export function ExplainSheet({ target, onClose }: { target: ExplainTarget; onClo
                 <button key={m.id} type="button" aria-pressed={mode === m.id} className={mode === m.id ? "on" : undefined} onClick={() => pick(m.id)} disabled={st.kind === "running" && mode === m.id}>{m.label}</button>
               ))}
             </div>
+            {!mode && <p className="muted small">Pick what to ask Claude about this passage.</p>}
             {mode === "ask" && (
               <form className="explain-ask" onSubmit={(e) => { e.preventDefault(); void run("ask"); }}>
                 <input className="text-input" dir="auto" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Your question about this passage" data-autofocus aria-label="Your question" />
