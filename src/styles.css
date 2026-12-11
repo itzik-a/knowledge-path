@@ -2417,8 +2417,9 @@ html.launcher-panel, html.launcher-panel body, html.launcher-panel #root { backg
 /* A word looked up (PLAN.md §27, components/WordView.tsx), in ⌘K and the launcher */
 .word-view { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; outline: 0; }
 .search-dlg .word-view { max-height: 85dvh; padding-top: env(safe-area-inset-top); }
-.word-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); flex: none; }
-.word-head h2 { margin: 0; font-size: 22px; min-width: 0; overflow-wrap: anywhere; }
+.word-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); flex: none; }
+.word-head h2 { margin: 0; font-size: 22px; min-width: 0; overflow-wrap: break-word; }
+.word-head > .muted, .word-head > .btn { white-space: nowrap; }
 .word-head .icon-btn { flex: none; }
 .word-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 8px; }
 .word-group h3 { margin: 12px 8px 2px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
@@ -2433,6 +2434,7 @@ html.launcher-panel, html.launcher-panel body, html.launcher-panel #root { backg
 .word-ex { margin-top: 3px; font-size: 14px; font-style: italic; }
 .word-ex .muted { font-style: normal; }
 .word-body > .text-btn.pad { display: block; text-align: left; }
+.word-hint { margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
 @media (pointer: coarse) { .word-credit a { display: inline-block; padding: 13px 4px; margin: -13px -4px; } .word-body > .text-btn.pad { min-height: 44px; } }
 .word-foot { display: flex; align-items: center; gap: 12px; padding: 7px 14px; border-top: 1px solid var(--line); font-size: 12px; flex: none; min-height: 34px; }
 .word-foot > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

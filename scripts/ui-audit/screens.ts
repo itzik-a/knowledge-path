@@ -215,6 +215,12 @@ export const SCREENS: Screen[] = [
     const n = await c.p.eval<number>(`document.querySelectorAll(".word-view .word-sense").length`);
     if (!n) c.fail("⌘K didn't open on the word");
   } },
+  { id: "word-translate", name: "“tr … to …”: a hint, Claude not asked", hash: "#home", steps: async (c) => {
+    await sheet({ kind: "search" })(c); await c.p.type("tr gato to greek"); await sleep(600); await c.p.key("Enter"); await sleep(900);
+    const r = await c.p.eval<{ hint: boolean; busy: boolean }>(`({ hint: !!document.querySelector(".word-hint"), busy: /Asking Claude/.test(document.querySelector(".word-head")?.textContent ?? "") })`);
+    if (!r.hint) c.fail("No hint to ask Claude");
+    if (r.busy) c.fail("Claude was asked without a tap");
+  } },
   { id: "word-form", name: "A word that's a form of another", hash: "#home", steps: async (c) => {
     await sheet({ kind: "search" })(c); await c.p.type("def kota"); await sleep(600); await c.p.key("Enter"); await sleep(900);
     const t = await c.p.eval<string>(`document.querySelector(".word-sense")?.textContent ?? ""`);

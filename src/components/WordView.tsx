@@ -49,12 +49,7 @@ export function WordView({ start, host, onBack }: { start: WordStart; host: Word
     const ac = new AbortController();
     setWik({ state: "loading" }); setCl({ state: "idle" }); setSel(0); setEdit(null); setOther(false); setAll(new Set());
     lookupWiktionary(req.word, ac.signal).then(
-      (r) => {
-        setWik({ state: "done", ...r });
-        // translating into a language is Claude's: Wiktionary lists many English words as loanwords elsewhere
-        // ("house" in Spanish, Polish…), glossed in English, which isn't the translation
-        if (req.to) void askClaude();
-      },
+      (r) => setWik({ state: "done", ...r }),
       (e: unknown) => { if (!ac.signal.aborted) setWik({ state: "error", text: e instanceof LookupError ? e.message : "Wiktionary didn't answer." }); },
     );
     return () => { ac.abort(); asked.current?.abort(); };
@@ -185,10 +180,17 @@ export function WordView({ start, host, onBack }: { start: WordStart; host: Word
           </section>
         )}
 
+        {/* translating is Claude's, and only when asked: Wiktionary lists many English words as loanwords elsewhere
+            ("house" in Spanish, Polish…), glossed in English, which isn't the translation */}
+        {req.to && cl.state === "idle" && (
+          <p className="word-hint pad">
+            To translate “{req.word}” into {langName(req.to)}, <button type="button" className="text-btn" onClick={() => void askClaude()}>ask Claude</button>. Below, Wiktionary's meanings.
+          </p>
+        )}
         {wik.state === "loading" && <p className="muted pad">Looking up “{req.word}” in Wiktionary…</p>}
         {wik.state === "error" && <p className="form-error pad">{wik.text}</p>}
         {wik.state === "done" && !groups.length && cl.state !== "done" && (
-          <p className="muted pad">Wiktionary has no entry for “{req.word}”. {cl.state !== "busy" && <button type="button" className="text-btn" onClick={() => void askClaude()}>Ask Claude</button>}</p>
+          <p className="muted pad">Wiktionary has no entry for “{req.word}”. {cl.state !== "busy" && !req.to && <button type="button" className="text-btn" onClick={() => void askClaude()}>Ask Claude</button>}</p>
         )}
         {shownGroups.map((g) => (
           <section key={g.code} className="word-group">

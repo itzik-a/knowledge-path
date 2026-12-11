@@ -214,7 +214,7 @@ function wordItem(r: WordReq): LaunchItem {
   return {
     id: "word:look", icon: "📖",
     title: r.to ? `Translate “${r.word}” into ${langName(r.to)}` : `Look up “${r.word}”${r.lang ? ` (${langName(r.lang)})` : ""}`,
-    sub: r.to ? "With Claude, and Wiktionary when it's a word there" : "Wiktionary's meanings, to keep as flashcards",
+    sub: r.to ? "Wiktionary's meanings; More with Claude translates" : "Wiktionary's meanings, to keep as flashcards",
     arg: JSON.stringify({ ...r, langs: wordLangsOf() }), verb: "Look up",
   };
 }

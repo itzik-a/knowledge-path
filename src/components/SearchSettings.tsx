@@ -79,7 +79,7 @@ function WordsSection() {
       <dl className="keys">
         <div className="key-row"><dt><kbd>def</kbd> <span className="muted">kot</span></dt><dd>its meanings from Wiktionary, in every language that has the word</dd></div>
         <div className="key-row"><dt><kbd>def</kbd> <span className="muted">gato pt</span></dt><dd>a language after the word comes first</dd></div>
-        <div className="key-row"><dt><kbd>tr</kbd> <span className="muted">cat to greek</span></dt><dd>English into another language, with Claude</dd></div>
+        <div className="key-row"><dt><kbd>tr</kbd> <span className="muted">cat to greek</span></dt><dd>English into another language: More with Claude translates (only when tapped)</dd></div>
       </dl>
       <p className="muted small">One or two words typed alone also offer Look up. In the word view ↩ keeps a meaning as a flashcard in that language's note (Words/Polish words…), Tab edits it first, ⌘↩ asks Claude for gender, forms and an example.</p>
       <p className="small">Shown first, the rest folded under Other languages:</p>

@@ -929,6 +929,7 @@ RSUs are an investment of their own kind, made of **grants**: the company's tick
 104–107 built, one commit each. How it fits together is in CLAUDE.md ("Words").
 - **Checked**: typecheck, the tests (`tests/words.test.ts`: what's typed, Wiktionary's HTML (form-of, ruby, styles, entities), the order of languages, the card lines), the UI audit's new screens on every device and theme (⌘K's "def …" row, the word view, a form-of word, ↩ saving `gato (Portuguese, noun)::cat …` into `Words/Portuguese words.md`, Tab's edit form, a word note with Review, #review?of=, the settings), answered by made-up Wiktionary data; the real API answered for Polish, Greek, Japanese, Arabic and Portuguese words while planning (CORS open).
 - **Changes from the plan**: "Review N due" is a line under the word note's title (words, to review, Review); the filtered #review's picker shows whenever cards come from two or more pages; Space says the word in the word view.
+- **Changed after first use (2026-12-11)**: Claude is asked only from More with Claude / ⌘↩, never by itself (the user's rule); `tr … to X` shows a hint to ask it, with English's Wiktionary entries first. A launcher window still on older code hands a look-up to ⌘K in the main window. Both Mac windows now move to a new deploy by themselves (`src/lib/update.ts`).
 - **Not yet tried by hand** (needs the user): the launcher's word view in the Mac app (no new build needed: the page is the live site), More with Claude with the real key, Say it on the iPhone, iPad and Mac.
 
 ### Not in this plan
