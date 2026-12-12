@@ -467,8 +467,7 @@ html.dragging, html.dragging * { user-select: none; -webkit-user-select: none; c
 .sync-cloud { position: relative; width: 44px; height: 44px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
 .sync-cloud:hover { background: var(--surface-2); color: var(--ink); }
 .sync-cloud.err, .sync-cloud.err:hover { color: var(--danger); }
-.sync-cloud .dot { position: absolute; top: 9px; right: 7px; width: 7px; height: 7px; box-shadow: 0 0 0 2px var(--bg); }
-.top-actions .sync-cloud .dot { box-shadow: 0 0 0 2px var(--surface); }
+.sync-cloud .dot { position: absolute; top: 9px; right: 7px; width: 7px; height: 7px; }
 
 .dlg {
   border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 520px; max-height: 90dvh;
@@ -875,14 +874,14 @@ a.chip { color: var(--ink); }
 .prose a.wikilink { text-decoration: none; background: var(--accent-soft); border-radius: 5px; padding: 0 4px; font-weight: 550; }
 .prose a.wikilink.missing { background: transparent; color: var(--muted); text-decoration: underline dashed; }
 /* Bear's tags: a grey pill, the text in the ink */
-.prose a.hashtag { text-decoration: none; color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); border-radius: 999px; padding: 1px 8px; font-size: .92em; }
+.prose a.hashtag { text-decoration: none; color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); border-radius: 999px; padding: 3px 10px; }
 /* a link written [text](url "preview"): a card, as in the editor */
 .prose a.link-card { display: inline-flex; flex-direction: column; width: min(320px, 100%); margin: .25em 0; vertical-align: bottom; border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line), 0 1px 3px rgba(0, 0, 0, .06); text-decoration: none; color: var(--ink); font-weight: 560; line-height: 1.35; padding: 10px 12px; }
 .prose a.link-card img { order: -1; display: block; width: calc(100% + 24px); margin: -10px -12px 10px; aspect-ratio: 1.91; object-fit: cover; background: var(--surface-2); }
 .prose a.link-card::after { content: attr(data-host); font-size: .82em; font-weight: 400; color: var(--muted); }
 .task-box { width: 20px; height: 20px; margin: 0 6px 0 0; vertical-align: -4px; accent-color: var(--accent); cursor: pointer; }
 .embed-chip { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--surface-2); font-size: .88rem; }
-.hashtag-chip { display: inline-flex; align-items: center; min-height: 30px; padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); font-size: .84rem; font-weight: 500; }
+.hashtag-chip { display: inline-flex; align-items: center; min-height: 30px; padding: 2px 12px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); font-size: .95rem; font-weight: 500; }
 
 /* editor */
 .editor { min-height: 140px; border-radius: var(--radius-sm); }

@@ -747,8 +747,8 @@ const theme = EditorView.baseTheme({
   ".cm-lp-missing": { opacity: ".6", textDecoration: "underline dashed", textUnderlineOffset: "3px" },
   // Bear's tags: a grey pill, the text in the ink
   ".cm-lp-tag": {
-    color: "var(--ink)", background: "color-mix(in srgb, var(--ink) 8%, transparent)", borderRadius: "999px", padding: "1px 8px", cursor: "pointer",
-    boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone", fontSize: ".92em",
+    color: "var(--ink)", background: "color-mix(in srgb, var(--ink) 8%, transparent)", borderRadius: "999px", padding: "3px 10px", cursor: "pointer",
+    boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone",
   },
   ".cm-lp-code": { background: "var(--surface-2)", borderRadius: "4px", padding: "1px 3px" },
   ".cm-lp-codeblock": { background: "var(--surface-2)", fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace", fontSize: ".9em", paddingInline: "12px !important" },
