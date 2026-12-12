@@ -107,7 +107,7 @@ function chevrons(view: EditorView): DecorationSet {
       if (!f) continue;
       const folded = isFoldedAt(state, l.to);
       const w = new Chevron(f.kind, folded, l.from, f.key.replace(/^• /, ""));
-      if (f.kind === "h") out.push(Decoration.widget({ widget: w, side: -1 }).range(l.to));
+      if (f.kind === "h") { out.push(Decoration.line({ class: "cm-fold-hl" }).range(l.from)); out.push(Decoration.widget({ widget: w, side: -1 }).range(l.to)); }
       else out.push(Decoration.widget({ widget: w, side: -1 }).range(l.from + /^\s*/.exec(l.text)![0].length));
       if (l.number === cur) out.push(Decoration.line({ class: "cm-fold-cur" }).range(l.from));
     }
@@ -239,6 +239,12 @@ const theme = EditorView.baseTheme({
   // a heading's: after its text, a tap target the heading's height
   ".cm-fold-h": { width: "1.3em", height: "1.1em", marginInlineStart: ".2em", fontSize: ".8em" },
   "@media (hover: none)": { ".cm-fold-h": { opacity: ".7", pointerEvents: "auto" } },
+  // with a mouse, Bear's place: in the margin, left of the heading's level badge (the line is its box)
+  "@media (hover: hover) and (pointer: fine)": {
+    ".cm-fold-hl": { position: "relative" },
+    ".cm-fold-h": { position: "absolute", insetInlineStart: "-42px", top: "var(--h-pad, 0px)", width: "18px", height: "1lh", margin: "0", fontSize: "1em" },
+    ".cm-fold-h::before": { scale: ".75" },
+  },
   // a list item's: in the margin before its bullet
   ".cm-fold-li": { position: "absolute", width: "1.3em", height: "1lh", marginInlineStart: "-1.3em", fontSize: ".9em" },
   ".cm-fold-ph": {

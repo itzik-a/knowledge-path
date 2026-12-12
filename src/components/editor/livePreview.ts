@@ -157,10 +157,19 @@ function build(view: EditorView, host: PreviewHost): { deco: DecorationSet; atom
           return false;
         }
         if (name === "FencedCode" || name === "CodeBlock") {
-          for (let p = n.from; p <= n.to;) {
-            const l = doc.lineAt(p);
-            out.push(line("cm-lp-codeblock").range(l.from));
-            p = l.to + 1;
+          // Bear's code block: a box, the ``` lines hidden while the selection is outside it (the opening one keeps the
+          // language as a small label)
+          const first = doc.lineAt(n.from).number, last = doc.lineAt(n.to).number;
+          const fenced = name === "FencedCode" && !near(n.from, n.to);
+          const closed = fenced && last > first && /^\s*(`{3,}|~{3,})\s*$/.test(doc.line(last).text);
+          for (let i = first; i <= last; i++) {
+            const l = doc.line(i);
+            const fence = fenced && (i === first || (closed && i === last));
+            out.push(line(`cm-lp-codeblock${i === first ? " cm-lp-cbfirst" : ""}${i === last ? " cm-lp-cblast" : ""}${fence ? " cm-lp-fence" : ""}`).range(l.from));
+            if (!fence || l.to === l.from) continue;
+            const info = i === first ? n.node.getChild("CodeInfo") : null;
+            if (info) replace(new Label(doc.sliceString(info.from, info.to), "cm-lp-lang"), l.from, l.to);
+            else hide(l.from, l.to);
           }
           return false;
         }
@@ -173,7 +182,11 @@ function build(view: EditorView, host: PreviewHost): { deco: DecorationSet; atom
           const url = n.node.getChild("URL");
           const editing = near(n.from, n.to);
           if (close.from > n.from + 1) out.push(mark(`cm-lp-link${editing ? " cm-lp-open" : ""}`, url ? { "data-lp-href": doc.sliceString(url.from, url.to) } : undefined).range(n.from + 1, close.from));
-          if (!editing) { hide(n.from, n.from + 1); hide(close.from, n.to); }
+          if (!editing) {
+            hide(n.from, n.from + 1); hide(close.from, n.to);
+            // a small mark after a web link, as Bear has
+            if (url && /^https?:/i.test(doc.sliceString(url.from, url.to))) out.push(Decoration.widget({ widget: new Label("", "cm-lp-ext"), side: -1 }).range(close.from));
+          }
           return false;
         }
         if (name === "Image") return false;
@@ -555,9 +568,10 @@ const theme = EditorView.baseTheme({
   },
   ".cm-lp-bullet.hollow::before": { background: "transparent", border: "1.5px solid var(--accent)" },
   ".cm-lp-num, .cm-lp-num *": { color: "var(--accent) !important", fontVariantNumeric: "tabular-nums" },
+  // lighter than a form's checkbox: a thin grey ring, Bear's
   ".cm-lp-task": {
-    display: "inline-block", width: "1.05em", height: "1.05em", margin: "0 .45em 0 .05em", verticalAlign: "-.15em",
-    border: "1.5px solid var(--muted)", borderRadius: "5px", cursor: "pointer", boxSizing: "border-box",
+    display: "inline-block", width: "1em", height: "1em", margin: "0 .45em 0 .05em", verticalAlign: "-.13em",
+    border: "1.3px solid color-mix(in srgb, var(--muted) 70%, transparent)", borderRadius: "4.5px", cursor: "pointer", boxSizing: "border-box",
   },
   ".cm-lp-task.done": {
     background: "var(--accent) url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") center/100% no-repeat",
@@ -572,7 +586,18 @@ const theme = EditorView.baseTheme({
     boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone", fontSize: ".92em",
   },
   ".cm-lp-code": { background: "var(--surface-2)", borderRadius: "4px", padding: "1px 3px" },
-  ".cm-lp-codeblock": { background: "var(--surface-2)", fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace", fontSize: ".9em", paddingInline: "10px !important" },
+  ".cm-lp-codeblock": { background: "var(--surface-2)", fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace", fontSize: ".9em", paddingInline: "12px !important" },
+  ".cm-lp-cbfirst": { borderStartStartRadius: "8px", borderStartEndRadius: "8px", paddingTop: "4px !important" },
+  ".cm-lp-cblast": { borderEndStartRadius: "8px", borderEndEndRadius: "8px", paddingBottom: "4px !important" },
+  // a hidden fence: a slim strip of the box, the opening one with the language at its end
+  ".cm-lp-fence": { fontSize: ".7em", lineHeight: "1.3", textAlign: "end" },
+  ".cm-lp-lang": { color: "var(--muted)", fontFamily: "var(--font)", letterSpacing: ".02em" },
+  ".cm-lp-ext": {
+    display: "inline-block", width: ".62em", height: ".62em", marginInlineStart: ".12em", verticalAlign: ".28em", background: "var(--muted)", opacity: ".8",
+    mask: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3 1.5h5.5V7M8.5 1.5 1.5 8.5' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") center/contain no-repeat",
+    WebkitMask: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3 1.5h5.5V7M8.5 1.5 1.5 8.5' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") center/contain no-repeat",
+  },
+  ".cm-line[dir=rtl] .cm-lp-ext": { transform: "scaleX(-1)" },
   ".cm-lp-hl": { background: "color-mix(in srgb, var(--s4) 35%, transparent)", borderRadius: "3px", padding: "0 1px" },
   ".cm-lp-quote": { borderInlineStart: "3px solid var(--accent)", paddingInlineStart: "12px !important", color: "var(--muted)" },
   ".cm-lp-callout-title": { fontWeight: "650", color: "var(--ink)" },
