@@ -31,6 +31,7 @@ import { RecipeAskSheet } from "./components/RecipeAskSheet";
 import { CardDraftSheet } from "./components/CardDraft";
 import { RoadmapSheet } from "./components/Roadmap";
 import { BookingSheet, PlaceSheet, TripDaySheet, TripSheet } from "./components/TripSheets";
+import { LegsSheet } from "./components/LegsSheet";
 
 // loaded on first use (main.tsx fetches the small ones once the app is idle); lazyPart reloads onto a new
 // version when an app left open since an older one asks for a file the deploy removed (src/lib/lazy.ts)
@@ -357,6 +358,7 @@ export function App() {
       {sheet?.kind === "trip" && <TripSheet key={sheet.path ?? "new"} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "place" && <PlaceSheet key={`${sheet.path}:${sheet.line ?? "new"}:${sheet.key ?? ""}`} path={sheet.path} line={sheet.line} keyOf={sheet.key} day={sheet.day} at={sheet.at} onClose={closeSheetReq} />}
       {sheet?.kind === "tripDay" && <TripDaySheet key={`${sheet.path}:${sheet.day}`} path={sheet.path} day={sheet.day} onClose={closeSheetReq} />}
+      {sheet?.kind === "legs" && <LegsSheet key={`${sheet.path}:${sheet.day}:${sheet.from ?? ""}`} path={sheet.path} day={sheet.day} from={sheet.from} onClose={closeSheetReq} />}
       {sheet?.kind === "booking" && <BookingSheet key={`${sheet.path}:${sheet.line ?? "new"}`} path={sheet.path} line={sheet.line} onClose={closeSheetReq} />}
       <Boundary quiet onClose={closeSheetReq} key={sheet ? `${sheet.kind}:${"path" in sheet ? sheet.path ?? "" : ""}` : "none"}>
         <Suspense fallback={null}>

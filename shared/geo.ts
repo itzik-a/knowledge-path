@@ -111,9 +111,10 @@ export function centerOf(points: LatLng[]): LatLng | undefined {
 export type TravelMode = "transit" | "walking" | "driving" | "bicycling";
 const where = (p: { name?: string; lat?: number; lng?: number }) => (p.lat != null && p.lng != null ? `${p.lat},${p.lng}` : p.name ?? "");
 
-/** Directions from one stop to the next in Google Maps (opens the app on a phone). */
-export function directionsUrl(from: { name?: string; lat?: number; lng?: number }, to: { name?: string; lat?: number; lng?: number }, mode: TravelMode = "transit"): string {
-  const p = new URLSearchParams({ api: "1", origin: where(from), destination: where(to), travelmode: mode });
+/** Directions from one stop to the next in Google Maps (opens the app on a phone); without `from`, from where I am. */
+export function directionsUrl(from: { name?: string; lat?: number; lng?: number } | undefined, to: { name?: string; lat?: number; lng?: number }, mode: TravelMode = "transit"): string {
+  // no origin: Google starts from where the phone is
+  const p = new URLSearchParams({ api: "1", ...(from ? { origin: where(from) } : {}), destination: where(to), travelmode: mode });
   return `https://www.google.com/maps/dir/?${p}`;
 }
 
@@ -122,4 +123,78 @@ export function placeUrl(p: { name?: string; lat?: number; lng?: number; url?: s
   if (p.url && /google\.[a-z.]+\/maps|maps\.app\.goo\.gl/.test(p.url)) return p.url;
   const q = new URLSearchParams({ api: "1", query: where(p) || p.name || "" });
   return `https://www.google.com/maps/search/?${q}`;
+}
+
+/** Walk it when it's this close, else public transport (the Directions link when a leg doesn't say). */
+export const WALK_UP_TO_KM = 1.5;
+export const modeFor = (km: number | undefined): TravelMode => (km != null && km <= WALK_UP_TO_KM ? "walking" : "transit");
+
+// ── Ordering a day ────────────────────────────────────────────
+
+/** How far, stop to stop, from `from` (when given) through `pts` to `to` (when given). */
+export function pathKm(pts: LatLng[], from?: LatLng, to?: LatLng): number {
+  const all = [...(from ? [from] : []), ...pts, ...(to ? [to] : [])];
+  let km = 0;
+  for (let i = 1; i < all.length; i++) km += distanceKm(all[i - 1], all[i]);
+  return km;
+}
+
+/** The shortest-looking way through `pts` between fixed ends: nearest first, then 2-opt (reverse a stretch while
+    that shortens it). Without `from`, each point is tried as the start. Returns indices into `pts`. */
+export function shortestPath(pts: LatLng[], from?: LatLng, to?: LatLng): number[] {
+  if (pts.length < 2) return pts.map((_, i) => i);
+  const nearest = (first: number | undefined) => {
+    const left = new Set(pts.map((_, i) => i));
+    const out: number[] = [];
+    let cur = from;
+    if (first != null) { out.push(first); left.delete(first); cur = pts[first]; }
+    while (left.size) {
+      let best = -1, bd = Infinity;
+      for (const i of left) { const dd = cur ? distanceKm(cur, pts[i]) : 0; if (dd < bd) { bd = dd; best = i; } }
+      out.push(best); left.delete(best); cur = pts[best];
+    }
+    return out;
+  };
+  const cost = (o: number[]) => pathKm(o.map((i) => pts[i]), from, to);
+  const twoOpt = (o: number[]) => {
+    let improved = true;
+    for (let pass = 0; improved && pass < 50; pass++) {
+      improved = false;
+      for (let i = 0; i < o.length - 1; i++) {
+        for (let j = i + 1; j < o.length; j++) {
+          const next = [...o.slice(0, i), ...o.slice(i, j + 1).reverse(), ...o.slice(j + 1)];
+          if (cost(next) < cost(o) - 1e-9) { o = next; improved = true; }
+        }
+      }
+    }
+    return o;
+  };
+  if (from) return twoOpt(nearest(undefined));
+  let best: number[] = [], bc = Infinity;
+  for (let s = 0; s < pts.length; s++) { const o = twoOpt(nearest(s)); const c = cost(o); if (c < bc - 1e-9) { bc = c; best = o; } }
+  return best;
+}
+
+/** A day's new order: stops that are `fixed` (a time written, or no location) keep their places and split the day
+    into stretches, each put in its shortest order between its ends (the first starts at `start`, the stay).
+    Returns indices into `stops`. */
+export function orderStops(stops: { at?: LatLng; fixed?: boolean }[], start?: LatLng): number[] {
+  const out = stops.map((_, i) => i);
+  let prev = start;
+  let run: number[] = [];
+  const flush = (end?: LatLng) => {
+    if (run.length > 1) {
+      const o = shortestPath(run.map((i) => stops[i].at!), prev, end);
+      const slots = [...run];
+      o.forEach((k, n) => { out[slots[n]] = run[k]; });
+    }
+    run = [];
+  };
+  stops.forEach((s, i) => {
+    if (s.at && !s.fixed) { run.push(i); return; }
+    flush(s.at);
+    if (s.at) prev = s.at;
+  });
+  flush();
+  return out;
 }

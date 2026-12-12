@@ -71,7 +71,9 @@ export type SheetReq =
   /** name a trip's day */
   | { kind: "tripDay"; path: string; day: number }
   /** add a booking to a trip, or edit one (`line`) */
-  | { kind: "booking"; path: string; line?: number };
+  | { kind: "booking"; path: string; line?: number }
+  /** Claude's "How do I get there?": one leg of a day (`from`, the stop it starts at) or the day's (components/LegsSheet.tsx) */
+  | { kind: "legs"; path: string; day: number; from?: number };
 
 let cur: SheetReq | null = null;
 const ls = new Set<() => void>();

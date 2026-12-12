@@ -2815,9 +2815,16 @@ html.mac-overlay .topbar { padding-inline-start: 84px; }
 .stop-time { margin-inline-end: 6px; font-variant-numeric: tabular-nums; color: var(--muted); font-size: .88rem; }
 .stop-kind { flex: none; width: 28px; text-align: center; font-size: 1.05rem; }
 .stop-n { flex: none; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font-size: .76rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.leg { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 0 0 6px 34px; border: 0; background: none; color: var(--muted); font: inherit; text-align: start; cursor: pointer; }
-.leg.empty { font-style: italic; }
-@media (pointer: coarse) { .leg { min-height: 44px; padding-bottom: 4px; } }
+.leg { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 0 0 6px 34px; color: var(--muted); }
+.leg-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 36px; justify-content: center; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.leg.empty .leg-text > span:first-child { font-style: italic; }
+.leg-far { font-size: 0.78rem; }
+.leg-go { flex: none; }
+@media (pointer: coarse) { .leg { padding-bottom: 4px; } .leg-text { min-height: 44px; } }
+.legs-ask { margin: 0; padding-inline-start: 18px; display: grid; gap: 4px; }
+.legs-answer { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.legs-answer li { display: grid; gap: 6px; }
+.legs-pick { display: flex; align-items: center; gap: 8px; min-height: 32px; }
 .leg-rail { flex: none; width: 2px; align-self: stretch; min-height: 18px; margin-inline-start: 24px; border-radius: 1px; background: var(--line); }
 .mode-chips .chip { min-width: 44px; justify-content: center; }
 .mode-chips { gap: 6px 4px; }

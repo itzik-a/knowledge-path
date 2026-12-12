@@ -331,6 +331,26 @@ export const SCREENS: Screen[] = [
     if (!t?.includes("## Day 3\n- [ ] [Time Out Market]")) fail("Moving a place to day 3 didn't write it there");
     await p.eval(`__audit.hideToast()`);
   } },
+  { id: "trip-order", name: "A trip: order a day the shortest way", hash: doc("Trips/Lisbon.md"), steps: async ({ p, fail }) => {
+    await p.eval(`__audit.hideToast()`);
+    await p.tapText("Plan", ".trip-tabs");
+    await sleep(300);
+    if (!(await p.eval<boolean>(`[...document.querySelectorAll(".trip-day .leg-far")].some((e) => /km|m ·/.test(e.textContent))`))) fail("A leg doesn't say how far it is");
+    if (!(await p.eval<boolean>(`!!document.querySelector('.trip-day .leg-go[href^="https://www.google.com/maps/dir/"]')`))) fail("A leg has no Directions link");
+    await p.eval(`document.querySelector(".trip-day .card-head .menu .icon-btn")?.click()`);
+    await sleep(300);
+    if (!(await p.eval<boolean>(`(() => { const b = [...document.querySelectorAll(".menu-list button")].find((x) => x.textContent.startsWith("Order the day")); b?.click(); return !!b; })()`))) return fail("No Order the day in day 1's menu");
+    await sleep(500);
+    const t = await p.eval<string | undefined>(`__audit.read("Trips/Lisbon.md")`);
+    // Jerónimos keeps its place (09:30); Pastéis de Belém is next door, the tower further
+    if (!/Jerónimos[^\n]*\n(?:  [^\n]*\n)*- \[ \] \[Pastéis de Belém\][^\n]*\n- \[ \] \[Belém Tower\]/.test(t ?? "")) fail("Day 1 wasn't ordered Jerónimos, Pastéis, Tower");
+    if (!t?.includes("[Belém Tower](geo:38.6916,-9.2160) tag:see\n  - 🚋 tram 15E")) fail("The tower's leg didn't move with it");
+  } },
+  { id: "sh-legs", name: "Claude's How do I get there? for a day", hash: doc("Trips/Lisbon.md"), steps: async ({ p }) => {
+    await p.eval(`localStorage.setItem("knowledgePath.claudeKey", "sk-ant-audit")`);
+    await p.eval(`__audit.sheet(${JSON.stringify({ kind: "legs", path: "Trips/Lisbon.md", day: 1 })})`);
+    await sleep(700);
+  } },
   { id: "recipe-he", name: "A Hebrew recipe", hash: doc("Recipes/עוגת שוקולד.md") },
   { id: "habit", name: "A habit", hash: doc("Habits/Meditation.md"), bottom: true },
   { id: "habit-fast", name: "A running fast", hash: doc("Habits/Fast.md") },

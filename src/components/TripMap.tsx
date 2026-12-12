@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import maplibregl, { type Map as MlMap, type Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { hasGeo, placeKind, type Booking, type Place, type Trip } from "../../shared/trips.ts";
-import { placeUrl, type LatLng } from "../../shared/geo.ts";
+import { directionsUrl, placeUrl, type LatLng } from "../../shared/geo.ts";
 import { openSheet } from "../lib/sheets";
 import { IconClose, IconExternal } from "./Icons";
 
@@ -146,6 +146,7 @@ export default function TripMap({ path, trip, show, onShow, tall }: { path: stri
             <p className="muted small" dir="auto">{[sel.day != null ? `Day ${sel.day} · stop ${sel.n}` : sel.stay ? "Where you stay" : "Not on a day yet", p?.time, p?.note].filter(Boolean).join(" · ")}</p>
             <div className="btn-row">
               {p && <button type="button" className="btn sm" onClick={() => openSheet({ kind: "place", path, line: p.line, key: p.key })}>Open</button>}
+              <a className="btn sm ghost" href={directionsUrl(undefined, { name: p?.name ?? sel.stay!.place!.name, ...sel.at })} target="_blank" rel="noopener">Directions <IconExternal /></a>
               <a className="btn sm ghost" href={placeUrl(p ?? { name: sel.stay!.place!.name, ...sel.at })} target="_blank" rel="noopener">Google Maps <IconExternal /></a>
             </div>
           </div>

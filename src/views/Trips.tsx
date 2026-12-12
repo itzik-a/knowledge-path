@@ -5,10 +5,11 @@ import { lazyPart } from "../lib/lazy";
 import { Boundary } from "../components/Boundary";
 import type { MapDay } from "../components/TripMap";
 import type { Doc, Index } from "../../shared/index.ts";
-import { bookingAt, dayDate, daysBetween, shortDay, tripDates, tripLength, tripPhase, type Day, type Place, type Trip } from "../../shared/trips.ts";
+import { bookingAt, dayDate, daysBetween, hasGeo, shortDay, tripDates, tripLength, tripPhase, type Day, type Place, type Trip } from "../../shared/trips.ts";
+import { directionsUrl, distanceKm, kmText, minText, modeFor, walkMinutes } from "../../shared/geo.ts";
 import { todayISO } from "../../shared/vault.ts";
 import { BookingRow, nextBookingText, StopRow, TRIP_EMOJI, TripRow, tripWhen } from "../components/trips";
-import { IconBack, IconEdit, IconMore, IconPlus } from "../components/Icons";
+import { IconBack, IconDirections, IconEdit, IconMore, IconPlus } from "../components/Icons";
 import { Menu, Seg, useMedia, useSessionState } from "../components/ui";
 import { NoteBody } from "../components/NoteBody";
 import { LockedBody } from "../components/PrivateNotes";
@@ -17,7 +18,7 @@ import { openSheet } from "../lib/sheets";
 import { deleteDocs, pinItem } from "../state/actions";
 import { useIndex } from "../state/store";
 import {
-  addTripDay, addTripPacking, moveTripPlace, packTripItem, removeTripDay, removeTripLine, tickTripPlace, tripsOf, useTrip,
+  addTripDay, addTripPacking, moveTripPlace, orderTripDay, packTripItem, removeTripDay, removeTripLine, tickTripPlace, tripsOf, useTrip,
 } from "../state/trips";
 import { DocTags, LinkedFrom, TitleInput, togglePrivate } from "./DocPage";
 import { ReminderLine, remindItem } from "../components/NoteRemind";
@@ -214,6 +215,8 @@ function PlanTab({ d, trip }: { d: Doc; trip: Trip }) {
       list.indexOf(p) > 0 && { label: "Move up", run: () => move(p, list, -1) },
       list.indexOf(p) < list.length - 1 && { label: "Move down", run: () => move(p, list, 1) },
       "-",
+      p.day != null && list.indexOf(p) < list.length - 1 && { label: "How do I get there? (Claude)", run: () => openSheet({ kind: "legs", path: d.path, day: p.day!, from: list.indexOf(p) }) },
+      "-",
       p.day != null && { label: "Back to Places", run: () => moveTripPlace(d.path, p, null) },
       ...trip.days.filter((x) => x.n !== p.day).slice(0, 8).map((x) => ({ label: `To day ${x.n}${x.title ? ` · ${x.title}` : ""}`, run: () => moveTripPlace(d.path, p, x.n) })),
     ]} />
@@ -246,7 +249,7 @@ function PlanTab({ d, trip }: { d: Doc; trip: Trip }) {
         <DayCard key={day.line} d={d} day={day} date={dayDate(t.start, day.n)} today={today} dropOn={dropOn(day.n)}
           rows={day.places.map((p, i) => (
             <StopRow key={p.line} p={p} n={i + 1} onOpen={() => open(p)} onTick={() => tickTripPlace(d.path, p)} drag={dragProps(p, day.n, i)} tools={tools(p, day.places)}
-              leg={i < day.places.length - 1 || p.leg ? <LegLine p={p} last={i === day.places.length - 1} onOpen={() => open(p)} /> : undefined} />
+              leg={i < day.places.length - 1 || p.leg ? <LegLine p={p} next={day.places[i + 1]} onOpen={() => open(p)} /> : undefined} />
           ))} />
       ))}
       <button type="button" className="btn trip-add-day" onClick={() => addTripDay(d.path)}><IconPlus /> Add a day</button>
@@ -254,17 +257,32 @@ function PlanTab({ d, trip }: { d: Doc; trip: Trip }) {
   );
 }
 
-function LegLine({ p, last, onOpen }: { p: Place; last: boolean; onOpen: () => void }) {
+/** The way from a stop to the next: what the leg says (or a nudge), how far it is with a walking time, and Google
+    Maps' directions (the leg's way of getting about; else walking when it's close, public transport when not). */
+function LegLine({ p, next, onOpen }: { p: Place; next?: Place; onOpen: () => void }) {
+  const km = next && hasGeo(p) && hasGeo(next) ? distanceKm(p, next) : undefined;
+  const far = km != null ? `${kmText(km)} · ${minText(walkMinutes(km))} on foot` : "";
   return (
-    <button type="button" className={`leg${p.leg ? "" : " empty"}`} onClick={onOpen}>
+    <div className={`leg${p.leg ? "" : " empty"}`}>
       <span className="leg-rail" aria-hidden="true" />
-      <span className="small" dir="auto">{p.leg ? p.leg.text : last ? "" : "How do you get to the next stop?"}</span>
-    </button>
+      <button type="button" className="leg-text" onClick={onOpen}>
+        <span className="small" dir="auto">{p.leg ? p.leg.text : next ? "How do you get to the next stop?" : ""}</span>
+        {far && <span className="leg-far muted small">{far}</span>}
+      </button>
+      {next && (
+        <a className="icon-btn subtle leg-go" href={directionsUrl(p, next, p.leg?.mode?.google ?? modeFor(km))} target="_blank" rel="noopener"
+          aria-label={`Directions to ${next.name} in Google Maps`} title="Directions in Google Maps"><IconDirections /></a>
+      )}
+    </div>
   );
 }
 
 function DayCard({ d, day, date, today, rows, dropOn }: { d: Doc; day: Day; date?: string; today: string; rows: ReactNode[]; dropOn: object }) {
   const isToday = date === today;
+  // worth ordering: 2 located stops without a time that could swap, and a third place to measure from (a stop with a
+  // time, or the stay that night)
+  const free = day.places.filter((p) => hasGeo(p) && !p.time).length;
+  const canOrder = free >= 2 && (free >= 3 || day.places.some((p) => hasGeo(p) && p.time) || !!d.trip?.start);
   const ago = date ? daysBetween(date, today) : undefined;
   return (
     <section className={`card trip-day${isToday ? " today" : ""}`} {...dropOn}>
@@ -280,6 +298,9 @@ function DayCard({ d, day, date, today, rows, dropOn }: { d: Doc; day: Day; date
           <Menu label={`More for day ${day.n}`} icon={<IconMore />} items={[
             { label: "Add a place", run: () => openSheet({ kind: "place", path: d.path, day: day.n }) },
             { label: day.title ? "Rename the day" : "Name the day", run: () => openSheet({ kind: "tripDay", path: d.path, day: day.n }) },
+            "-",
+            canOrder && { label: "Order the day (shortest way)", run: () => orderTripDay(d.path, day.n) },
+            day.places.length > 1 && { label: "Plan the legs with Claude", run: () => openSheet({ kind: "legs", path: d.path, day: day.n }) },
             "-",
             { label: "Remove the day", danger: true, run: () => removeTripDay(d.path, day.n) },
           ]} />

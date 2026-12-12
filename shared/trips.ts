@@ -525,6 +525,35 @@ export function setLeg(body: string, line: number, text: string, key?: string): 
   return lines.join("\n");
 }
 
+/** Put a day's stops in a new order (`keys`: every stop's key, in the order wanted); each keeps its leg and notes, and
+    the day's other lines stay where they are. Unchanged when the day's stops aren't exactly those. */
+export function reorderDay(body: string, n: number, keys: string[]): string {
+  const day = parseTrip(body).days.find((d) => d.n === n);
+  if (!day || day.places.length !== keys.length) return body;
+  const byKey = new Map(day.places.map((p) => [p.key, p]));
+  if (byKey.size !== keys.length || keys.some((k) => !byKey.has(k))) return body;
+  const lines = body.split("\n");
+  const blocks = day.places.map(blockOf);
+  const out = lines.slice(0, blocks[0].from);
+  keys.forEach((k, i) => {
+    const b = blockOf(byKey.get(k)!);
+    out.push(...lines.slice(b.from, b.to));
+    out.push(...lines.slice(blocks[i].to, i + 1 < blocks.length ? blocks[i + 1].from : blocks[i].to));
+  });
+  out.push(...lines.slice(blocks[blocks.length - 1].to));
+  return out.join("\n");
+}
+
+/** Where I sleep the night of `date` (a stay booking with a location), else the trip's only located stay. */
+export function stayOn(t: Trip, date?: string): { name: string; lat: number; lng: number } | undefined {
+  const stays = t.bookings.filter((b) => b.kind === "stay" && b.place && hasGeo(b.place));
+  const on = date && stays.find((b) => b.date && b.date <= date && (b.endDate ? date < b.endDate : date === b.date));
+  const b = on || (stays.length === 1 ? stays[0] : undefined);
+  if (b) return { name: b.place!.name, lat: b.place!.lat!, lng: b.place!.lng! };
+  const own = [...t.places, ...t.days.flatMap((d) => d.places)].filter((p) => p.kind === "stay" && hasGeo(p));
+  return own.length === 1 ? { name: own[0].name, lat: own[0].lat!, lng: own[0].lng! } : undefined;
+}
+
 // ── Days ──────────────────────────────────────────────────────
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

@@ -4,10 +4,11 @@
 import { useMemo } from "react";
 import type { Doc, Index } from "../../shared/index.ts";
 import {
-  addBooking, addDay, addPacking, addPlace, fillDays, movePlace, NEW_TRIP_BODY, parseTrip, placeAt, placeKey, removeBooking, removeDay,
+  addBooking, addDay, dayDate, hasGeo, reorderDay, stayOn, addPacking, addPlace, fillDays, movePlace, NEW_TRIP_BODY, parseTrip, placeAt, placeKey, removeBooking, removeDay,
   removeLine, removePlace, renumberDays, setDayTitle, setLeg, setPacked, tripOf, updateBooking, updatePlace,
   type BookingFields, type NewPlace, type Place, type PlacePatch, type Trip, type TripInfo,
 } from "../../shared/trips.ts";
+import { kmText, orderStops, pathKm, type LatLng } from "../../shared/geo.ts";
 import { basename, FOLDER, safeName, setBody, setFrontmatter, splitFrontmatter, todayISO, uniquePath } from "../../shared/vault.ts";
 import { isSealed } from "../../shared/private.ts";
 import { showToast } from "../lib/toast";
@@ -22,14 +23,14 @@ export function useTrip(d: Doc): Trip {
 }
 
 /** Change a trip's body; with a toast, offer Undo (the note as it was). A locked trip this device can't read is left alone. */
-function change(path: string, fn: (body: string, info: TripInfo) => string, toast?: string): boolean {
+function change(path: string, fn: (body: string, info: TripInfo) => string, toast?: string | (() => string)): boolean {
   const before = readFile(path);
   if (before == null || isSealed(before)) return false;
   const { fm, body } = splitFrontmatter(before);
   const next = fn(body, tripOf(fm));
   if (next === body) return false;
   writeFile(path, setBody(before, next));
-  if (toast) showToast(toast, { label: "Undo", run: () => writeFile(path, before) });
+  if (toast) showToast(typeof toast === "function" ? toast() : toast, { label: "Undo", run: () => writeFile(path, before) });
   return true;
 }
 
@@ -117,6 +118,37 @@ export function moveTripPlace(path: string, p: Place, day: number | null, index?
 export const removeTripPlace = (path: string, p: Place) => change(path, (b) => removePlace(b, p.line, p.key), `Removed ${p.name}`);
 
 export const setTripLeg = (path: string, p: Place, text: string) => change(path, (b) => setLeg(b, p.line, text, p.key));
+
+/** Several legs at once (Claude's), with Undo; from the bottom up, so a leg added doesn't move the stops above. */
+export function setTripLegs(path: string, legs: { p: Place; text: string }[]): boolean {
+  const sorted = [...legs].sort((a, b) => b.p.line - a.p.line);
+  return change(path, (b) => sorted.reduce((acc, x) => setLeg(acc, x.p.line, x.text, x.p.key), b),
+    legs.length === 1 ? "Leg saved" : `${legs.length} legs saved`);
+}
+
+/** The stops a day can be ordered by (located), and where it starts (the stay that night). */
+export function dayRoute(t: Trip, info: TripInfo, n: number) {
+  const day = t.days.find((d) => d.n === n);
+  const start = stayOn(t, dayDate(info.start, n));
+  const stops = (day?.places ?? []).map((p) => ({ at: hasGeo(p) ? { lat: p.lat, lng: p.lng } : undefined, fixed: !!p.time }));
+  return { day, start, stops, movable: stops.filter((s) => s.at && !s.fixed).length };
+}
+
+/** Order a day's stops the shortest way from the stay; stops with a time (or no location) keep their places. */
+export function orderTripDay(path: string, n: number) {
+  let msg = "";
+  const done = change(path, (b, info) => {
+    const t = parseTrip(b);
+    const { day, start, stops } = dayRoute(t, info, n);
+    if (!day) return b;
+    const order = orderStops(stops, start);
+    const km = (o: number[]) => pathKm(o.map((i) => stops[i].at).filter((x): x is LatLng => !!x), start);
+    if (order.every((i, k) => i === k) || km(order) >= km(order.map((_, k) => k)) - 0.05) { msg = `Day ${n} is already the shortest way round`; return b; }
+    msg = `Day ${n} ordered: ${kmText(km(order.map((_, k) => k)))} → ${kmText(km(order))}${start ? " from the stay" : ""}`;
+    return reorderDay(b, n, order.map((i) => day.places[i].key));
+  }, () => msg);
+  if (!done && msg) showToast(msg);
+}
 
 // ── Days ──────────────────────────────────────────────────────
 
