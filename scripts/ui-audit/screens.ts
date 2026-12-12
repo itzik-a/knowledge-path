@@ -277,6 +277,27 @@ export const SCREENS: Screen[] = [
     await p.eval(`document.querySelector(".cm-line")?.scrollIntoView({ block: "start" })`);
     await sleep(300);
   } },
+  { id: "edit-live-heading", name: "Live preview: a heading's level menu", hash: doc("Notes/Live preview.md"), steps: async (c) => {
+    const { p, fail } = c;
+    if (!(await p.waitFor(`document.querySelector(".cm-content")`, 8000))) return fail("The note didn't open in the editor");
+    await sleep(300);
+    const h = `[...document.querySelectorAll(".cm-line")].find((l) => l.textContent.endsWith("Lists"))`;
+    const at = await p.eval<[number, number] | null>(`(() => { const l = ${h}; if (!l) return null; l.scrollIntoView({ block: "center" }); const r = l.getBoundingClientRect(); return [r.left + 60, r.top + r.height / 2]; })()`);
+    if (!at) return fail("No “Lists” heading in the editor");
+    await p.tapAt(at[0], at[1]);
+    await sleep(400);
+    if (/##/.test(await p.eval<string>(`${h}?.textContent ?? ""`))) fail("The heading's #s show on the cursor's line");
+    const badge = await p.eval<[number, number] | null>(`(() => { const b = ${h}?.querySelector(".cm-lp-hbadge"); if (!b || getComputedStyle(b).opacity !== "1") return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    if (!badge) return fail("No level badge beside the heading the cursor is on");
+    if (badge[0] < 0) fail("The level badge is off the screen's edge");
+    await p.tapAt(badge[0], badge[1]);
+    await sleep(300);
+    if (!(await p.eval<boolean>(`!!document.querySelector(".cm-lp-hmenu")`))) return fail("Tapping the badge didn't open the level menu");
+    const bullets = await p.eval<number>(`document.querySelectorAll(".cm-lp-bullet").length`);
+    if (bullets < 3) fail(`Only ${bullets} bullets drawn`);
+    if (!(await p.eval<boolean>(`!!document.querySelector(".cm-lp-tag")`))) fail("The #tag isn't a pill");
+    if (!(await p.eval<boolean>(`!!document.querySelector(".cm-lp-missing")`))) fail("A link to a note not written yet isn't dimmed");
+  } },
   { id: "edit-note-scrolled", name: "Editing, scrolled down", hash: doc("Notes/Long note.md"), steps: async (c) => { await editNote(c); await c.p.eval(`(document.querySelector(".cm-scroller")?.scrollHeight > innerHeight ? document.querySelector(".cm-scroller") : document.scrollingElement).scrollBy(0, 900)`); await sleep(800); } },
   { id: "select-library", name: "Library, two selected", hash: "#library", steps: selectTwo, bottom: true },
   { id: "select-inbox", name: "Inbox, two selected", hash: "#inbox", steps: selectTwo, bottom: true },

@@ -48,7 +48,7 @@ export function fixtureFiles(): Record<string, string> {
   put("People/Thucydides.md", { born: "460 BC", died: "400 BC", role: "Historian", topics: L("Antiquity") }, "");
   put("Notes/Live preview.md", { created: dayISO(-2) }, [
     "# A heading", "", "Some **bold**, some *italic*, ~~struck~~, `code` and ==a highlight==.",
-    "A [link](https://example.com) and a [[Why We Sleep]] and [[Matthew Walker|Walker]].", "",
+    "A [link](https://example.com) and a [[Why We Sleep]] and [[Matthew Walker|Walker]], a [[Note not written yet]] and #ideas.", "",
     "## Lists", "- one", "- two", "  - nested", "- [ ] a task", "- [x] done", "1. first", "2. second", "",
     "> A quote that goes on for a while.", "", "> [!tip] A callout", "> Its text.", "", "---", "", "```js", "const x = 1;", "```", "", "The last line."].join("\n"));
   put("Topics/פסיכולוגיה.md", { icon: "🧠", color: 5, description: "איך הנפש עובדת: רגשות, הרגלים, זיכרון." }, "מה מעניין אותי: **הרגלים**, זיכרון, ו-attachment theory.");

@@ -1,28 +1,42 @@
-/* Live preview, the way Obsidian has it: while writing, Markdown's marks are hidden on every line but the ones the
-   cursor or selection is on, so the note reads formatted as it's written and a line shows its Markdown again when the
-   cursor comes to it. Nothing in the text changes: these are only decorations (the Aa panel's Editor switch turns
-   them off, src/lib/reading.ts).
+/* Live preview, the way Bear has it (PLAN.md §32): the note reads formatted while it's written. Nothing in the text
+   changes: these are only decorations (the Aa panel's Editor switch turns them off, src/lib/reading.ts).
 
-   - Headings: the `#`s go; the line keeps its heading size (the highlight style).
-   - **bold**, *italic*, ~~struck~~, `code`, ==highlight==: the marks go, the styling stays.
-   - [text](url): the text as a link; [[Note]] and [[Note|shown]]: the name (or what's shown) as a link. ⌘-click (Ctrl on
-     other systems) opens it; a plain click puts the cursor there, as everywhere else in the editor.
-   - Lists: `-` `*` `+` become a bullet; `- [ ]` a box that ticks with a tap (the line's text struck once done).
+   - Headings never show their `#`s; on the cursor's line (and under a hovering mouse) a badge in the margin says the
+     level, and a tap on it offers Heading 1 / 2 / 3 / Text. Backspace at a heading's start makes it text.
+   - Lists: `-` `*` `+` are never shown, a bullet in the accent colour instead (hollow one level down, filled again the
+     next); `- [ ]` a box that ticks with a tap (the line struck once done); numbers stay, in the accent colour.
+     Backspace at an item's start moves it out a level, or makes it text at the top level.
+   - **bold**, *italic*, ~~struck~~, `code`, ==highlight==, [text](url), [[Note]]: the marks show only while the cursor
+     is inside that span; elsewhere the styling alone. A link to a note that doesn't exist yet is dimmed.
+   - A tap on a link or a #tag opens it (unless the cursor is already in it: then it's being edited).
    - Quotes: a bar down the side instead of `>`; a callout's `[!tip]` becomes its kind, the title bold.
    - `---` a rule; fenced code on a tinted ground.
-   Embeds (`![[…]]`), images, tables, footnotes and tags stay as written. */
+   - Hidden marks are atomic (the cursor steps over them), and the cursor never lands before a line's hidden prefix
+     (a heading's `#`s, a bullet, a quote's `>`), so typing there can't break the line's Markdown. */
 import { syntaxTree } from "@codemirror/language";
-import type { Range } from "@codemirror/state";
-import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { EditorSelection, EditorState, Prec, RangeSet, type Range, type Transaction } from "@codemirror/state";
+import { Decoration, EditorView, keymap, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
+import { TAG_RE } from "../../../shared/vault.ts";
 
-const hide = Decoration.replace({});
+export type PreviewHost = {
+  /** opens a [[link]]'s target */
+  openLink: (target: string) => void;
+  /** opens a #tag */
+  openTag: (tag: string) => void;
+  /** whether a [[link]]'s target is a page (else it's dimmed) */
+  exists: (target: string) => boolean;
+};
+
+const hideDeco = Decoration.replace({});
 const line = (cls: string) => Decoration.line({ class: cls });
 const mark = (cls: string, attributes?: Record<string, string>) => Decoration.mark({ class: cls, attributes });
 
 class Bullet extends WidgetType {
-  eq() { return true; }
-  toDOM() { const s = document.createElement("span"); s.className = "cm-lp-bullet"; s.textContent = "•"; return s; }
+  readonly depth: number;
+  constructor(depth: number) { super(); this.depth = depth; }
+  eq(o: Bullet) { return o.depth === this.depth; }
+  toDOM() { const s = document.createElement("span"); s.className = `cm-lp-bullet${this.depth % 2 ? " hollow" : ""}`; s.setAttribute("aria-hidden", "true"); return s; }
 }
 
 class TaskBox extends WidgetType {
@@ -50,32 +64,51 @@ class Label extends WidgetType {
   toDOM() { const s = document.createElement("span"); s.className = this.cls; s.textContent = this.text; return s; }
 }
 
+/** The heading's level in the margin; a tap opens the level menu. */
+class Badge extends WidgetType {
+  readonly level: number;
+  readonly at: number;
+  constructor(level: number, at: number) { super(); this.level = level; this.at = at; }
+  eq(o: Badge) { return o.level === this.level && o.at === this.at; }
+  toDOM() {
+    const s = document.createElement("span");
+    s.className = "cm-lp-hbadge";
+    const t = document.createElement("span");
+    t.textContent = `H${this.level}`;
+    s.append(t);
+    s.dataset.at = String(this.at);
+    s.setAttribute("role", "button");
+    s.setAttribute("aria-label", `Heading ${this.level}: change`);
+    return s;
+  }
+  ignoreEvent() { return false; }
+}
+
 const inCode = (n: SyntaxNode | null) => {
   for (let x = n; x; x = x.parent) if (x.name === "InlineCode" || x.name === "FencedCode" || x.name === "CodeBlock" || x.name === "CodeText") return true;
   return false;
 };
-
-/** The line numbers the selection is on (none while the editor doesn't have focus: everything reads formatted). */
-function revealedLines(view: EditorView): Set<number> {
-  const out = new Set<number>();
-  if (!view.hasFocus) return out;
-  for (const r of view.state.selection.ranges) {
-    const a = view.state.doc.lineAt(r.from).number, b = view.state.doc.lineAt(r.to).number;
-    for (let n = a; n <= b; n++) out.add(n);
-  }
-  return out;
-}
+const inLinkUrl = (n: SyntaxNode | null) => {
+  for (let x = n; x; x = x.parent) if (x.name === "URL" || x.name === "Link" || x.name === "Image" || x.name === "Autolink") return true;
+  return false;
+};
 
 const WIKI = /(!?)\[\[([^\]|\n]+?)(?:\|([^\]\n]+?))?\]\]/g;
 const HL = /==(?=\S)([^=\n]+?)==/g;
 const CALLOUT = /^(\s*>\s*)\[!([\w-]+)\][+-]?\s*/;
 
-function build(view: EditorView): DecorationSet {
+function build(view: EditorView, host: PreviewHost): { deco: DecorationSet; atoms: RangeSet<Decoration> } {
   const { state } = view;
   const doc = state.doc;
-  const shown = revealedLines(view);
+  const focused = view.hasFocus;
+  const ranges = state.selection.ranges;
+  /** whether the selection touches [from, to] (never while the editor doesn't have focus) */
+  const near = (from: number, to: number) => focused && ranges.some((r) => r.from <= to && r.to >= from);
+  const cursorLine = focused ? doc.lineAt(state.selection.main.head).number : -1;
   const out: Range<Decoration>[] = [];
-  const open = (pos: number) => !shown.has(doc.lineAt(pos).number);
+  const atoms: Range<Decoration>[] = [];
+  const hide = (from: number, to: number) => { if (to > from) { out.push(hideDeco.range(from, to)); atoms.push(hideDeco.range(from, to)); } };
+  const replace = (w: WidgetType, from: number, to: number) => { const d = Decoration.replace({ widget: w }); out.push(d.range(from, to)); atoms.push(d.range(from, to)); };
   const tree = syntaxTree(state);
 
   for (const { from, to } of view.visibleRanges) {
@@ -84,30 +117,31 @@ function build(view: EditorView): DecorationSet {
       enter: (n) => {
         const name = n.name;
         if (name.startsWith("ATXHeading")) {
-          const level = name.slice(-1);
-          out.push(line(`cm-lp-h cm-lp-h${level}`).range(doc.lineAt(n.from).from));
+          const level = Number(name.slice(-1));
+          const l = doc.lineAt(n.from);
+          out.push(line(`cm-lp-h${l.number === cursorLine ? " cm-lp-hcur" : ""}`).range(l.from));
+          out.push(Decoration.widget({ widget: new Badge(level, l.from), side: -1 }).range(l.from));
           return;
         }
         if (name === "HeaderMark" && n.node.parent?.name.startsWith("ATXHeading")) {
-          if (!open(n.from)) return;
-          // the #s and the space after them (closing #s at the end too)
           const l = doc.lineAt(n.from);
-          let end = n.to;
-          while (end < l.to && doc.sliceString(end, end + 1) === " ") end++;
-          if (n.from === l.from || doc.sliceString(l.from, n.from).trim() === "") out.push(hide.range(n.from, end));
-          else out.push(hide.range(Math.max(l.from, n.from - (doc.sliceString(n.from - 1, n.from) === " " ? 1 : 0)), n.to));
+          if (n.from === l.from || doc.sliceString(l.from, n.from).trim() === "") {
+            // the leading #s and the space after them: never shown
+            let end = n.to;
+            while (end < l.to && /[ \t]/.test(doc.sliceString(end, end + 1))) end++;
+            hide(l.from, end);
+          } else if (!near(n.from, n.to)) {
+            hide(Math.max(l.from, n.from - (doc.sliceString(n.from - 1, n.from) === " " ? 1 : 0)), n.to); // closing #s
+          }
           return;
         }
-        if (name === "EmphasisMark" || name === "StrikethroughMark") {
-          if (open(n.from)) out.push(hide.range(n.from, n.to));
+        if (name === "Emphasis" || name === "StrongEmphasis" || name === "Strikethrough") {
+          if (!near(n.from, n.to)) for (const m of n.node.getChildren(name === "Strikethrough" ? "StrikethroughMark" : "EmphasisMark")) hide(m.from, m.to);
           return;
         }
         if (name === "InlineCode") {
           out.push(mark("cm-lp-code").range(n.from, n.to));
-          if (open(n.from)) {
-            const marks = n.node.getChildren("CodeMark");
-            for (const m of marks) out.push(hide.range(m.from, m.to));
-          }
+          if (!near(n.from, n.to)) for (const m of n.node.getChildren("CodeMark")) hide(m.from, m.to);
           return false;
         }
         if (name === "FencedCode" || name === "CodeBlock") {
@@ -125,24 +159,31 @@ function build(view: EditorView): DecorationSet {
           // only [text](url): `[[Note]]` and a callout's `[!tip]` parse as bare brackets
           if (!paren || !close || marks[0].from !== n.from) return false;
           const url = n.node.getChild("URL");
-          if (close.from > n.from + 1) out.push(mark("cm-lp-link", url ? { "data-lp-href": doc.sliceString(url.from, url.to) } : undefined).range(n.from + 1, close.from));
-          if (open(n.from)) { out.push(hide.range(n.from, n.from + 1)); out.push(hide.range(close.from, n.to)); }
+          const editing = near(n.from, n.to);
+          if (close.from > n.from + 1) out.push(mark(`cm-lp-link${editing ? " cm-lp-open" : ""}`, url ? { "data-lp-href": doc.sliceString(url.from, url.to) } : undefined).range(n.from + 1, close.from));
+          if (!editing) { hide(n.from, n.from + 1); hide(close.from, n.to); }
           return false;
         }
         if (name === "Image") return false;
         if (name === "ListItem") {
           const lm = n.node.getChild("ListMark");
-          if (!lm || !open(lm.from)) return;
+          if (!lm) return;
+          let depth = 0;
+          for (let x = n.node.parent; x; x = x.parent) if (x.name === "BulletList" || x.name === "OrderedList") depth++;
           const task = n.node.getChild("Task");
           const tm = task?.getChild("TaskMarker");
           const bullet = n.node.parent?.name === "BulletList";
           if (tm && tm.from === lm.to + 1) {
             const done = /x/i.test(doc.sliceString(tm.from, tm.to));
             const after = doc.sliceString(tm.to, tm.to + 1) === " " ? tm.to + 1 : tm.to; // the space after it too, so a done line's strike starts at its text
-            out.push(Decoration.replace({ widget: new TaskBox(done, tm.from + 1) }).range(lm.from, after));
+            if (bullet) replace(new TaskBox(done, tm.from + 1), lm.from, after);
+            else { out.push(mark("cm-lp-num").range(lm.from, lm.to)); replace(new TaskBox(done, tm.from + 1), tm.from, after); }
             if (done) out.push(line("cm-lp-done").range(doc.lineAt(lm.from).from));
           } else if (bullet) {
-            out.push(Decoration.replace({ widget: new Bullet() }).range(lm.from, lm.to));
+            const after = doc.sliceString(lm.to, lm.to + 1) === " " ? lm.to + 1 : lm.to;
+            replace(new Bullet(depth - 1), lm.from, after);
+          } else {
+            out.push(mark("cm-lp-num").range(lm.from, lm.to));
           }
           return;
         }
@@ -155,29 +196,28 @@ function build(view: EditorView): DecorationSet {
           return;
         }
         if (name === "QuoteMark") {
-          if (!open(n.from)) return;
           const end = doc.sliceString(n.to, n.to + 1) === " " ? n.to + 1 : n.to;
           const l = doc.lineAt(n.from);
           const c = CALLOUT.exec(l.text);
           if (c && l.from + c[1].length === end) {
+            out.push(line("cm-lp-callout-title").range(l.from));
+            if (near(end, l.from + c[0].length)) { hide(n.from, end); return; }
             const kind = c[2].charAt(0).toUpperCase() + c[2].slice(1).toLowerCase();
             const rest = l.text.slice(c[0].length).trim();
-            out.push(Decoration.replace({ widget: new Label(rest ? `${kind} · ` : kind, "cm-lp-callout") }).range(n.from, l.from + c[0].length));
-            out.push(line("cm-lp-callout-title").range(l.from));
-          } else out.push(hide.range(n.from, end));
+            replace(new Label(rest ? `${kind} · ` : kind, "cm-lp-callout"), n.from, l.from + c[0].length);
+          } else hide(n.from, end);
           return;
         }
         if (name === "HorizontalRule") {
-          if (open(n.from)) { out.push(line("cm-lp-hr").range(doc.lineAt(n.from).from)); out.push(hide.range(n.from, n.to)); }
+          if (!near(n.from, n.to)) { out.push(line("cm-lp-hr").range(doc.lineAt(n.from).from)); hide(n.from, n.to); }
           return;
         }
       },
     });
 
-    // what the Markdown grammar doesn't know: [[links]] and ==highlights==, line by line, outside code
+    // what the Markdown grammar doesn't know: [[links]], ==highlights== and #tags, line by line, outside code
     for (let p = from; p <= to;) {
       const l = doc.lineAt(p);
-      const hidden = open(l.from);
       if (l.text.includes("[[")) {
         for (const m of l.text.matchAll(WIKI)) {
           const at = l.from + m.index!;
@@ -185,13 +225,15 @@ function build(view: EditorView): DecorationSet {
           const target = m[2].trim();
           const nameFrom = at + 2, nameTo = nameFrom + m[2].length;
           const end = at + m[0].length;
+          const editing = near(at, end);
+          const cls = `cm-wl cm-lp-wl${editing ? " cm-lp-open" : ""}${host.exists(target) ? "" : " cm-lp-missing"}`;
           if (m[3] != null) {
             const showFrom = nameTo + 1;
-            out.push(mark("cm-wl cm-lp-wl", { "data-lp-target": target }).range(showFrom, end - 2));
-            if (hidden) { out.push(hide.range(at, showFrom)); out.push(hide.range(end - 2, end)); }
+            out.push(mark(cls, { "data-lp-target": target }).range(showFrom, end - 2));
+            if (!editing) { hide(at, showFrom); hide(end - 2, end); }
           } else {
-            out.push(mark("cm-wl cm-lp-wl", { "data-lp-target": target }).range(nameFrom, nameTo));
-            if (hidden) { out.push(hide.range(at, nameFrom)); out.push(hide.range(end - 2, end)); }
+            out.push(mark(cls, { "data-lp-target": target }).range(nameFrom, nameTo));
+            if (!editing) { hide(at, nameFrom); hide(end - 2, end); }
           }
         }
       }
@@ -201,21 +243,32 @@ function build(view: EditorView): DecorationSet {
           if (inCode(tree.resolveInner(at, 1))) continue;
           const end = at + m[0].length;
           out.push(mark("cm-lp-hl").range(at + 2, end - 2));
-          if (hidden) { out.push(hide.range(at, at + 2)); out.push(hide.range(end - 2, end)); }
+          if (!near(at, end)) { hide(at, at + 2); hide(end - 2, end); }
+        }
+      }
+      if (l.text.includes("#")) {
+        for (const m of l.text.matchAll(TAG_RE)) {
+          const at = l.from + m.index! + m[1].length;
+          const end = at + 1 + m[2].length;
+          const node = tree.resolveInner(at, 1);
+          if (inCode(node) || inLinkUrl(node) || node.name === "HeaderMark") continue;
+          out.push(mark(`cm-lp-tag${near(at, end) ? " cm-lp-open" : ""}`, { "data-lp-tag": m[2].replace(/\/+$/, "") }).range(at, end));
         }
       }
       p = l.to + 1;
     }
   }
-  return Decoration.set(out, true);
+  return { deco: Decoration.set(out, true), atoms: Decoration.set(atoms, true) };
 }
 
-/** A tap or click on a link opens it: a [[link]] in the app, a web link outside it (PLAN.md §31, as in Bear). */
-function follow(el: HTMLElement, open: (target: string) => void): boolean {
-  const wl = el.closest<HTMLElement>("[data-lp-target]");
-  if (wl) { open(wl.dataset.lpTarget!); return true; }
-  const a = el.closest<HTMLElement>("[data-lp-href]");
-  if (a && /^https?:\/\//i.test(a.dataset.lpHref!)) { window.open(a.dataset.lpHref, "_blank", "noopener"); return true; }
+/** A tap or click on a link or tag opens it: a [[link]] or #tag in the app, a web link outside it (PLAN.md §32, as in
+    Bear). Not while the cursor is in it: then it's being edited. */
+function follow(el: HTMLElement, host: PreviewHost): boolean {
+  const t = el.closest<HTMLElement>("[data-lp-target], [data-lp-href], [data-lp-tag]");
+  if (!t || t.classList.contains("cm-lp-open")) return false;
+  if (t.dataset.lpTarget != null) { host.openLink(t.dataset.lpTarget); return true; }
+  if (t.dataset.lpTag != null) { host.openTag(t.dataset.lpTag); return true; }
+  if (/^https?:\/\//i.test(t.dataset.lpHref!)) { window.open(t.dataset.lpHref, "_blank", "noopener"); return true; }
   return false;
 }
 
@@ -226,65 +279,228 @@ function tick(view: EditorView, box: HTMLElement) {
   if (ch === " " || ch.toLowerCase() === "x") view.dispatch({ changes: { from: at, to: at + 1, insert: ch === " " ? "x" : " " }, userEvent: "input.task" });
 }
 
-/** Live preview; `openLink` opens a [[link]]'s target. */
-export function livePreview(openLink: (target: string) => void) {
+const HEADING = /^(\s{0,3})(#{1,6})(?:[ \t]+|$)/;
+
+/** Make the line at `at` a heading of `level` (0: text). */
+export function setHeading(view: EditorView, at: number, level: number) {
+  const l = view.state.doc.lineAt(at);
+  const m = HEADING.exec(l.text);
+  const from = l.from + (m ? m[1].length : 0), to = m ? l.from + m[0].length : l.from;
+  const insert = level ? "#".repeat(level) + " " : "";
+  const cursor = from + insert.length + Math.max(0, view.state.selection.main.head - to);
+  view.dispatch({ changes: { from, to, insert }, selection: { anchor: Math.min(cursor, from + insert.length + (l.to - to)) }, userEvent: "input.heading" });
+}
+
+/** The level menu under a heading's badge: Heading 1, 2, 3 and Text. */
+function openHeadingMenu(view: EditorView, badge: HTMLElement) {
+  closeHeadingMenu(view);
+  const at = Number(badge.dataset.at);
+  const cur = HEADING.exec(view.state.doc.lineAt(at).text)?.[2].length ?? 0;
+  const menu = document.createElement("div");
+  menu.className = "cm-lp-hmenu";
+  menu.setAttribute("role", "menu");
+  for (const [level, label] of [[1, "Heading 1"], [2, "Heading 2"], [3, "Heading 3"], [0, "Text"]] as const) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("role", "menuitemradio");
+    b.setAttribute("aria-checked", String(level === cur));
+    b.className = `lv-${level}`;
+    b.textContent = label;
+    const pick = (e: Event) => { e.preventDefault(); e.stopPropagation(); closeHeadingMenu(view); if (level !== cur) setHeading(view, at, level); };
+    b.addEventListener("mousedown", pick);
+    b.addEventListener("touchend", pick);
+    b.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+    menu.append(b);
+  }
+  const box = view.dom.getBoundingClientRect(), r = badge.getBoundingClientRect();
+  menu.style.top = `${r.bottom - box.top + 4}px`;
+  const rtl = getComputedStyle(badge).direction === "rtl";
+  view.dom.append(menu);
+  // under the badge, kept 8px inside the screen
+  const w = menu.offsetWidth, vw = document.documentElement.clientWidth;
+  const left = Math.min(Math.max(rtl ? r.right - w : r.left, 8), vw - w - 8);
+  menu.style.left = `${left - box.left}px`;
+  const away = (e: Event) => { if (!menu.contains(e.target as Node)) closeHeadingMenu(view); };
+  const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); closeHeadingMenu(view); } };
+  setTimeout(() => { document.addEventListener("mousedown", away, true); document.addEventListener("touchstart", away, true); });
+  document.addEventListener("keydown", key, true);
+  menus.set(view, () => { menu.remove(); document.removeEventListener("mousedown", away, true); document.removeEventListener("touchstart", away, true); document.removeEventListener("keydown", key, true); });
+}
+const menus = new WeakMap<EditorView, () => void>();
+function closeHeadingMenu(view: EditorView) { menus.get(view)?.(); menus.delete(view); }
+
+/** Backspace at the start of a heading's text makes it text; at a list item's, moves it out a level (to the parent
+    item's indent), or makes it text at the top level. Else markdown's own (quotes) and the default. */
+export function backspaceMarkup(view: EditorView): boolean {
+  const { state } = view;
+  const r = state.selection.main;
+  if (!r.empty || state.selection.ranges.length > 1) return false;
+  const l = state.doc.lineAt(r.head);
+  const before = l.text.slice(0, r.head - l.from);
+  if (inCode(syntaxTree(state).resolveInner(l.from, 1))) return false;
+  const h = /^(\s{0,3})(#{1,6})[ \t]*$/.exec(before);
+  if (h && HEADING.test(l.text)) {
+    view.dispatch({ changes: { from: l.from + h[1].length, to: r.head }, userEvent: "delete.heading" });
+    return true;
+  }
+  const li = /^(\s*)(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?$/.exec(before);
+  if (!li) return false;
+  const indent = li[1];
+  if (!indent) {
+    view.dispatch({ changes: { from: l.from, to: r.head }, userEvent: "delete.list" });
+    return true;
+  }
+  // out a level: the indent of the nearest item above with less of it
+  let to = "";
+  for (let n = l.number - 1; n >= 1; n--) {
+    const t = state.doc.line(n).text;
+    const m = /^(\s*)(?:[-*+]|\d+[.)])[ \t]/.exec(t);
+    if (m && m[1].length < indent.length) { to = m[1]; break; }
+    if (!t.trim()) break;
+  }
+  view.dispatch({ changes: { from: l.from, to: l.from + indent.length, insert: to }, userEvent: "delete.dedent" });
+  return true;
+}
+
+/** How much of a line's start is hidden (quote marks, a heading's #s, a bullet or a task box), or 0. */
+export function hiddenPrefix(text: string): number {
+  const q = /^(?:[ \t]*>[ \t]?)*/.exec(text)![0].length;
+  const rest = text.slice(q);
+  const m = /^\s{0,3}#{1,6}(?:[ \t]+|$)/.exec(rest) ?? /^\s*[-*+][ \t]+(?:\[[ xX]\][ \t]+)?/.exec(rest) ?? /^\s*\d+[.)][ \t]+\[[ xX]\][ \t]+/.exec(rest);
+  return q + (m ? m[0].length : 0);
+}
+
+/** The cursor never sits before a line's hidden prefix: moved to after it, or, when ← left the text's start, to the end
+    of the line above. Only for a cursor moved without typing (a click, the arrows, Home). */
+export const keepOutOfPrefix = EditorState.transactionFilter.of((tr: Transaction) => {
+  if (tr.docChanged || !tr.selection) return tr;
+  const sel = tr.newSelection;
+  if (sel.ranges.length > 1 || !sel.main.empty) return tr;
+  const head = sel.main.head;
+  const doc = tr.newDoc;
+  const l = doc.lineAt(head);
+  const pre = hiddenPrefix(l.text);
+  if (!pre || head >= l.from + pre) return tr;
+  if (inCode(syntaxTree(tr.startState).resolveInner(l.from, 1))) return tr;
+  const was = tr.startState.selection.main.head;
+  const target = was === l.from + pre && l.number > 1 ? l.from - 1 : l.from + pre;
+  return [tr, { selection: EditorSelection.cursor(target), sequential: true }];
+});
+
+/** Headings' sizes, on the line (both editor modes): `cm-h cm-h<level>`. On the line rather than the text so a
+    heading's line box is its own height, which the badge in the margin follows. */
+export const headingSizes = [
+  ViewPlugin.fromClass(class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) { this.decorations = headings(view); }
+    update(u: ViewUpdate) { if (u.docChanged || u.viewportChanged || syntaxTree(u.startState) !== syntaxTree(u.state)) this.decorations = headings(u.view); }
+  }, { decorations: (v) => v.decorations }),
+  EditorView.baseTheme({
+    ".cm-h": { fontWeight: "700", "--h-pad": ".35em", paddingTop: "var(--h-pad) !important", letterSpacing: "-.01em" },
+    ".cm-h1": { fontSize: "1.55em", lineHeight: "1.3" },
+    ".cm-h2": { fontSize: "1.3em", lineHeight: "1.35" },
+    ".cm-h3": { fontSize: "1.12em", lineHeight: "1.4" },
+  }),
+];
+function headings(view: EditorView): DecorationSet {
+  const out: Range<Decoration>[] = [];
+  for (const { from, to } of view.visibleRanges) {
+    syntaxTree(view.state).iterate({
+      from, to,
+      enter: (n) => {
+        if (!n.name.startsWith("ATXHeading")) return n.name === "Document" || n.name === "Blockquote" || n.name === "ListItem" || n.name.endsWith("List") ? undefined : false;
+        out.push(line(`cm-h cm-h${n.name.slice(-1)}`).range(view.state.doc.lineAt(n.from).from));
+        return false;
+      },
+    });
+  }
+  return Decoration.set(out, true);
+}
+
+/** Live preview (PLAN.md §32). */
+export function livePreview(host: PreviewHost) {
   const plugin = ViewPlugin.fromClass(class {
     decorations: DecorationSet;
-    // a tap on a box ticks it: stopped at touchstart, before iOS puts the caret there (which shows the line's Markdown)
+    atoms: RangeSet<Decoration>;
+    press: { x: number; y: number; at: number } | null = null;
+    view: EditorView;
+    // a tap on a box ticks it and one on a heading's badge opens its menu: stopped at touchstart, before iOS puts the
+    // caret there
     touch = (e: TouchEvent) => {
       const el = e.target as HTMLElement;
-      const box = el.closest?.<HTMLElement>(".cm-lp-task");
       if (e.touches.length > 1) { this.press = null; return; }
       const t = e.touches[0];
-      // a link: followed on a tap that didn't move (touchend), so a swipe that starts on one still scrolls
-      this.press = el.closest?.("[data-lp-target], [data-lp-href]") ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+      // a link or tag: followed on a tap that didn't move (touchend), so a swipe that starts on one still scrolls
+      this.press = el.closest?.("[data-lp-target], [data-lp-href], [data-lp-tag]") ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+      const badge = el.closest?.<HTMLElement>(".cm-lp-hbadge");
+      if (badge) { e.preventDefault(); openHeadingMenu(this.view, badge); return; }
+      const box = el.closest?.<HTMLElement>(".cm-lp-task");
       if (!box) return;
       e.preventDefault();
       tick(this.view, box);
     };
-    press: { x: number; y: number; at: number } | null = null;
     touchEnd = (e: TouchEvent) => {
       const p = this.press;
       this.press = null;
       const t = e.changedTouches[0];
       if (!p || !t || Math.hypot(t.clientX - p.x, t.clientY - p.y) > 10 || Date.now() - p.at > 600) return;
       // no caret and no keyboard: the link opens
-      if (follow(e.target as HTMLElement, this.openLink)) e.preventDefault();
+      if (follow(e.target as HTMLElement, host)) e.preventDefault();
     };
-    openLink: (target: string) => void = openLink;
-    view: EditorView;
     constructor(view: EditorView) {
       this.view = view;
-      this.decorations = build(view);
+      ({ deco: this.decorations, atoms: this.atoms } = build(view, host));
       view.contentDOM.addEventListener("touchstart", this.touch, { passive: false });
       view.contentDOM.addEventListener("touchend", this.touchEnd, { passive: false });
     }
     update(u: ViewUpdate) {
-      if (u.docChanged || u.viewportChanged || u.selectionSet || u.focusChanged || syntaxTree(u.startState) !== syntaxTree(u.state)) this.decorations = build(u.view);
+      if (u.docChanged || u.viewportChanged || u.selectionSet || u.focusChanged || syntaxTree(u.startState) !== syntaxTree(u.state)) {
+        ({ deco: this.decorations, atoms: this.atoms } = build(u.view, host));
+      }
+      if (u.docChanged) closeHeadingMenu(u.view);
     }
-    destroy() { this.view.contentDOM.removeEventListener("touchstart", this.touch); this.view.contentDOM.removeEventListener("touchend", this.touchEnd); }
+    destroy() {
+      closeHeadingMenu(this.view);
+      this.view.contentDOM.removeEventListener("touchstart", this.touch);
+      this.view.contentDOM.removeEventListener("touchend", this.touchEnd);
+    }
   }, { decorations: (v) => v.decorations });
 
   const events = EditorView.domEventHandlers({
     mousedown(e, view) {
       const el = e.target as HTMLElement;
+      const badge = el.closest<HTMLElement>(".cm-lp-hbadge");
+      if (badge) { e.preventDefault(); openHeadingMenu(view, badge); return true; }
       const box = el.closest<HTMLElement>(".cm-lp-task");
       if (box) {
-        // tick the box without moving the cursor (which would show the line's Markdown)
+        // tick the box without moving the cursor
         tick(view, box);
         e.preventDefault();
         return true;
       }
-      if (e.button === 0 && !e.shiftKey && follow(el, openLink)) { e.preventDefault(); return true; }
+      if (e.button === 0 && !e.shiftKey && follow(el, host)) { e.preventDefault(); return true; }
       return false;
     },
   });
 
-  return [plugin, events, theme];
+  return [
+    plugin,
+    EditorView.atomicRanges.of((v) => v.plugin(plugin)?.atoms ?? Decoration.none),
+    keepOutOfPrefix,
+    Prec.highest(keymap.of([{ key: "Backspace", run: backspaceMarkup }])),
+    events,
+    theme,
+  ];
 }
 
 const theme = EditorView.baseTheme({
-  ".cm-lp-bullet": { display: "inline-block", width: "1.1em", color: "var(--muted)", textAlign: "center" },
+  ".cm-lp-bullet": { display: "inline-block", width: "1.15em", height: "1em", verticalAlign: "-.12em", position: "relative" },
+  ".cm-lp-bullet::before": {
+    content: '""', position: "absolute", insetInlineStart: ".3em", top: ".34em", width: ".38em", height: ".38em", borderRadius: "50%",
+    background: "var(--accent)", boxSizing: "border-box",
+  },
+  ".cm-lp-bullet.hollow::before": { background: "transparent", border: "1.5px solid var(--accent)" },
+  ".cm-lp-num": { color: "var(--accent)", fontVariantNumeric: "tabular-nums" },
   ".cm-lp-task": {
     display: "inline-block", width: "1.05em", height: "1.05em", margin: "0 .45em 0 .05em", verticalAlign: "-.15em",
     border: "1.5px solid var(--muted)", borderRadius: "5px", cursor: "pointer", boxSizing: "border-box",
@@ -294,12 +510,49 @@ const theme = EditorView.baseTheme({
     borderColor: "var(--accent)",
   },
   ".cm-lp-done": { color: "var(--muted)", textDecoration: "line-through", textDecorationColor: "color-mix(in srgb, var(--muted) 60%, transparent)" },
-  ".cm-lp-link, .cm-lp-wl": { color: "var(--accent)", textDecoration: "underline", textDecorationColor: "color-mix(in srgb, var(--accent) 40%, transparent)", textUnderlineOffset: "2px" },
+  ".cm-lp-link, .cm-lp-wl": { color: "var(--accent)", textDecoration: "underline", textDecorationColor: "color-mix(in srgb, var(--accent) 40%, transparent)", textUnderlineOffset: "2px", cursor: "pointer" },
+  ".cm-lp-open": { cursor: "text" },
+  ".cm-lp-missing": { opacity: ".6", textDecorationStyle: "dashed" },
+  ".cm-lp-tag": {
+    color: "var(--accent)", background: "var(--accent-soft)", borderRadius: "999px", padding: "1px 7px", cursor: "pointer",
+    boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone", fontSize: ".92em",
+  },
   ".cm-lp-code": { background: "var(--surface-2)", borderRadius: "4px", padding: "1px 3px" },
   ".cm-lp-codeblock": { background: "var(--surface-2)", fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace", fontSize: ".9em", paddingInline: "10px !important" },
   ".cm-lp-hl": { background: "color-mix(in srgb, var(--s4) 35%, transparent)", borderRadius: "3px", padding: "0 1px" },
-  ".cm-lp-quote": { borderInlineStart: "3px solid var(--line)", paddingInlineStart: "12px !important", color: "var(--muted)" },
+  ".cm-lp-quote": { borderInlineStart: "3px solid var(--accent)", paddingInlineStart: "12px !important", color: "var(--muted)" },
   ".cm-lp-callout-title": { fontWeight: "650", color: "var(--ink)" },
   ".cm-lp-callout": { color: "var(--accent)", fontWeight: "650" },
   ".cm-lp-hr": { backgroundImage: "linear-gradient(var(--line), var(--line))", backgroundSize: "100% 1px", backgroundPosition: "center", backgroundRepeat: "no-repeat" },
+  // the heading's level, in the margin: on the cursor's line, and under a hovering mouse (the scroller mustn't clip the
+  // margin: lines wrap and the window scrolls, so it never scrolls itself)
+  ".cm-scroller": { overflow: "visible !important" },
+  ".cm-lp-h": { position: "relative" },
+  // its box is the heading's first line (it inherits the line's size, so 1lh is that line's height)
+  ".cm-lp-hbadge": {
+    position: "absolute", insetInlineStart: "-21px", top: "var(--h-pad, 0px)", width: "19px", height: "1lh",
+    display: "flex", alignItems: "center", justifyContent: "flex-end",
+    cursor: "pointer", opacity: "0", pointerEvents: "none", userSelect: "none", WebkitUserSelect: "none",
+  },
+  ".cm-lp-hbadge > span": {
+    font: "650 10px/16px var(--font)", letterSpacing: ".02em", color: "var(--muted)", padding: "0 1px", borderRadius: "5px", fontStyle: "normal",
+  },
+  ".cm-lp-hcur .cm-lp-hbadge": { opacity: "1", pointerEvents: "auto" },
+  "@media (hover: hover)": {
+    ".cm-lp-h:hover .cm-lp-hbadge": { opacity: "1", pointerEvents: "auto" },
+    ".cm-lp-hbadge:hover > span": { background: "var(--surface-2)", color: "var(--ink)" },
+  },
+  ".cm-lp-hmenu": {
+    position: "absolute", zIndex: "30", minWidth: "150px", padding: "4px", borderRadius: "12px", background: "var(--raised)",
+    boxShadow: "var(--shadow-lg)", display: "flex", flexDirection: "column", font: "14px/1.3 var(--font)",
+  },
+  ".cm-lp-hmenu button": {
+    font: "inherit", textAlign: "start", minHeight: "40px", padding: "0 12px", border: "0", borderRadius: "8px",
+    background: "none", color: "var(--ink)", cursor: "pointer",
+  },
+  ".cm-lp-hmenu button:hover": { background: "var(--surface-2)" },
+  ".cm-lp-hmenu button[aria-checked=true]": { color: "var(--accent)", fontWeight: "650" },
+  ".cm-lp-hmenu .lv-1": { fontSize: "18px", fontWeight: "700" },
+  ".cm-lp-hmenu .lv-2": { fontSize: "16px", fontWeight: "700" },
+  ".cm-lp-hmenu .lv-3": { fontSize: "14.5px", fontWeight: "650" },
 });

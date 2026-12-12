@@ -17,8 +17,8 @@ import { EditorView, keymap, placeholder as ph } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { getReading, useReading } from "../lib/reading";
 import { resolve } from "../../shared/index.ts";
-import { docHref, go } from "../lib/route";
-import { livePreview } from "./editor/livePreview";
+import { docHref, go, tagHref } from "../lib/route";
+import { headingSizes, livePreview, type PreviewHost } from "./editor/livePreview";
 import { listenMark } from "./editor/listenMark";
 import { createNote } from "../state/actions";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -29,9 +29,8 @@ import { pasteLinks } from "./editor/paste";
 import { Toolbar, menuOf, sameMenu, touchScreen, type Menu } from "./editor/Toolbar";
 
 const style = HighlightStyle.define([
-  { tag: t.heading1, fontWeight: "700", fontSize: "1.3em" },
-  { tag: t.heading2, fontWeight: "700", fontSize: "1.15em" },
-  { tag: [t.heading3, t.heading4, t.heading5, t.heading6], fontWeight: "700" },
+  // headings' sizes are on their lines (headingSizes in editor/livePreview.ts)
+  { tag: [t.heading1, t.heading2, t.heading3, t.heading4, t.heading5, t.heading6], fontWeight: "700" },
   { tag: t.strong, fontWeight: "700" },
   { tag: t.emphasis, fontStyle: "italic" },
   { tag: t.strikethrough, textDecoration: "line-through" },
@@ -127,6 +126,13 @@ const openLinkFrom = (path?: string) => (target: string) => {
   go(docHref(createNote({ title: name.split("/").pop()!, folder: name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : undefined })));
 };
 
+/** What live preview needs from the app: opening links and tags, and whether a link's page exists. */
+const previewHost = (path?: string): PreviewHost => ({
+  openLink: openLinkFrom(path),
+  openTag: (tag) => go(tagHref(tag)),
+  exists: (target) => { const name = target.split("#")[0].trim(); return !name || !!resolve(getIndex(), name, path); },
+});
+
 /** ⌘F / "Find on page" while a note is being edited: the editor's own find and replace (src/lib/find.ts). */
 export function openEditorFind(el: HTMLElement): boolean {
   const view = EditorView.findFromDOM(el);
@@ -174,7 +180,8 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
           EditorView.scrollMargins.of(() => (touch ? { bottom: (document.querySelector<HTMLElement>(".kb-bar")?.offsetHeight ?? 48) + 28 } : null)),
           markdown({ base: markdownLanguage }),
           syntaxHighlighting(style),
-          preview.current.of(getReading().editor === "live" ? livePreview(openLinkFrom(path)) : []),
+          headingSizes,
+          preview.current.of(getReading().editor === "live" ? livePreview(previewHost(path)) : []),
           listenMark(path),
           // on a touch screen CodeMirror's own menu is hidden (it can't place itself above the iPhone keyboard): the
           // keyboard bar shows the same choices (editor/Toolbar.tsx, from `menuOf`)
@@ -229,7 +236,7 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
   useEffect(() => { view.current?.requestMeasure(); }, [reading]);
   // the Aa panel's Editor: Live preview or the Markdown as written
   useEffect(() => {
-    view.current?.dispatch({ effects: preview.current.reconfigure(reading.editor === "live" ? livePreview(openLinkFrom(path)) : []) });
+    view.current?.dispatch({ effects: preview.current.reconfigure(reading.editor === "live" ? livePreview(previewHost(path)) : []) });
   }, [reading.editor, path]);
 
   useEffect(() => {

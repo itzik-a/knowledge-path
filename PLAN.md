@@ -1017,7 +1017,7 @@ Built. On the iPhone: Claude 2.4 → ~1 screen (models folded; 2 open), Search &
 ### Status 2026-12-12
 117–119 built, one commit each. **Changed from the plan while building**: the open/close arrow of a tag with sub-tags sits after its count (on the left it pushed tags out of line with the sections), and every row keeps its space so the counts line up; the keyboard bar, the reading dock and the timer dock sit over the note column when the list is beside it (`--beside`); the open note's row is scrolled into sight in the list. **Checked**: typecheck, the build, the tests (68 files, 693; new: `tests/notelist.test.ts`, 13), the UI audit on the iPhone, iPad (both ways) and Mac: the sections sheet and column, Todo, a nested tag (`#ideas/app`, added to the fixture), select mode, a note beside the list (another row opens in place with the list kept, the row marked), no note open, the list hidden and shown, ⌘F finding nothing from the list's rows, and the note screens (editing, the floating Done, Listen, the Aa panel) in the new column; the findings left are older ones (the iPad sidebar's headings, the title field, the reminder line). **Not checked here** (needs the user): real use on the iPad with its keyboard, the Mac app's window at other sizes.
 
-## 31. Notes always editable, a live preview like Bear's (planned 2026-12-12)
+## 32. Notes always editable, a live preview like Bear's (planned 2026-12-12)
 
 **Asked by the user**: notes open straight into the editor (no Edit / Done), and the live preview works and looks like Bear's: the heading's level shown in the margin on the line being edited, sections and list items folding. **Decided with the user**: Markdown's marks show only while the cursor is inside that span (not the whole line); a tap on a link opens it; opening a note doesn't bring up the keyboard unless it's empty; changes go to the vault a minute after typing stops (and on ⌘S, leaving the page and leaving the app).
 
@@ -1029,9 +1029,9 @@ Built. On the iPhone: Claude 2.4 → ~1 screen (models folded; 2 open), Search &
 - **What the reading view did**: Listen reads the note's text (blocks with their lines) and marks the paragraph in the editor; Explain works on the editor's selection; a ticked box sinks as in the reading view.
 
 ### Milestones
-117. **Always on**: the five pages, no Edit / Done, the reading view as the placeholder, focus only when empty, links on a tap, the Highlights section hidden, a minute after typing, the hide-keyboard button; Listen from the text (it can't read CodeMirror's DOM, which draws only what's on screen); the audit's screens.
-118. **Bear's live preview**: span-level reveal, the heading badge and its menu, bullets, Backspace, atomic marks, tags, the look.
-119. **Folding** by headings and list items, kept per page.
-120. **Blocks drawn in place**: images, sketches, embeds, locked files, tables, callouts, footnotes, card lines.
-121. **Explain and sinking ticks** in the editor; the outline and word count checked.
-122. **Clean-up and docs**: the reading-view code these pages no longer use (EditToggle's place-keeping, FloatEdit, editspot, fold.ts if unused), CLAUDE.md, FEATURES.md, this plan's status; the UI audit; deploy.
+120. **Always on** (built; its commit 9a088cc says "117" by mistake): the five pages, no Edit / Done, the reading view as the placeholder, focus only when empty, links on a tap, the Highlights section hidden, a minute after typing, the hide-keyboard button; Listen from the text (it can't read CodeMirror's DOM, which draws only what's on screen); the audit's screens.
+121. **Bear's live preview**: span-level reveal, the heading badge and its menu, bullets, Backspace, atomic marks, tags, the look.
+122. **Folding** by headings and list items, kept per page.
+123. **Blocks drawn in place**: images, sketches, embeds, locked files, tables, callouts, footnotes, card lines.
+124. **Explain and sinking ticks** in the editor; the outline and word count checked.
+125. **Clean-up and docs**: the reading-view code these pages no longer use (EditToggle's place-keeping, FloatEdit, editspot, fold.ts if unused), CLAUDE.md, FEATURES.md, this plan's status; the UI audit; deploy.
