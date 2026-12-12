@@ -1,6 +1,6 @@
 /* Vault & settings → Reminders (PLAN.md §17): connect this device to the push Worker (address and key, or a setup
-   line copied from another device), turn notifications on here, send a test, choose what this device gets, the
-   flashcard time (for every device), what's coming up, the other devices, and turning it all off. */
+   line copied from another device), turn notifications on here, send a test, choose what this device gets, what's
+   coming up, the other devices, and turning it all off. */
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { confirmAsk } from "../lib/confirm";
 import { ago } from "../lib/dates";
@@ -12,8 +12,7 @@ import { showToast } from "../lib/toast";
 import { go } from "../lib/route";
 import { closeSheetReq } from "../lib/sheets";
 import { comingUp, resyncReminders, syncReminders, useReminderState } from "../state/reminders";
-import { setCardReminder, useCardReminder } from "../state/settings";
-import { Field, How, Stepper, Switch } from "./ui";
+import { Field, How, Switch } from "./ui";
 
 const errText = (e: unknown) => (e instanceof PushError ? e.message : (e as Error).message || "Something went wrong.");
 const when = (t: number) => new Date(t).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -24,7 +23,7 @@ export function RemindersSection() {
   return (
     <section className="dlg-section" aria-labelledby="rem-title">
       <h3 id="rem-title">Reminders</h3>
-      <p className="muted small">Notifications while the app is closed: fasts, habits, flashcards due, note reminders and timers.</p>
+      <p className="muted small">Notifications while the app is closed: fasts, habits, note reminders and timers.</p>
       <How>
         <p>Your reminders server (a small Cloudflare Worker) sends each one at its time. Every reminder is encrypted on your device for the device it goes to, so the server knows only when to send it, not what it says.</p>
       </How>
@@ -124,7 +123,6 @@ function PushSettings({ cfg }: { cfg: PushConfig }) {
       </div>
 
       {on && <Kinds cfg={cfg} />}
-      <CardTime />
       <div className="rem-block">
         <span className="field-label">Reminders on notes</span>
         <p className="muted small">Set one on any page (More → Remind me…) or with + → Reminder. <button type="button" className="text-btn" onClick={() => { closeSheetReq(); go("#reminders"); }}>See them all</button></p>
@@ -167,27 +165,6 @@ function Kinds({ cfg }: { cfg: PushConfig }) {
           <p className="muted small rem-hint">{k.hint}</p>
         </div>
       ))}
-      <label className="switch-row"><Switch on={cfg.kinds.includes("badge")} onChange={(v) => set("badge", v)} label="Cards due on the app's icon" /> Cards due on the app's icon</label>
-      <p className="muted small rem-hint">The number of flashcards due, on the Home Screen icon.</p>
-    </div>
-  );
-}
-
-function CardTime() {
-  const p = useCardReminder();
-  const [at, setAt] = useState(p.at);
-  useEffect(() => setAt(p.at), [p.at]);
-  const commit = (v: string) => { if (/^\d{2}:\d{2}$/.test(v) && v !== p.at) setCardReminder({ at: v }); };
-  return (
-    <div className="rem-block">
-      <span className="field-label">Flashcards</span>
-      <div className="rem-row">
-        <span className="small">Remind me at</span>
-        <input className="text-input rem-time" type="time" value={at} aria-label="Flashcard reminder time"
-          onChange={(e) => setAt(e.target.value)} onBlur={(e) => commit(e.target.value)} />
-      </div>
-      <Stepper value={p.min} onChange={(n) => setCardReminder({ min: n })} min={1} max={200} step={1} label="Only when at least" format={(n) => `${n} card${n === 1 ? "" : "s"} due`} />
-      <p className="muted small">Once a day, when that many cards are due. The same on every device; whether a device gets them is its own switch.</p>
     </div>
   );
 }

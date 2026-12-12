@@ -12,7 +12,6 @@ import { useSyncExternalStore } from "react";
 import { showToast } from "../lib/toast";
 import type { Index } from "../../shared/index.ts";
 import { toPaper, type Paper } from "../../shared/sketch.ts";
-import { cardPrefs, DEFAULT_CARD_PREFS, type CardPrefs } from "../../shared/reminders.ts";
 import { readFile, subscribe, writeFile } from "./store";
 
 export const SETTINGS_PATH = ".hub/settings.json";
@@ -59,15 +58,6 @@ export function sketchPaperOf(s = readSettings()): Paper | undefined {
 }
 export const setSketchPaper = (p: Paper | undefined, name: string) =>
   changeSetting("sketchPaper", p ? { kind: p.kind, gap: p.gap } : undefined, `New sketches start on ${name}`);
-
-// flashcard reminders: the time of day and the least number of cards worth one (the same for every device)
-export const cardReminderOf = (s = readSettings()) => cardPrefs(s.reminders);
-export const useCardReminder = () => cardReminderOf(useSettings());
-export function setCardReminder(p: Partial<CardPrefs>) {
-  const next = { ...cardReminderOf(), ...p };
-  const v = { ...(next.at !== DEFAULT_CARD_PREFS.at ? { cardsAt: next.at } : {}), ...(next.min !== DEFAULT_CARD_PREFS.min ? { cardsMin: next.min } : {}) };
-  writeSetting("reminders", Object.keys(v).length ? v : undefined);
-}
 
 // pinned ink colours in the drawing sheet
 export const MAX_PINNED_COLORS = 6;

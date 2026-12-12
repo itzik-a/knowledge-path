@@ -83,7 +83,7 @@ describe("note reminders in the schedule", () => {
     expect(rs.some((r) => r.title === "Passed")).toBe(false);
   });
   it("only for a device with the kind on", () => {
-    const input: ReminderInput = { now, habits: [], notes, cardDue: [], cards: { at: "09:00", min: 1 }, href };
+    const input: ReminderInput = { now, habits: [], notes, href };
     expect(remindersFor(input, ["notes"], false).length).toBe(3);
     expect(remindersFor(input, ["habits", "cards"], false).length).toBe(0);
   });

@@ -3,7 +3,7 @@ process.env.TZ = "Asia/Jerusalem";
 
 import { describe, expect, it } from "vitest";
 import { habitOf, type LogEntry } from "../shared/habits.ts";
-import { AHEAD_DAYS, cardPrefs, cardReminders, daysFrom, fastReminders, habitReminders, localTime, refPrefix, remindersFor, timerReminders, type HabitIn, type ReminderInput } from "../shared/reminders.ts";
+import { AHEAD_DAYS, daysFrom, fastReminders, habitReminders, localTime, refPrefix, remindersFor, timerReminders, type HabitIn, type ReminderInput } from "../shared/reminders.ts";
 
 const at = (s: string) => new Date(s).getTime(); // "2026-12-03T10:00" is local
 const href = (p: string) => `#doc/${p}`;
@@ -71,28 +71,6 @@ describe("fast reminders", () => {
   });
 });
 
-describe("flashcard reminders", () => {
-  const now = at("2026-12-03T10:00");
-  it("each day at the time, counting what will be due by then", () => {
-    const dues = [0, at("2026-12-03T12:00"), at("2026-12-04T08:00"), at("2026-12-20T08:00")];
-    const r = cardReminders(dues, { at: "09:00", min: 1 }, now);
-    // today's 09:00 has passed
-    expect(r[0]).toMatchObject({ ref: "c|2026-12-04", body: "3 cards to review", badge: 1, open: "#review" });
-    expect(r).toHaveLength(AHEAD_DAYS - 1);
-    expect(r.at(-1)!.badge).toBe(1); // a 1, not the count (the 20th is beyond two weeks)
-  });
-  it("only when at least the minimum are due", () => {
-    expect(cardReminders([0], { at: "09:00", min: 2 }, now)).toEqual([]);
-    expect(cardReminders([], { at: "09:00", min: 1 }, now)).toEqual([]);
-    expect(cardReminders([0], { at: "18:00", min: 1 }, now)[0]).toMatchObject({ ref: "c|2026-12-03", body: "1 card to review" });
-  });
-  it("reads the settings, falling back to 09:00 and 1", () => {
-    expect(cardPrefs(undefined)).toEqual({ at: "09:00", min: 1 });
-    expect(cardPrefs({ cardsAt: "7:30", cardsMin: 10 })).toEqual({ at: "07:30", min: 10 });
-    expect(cardPrefs({ cardsAt: "nope", cardsMin: 0 })).toEqual({ at: "09:00", min: 1 });
-  });
-});
-
 describe("timer reminders", () => {
   const now = at("2026-12-03T10:00");
   it("cook timers and a session, urgent", () => {
@@ -107,18 +85,18 @@ describe("timer reminders", () => {
 describe("remindersFor", () => {
   const now = at("2026-12-03T10:00");
   const input: ReminderInput = {
-    now, href, cards: { at: "09:00", min: 1 }, cardDue: [0],
+    now, href,
     habits: [habit({ remind: "20:30" }), { path: "Habits/Fast.md", title: "Fast", habit: habitOf({ timer: true, unit: "h", target: 16, started: "2026-12-03T08:00" }), log: [] }],
     timers: [{ id: "a1", label: "Simmer", path: "Recipes/Soup.md", ends: now + 60_000 }],
   };
   it("gives a device the kinds it chose, timers only to this device, sorted by time", () => {
-    const all = remindersFor(input, ["fasts", "halfway", "habits", "cards", "timers", "badge"], true);
+    const all = remindersFor(input, ["fasts", "halfway", "habits", "cards", "timers", "badge"], true); // retired kinds: nothing
     expect(all[0].ref).toBe("t|cook|a1");
     expect(all.map((r) => r.at)).toEqual([...all.map((r) => r.at)].sort((a, b) => a - b));
     const kinds = (rs: { kind: string }[]) => [...new Set(rs.map((r) => r.kind))].sort();
-    expect(kinds(all)).toEqual(["cards", "fasts", "habits", "halfway", "timers"]);
+    expect(kinds(all)).toEqual(["fasts", "habits", "halfway", "timers"]);
+    expect(all.every((r) => !("badge" in r))).toBe(true);
     expect(kinds(remindersFor(input, ["fasts", "timers"], false))).toEqual(["fasts"]);
-    expect(remindersFor(input, ["cards"], true).every((r) => r.badge === undefined)).toBe(true);
-    expect(remindersFor(input, ["cards", "badge"], true)[0].badge).toBe(1);
+    expect(remindersFor(input, ["cards", "badge"], true)).toEqual([]);
   });
 });

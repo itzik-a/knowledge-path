@@ -6,7 +6,6 @@
    changes, a few seconds after a local change, when a timer starts or stops, and when the app comes back.
    Whichever device ran last wins; after a sync they all hold the same vault, so they agree. */
 import { useSyncExternalStore } from "react";
-import { collectCards, reviewQueue } from "../../shared/cards.ts";
 import { contentOf, refPrefix, remindersFor, type NoteIn, type Reminder, type ReminderInput } from "../../shared/reminders.ts";
 import type { Doc } from "../../shared/index.ts";
 import { isLockedName } from "../../shared/private.ts";
@@ -15,13 +14,11 @@ import { b64url } from "../../shared/webpush.ts";
 import { docHref } from "../lib/route";
 import { getTimers, subscribeTimers } from "../lib/timers";
 import {
-  appUrl, changeReminders, checkSignUp, getPushConfig, listDevices, listenForTaps, listReminders, permission, PushError, sealFor,
+  appUrl, changeReminders, checkSignUp, getPushConfig, listDevices, listenForTaps, listReminders, PushError, sealFor,
   type ReminderOut, type WorkerDevice,
 } from "../lib/push";
-import { readCards } from "./cards";
-import { cardReminderOf } from "./settings";
 import { getSit, subscribeSit } from "./sit";
-import { getIndex, onLocalChange, subscribe as onVault } from "./store";
+import { getIndex, onLocalChange } from "./store";
 import { getConfig, onSynced, whenIdle } from "./sync";
 
 // ── keyed hashes: ids and content the Worker can't read back ──
@@ -44,14 +41,13 @@ const idOf = async (secret: string, ref: string) => `${refPrefix(ref)}.${await k
 export function reminderInput(now = Date.now()): ReminderInput {
   const ix = getIndex();
   const habits = [...ix.docs.values()].filter((d) => d.kind === "habit" && d.habit).map((d) => ({ path: d.path, title: d.title, habit: d.habit!, log: d.log ?? [] }));
-  const cardDue = collectCards(ix, readCards()).cards.map((c) => (c.rec.srs ? c.rec.srs.due : 0));
   const timers = getTimers().filter((t) => t.ends != null && !t.rang).map((t) => ({ id: t.id, label: t.label, path: t.path, ends: t.ends! }));
   const s = getSit();
   const sit = s && s.paused == null && s.doneAt == null && s.total > 0
     ? { path: s.path, title: s.title, started: s.started, ends: s.started + s.pausedMs + s.settle + s.total, minutes: Math.round(s.total / 60_000) }
     : undefined;
   const notes = [...ix.docs.values()].flatMap((d) => [...(noteIn(d) ? [noteIn(d)!] : []), ...bookingAlertsIn(d)]);
-  return { now, habits, notes, cardDue, cards: cardReminderOf(), timers, sit, href: docHref };
+  return { now, habits, notes, timers, sit, href: docHref };
 }
 
 /** How a page's reminder reads: its title and first line. A locked note shows only what every device can read (some
@@ -149,7 +145,7 @@ export function syncReminders(opts: { fresh?: boolean } = {}): Promise<void> {
         if (held.get(k)?.hash === w.hash) continue;
         add.push({
           id: w.id, device: w.d.id, at: w.r.at, hash: w.hash, urgency: w.r.urgent ? "high" : "normal", ttl: w.r.ttl,
-          payload: await sealFor(w.d, { title: w.r.title, body: w.r.body, navigate: appUrl(w.r.open), tag: w.id, badge: w.r.badge }),
+          payload: await sealFor(w.d, { title: w.r.title, body: w.r.body, navigate: appUrl(w.r.open), tag: w.id }),
         });
       }
       // not wanted any more; but never another device's timers (only it knows them), nor one already being sent
@@ -189,13 +185,11 @@ export async function comingUp(): Promise<{ at: number; title: string; body?: st
 
 // ── the app's icon ────────────────────────────────────────────
 
-/** A 1 on the app's icon while any flashcard is due (not how many), on a device that has the badge on (and notifications allowed). */
-function updateBadge() {
-  const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
-  if (!nav.setAppBadge || permission() !== "granted") return;
-  const c = getPushConfig();
-  const n = c?.device && c.kinds.includes("badge") && reviewQueue(collectCards(getIndex(), readCards()).cards, Date.now()).length > 0 ? 1 : 0;
-  void (n > 0 ? nav.setAppBadge(n) : nav.clearAppBadge?.())?.catch(() => { /* not allowed here */ });
+/** Nothing goes on the app's icon any more (2026-12-12; it was a 1 while flashcards were due). Clearing it when the
+    app opens takes away one an older version or an already-scheduled push left there. */
+function clearBadge() {
+  const nav = navigator as Navigator & { clearAppBadge?: () => Promise<void> };
+  void nav.clearAppBadge?.()?.catch(() => { /* not allowed here */ });
 }
 
 // ── when it runs ──────────────────────────────────────────────
@@ -211,19 +205,17 @@ export function startReminders() {
   void (async () => {
     if (getConfig()) await whenIdle(); // the first sync of the session, so the schedule starts from the vault as it is
     ready = true;
-    updateBadge();
     void syncReminders({ fresh: true });
   })();
   onSynced(() => soon(1000));
   onLocalChange(() => soon(4000));
   subscribeTimers(() => soon(800));
   subscribeSit(() => soon(800));
-  let badgeTimer = 0;
-  onVault(() => { clearTimeout(badgeTimer); badgeTimer = window.setTimeout(updateBadge, 1500); });
-  setInterval(() => { if (document.visibilityState === "visible") updateBadge(); }, 60_000);
+  clearBadge();
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "visible" || !ready) return;
-    updateBadge();
+    if (document.visibilityState !== "visible") return;
+    clearBadge();
+    if (!ready) return;
     void syncReminders({ fresh: true });
   });
 }

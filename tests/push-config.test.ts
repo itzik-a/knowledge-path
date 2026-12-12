@@ -11,7 +11,7 @@ beforeEach(() => mem.clear());
 describe("kinds added later", () => {
   it("a device set up before note reminders gets them", async () => {
     const c = await load({ url: "https://x/knowledge-path", key: "k", device: "d", kinds: ["fasts", "habits", "cards", "timers", "badge"] });
-    expect(c.kinds).toEqual(["fasts", "habits", "cards", "timers", "badge", "notes"]);
+    expect(c.kinds).toEqual(["fasts", "habits", "timers", "notes"]);
   });
   it("once: switched off afterwards, it stays off", async () => {
     const c = await load({ url: "https://x/knowledge-path", key: "k", device: "d", kinds: ["fasts"], known: ["fasts", "halfway", "habits", "cards", "notes", "timers", "badge"] });
@@ -21,5 +21,11 @@ describe("kinds added later", () => {
     const c = await load({ url: "https://x/knowledge-path", key: "k" });
     expect(c.kinds).toContain("notes");
     expect(c.kinds).not.toContain("halfway");
+    expect(c.kinds).not.toContain("cards");
+    expect(c.kinds).not.toContain("badge");
+  });
+  it("flashcards and the icon badge are dropped from a device that had them", async () => {
+    const c = await load({ url: "https://x/knowledge-path", key: "k", device: "d", kinds: ["fasts", "cards", "notes", "badge"], known: ["fasts", "halfway", "habits", "cards", "notes", "timers", "badge"] });
+    expect(c.kinds).toEqual(["fasts", "notes"]);
   });
 });

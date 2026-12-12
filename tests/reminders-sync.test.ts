@@ -157,21 +157,20 @@ describe("the schedule on the Worker", () => {
     expect(worker.reminders.has("t.theirs|ipad")).toBe(true);
   });
 
-  it("flashcards at the chosen time with the count, and the badge only where it's on", async () => {
+  it("no flashcard reminders, even for a device that still lists the old kinds", async () => {
     const quote = "The obstacle is the way";
     const { cardKey, writeCards } = await import("../shared/cards.ts");
     s.writeFiles([
-      { path: "Notes/Stoa.md", content: `Text\n\n## Highlights\n\n> ${quote}\n` },
+      { path: "Notes/Stoa.md", content: `Text
+
+## Highlights
+
+> ${quote}
+` },
       { path: ".hub/cards.json", content: writeCards({ [cardKey(quote)]: { src: "Notes/Stoa.md", added: "2026-12-01", at: 1 } }) },
-      { path: ".hub/settings.json", content: JSON.stringify({ reminders: { cardsAt: "18:00" } }) },
     ]);
     await r.syncReminders();
-    const cards = held("me").filter((x) => x.id.startsWith("c.")).sort((a, b) => a.at - b.at);
-    expect(cards).toHaveLength(14);
-    expect(new Date(cards[0].at).toString()).toMatch(/Dec 03 2026 18:00/);
-    const note = readPayload(new TextDecoder().decode(await openPush(fromB64url(cards[0].payload), me)))!;
-    expect(note).toMatchObject({ title: "Flashcards", body: "1 card to review", badge: 1, navigate: "https://itzik-a.github.io/knowledge-path/#review" });
-    expect(held("ipad").some((x) => x.id.startsWith("c."))).toBe(false);
+    expect([...worker.reminders.values()].some((x) => x.id.startsWith("c."))).toBe(false);
   });
 
   it("signs up again when the Worker dropped this device", async () => {

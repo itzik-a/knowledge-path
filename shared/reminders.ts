@@ -4,16 +4,17 @@
 
    Each reminder has a `ref`, a plain identity (kind, what, which day) that src/state/reminders.ts turns into the
    Worker's id with a keyed hash, so the Worker never sees a habit's name. The ref's first part ("h", "f", "fh",
-   "c", "n", "t") stays readable in the id, so a device can tell timer reminders (only ever its own) from the rest.
+   "n", "t") stays readable in the id, so a device can tell timer reminders (only ever its own) from the rest.
 
-   Reminders on notes (PLAN.md §20): `remind: 2026-12-08T09:00` and an optional `repeat:` on any page but a habit. */
-import { fmtHours, parseClock, parseStamp, stampOf, stampTime, timerAim, weekOf, type Habit, type LogEntry } from "./habits.ts";
+   Reminders on notes (PLAN.md §20): `remind: 2026-12-08T09:00` and an optional `repeat:` on any page but a habit.
+   Flashcards have none, and nothing goes on the app's icon (2026-12-12: the count in the app is enough). */
+import { fmtHours, parseStamp, stampOf, stampTime, timerAim, weekOf, type Habit, type LogEntry } from "./habits.ts";
 import { todayISO } from "./vault.ts";
 
 /** How far ahead reminders are set (decided 2026-12-03: two weeks, so a device left closed keeps reminding). */
 export const AHEAD_DAYS = 14;
 
-export type ReminderKind = "fasts" | "halfway" | "habits" | "cards" | "notes" | "timers" | "badge";
+export type ReminderKind = "fasts" | "halfway" | "habits" | "notes" | "timers";
 
 export interface Reminder {
   /** plain identity, hashed into the Worker's id */
@@ -25,23 +26,10 @@ export interface Reminder {
   body?: string;
   /** the route a tap opens */
   open: string;
-  /** the number for the app's icon */
-  badge?: number;
   /** a timer: delivered at once even when the phone saves battery */
   urgent?: boolean;
   /** seconds the push service (and the Worker) may still deliver it late */
   ttl: number;
-}
-
-/** Flashcard reminders: once a day at `at`, when at least `min` cards are due (one choice for every device). */
-export interface CardPrefs { at: string; min: number }
-export const DEFAULT_CARD_PREFS: CardPrefs = { at: "09:00", min: 1 };
-
-/** `reminders` in .hub/settings.json: { cardsAt: "09:00", cardsMin: 1 }; anything missing or wrong is the default. */
-export function cardPrefs(v: unknown): CardPrefs {
-  const o = v && typeof v === "object" ? v as Record<string, unknown> : {};
-  const min = typeof o.cardsMin === "number" && Number.isInteger(o.cardsMin) && o.cardsMin >= 1 && o.cardsMin <= 999 ? o.cardsMin : DEFAULT_CARD_PREFS.min;
-  return { at: parseClock(o.cardsAt) ?? DEFAULT_CARD_PREFS.at, min };
 }
 
 export interface HabitIn { path: string; title: string; habit: Habit; log: LogEntry[] }
@@ -57,9 +45,6 @@ export interface ReminderInput {
   habits: HabitIn[];
   /** pages with `remind:` (none given: none) */
   notes?: NoteIn[];
-  /** each flashcard's due time (ms; 0 for a card never reviewed, which is always due) */
-  cardDue: number[];
-  cards: CardPrefs;
   /** this device's running cook timers and session: only for its own reminders */
   timers?: CookTimerIn[];
   sit?: SitIn;
@@ -119,20 +104,6 @@ export function fastReminders(hs: HabitIn[], now: number, href: ReminderInput["h
     const end = start + aim * 3600_000, half = start + aim * 1800_000;
     if (end > now) out.push({ ref: `f|${path}`, kind: "fasts", at: end, title: iconed(h, `${title}: ${fmtHours(aim)} reached`), body: "Tap to end it and log the hours.", open: href(path), urgent: true, ttl: 6 * 3600 });
     if (half > now) out.push({ ref: `fh|${path}`, kind: "halfway", at: half, title: iconed(h, `${title}: halfway`), body: `${fmtHours(aim / 2)} done, ${fmtHours(aim / 2)} to go.`, open: href(path), ttl: 2 * 3600 });
-  }
-  return out;
-}
-
-/** Flashcards: on each day ahead at the chosen time, how many cards will be due by then (as their schedules stand now),
-    when that's at least the minimum. The count also goes on the app's icon. */
-export function cardReminders(cardDue: number[], prefs: CardPrefs, now: number): Reminder[] {
-  const out: Reminder[] = [];
-  for (const day of daysFrom(now, AHEAD_DAYS)) {
-    const at = localTime(day, prefs.at);
-    if (at <= now) continue;
-    const n = cardDue.filter((d) => d <= at).length;
-    if (n < prefs.min || n === 0) continue;
-    out.push({ ref: `c|${day}`, kind: "cards", at, title: "Flashcards", body: `${n} card${n === 1 ? "" : "s"} to review`, open: "#review", badge: 1, ttl: 6 * 3600 }); // the icon says "something to review", not how many
   }
   return out;
 }
@@ -229,10 +200,6 @@ export function remindersFor(input: ReminderInput, kinds: Iterable<string>, self
   const out: Reminder[] = [];
   if (k.has("habits")) out.push(...habitReminders(input.habits, now, input.href));
   if (k.has("fasts") || k.has("halfway")) out.push(...fastReminders(input.habits, now, input.href).filter((r) => k.has(r.kind)));
-  if (k.has("cards")) {
-    const cards = cardReminders(input.cardDue, input.cards, now);
-    out.push(...(k.has("badge") ? cards : cards.map(({ badge: _, ...r }) => r)));
-  }
   if (k.has("notes")) out.push(...noteReminders(input.notes ?? [], now, input.href));
   if (self && k.has("timers")) out.push(...timerReminders(input.timers ?? [], input.sit, now, input.href));
   return out.sort((a, b) => a.at - b.at || a.ref.localeCompare(b.ref));
@@ -241,4 +208,4 @@ export function remindersFor(input: ReminderInput, kinds: Iterable<string>, self
 /** The visible start of an id (before the hash): "t" for timers. */
 export const refPrefix = (ref: string) => ref.slice(0, ref.indexOf("|"));
 /** What changes a reminder's text, time or behaviour: hashed (with the app's key) so an unchanged one isn't sent again. */
-export const contentOf = (r: Reminder, device: string) => JSON.stringify([device, r.at, r.title, r.body ?? "", r.open, r.badge ?? null, !!r.urgent, r.ttl]);
+export const contentOf = (r: Reminder, device: string) => JSON.stringify([device, r.at, r.title, r.body ?? "", r.open, !!r.urgent, r.ttl]);

@@ -7,21 +7,22 @@ import type { ReminderKind } from "../../shared/reminders.ts";
 
 export type { ReminderKind };
 /** What a device can ask to be reminded of (stored with its record on the Worker, so the other devices, which
-    work out its reminders too, see it). "badge": a 1 on the app's icon while flashcards are due. */
-export const KINDS: { id: Exclude<ReminderKind, "badge">; label: string; hint: string }[] = [
+    work out its reminders too, see it). */
+export const KINDS: { id: ReminderKind; label: string; hint: string }[] = [
   { id: "fasts", label: "Fasts", hint: "When a fast reaches the length chosen when it started." },
   { id: "halfway", label: "Halfway through a fast", hint: "Also at half the length." },
   { id: "habits", label: "Habits not done yet", hint: "At the time set on a habit (its Edit sheet), on days it's still due." },
-  { id: "cards", label: "Flashcards", hint: "Once a day, when cards are due." },
   { id: "notes", label: "Reminders on notes", hint: "The ones you set on a page (Remind me… in its menu) or with New reminder." },
   { id: "timers", label: "Cook and session timers", hint: "When a timer started on this device ends while the app is closed." },
 ];
-export const DEFAULT_KINDS: ReminderKind[] = ["fasts", "habits", "cards", "notes", "timers", "badge"];
+export const DEFAULT_KINDS: ReminderKind[] = ["fasts", "habits", "notes", "timers"];
 /** Every kind there is now. A device saved before a kind existed gets it if it's on by default (`known` says which
     kinds the device has seen, so one switched off stays off). */
-const ALL_KINDS: ReminderKind[] = ["fasts", "halfway", "habits", "cards", "notes", "timers", "badge"];
-/** The kinds there were before `known` was kept (PLAN.md §17). */
-const FIRST_KINDS: ReminderKind[] = ["fasts", "halfway", "habits", "cards", "timers", "badge"];
+const ALL_KINDS: ReminderKind[] = ["fasts", "halfway", "habits", "notes", "timers"];
+/** The kinds there were before `known` was kept (PLAN.md §17). "cards" and "badge" (flashcards, and a 1 on the
+    app's icon) were taken out on 2026-12-12: a device that had them drops them. */
+const FIRST_KINDS: string[] = ["fasts", "halfway", "habits", "cards", "timers", "badge"];
+const isKind = (k: unknown): k is ReminderKind => (ALL_KINDS as unknown[]).includes(k);
 
 export interface PushConfig {
   /** the Worker's address for this app: https://push-worker.<account>.workers.dev/knowledge-path */
@@ -46,10 +47,11 @@ function load(): PushConfig | null {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "null");
     if (!v || typeof v.url !== "string" || typeof v.key !== "string") return null;
     const c: PushConfig = { kinds: DEFAULT_KINDS, ...v };
-    const known = Array.isArray(c.known) ? c.known : FIRST_KINDS;
-    const added = DEFAULT_KINDS.filter((k) => !known.includes(k) && !c.kinds.includes(k));
+    const known: string[] = Array.isArray(c.known) ? c.known : FIRST_KINDS;
+    const kinds = Array.isArray(c.kinds) ? c.kinds.filter(isKind) : DEFAULT_KINDS;
+    const added = DEFAULT_KINDS.filter((k) => !known.includes(k) && !kinds.includes(k));
     // the Worker's record is brought in line by checkSignUp (its kinds differ now)
-    return { ...c, kinds: [...c.kinds, ...added], known: ALL_KINDS };
+    return { ...c, kinds: [...kinds, ...added], known: ALL_KINDS };
   } catch { return null; }
 }
 function save(next: PushConfig | null) {

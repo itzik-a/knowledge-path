@@ -716,6 +716,7 @@ Status 2026-12-03: 74–77 built (app commits 072b1e7 and the finishing one; the
 - Cook and sit timers ring **only on the device that started them**.
 - Flashcards: the time of day and the least number of cards worth a reminder are **settings** (Vault & settings → Reminders; 09:00 and 1 to start). They're one choice for all devices (`reminders` in `.hub/settings.json`), since any device works out the others' reminders; whether a device gets them at all is its own switch.
 - The badge on the app icon is **cards due**.
+- **Changed 2026-12-12**: no flashcard reminders and no badge at all (the user: seeing the count inside the app is enough; a "1" on the icon looked like an unread notification). The `cards` and `badge` kinds are gone (`load()` in `src/lib/push.ts` drops them from a device that had them), already-scheduled `c.` pushes are removed by the next sync, and the app clears the icon's badge whenever it opens. `reminders: { cardsAt, cardsMin }` in `.hub/settings.json` is left alone and unread.
 - Staying a web app (not Tauri on the iPhone), so this is how reminders reach every device.
 
 ### Later
