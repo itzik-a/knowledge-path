@@ -1211,8 +1211,9 @@ body:has(.notes-view.has-pane.has-nav) { --beside: 530px; }
   body:has(.notes-view.has-pane:not(.list-hidden)) .kb-bar { --kb-side: calc(232px + var(--beside)); }
   body:has(.shell.side-slim):has(.notes-view.has-pane:not(.list-hidden)) .kb-bar { --kb-side: calc(68px + var(--beside)); }
 }
-.nlist-rows .item-row.nlist-row[aria-current="page"] { margin-inline: -10px; padding-inline: 10px; border-radius: 4px 8px 8px 4px; background: var(--side-on); box-shadow: inset 5px 0 0 var(--accent); }
-.nlist-rows .item-row.nlist-row[aria-current="page"]:dir(rtl) { box-shadow: inset -5px 0 0 var(--accent); }
+/* Bear's open note: a grey row, square at its start, with a straight accent strip down that edge */
+.nlist-rows .item-row.nlist-row[aria-current="page"] { position: relative; margin-inline: -10px; padding-inline: 14px 10px; border-start-start-radius: 0; border-end-start-radius: 0; border-start-end-radius: 6px; border-end-end-radius: 6px; background: var(--side-on); }
+.nlist-rows .item-row.nlist-row[aria-current="page"]::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 4px; background: var(--accent); }
 .nlist-rows > li:has(> [aria-current="page"]) + li, .nlist-rows > li:has(+ li > [aria-current="page"]) { border-color: transparent; }
 .note-col { display: grid; gap: 14px; align-content: start; min-width: 0; padding: 6px 40px 0; }
 .note-col > * { width: 100%; max-width: 760px; justify-self: center; min-width: 0; }
