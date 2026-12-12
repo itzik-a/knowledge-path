@@ -390,3 +390,12 @@
 .fin .stepper-input:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .fin .stepper-input:focus { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--raised); }
 .fin .stepper-value .unit { margin-right: 6px; color: var(--muted); font-size: .9rem; white-space: nowrap; }
+
+/* ---------- Like Bear (PLAN.md §36) ----------
+   The examples' note as a quiet line on the page, not a pink box; Remove examples a quiet word. */
+.fin .examples-note { padding: 0; background: none; color: var(--muted); }
+.fin .examples-note b { color: var(--ink); }
+.fin .examples-note .btn.ghost { box-shadow: none; color: var(--accent); padding-inline: 8px; }
+.fin .examples-note .btn.ghost:hover { background: var(--side-hover); }
+/* the bar's Lock and the head's tools quiet */
+.fin .btn.ghost.sm { box-shadow: none; }

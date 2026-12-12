@@ -6,7 +6,7 @@ export function ExamplesNote() {
   const s = useAppState();
   if (!hasExamples(s)) return null;
   return (
-    <aside className="card note-card" aria-label="About the examples">
+    <aside className="card note-card examples-note" aria-label="About the examples">
       <p className="small">
         <b>These are examples</b>, made up so you can see how it works. Edit one and it becomes yours; remove the rest when you've added your own.
       </p>
