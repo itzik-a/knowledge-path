@@ -145,7 +145,32 @@ export const SCREENS: Screen[] = [
   { id: "library", name: "Library", hash: "#library", bottom: true, core: true },
   { id: "notes", name: "Notes", hash: "#notes", bottom: true },
   { id: "journal", name: "Journal", hash: "#notes/journal", bottom: true },
-  { id: "tags", name: "Tags", hash: "#notes/tags" },
+  { id: "tags", name: "Notes with the sections shown (#notes/tags; a sheet on a phone)", hash: "#notes/tags" },
+  { id: "notes-todo", name: "Notes → Todo", hash: "#notes", steps: async ({ p, fail }) => {
+    if (!(await p.eval<boolean>(`!!document.querySelector(".notes-nav")`)) && !(await p.tap(".notes-pick"))) return fail("No sections column and no section button");
+    await sleep(500);
+    if (!(await p.tapText("Todo", ".nn"))) return fail("No Todo section");
+    await sleep(500);
+    if (await isOpen(p)) fail("Picking a section didn't close the sheet");
+    const titles = await p.eval<string[]>(`[...document.querySelectorAll(".nlist-row .nl-title")].map((e) => e.textContent)`);
+    if (!titles.length) fail("Todo lists nothing (the fixture has notes with tasks)");
+  } },
+  { id: "notes-tag", name: "Notes → a tag", hash: "#notes", steps: async ({ p, fail }) => {
+    if (!(await p.eval<boolean>(`!!document.querySelector(".notes-nav")`)) && !(await p.tap(".notes-pick"))) return fail("No sections column and no section button");
+    await sleep(500);
+    if (!(await p.tap(`.nn-fold[aria-label="Show the tags under #ideas"]`))) return fail("#ideas has no arrow to show #ideas/app");
+    await sleep(300);
+    if (!(await p.tapText("app", ".nn"))) return fail("#ideas/app isn't under #ideas");
+    await sleep(500);
+    if (await isOpen(p)) fail("Picking a tag didn't close the sheet");
+    const n = await p.eval<number>(`document.querySelectorAll(".nlist-row").length`);
+    if (n !== 1) fail(`#ideas/app should list App ideas alone, not ${n} notes`);
+    if (!(await p.eval<boolean>(`!!document.querySelector(".notes-nav")`)) && !(await p.tap(".notes-pick"))) return fail("No section button");
+    await sleep(500);
+    if (!(await p.tapText("dev", ".nn"))) return fail("No #dev tag among the sections");
+    await sleep(500);
+    if (!(await p.eval<boolean>(`!!document.querySelector(".nlist-row")`))) fail("#dev lists nothing");
+  } },
   { id: "tag", name: "A tag", hash: "#tag/dev" },
   { id: "graph", name: "Graph", hash: "#notes/graph", steps: async () => { await sleep(1500); } },
   { id: "inbox", name: "Inbox", hash: "#inbox", bottom: true },

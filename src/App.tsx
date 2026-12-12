@@ -66,6 +66,7 @@ import { Shopping, shoppingLeft } from "./views/Shopping";
 import { ShoppingSheet } from "./components/ShoppingSheet";
 import { SHOPPING_PATH } from "../shared/shopping.ts";
 import { Notes, TagPage } from "./views/Notes";
+import { useNotesLayout } from "./views/NotesView";
 import { Anime } from "./views/Anime";
 import { Review, useDueCount } from "./views/Review";
 import { Topics } from "./views/Topics";
@@ -131,6 +132,7 @@ export function App() {
 
   // from 768 px: the sidebar narrowed to a rail of icons, or not (per device)
   const [sideSlim, setSideSlim] = useLocalState<boolean>("knowledgePath.sideSlim", false);
+  const notesCols = useNotesLayout(sideSlim);
   const toggleSide = () => setSideSlim((c) => !c);
 
   // ⌘K search, ⌘\ the sidebar, N new, ? shortcuts
@@ -284,7 +286,7 @@ export function App() {
           : fin ? <Boundary><Suspense fallback={null}><Finance sub={route.sub} /></Suspense></Boundary>
           : route.view === "topics" ? <Topics sub={route.sub} />
           : route.view === "library" ? <Library />
-          : route.view === "notes" ? <Notes sub={route.sub} />
+          : route.view === "notes" ? <Notes sub={route.sub} nav={notesCols.nav || notesCols.pane} />
           : route.view === "inbox" ? <Inbox sub={route.sub} />
           : route.view === "habits" ? <Habits />
           : route.view === "recipes" ? <Recipes />

@@ -1118,6 +1118,53 @@ a.crumb.eyebrow { display: inline-flex; align-items: center; min-height: 44px; m
 .filters { gap: 12px; }
 .folder-name { font-size: .8rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 
+/* Notes, organised like Bear (views/NotesView.tsx, PLAN.md §31): the sections column (from 700 px of main area, else a
+   sheet), the bar with the section's name and the sort, and Bear's rows (title and date, two lines of text) */
+.notes-view { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.notes-list-col { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.main:has(> .notes-view.has-nav) { max-width: 1000px; }
+.notes-view.has-nav { grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+.notes-nav { position: sticky; top: 0; max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain; padding: 14px 0 24px; scrollbar-width: thin; }
+.nn { display: grid; gap: 16px; }
+.nn-group { display: grid; gap: 1px; }
+.nn-head { padding: 0 10px 4px; font-size: .72rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.nn-head-btn { display: flex; align-items: center; gap: 4px; border: 0; background: none; font-family: inherit; cursor: pointer; text-align: start; min-height: 32px; }
+.nn-head-btn svg { transition: transform .15s; transform: rotate(-90deg); }
+.nn-head-btn svg.open { transform: none; }
+.nn-row { display: flex; align-items: center; }
+.nn-item {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px;
+  border: 0; border-radius: 10px; background: none; color: var(--ink); font: 550 .95rem var(--font); text-align: start; cursor: pointer;
+}
+.nn-item svg { flex: none; color: var(--muted); }
+.nn-item:hover { background: var(--surface-2); }
+.nn-item[aria-current] { background: var(--accent-soft); color: var(--accent); }
+.nn-item[aria-current] svg { color: var(--accent); }
+.nn-label { flex: 1; }
+.nn-count { font-size: .82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.nn-fold-space { flex: none; width: 32px; }
+.nn-fold { flex: none; width: 32px; height: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--muted); border-radius: 6px; cursor: pointer; padding: 0; }
+.nn-fold svg { transition: transform .15s; transform: rotate(-90deg); }
+.nn-fold.open svg { transform: none; }
+[dir="rtl"] .nn-fold svg, [dir="rtl"] .nn-head-btn svg { transform: rotate(90deg); }
+.dlg .nn { margin-top: 4px; }
+@media (pointer: coarse) { .nn-item, .nn-head-btn { min-height: 44px; } .nn-fold, .nn-fold-space { width: 44px; } .nn-fold { height: 44px; } }
+.notes-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.notes-title { font-size: 1.05rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notes-title .muted { font-weight: 500; }
+.notes-pick {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; min-height: 44px; padding: 0 14px;
+  border: 0; border-radius: 999px; background: var(--surface-2); color: var(--ink); font: 600 .95rem var(--font); cursor: pointer;
+}
+.notes-pick svg { flex: none; color: var(--muted); }
+.note-lines .item-row.nlist-row { display: flex; align-items: flex-start; gap: 12px; min-height: 0; padding: 10px 0; }
+.nl-main { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.nl-top { display: flex; align-items: baseline; gap: 2px; min-width: 0; }
+.nl-title { font-weight: 640; line-height: 1.3; }
+.nl-top .inline-icon { flex: none; align-self: center; }
+.nl-date { flex: none; margin-inline-start: auto; padding-inline-start: 10px; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.nl-text { font-size: .88rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+
 /* search dialog */
 .search-dlg { margin: 0 auto auto; border-radius: 0 0 24px 24px; max-height: 85dvh; animation: drop .2s ease-out; }
 @keyframes drop { from { transform: translateY(-20px); opacity: 0; } to { transform: none; opacity: 1; } }

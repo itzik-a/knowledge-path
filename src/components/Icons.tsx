@@ -248,3 +248,15 @@ export const IconLaptop = (p: P) => (
 export const IconHourglass = (p: P) => (
   <svg {...base(p)}><path d="M6.5 3.5h11M6.5 20.5h11" /><path d="M7.5 3.5c0 4.5 4.5 5.5 4.5 8.5s-4.5 4-4.5 8.5M16.5 3.5c0 4.5-4.5 5.5-4.5 8.5s4.5 4 4.5 8.5" /></svg>
 );
+export const IconSun = (p: P) => (
+  <svg {...base({ width: 20, height: 20, ...p })}><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></svg>
+);
+export const IconHash = (p: P) => (
+  <svg {...base({ width: 20, height: 20, ...p })}><path d="M9.5 4 8 20M16 4l-1.5 16M4.5 9h15M4 15h15" /></svg>
+);
+export const IconFolder = (p: P) => (
+  <svg {...base({ width: 20, height: 20, ...p })}><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" /></svg>
+);
+export const IconSort = (p: P) => (
+  <svg {...base({ width: 20, height: 20, ...p })}><path d="M8 4.5v15M4.5 8 8 4.5 11.5 8M16 19.5v-15M12.5 16l3.5 3.5 3.5-3.5" /></svg>
+);
