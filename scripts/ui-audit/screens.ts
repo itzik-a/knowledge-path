@@ -175,6 +175,17 @@ export const SCREENS: Screen[] = [
     await sleep(500);
     if (!(await p.eval<boolean>(`!!document.querySelector(".nlist-row")`))) fail("#dev lists nothing");
   } },
+  { id: "notes-tag-new", name: "A new note in a tag's section: the tag in its text, once", hash: "#notes", steps: async ({ p, fail }) => {
+    await p.eval(`localStorage.setItem("knowledgePath.notesView", JSON.stringify({ ...JSON.parse(localStorage.getItem("knowledgePath.notesView") || "{}"), section: "tag:dev" }))`);
+    await p.eval(`location.reload()`);
+    if (!(await p.waitFor(`document.querySelector(".nlist-tools button[aria-label='New note']")`, 8000))) return fail("No New note button");
+    await p.tap(`.nlist-tools button[aria-label='New note']`);
+    if (!(await p.waitFor(`document.querySelector(".cm-content")`, 8000))) return fail("The new note didn't open in the editor");
+    await sleep(600);
+    if (!(await p.eval<boolean>(`[...document.querySelectorAll(".cm-lp-tag")].some((t) => t.textContent === "#dev")`))) fail("The new note has no #dev in its text");
+    if (await p.eval<boolean>(`[...document.querySelectorAll(".note-foot .hashtag-chip")].some((t) => t.textContent === "#dev")`)) fail("#dev shows again at the end of the note");
+    if (await p.eval<boolean>(`document.activeElement?.closest?.(".cm-editor") != null`) && (await p.eval<number>(`(() => { const s = getSelection(); const l = s?.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement)?.closest(".cm-line"); return l ? [...document.querySelectorAll(".cm-line")].indexOf(l) : -1; })()`)) !== 0) fail("The cursor isn't on the empty line above the tag");
+  } },
   { id: "notes-tags-folded", name: "Notes with the Tags heading folded", hash: "#notes", steps: async ({ p, fail }) => {
     if (!(await p.eval<boolean>(`!!document.querySelector(".notes-nav, .side-notes")`)) && !(await p.tap(".notes-pick"))) return fail("No section button");
     await sleep(500);

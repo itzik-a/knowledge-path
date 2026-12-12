@@ -193,6 +193,12 @@ export function extractTags(body: string, fm: Record<string, unknown>): string[]
   return [...out];
 }
 
+/** A body that is only #tags (and blank lines): a new note made in a tag's section, still to be written. */
+export function onlyTags(body: string): boolean {
+  const t = body.trim();
+  return !!t && [...t.matchAll(TAG_RE)].length > 0 && t.replace(TAG_RE, "$1").trim() === "";
+}
+
 /** A frontmatter value as a list of strings: "a", ["a", "b"], "a, b", and unquoted [[x]] (which YAML reads as nested lists). */
 export function strList(v: unknown): string[] {
   if (v == null) return [];
@@ -484,8 +490,9 @@ export function toggleStep(body: string, line: number, sink = false): string {
 
 /** The first heading or line of a body, as a fallback title. */
 export function firstLine(body: string): string {
-  const l = body.split("\n").map((x) => x.trim()).find((x) => x && !x.startsWith("---"));
-  return (l ?? "").replace(/^#+\s*/, "").slice(0, 100);
+  // a line of only #tags isn't a title (a note made in a tag's section has its tag under an empty first line)
+  const l = body.split("\n").map((x) => x.trim()).find((x) => x && !x.startsWith("---") && !onlyTags(x));
+  return (l ?? "").replace(/^#{1,6}\s+/, "").slice(0, 100);
 }
 
 /** A short plain-text excerpt of a body (no markup, links as their text). */

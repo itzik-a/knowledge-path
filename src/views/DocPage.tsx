@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { kbBarBottom, listenDockTop, onKbBar, onListenDock } from "../lib/kbbar";
 import { useNarrow } from "../lib/narrow";
 import { resolve, topicIdOf, type Doc, type Index } from "../../shared/index.ts";
-import { currentStage, extractTags, journalDate, journalPath, kindOf, parseHighlights, parseStages, parseSteps, STATUSES, todayISO, type Highlight, type Status, type Step } from "../../shared/vault.ts";
+import { currentStage, extractTags, journalDate, onlyTags, journalPath, kindOf, parseHighlights, parseStages, parseSteps, STATUSES, todayISO, type Highlight, type Status, type Step } from "../../shared/vault.ts";
 import { DocDates, DocRow, PersonAvatar, Progress, QuoteText, STATUS_LABEL, TYPE_EMOJI, TYPE_LABEL, TopicPicker } from "../components/bits";
 import { IconBook, IconCheck, IconPlus, IconSpark, IconRecipe, IconBack, IconEdit, IconExternal, IconLock, IconMore, IconPin, IconUnlock, IconNext, IconQuote, IconRead, IconSketch, IconGraph, IconCards, IconPaperclip, IconSearch, IconListen, IconTrash } from "../components/Icons";
 import { Markdown } from "../components/Markdown";
@@ -725,7 +725,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
           </div>
         </div>
         <div className="body-wrap">
-          {d.sealed ? <LockedBody /> : <ExplainOnSelect target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} autoFocus={!d.body.trim()} wordCount={false} formatBar placeholder="Write… [[ links a note or topic, # adds a tag." /></ExplainOnSelect>}
+          {d.sealed ? <LockedBody /> : <ExplainOnSelect target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} autoFocus={!d.body.trim() || onlyTags(d.body)} wordCount={false} formatBar placeholder="Write… [[ links a note or topic, # adds a tag." /></ExplainOnSelect>}
         </div>
         {/* Bear's tags at the end of the note: the topics, then the text's #tags */}
         <div className="note-foot">

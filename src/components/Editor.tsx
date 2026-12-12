@@ -17,7 +17,7 @@ import { EditorView, keymap, placeholder as ph } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { getReading, useReading } from "../lib/reading";
 import { resolve } from "../../shared/index.ts";
-import { kindOf } from "../../shared/vault.ts";
+import { kindOf, onlyTags } from "../../shared/vault.ts";
 import { sinkCheckedOn } from "../state/settings";
 import { docHref, go, tagHref } from "../lib/route";
 import { headingSizes, livePreview, type PreviewHost } from "./editor/livePreview";
@@ -223,7 +223,8 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
       }),
     });
     view.current = v;
-    if (autoFocus) { v.focus(); v.dispatch({ selection: { anchor: v.state.doc.length } }); }
+    // the cursor at the end, or at the top of a new note that holds only its tag (made in a tag's section)
+    if (autoFocus) { v.focus(); v.dispatch({ selection: { anchor: onlyTags(v.state.doc.toString()) ? 0 : v.state.doc.length } }); }
     onInsertReady?.((text) => {
       const at = v.state.selection.main.head;
       const line = v.state.doc.lineAt(at);

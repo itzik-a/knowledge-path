@@ -23,9 +23,10 @@ export function Notes({ sub, nav, pane }: { sub?: string; nav: boolean; pane: bo
 type NotesTab = "notes" | "journal" | "graph";
 const TAB_TITLE: Record<NotesTab, string> = { notes: "Notes", journal: "Journal", graph: "Graph" };
 
-/** A new note from the Notes list goes where it's looking: a tag's section gives it the tag, a folder's the folder. */
+/** A new note from the Notes list goes where it's looking: a tag's section gives it the tag, written in the text as Bear
+    does (a blank line to write on, then the tag), a folder's the folder. */
 export function newNoteIn(section?: Section): string {
-  if (section?.startsWith("tag:")) return createNote({ title: "Untitled", fm: { tags: [section.slice(4)] } });
+  if (section?.startsWith("tag:")) return createNote({ title: "Untitled", body: `\n\n#${section.slice(4)}\n` });
   if (section?.startsWith("folder:")) return createNote({ title: "Untitled", folder: section.slice(7) });
   return createNote({ title: "Untitled" });
 }

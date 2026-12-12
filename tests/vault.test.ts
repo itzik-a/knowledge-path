@@ -4,7 +4,7 @@ import { SEED } from "../shared/seed.ts";
 import {
   parseStages, currentStage, roadmapState, withUpdated, touchUpdated,
   addHighlight, excerpt, extractLinks, extractTags, guessType, kindOf, parseHighlights, parseSteps, renameLinks, replaceHighlight,
-  safeName, setBody, setFrontmatter, splitFrontmatter, strList, titleFromUrl, toggleStep, uniquePath,
+  onlyTags, safeName, setBody, setFrontmatter, splitFrontmatter, strList, titleFromUrl, toggleStep, uniquePath,
 } from "../shared/vault.ts";
 
 const ix = (files: Record<string, string>) => buildIndex(new Map(Object.entries(files).map(([p, c]) => [p, parseDoc(p, c)] as [string, Doc])));
@@ -335,5 +335,21 @@ describe("excerpt (a note's preview, PLAN.md §33)", () => {
   });
   it("still turns links into their text", () => {
     expect(excerpt("See [[Why We Sleep|the book]] and [a site](https://x.y).")).toBe("See the book and a site.");
+  });
+});
+
+describe("onlyTags (a new note made in a tag's section, PLAN.md §33)", () => {
+  it("is true for a body of tags and blank lines only", () => {
+    expect(onlyTags("\n\n#ideas\n")).toBe(true);
+    expect(onlyTags("#ideas/app #dev")).toBe(true);
+    expect(onlyTags("")).toBe(false);
+    expect(onlyTags("\n\n")).toBe(false);
+    expect(onlyTags("A thought\n\n#ideas")).toBe(false);
+    expect(onlyTags("# A heading")).toBe(false);
+  });
+  it("isn't a note's first line, so an Untitled note made in a tag's section stays Untitled", () => {
+    expect(parseDoc("Notes/Untitled.md", "\n\n#dev\n").title).toBe("Untitled");
+    expect(parseDoc("Notes/Untitled.md", "\n\n#dev\n\n# Plans\n").title).toBe("Plans");
+    expect(parseDoc("Notes/Untitled.md", "\nA thought\n#dev").title).toBe("A thought");
   });
 });

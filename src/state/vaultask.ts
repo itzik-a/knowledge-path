@@ -162,8 +162,9 @@ const citesLocked = (a: AskAnswer) => a.sources.some((s) => !s.web && getIndex()
 /** Save as a note in Notes/Asked/, with the topics its sources share; returns its path. */
 export function saveAskNote(t: AskTurn): string {
   const path = createNote({
-    title: askNoteTitle(t.q), body: askNoteBody(t.q, t.answer, linkName), topics: sharedTopics(getIndex(), t.answer),
-    folder: "Notes/Asked", private: citesLocked(t.answer), fm: { tags: ["asked"] },
+    // the tag in the text, as Bear has tags
+    title: askNoteTitle(t.q), body: "#asked\n\n" + askNoteBody(t.q, t.answer, linkName), topics: sharedTopics(getIndex(), t.answer),
+    folder: "Notes/Asked", private: citesLocked(t.answer),
   });
   return path;
 }
