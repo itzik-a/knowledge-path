@@ -100,7 +100,10 @@ async function editNote({ p, fail }: Ctx) {
 
 const PICKABLE = ".main .item-row.picking, .main [role=checkbox], .main .entry .entry-toggle";
 async function selectTwo({ p, fail }: Ctx) {
-  if (!(await p.tapText("Select", ".main"))) { fail("No Select button"); return; }
+  // Notes has Select in its list's ⋯ menu (PLAN.md §33)
+  const inMenu = await p.eval<boolean>(`!!document.querySelector(".nlist-tools .menu > button")`);
+  if (inMenu) { await p.tap(".nlist-tools .menu > button"); await sleep(300); }
+  if (!(await p.tapText(inMenu ? "Select notes" : "Select", inMenu ? ".nlist-tools" : ".main"))) { fail("No Select button"); return; }
   await sleep(300);
   const n = await p.eval<number>(`document.querySelectorAll(${JSON.stringify(PICKABLE)}).length`);
   if (!n) { fail("Select mode shows nothing to pick"); return; }
@@ -147,7 +150,7 @@ export const SCREENS: Screen[] = [
   { id: "journal", name: "Journal", hash: "#notes/journal", bottom: true },
   { id: "tags", name: "Notes with the sections shown (#notes/tags; a sheet on a phone)", hash: "#notes/tags" },
   { id: "notes-todo", name: "Notes → Todo", hash: "#notes", steps: async ({ p, fail }) => {
-    if (!(await p.eval<boolean>(`!!document.querySelector(".notes-nav")`)) && !(await p.tap(".notes-pick"))) return fail("No sections column and no section button");
+    if (!(await p.eval<boolean>(`!!document.querySelector(".notes-nav, .side-notes")`)) && !(await p.tap(".notes-pick"))) return fail("No sections column and no section button");
     await sleep(500);
     if (!(await p.tapText("Todo", ".nn"))) return fail("No Todo section");
     await sleep(500);
@@ -156,7 +159,7 @@ export const SCREENS: Screen[] = [
     if (!titles.length) fail("Todo lists nothing (the fixture has notes with tasks)");
   } },
   { id: "notes-tag", name: "Notes → a tag", hash: "#notes", steps: async ({ p, fail }) => {
-    if (!(await p.eval<boolean>(`!!document.querySelector(".notes-nav")`)) && !(await p.tap(".notes-pick"))) return fail("No sections column and no section button");
+    if (!(await p.eval<boolean>(`!!document.querySelector(".notes-nav, .side-notes")`)) && !(await p.tap(".notes-pick"))) return fail("No sections column and no section button");
     await sleep(500);
     if (!(await p.tap(`.nn-fold[aria-label="Show the tags under #ideas"]`))) return fail("#ideas has no arrow to show #ideas/app");
     await sleep(300);
@@ -165,7 +168,7 @@ export const SCREENS: Screen[] = [
     if (await isOpen(p)) fail("Picking a tag didn't close the sheet");
     const n = await p.eval<number>(`document.querySelectorAll(".nlist-row").length`);
     if (n !== 1) fail(`#ideas/app should list App ideas alone, not ${n} notes`);
-    if (!(await p.eval<boolean>(`!!document.querySelector(".notes-nav")`)) && !(await p.tap(".notes-pick"))) return fail("No section button");
+    if (!(await p.eval<boolean>(`!!document.querySelector(".notes-nav, .side-notes")`)) && !(await p.tap(".notes-pick"))) return fail("No section button");
     await sleep(500);
     if (!(await p.tapText("dev", ".nn"))) return fail("No #dev tag among the sections");
     await sleep(500);
@@ -212,14 +215,16 @@ export const SCREENS: Screen[] = [
     if (!(await p.eval<boolean>(`!!document.querySelector(".note-col-empty")`))) fail("No \"No note open\" in the third column");
   } },
   { id: "note-list-hidden", name: "A note with the Notes list hidden", hash: doc("Notes/Long note.md"), on: ["mac"], steps: async ({ p, fail }) => {
-    if (!(await p.tap(`.note-col-bar button`))) return fail("No button to hide the list");
+    // the note's ⋯ menu has Bear's three layouts (lib/panes.ts)
+    const layout = async (label: string) => { await p.tap(".note-top .menu > button"); await sleep(300); return p.tapText(label, ".note-top .menu-list"); };
+    if (!(await layout("Show the note only"))) return fail("No \"Show the note only\" in the ⋯ menu");
     await sleep(400);
     if (await p.eval<boolean>(`!!document.querySelector(".notes-list-col")`)) fail("The list still shows");
     if (!(await p.eval<boolean>(`!!document.querySelector(".note-col .note-card-main")`))) fail("The note went with the list");
-    await p.tap(`.note-col-bar button`);
+    await layout("Show notes and the note");
     await sleep(400);
-    if (!(await p.eval<boolean>(`!!document.querySelector(".notes-list-col")`))) fail("Show the list didn't bring it back");
-    await p.tap(`.note-col-bar button`);
+    if (!(await p.eval<boolean>(`!!document.querySelector(".notes-list-col")`))) fail("Showing the list didn't bring it back");
+    await layout("Show the note only");
     await sleep(400);
   } },
   { id: "note-beside-find", name: "Find on page beside the list finds only in the note", hash: doc("Notes/Long note.md"), on: ["mac"], steps: async ({ p, fail }) => {

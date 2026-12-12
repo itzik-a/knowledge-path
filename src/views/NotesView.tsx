@@ -5,7 +5,7 @@
    The note column is the page (it scrolls with the window, so the note page's floating Done, folding and Listen work
    as on its own page); the sections and the list are sticky columns that scroll by themselves. The logic is
    shared/notelist.ts. */
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Doc } from "../../shared/index.ts";
 import {
   filterNotes, foldersOf, inSection, isListed, listDate, notesLayout, SECTIONS, sectionCounts, sectionLabel, sortNotes, tagTree, toSection,
@@ -13,16 +13,18 @@ import {
 } from "../../shared/notelist.ts";
 import { todayISO } from "../../shared/vault.ts";
 import {
-  IconCheck, IconCheckbox, IconChevronDown, IconClose, IconFolder, IconHash, IconLock, IconMore, IconNotes, IconPin, IconPlus, IconSearch, IconSort, IconSun,
+  IconCheck, IconCheckbox, IconChevronDown, IconClose, IconFolder, IconHash, IconLock, IconMore, IconNotes, IconPin, IconPlus, IconSearch, IconSun, IconJournal, IconGraph, IconCompose,
 } from "../components/Icons";
-import { SelectBar, useSelection, type Selection } from "../components/Select";
-import { Menu, Sheet, useLocalState } from "../components/ui";
+import { SelectBar, SelectButton, useSelection, type Selection } from "../components/Select";
+import { Menu, Sheet, useMedia } from "../components/ui";
 import { docHref, go } from "../lib/route";
 import { PanesContext, usePanes } from "../lib/panes";
 import { usePinnedTags } from "../state/tagpins";
-import { useIndex } from "../state/store";
+import { readFile, useIndex } from "../state/store";
+import { findSketch } from "../state/sketches";
+import { parseSketch, sketchEmbeds, sketchMarkup } from "../../shared/sketch.ts";
 import { DocPage } from "./DocPage";
-import { newNoteIn, NotesHead } from "./Notes";
+import { newNoteIn } from "./Notes";
 
 const onResize = (f: () => void) => { window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); };
 
@@ -45,10 +47,18 @@ interface NotesPrefs {
 }
 const PREFS: NotesPrefs = { section: "notes", sort: "updated", open: [], folders: false, hideList: false };
 
+// one store for the list and the sidebar's sections (PLAN.md §33), so both follow a change
+const PREFS_KEY = "knowledgePath.notesView";
+let prefsNow: NotesPrefs = (() => { try { return { ...PREFS, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}") }; } catch { return PREFS; } })();
+const prefSubs = new Set<() => void>();
+export function setNotesPrefs(p: Partial<NotesPrefs>) {
+  prefsNow = { ...prefsNow, ...p };
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefsNow)); } catch { /* ignore */ }
+  prefSubs.forEach((f) => f());
+}
 export function useNotesPrefs() {
-  const [raw, setRaw] = useLocalState<NotesPrefs>("knowledgePath.notesView", PREFS);
-  const prefs: NotesPrefs = { ...PREFS, ...raw };
-  return [prefs, (p: Partial<NotesPrefs>) => setRaw((o) => ({ ...PREFS, ...o, ...p }))] as const;
+  const prefs = useSyncExternalStore((f) => { prefSubs.add(f); return () => prefSubs.delete(f); }, () => prefsNow);
+  return [prefs, setNotesPrefs] as const;
 }
 
 const SECTION_ICON: Record<FixedSection, ReactNode> = {
@@ -71,7 +81,11 @@ export function NotesView({ nav, pane = false, open, sectionsFirst = false }: { 
   const section = toSection(prefs.section);
   const [q, setQ] = useState("");
   // the launcher's Tags row (#notes/tags) opens the sections on a phone
-  const [sheet, setSheet] = useState(sectionsFirst && !nav);
+  const panes = usePanes();
+  // from 768 px with the whole sidebar, the sections and tags are in it under Notes (SideNotes), not a column here
+  const wideScreen = useMedia("(min-width: 768px)");
+  const inSide = !!panes && !panes.slim && wideScreen;
+  const [sheet, setSheet] = useState(sectionsFirst && !nav && !inSide);
   const today = todayISO();
 
   const listed = useMemo(() => [...ix.docs.values()].filter(isListed), [ix]);
@@ -83,7 +97,8 @@ export function NotesView({ nav, pane = false, open, sectionsFirst = false }: { 
   const label = sectionLabel(section);
   const fixed = SECTIONS.some((s) => s.id === section);
   const hidden = pane && !!open && prefs.hideList;
-  const panes = usePanes();
+  const showNav = nav && !inSide && !hidden;
+  const [finding, setFinding] = useState(false);
   const colPanes = useMemo(() => panes && { ...panes, list: { hidden, setHidden: (h: boolean) => setPrefs({ hideList: h }) } }, [panes, hidden, setPrefs]);
 
   // the open note's row in sight (a note opened from elsewhere, or by Back), without moving the page
@@ -97,28 +112,44 @@ export function NotesView({ nav, pane = false, open, sectionsFirst = false }: { 
   }, [pane, open, section]);
 
   return (
-    <div className={`notes-view${nav && !hidden ? " has-nav" : ""}${pane ? " has-pane" : ""}${hidden ? " list-hidden" : ""}`}>
-      {nav && !hidden && <aside className="notes-nav" aria-label="Sections">{sections}</aside>}
+    <div className={`notes-view${showNav ? " has-nav" : ""}${pane ? " has-pane" : ""}${hidden ? " list-hidden" : ""}`}>
+      {showNav && <aside className="notes-nav" aria-label="Sections">{sections}</aside>}
       {!hidden && <div className="notes-list-col" ref={listRef}>
-        <NotesHead tab="notes" sel={sel} newNote={section} />
-        <div className="notes-bar">
-          {nav
-            ? <h2 className="notes-title" dir="auto">{label} <span className="muted">{shown.length}</span></h2>
+        {/* Bear's head: the section (a button for the sections when they aren't beside it), ⋯ (sort, the journal, the
+            graph, select), search, new note */}
+        <div className="nlist-head">
+          {showNav || inSide
+            ? <h1 className="notes-title" dir="auto">{label} <span className="muted">{shown.length}</span></h1>
             : (
               <button type="button" className="notes-pick" onClick={() => setSheet(true)} aria-haspopup="dialog">
-                {fixed ? SECTION_ICON[section as FixedSection] : section.startsWith("tag:") ? <IconHash /> : <IconFolder />}
                 <span className="clamp1" dir="auto">{label}</span> <span className="muted">{shown.length}</span>
                 <IconChevronDown width={16} height={16} />
               </button>
             )}
-          <Menu label={`Sort: ${SORTS.find((s) => s.id === prefs.sort)!.label}`} icon={<IconSort />}
-            items={SORTS.map((s) => ({ label: `${s.id === prefs.sort ? "✓ " : ""}${s.label}`, run: () => setPrefs({ sort: s.id }) }))} />
+          {sel.on ? <SelectButton sel={sel} /> : (
+            <div className="nlist-tools">
+              <Menu label="Sort, journal, graph" icon={<IconMore />} items={[
+                ...SORTS.map((x) => ({ label: x.label, checked: x.id === prefs.sort, run: () => setPrefs({ sort: x.id }) })),
+                "-",
+                { label: "Journal", icon: <IconJournal width={17} height={17} />, run: () => go("#notes/journal") },
+                { label: "Graph", icon: <IconGraph width={17} height={17} />, run: () => go("#notes/graph") },
+                "-",
+                shown.length > 0 && { label: "Select notes", icon: <IconCheck width={17} height={17} />, run: sel.start },
+              ]} />
+              <button type="button" className={`icon-btn subtle${finding || q ? " on" : ""}`} aria-label="Search the notes" title="Search the notes" aria-pressed={finding || !!q}
+                onClick={() => { if (finding || q) { setQ(""); setFinding(false); } else setFinding(true); }}><IconSearch width={19} height={19} /></button>
+              <button type="button" className="icon-btn subtle" aria-label="New note" title="New note (N)" onClick={() => go(docHref(newNoteIn(section)))}><IconCompose /></button>
+            </div>
+          )}
         </div>
-        <label className="search">
-          <IconSearch />
-          <input type="search" dir="auto" placeholder={`Filter ${fixed ? label.toLowerCase() : label}`} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter notes" />
-          {q && <button type="button" className="search-clear" onClick={() => setQ("")} aria-label="Clear"><IconClose /></button>}
-        </label>
+        {(finding || q) && (
+          <label className="search">
+            <IconSearch />
+            <input type="search" dir="auto" autoFocus placeholder={`Search ${fixed ? label.toLowerCase() : label}`} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search the notes"
+              onKeyDown={(e) => { if (e.key === "Escape") { setQ(""); setFinding(false); } }} />
+            {q && <button type="button" className="search-clear" onClick={() => setQ("")} aria-label="Clear"><IconClose /></button>}
+          </label>
+        )}
         {shown.length ? (
           <ul className="card item-list nlist-rows">
             {shown.map((d) => <NoteLine key={d.path} d={d} sort={prefs.sort} sel={sel} current={d.path === open} />)}
@@ -147,19 +178,23 @@ export function NotesView({ nav, pane = false, open, sectionsFirst = false }: { 
   );
 }
 
-/** One row, as Bear has them: the title and the date, then two lines of the note's text. */
+/** One row, as Bear has them: the title, two lines of the note's text, the date under them, and a picture of the
+    note's first sketch or web image on the side. */
 function NoteLine({ d, sort, sel, current }: { d: Doc; sort: NoteSort; sel: Selection; current?: boolean }) {
   const text = d.sealed ? "Locked" : d.kind === "path" ? `Study path${d.excerpt ? " · " + d.excerpt : ""}` : d.excerpt;
   const inner = (
-    <span className="nl-main">
-      <span className="nl-top">
-        <span className="nl-title clamp1" dir="auto">{d.title}</span>
-        {d.private && <IconLock className="inline-icon" role="img" aria-label="Locked" aria-hidden={false} />}
-        {d.pinned && <IconPin className="inline-icon pin-mark" role="img" aria-label="Pinned" aria-hidden={false} />}
+    <>
+      <span className="nl-main">
+        <span className="nl-top">
+          <span className="nl-title clamp1" dir="auto">{d.title}</span>
+          {d.private && <IconLock className="inline-icon" role="img" aria-label="Locked" aria-hidden={false} />}
+          {d.pinned && <IconPin className="inline-icon pin-mark" role="img" aria-label="Pinned" aria-hidden={false} />}
+        </span>
+        {text && <span className="nl-text clamp" dir="auto">{text}</span>}
         <span className="nl-date">{listDate(d, sort)}</span>
       </span>
-      {text && <span className="nl-text clamp" dir="auto">{text}</span>}
-    </span>
+      {!d.private && <NoteThumb body={d.body} />}
+    </>
   );
   if (sel.on) {
     const on = sel.has(d.path);
@@ -175,9 +210,29 @@ function NoteLine({ d, sort, sel, current }: { d: Doc; sort: NoteSort; sel: Sele
   return <li><a className="item-row nlist-row" href={docHref(d.path)} aria-current={current ? "page" : undefined}>{inner}</a></li>;
 }
 
+/** The first sketch (drawn without its paper) or web image in a note, as a small square; nothing when there's none.
+    Locked notes get none, so nothing of them shows in the list. */
+const NoteThumb = memo(function NoteThumb({ body }: { body: string }) {
+  const thumb = useMemo(() => {
+    const name = sketchEmbeds(body)[0];
+    const p = name ? findSketch(name) : undefined;
+    const svg = p ? readFile(p) : undefined;
+    const s = svg ? parseSketch(svg) : null;
+    if (s) return { svg: sketchMarkup({ ...s, paper: undefined }, "nl-thumb-svg") };
+    const img = /!\[[^\]\n]*\]\((https:\/\/[^\s)]+)[^)\n]*\)/.exec(body)?.[1];
+    return img ? { src: img } : null;
+  }, [body]);
+  if (!thumb) return null;
+  return thumb.svg != null
+    ? <span className="nl-thumb sketch" aria-hidden="true" dangerouslySetInnerHTML={{ __html: thumb.svg }} />
+    : <span className="nl-thumb" aria-hidden="true"><img src={thumb.src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={(e) => { (e.currentTarget.parentElement as HTMLElement).hidden = true; }} /></span>;
+});
+
 /** The sections, the tags and the folders: the left column, or the sheet on a phone. */
-function NotesNav({ listed, section, today, prefs, setPrefs, pick }: {
-  listed: Doc[]; section: Section; today: string; prefs: NotesPrefs; setPrefs: (p: Partial<NotesPrefs>) => void; pick: (s: Section) => void;
+function NotesNav({ listed, section, today, prefs, setPrefs, pick, side = false }: {
+  listed: Doc[]; section?: Section; today: string; prefs: NotesPrefs; setPrefs: (p: Partial<NotesPrefs>) => void; pick: (s: Section) => void;
+  /** in the main sidebar under its Notes link, which stands for the Notes section */
+  side?: boolean;
 }) {
   const pins = usePinnedTags();
   const counts = useMemo(() => sectionCounts(listed, today), [listed, today]);
@@ -206,8 +261,8 @@ function NotesNav({ listed, section, today, prefs, setPrefs, pick }: {
     );
   };
   return (
-    <nav className="nn">
-      <div className="nn-group">{SECTIONS.map((s) => <div key={s.id}>{item(s.id, SECTION_ICON[s.id], s.label, counts[s.id])}</div>)}</div>
+    <nav className={side ? "nn side-notes" : "nn"} aria-label={side ? "Notes sections and tags" : undefined}>
+      <div className="nn-group">{SECTIONS.filter((s) => !side || s.id !== "notes").map((s) => <div key={s.id}>{item(s.id, SECTION_ICON[s.id], s.label, counts[s.id])}</div>)}</div>
       {(tree.pinned.length > 0 || tree.rest.length > 0) && (
         <div className="nn-group">
           <h3 className="nn-head">Tags</h3>
@@ -225,4 +280,20 @@ function NotesNav({ listed, section, today, prefs, setPrefs, pick }: {
       )}
     </nav>
   );
+}
+
+/** Bear's sidebar: in Notes, with the whole sidebar, the sections and tags sit in it under the Notes link (PLAN.md §33).
+    `onList`: the list is on screen (not the journal), so its section is marked and picking one stays here. */
+export function SideNotes({ onList }: { onList: boolean }) {
+  const ix = useIndex();
+  const [prefs, setPrefs] = useNotesPrefs();
+  const today = todayISO();
+  const listed = useMemo(() => [...ix.docs.values()].filter(isListed), [ix]);
+  const section = toSection(prefs.section);
+  const pick = (s: Section) => {
+    setPrefs({ section: s });
+    if (!onList) go("#notes");
+    else if (!location.hash.startsWith("#doc/")) window.scrollTo(0, 0);
+  };
+  return <NotesNav side listed={listed} section={onList ? section : undefined} today={today} prefs={prefs} setPrefs={setPrefs} pick={pick} />;
 }

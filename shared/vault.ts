@@ -488,15 +488,23 @@ export function firstLine(body: string): string {
 
 /** A short plain-text excerpt of a body (no markup, links as their text). */
 export function excerpt(body: string, max = 160): string {
+  // Bear's previews: the note's words, none of Markdown's marks (PLAN.md §33)
   const s = withoutCode(body)
+    .replace(/<!--[\s\S]*?-->|%%[\s\S]*?%%/g, " ")
     .replace(/^#{1,6}\s+.*$/gm, " ")
     .replace(/!\[\[[^\]]*\]\]/g, " ")
     .replace(WIKILINK_RE, (_m, _e, inner: string) => { const l = parseLinkInner(inner); return l.alias ?? l.target; })
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/^\s*>\s?/gm, "")
-    .replace(/^\s*[-*+] (\[[ xX]\] )?/gm, "")
-    .replace(/[*_~=]{1,3}/g, "")
+    .replace(/^\[![\w-]+\][+-]?\s*/gm, "")
+    .replace(/^\s*\|?(\s*:?-{3,}:?\s*\|)+\s*:?-*:?\s*$/gm, " ")
+    .replace(/^\s*([-*_])(\s*\1){2,}\s*$/gm, " ")
+    .replace(/[ \t]*\|[ \t]*/g, " ")
+    .replace(/^\s*([-*+]|\d+[.)]) (\[[ xX]\] )?/gm, "")
+    .replace(/\[\^[^\]]+\]:?/g, "")
+    .replace(/\s\^[\w-]+$/gm, "")
+    .replace(/[*_~=`]{1,3}/g, "")
     .replace(/\s+/g, " ")
     .trim();
   return s.length > max ? s.slice(0, max - 1).trimEnd() + "…" : s;

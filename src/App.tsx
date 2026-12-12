@@ -7,7 +7,7 @@ import { kindOf } from "../shared/vault.ts";
 import { docEmoji, docLabel } from "./components/bits";
 import { CaptureSheet } from "./components/CaptureSheet";
 import { ConfirmDialog } from "./components/Confirm";
-import { useLocalState } from "./components/ui";
+import { useLocalState, useMedia } from "./components/ui";
 import { DataPill, DataSheet } from "./components/DataSheet";
 import { PanesContext } from "./lib/panes";
 import { HabitSheet } from "./components/HabitSheet";
@@ -67,7 +67,7 @@ import { Shopping, shoppingLeft } from "./views/Shopping";
 import { ShoppingSheet } from "./components/ShoppingSheet";
 import { SHOPPING_PATH } from "../shared/shopping.ts";
 import { Notes, TagPage } from "./views/Notes";
-import { NotesView, useNotesLayout } from "./views/NotesView";
+import { NotesView, setNotesPrefs, SideNotes, useNotesLayout, useNotesPrefs } from "./views/NotesView";
 import { Anime } from "./views/Anime";
 import { Review, useDueCount } from "./views/Review";
 import { Topics } from "./views/Topics";
@@ -139,6 +139,10 @@ export function App() {
   const notesKeep = notePane || (notesCols.pane && route.view === "notes" && (!route.sub || route.sub === "tags"));
   const toggleSide = () => setSideSlim((c) => !c);
   const panes = useMemo(() => ({ slim: sideSlim, setSlim: setSideSlim }), [sideSlim, setSideSlim]);
+  // in Notes, the sections and tags sit in the sidebar under its Notes link (PLAN.md §33)
+  const notesList = notePane || (route.view === "notes" && route.sub !== "journal" && route.sub !== "graph");
+  const sideNotes = useMedia("(min-width: 768px)") && !sideSlim && (notesList || (route.view === "notes" && route.sub === "journal"));
+  const [{ section: notesSection }] = useNotesPrefs();
 
   // ⌘K search, ⌘\ the sidebar, N new, ? shortcuts
   useEffect(() => {
@@ -215,7 +219,13 @@ export function App() {
         <div className="side-scroll">
           <nav className="side-nav side-main" aria-label="Sections">
             {TABS.map(({ id, label, Icon }) => (
-              <a key={id} href={`#${id}`} title={sideSlim ? label : undefined} aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && route.view !== "anime" && !habitsOpen && !recipesOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" && route.view !== "reminders" && route.view !== "ask" && !train && !fin ? "page" : undefined}><Icon /><span>{label}</span></a>
+              <Fragment key={id}>
+                <a href={`#${id}`} title={sideSlim ? label : undefined}
+                  onClick={id === "notes" && sideNotes ? () => setNotesPrefs({ section: "notes" }) : undefined}
+                  aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && route.view !== "anime" && !habitsOpen && !recipesOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" && route.view !== "reminders" && route.view !== "ask" && !train && !fin
+                    && !(id === "notes" && sideNotes && notesList && notesSection !== "notes") ? "page" : undefined}><Icon /><span>{label}</span></a>
+                {id === "notes" && sideNotes && <SideNotes onList={notesList} />}
+              </Fragment>
             ))}
             <a href="#paths" title={sideSlim ? "Study paths" : undefined} aria-current={pathsOpen ? "page" : undefined}><IconPath /><span>Study paths</span></a>
             <a href="#people" title={sideSlim ? "People" : undefined} aria-current={peopleOpen ? "page" : undefined}><IconPeople /><span>People</span></a>

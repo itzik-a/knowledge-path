@@ -327,3 +327,13 @@ describe("link summaries (asked from the device)", () => {
     expect(p).not.toContain("z".repeat(SUMMARY_CHARS + 1));
   });
 });
+
+describe("excerpt (a note's preview, PLAN.md §33)", () => {
+  it("keeps the words and drops Markdown's marks: callouts, tables, numbers, footnotes, rules, comments (code goes)", () => {
+    const body = "Intro.\n\n> [!tip] A callout\n> With a second line, and **bold** inside.\n\n| Thing | How much |\n| --- | --- |\n| Sleep | 8 h |\n\n1. first\n2. `code`\n\n---\n\nA footnote here.[^1] ^p12\n\n%%hidden%% <!-- also -->\n\n[^1]: The note.";
+    expect(excerpt(body, 400)).toBe("Intro. A callout With a second line, and bold inside. Thing How much Sleep 8 h first A footnote here. The note.");
+  });
+  it("still turns links into their text", () => {
+    expect(excerpt("See [[Why We Sleep|the book]] and [a site](https://x.y).")).toBe("See the book and a site.");
+  });
+});

@@ -1152,7 +1152,6 @@ a.crumb.eyebrow { display: inline-flex; align-items: center; min-height: 44px; m
 [dir="rtl"] .nn-fold svg, [dir="rtl"] .nn-head-btn svg { transform: rotate(90deg); }
 .dlg .nn { margin-top: 4px; }
 @media (pointer: coarse) { .nn-item, .nn-head-btn { min-height: 44px; } .nn-fold, .nn-fold-space { width: 44px; } .nn-fold { height: 44px; } }
-.notes-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .notes-title { font-size: 1.05rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notes-title .muted { font-weight: 500; }
 .notes-pick {
@@ -1160,13 +1159,33 @@ a.crumb.eyebrow { display: inline-flex; align-items: center; min-height: 44px; m
   border: 0; border-radius: 999px; background: var(--surface-2); color: var(--ink); font: 600 .95rem var(--font); cursor: pointer;
 }
 .notes-pick svg { flex: none; color: var(--muted); }
-.nlist-rows .item-row.nlist-row { display: flex; align-items: flex-start; gap: 12px; min-height: 0; padding: 10px 0; }
+.nlist-rows .item-row.nlist-row { display: flex; align-items: flex-start; gap: 12px; min-height: 0; padding: 11px 0; }
 .nl-main { display: grid; gap: 2px; flex: 1; min-width: 0; }
-.nl-top { display: flex; align-items: baseline; gap: 2px; min-width: 0; }
-.nl-title { font-weight: 640; line-height: 1.3; }
-.nl-top .inline-icon { flex: none; align-self: center; }
-.nl-date { flex: none; margin-inline-start: auto; padding-inline-start: 10px; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.nl-top { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.nl-title { font-weight: 620; line-height: 1.3; }
+.nl-top .inline-icon { flex: none; align-self: center; color: var(--muted); }
+.nl-date { margin-top: 3px; font-size: .76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .nl-text { font-size: .88rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+/* a note's first sketch or web picture, Bear's square on the side */
+.nl-thumb { flex: none; width: 54px; height: 54px; margin-top: 2px; border-radius: 8px; overflow: hidden; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.nl-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nl-thumb.sketch { display: grid; place-items: center; padding: 4px; background: var(--surface); color: var(--ink); }
+.nl-thumb-svg { width: 100%; height: 100%; }
+/* Bear's head over the list: the section and its count, then ⋯, search and a new note */
+.nlist-head { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.nlist-head > :first-child { flex: 0 1 auto; }
+.nlist-tools { display: flex; align-items: center; gap: 2px; margin-inline-start: auto; }
+.nlist-head > .btn { margin-inline-start: auto; }
+.nlist-tools .icon-btn.on { color: var(--accent); }
+@media (pointer: fine) { .nlist-tools .icon-btn { width: 34px; height: 34px; } }
+/* the sections and tags in the main sidebar under Notes (SideNotes), a step in */
+.sidebar .side-notes { gap: 10px; margin: 2px 0 6px; padding-inline-start: 14px; }
+.sidebar .side-notes .nn-item { min-height: 32px; gap: 9px; font-size: .9rem; border-radius: 8px; }
+.sidebar .side-notes .nn-item svg { width: 17px; height: 17px; }
+.sidebar .side-notes .nn-fold, .sidebar .side-notes .nn-fold-space { width: 26px; height: 32px; }
+.sidebar .side-notes .nn-head { padding-inline: 10px; font-size: .68rem; }
+.sidebar .side-notes .nn-count { font-size: .78rem; }
+@media (pointer: coarse) { .sidebar .side-notes .nn-item { min-height: 44px; } .sidebar .side-notes .nn-fold, .sidebar .side-notes .nn-fold-space { width: 44px; height: 44px; } }
 /* the note beside the list (from 900 px of main area): sticky sections and list, each scrolling by itself; the note
    column is the page */
 /* the bottom padding stays the page's own (select mode and the reading dock add to it) */
@@ -1177,8 +1196,11 @@ a.crumb.eyebrow { display: inline-flex; align-items: center; min-height: 44px; m
 .has-pane .notes-nav { height: 100dvh; max-height: none; padding: 16px 8px 24px; border-inline-end: 1px solid var(--line); }
 .has-pane .notes-list-col {
   position: sticky; top: 0; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
-  padding: 16px 14px 24px; border-inline-end: 1px solid var(--line);
+  padding: 12px 14px 24px; border-inline-end: 1px solid var(--line); gap: 8px;
 }
+/* beside a note, Bear's plain white columns: the list is rows on the page, not a card */
+body:has(.notes-view.has-pane) { background: var(--surface); }
+.has-pane .nlist-rows.card, .has-pane .notes-list-col > .card.empty { background: none; box-shadow: none !important; padding: 0 2px; }
 html.selecting .has-pane .notes-list-col, html.listening .has-pane .notes-list-col, html.listening .has-pane .notes-nav { padding-bottom: 110px; }
 /* the floating bars over the note, not the list: the reading and timer docks centred on the note column, the
    keyboard bar starting at it */
