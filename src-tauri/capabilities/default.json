@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The web app (the live site, or the dev server under npm run mac) may call the app's commands, open links in the browser, put text on the clipboard (the launcher's Copy) and turn launch at login on and off, and open or hide the scratch note, and drag the window by its top (data-tauri-drag-region). Nothing else gets the bridge.",
+  "description": "The web app (the live site, or the dev server under npm run mac) may call the app's commands, open links in the browser, put text on the clipboard (the launcher's Copy) and turn launch at login on and off, open or hide the scratch note, follow a short Google Maps link, and drag the window by its top (data-tauri-drag-region). Nothing else gets the bridge.",
   "windows": [
     "main",
     "capture",
@@ -35,6 +35,7 @@
     "allow-mac-log",
     "allow-scratch-show",
     "allow-scratch-hide",
-    "allow-open-take"
+    "allow-open-take",
+    "allow-follow-map-link"
   ]
 }

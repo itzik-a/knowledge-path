@@ -62,6 +62,8 @@ export const macInfo = async () => (await mac()).invoke<MacInfo>("mac_info");
 export const setShortcut = async (shortcut: string, which?: "scratch") => (await mac()).invoke<string>("set_shortcut", { shortcut, which: which ?? null });
 export const setBrowserLink = async (on: boolean) => (await mac()).invoke<void>("set_browser_link", { on });
 export const tryBrowserLink = async () => (await mac()).invoke<string | null>("try_browser_link");
+/** A short Google Maps link followed to the full one (an app build from PLAN.md §34 on; older ones throw). */
+export const followMapLink = async (url: string) => (await mac()).invoke<string | null>("follow_map_link", { url });
 export const autostartOn = async () => (await mac()).invoke<boolean>("plugin:autostart|is_enabled");
 export const setAutostart = async (on: boolean) => (await mac()).invoke<void>(on ? "plugin:autostart|enable" : "plugin:autostart|disable");
 

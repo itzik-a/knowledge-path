@@ -1,8 +1,11 @@
 /* The trip sheets (PLAN.md §34): a trip's details (new or edit), a place (add or edit: name, kind, day, time, note,
    the way to the next stop), a day's name, and a booking. */
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { centerOf, placeUrl, readMapLink, type LatLng } from "../../shared/geo.ts";
+import { cityCenter, searchPlaces, type PlaceHit } from "../lib/photon";
+import { followMapLink, inMacApp } from "../lib/native";
 import {
-  BOOKING_KINDS, bookingKind, dayDate, MODES, parseTrip, PLACE_KINDS, shortDay,
+  BOOKING_KINDS, bookingKind, dayDate, hasGeo, MODES, parseTrip, placeKind, PLACE_KINDS, shortDay,
   type Booking, type BookingKind, type PlaceKind,
 } from "../../shared/trips.ts";
 import { docHref, go } from "../lib/route";
@@ -81,8 +84,13 @@ export function TripSheet({ path, onClose }: { path?: string; onClose: () => voi
 
 // ── A place ───────────────────────────────────────────────────
 
-/** Add a place (`day`: where it goes, null = not on a day yet) or edit one (`line` + `key`). */
-export function PlaceSheet({ path, line, keyOf, day: startDay, onClose }: { path: string; line?: number; keyOf?: string; day?: number | null; onClose: () => void }) {
+/** Add a place (`day`: where it goes, null = not on a day yet) or edit one (`line` + `key`). Its name searches
+    OpenStreetMap as you type (Photon); a pasted Google Maps link or coordinates give the name and the location. */
+export function PlaceSheet({ path, line, keyOf, day: startDay, at, onClose }: {
+  path: string; line?: number; keyOf?: string; day?: number | null;
+  /** a pin dropped on the map */
+  at?: LatLng; onClose: () => void;
+}) {
   const ix = useIndex();
   const d = ix.docs.get(path);
   const trip = parseTrip(d?.body ?? "");
@@ -90,16 +98,50 @@ export function PlaceSheet({ path, line, keyOf, day: startDay, onClose }: { path
   const p = line != null ? all.find((x) => x.line === line && x.key === keyOf) ?? all.find((x) => x.key === keyOf) : undefined;
   const [name, setName] = useState(p?.name ?? "");
   const [kind, setKind] = useState<PlaceKind>(p?.kind ?? "see");
+  const [kindSet, setKindSet] = useState(!!p);
+  const [geo, setGeo] = useState<LatLng | null>(p && hasGeo(p) ? { lat: p.lat, lng: p.lng } : at ?? null);
+  // what the search looks for: the name while adding (until a result is picked), the location field while editing
+  const [q, setQ] = useState("");
+  const [picked, setPicked] = useState(!!p || !!at);
   const [day, setDay] = useState<string>(p ? (p.day == null ? "" : String(p.day)) : startDay == null ? "" : String(startDay));
   const [time, setTime] = useState(p?.time ?? "");
   const [note, setNote] = useState(p?.note ?? "");
   const [leg, setLeg] = useState(p?.leg?.text ?? "");
   const [err, setErr] = useState("");
+  const [hint, setHint] = useState("");
   const form = useRef<HTMLFormElement>(null);
+  const near = useTripCenter(all, d?.trip?.cities ?? []);
   if (!d) return null;
   const start = d.trip?.start;
   const dayOptions = [{ id: "", label: "Not on a day yet" }, ...trip.days.map((x) => ({ id: String(x.n), label: [`Day ${x.n}`, dayDate(start, x.n) ? shortDay(dayDate(start, x.n)!) : "", x.title].filter(Boolean).join(" · ") }))];
   const editing = !!p;
+
+  /** A pasted link or coordinates: the place's name (when the field held the link) and where it is. */
+  async function readLink(text: string, inName: boolean): Promise<boolean> {
+    let r = readMapLink(text);
+    if (!r) return false;
+    if (r.short) {
+      const full = inMacApp() ? await followMapLink(text.trim()).catch(() => null) : null;
+      const read = full ? readMapLink(unwrapConsent(full)) : undefined;
+      if (!read || read.short) {
+        setHint(inMacApp() ? "Couldn't follow that link. Search by name instead." : "A short link (maps.app.goo.gl) can only be read in the Mac app. Search by name, or paste the full link.");
+        if (inName) setName("");
+        return true;
+      }
+      r = read;
+    }
+    if (r.lat != null && r.lng != null) setGeo({ lat: r.lat, lng: r.lng });
+    if (inName || !name.trim()) setName(r.name ?? (inName ? "" : name));
+    setPicked(true); setQ(""); setHint(r.lat == null ? "That link has a name but no location: search for it below." : "");
+    if (r.lat == null && r.name) { setQ(r.name); setPicked(false); }
+    return true;
+  }
+  const pick = (h: PlaceHit) => {
+    setGeo({ lat: h.lat, lng: h.lng });
+    if (!editing || !name.trim()) setName(h.name);
+    if (!kindSet && h.kind !== "other") setKind(h.kind);
+    setPicked(true); setQ(""); setHint(""); setErr("");
+  };
 
   function save(e: FormEvent) {
     e.preventDefault();
@@ -108,23 +150,46 @@ export function PlaceSheet({ path, line, keyOf, day: startDay, onClose }: { path
     const to = day === "" ? null : Number(day);
     // the kind is the first tag; other tags I wrote stay
     const tags = [kind === "other" && !p?.tags.length ? [] : [kind], ...(p?.tags.slice(1) ?? [])].flat().filter((x, i, a) => a.indexOf(x) === i);
-    if (p) saveTripPlace(path, p, { name: n, tags: p.kind === kind ? p.tags : tags, time: time || undefined, note: note.trim() || undefined }, to == null ? p.leg?.text ?? "" : leg, to);
-    else if (!addTripPlace(path, { name: n, tags: kind === "other" ? [] : [kind], time: time || undefined, note: note.trim() || undefined }, to, to == null ? "" : leg)) return;
+    const where = { lat: geo?.lat, lng: geo?.lng };
+    if (p) saveTripPlace(path, p, { name: n, tags: p.kind === kind ? p.tags : tags, time: time || undefined, note: note.trim() || undefined, ...where }, to == null ? p.leg?.text ?? "" : leg, to);
+    else if (!addTripPlace(path, { name: n, tags: kind === "other" ? [] : [kind], time: time || undefined, note: note.trim() || undefined, ...where }, to, to == null ? "" : leg)) return;
     closeSheet(form.current);
   }
 
+  const searchFor = editing ? q : picked ? "" : name;
   return (
     <Sheet title={editing ? "Place" : "Add a place"} onClose={onClose}>
       <form ref={form} className="form-grid" onSubmit={save}>
-        <Field label="Name">
-          <input className="text-input" dir="auto" data-autofocus={!editing || undefined} value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} placeholder="e.g. Belém Tower" />
+        <Field label="Name" hint={!editing && !picked ? "Type to search, or paste a Google Maps link." : undefined}>
+          <input className="text-input" dir="auto" data-autofocus={!editing || undefined} value={name} autoComplete="off" placeholder="e.g. Belém Tower"
+            onChange={(e) => { const v = e.target.value; setName(v); setErr(""); setHint(""); if (!editing && picked && !at) { setPicked(false); setGeo(null); } }}
+            onPaste={(e) => { const t = e.clipboardData.getData("text"); if (readMapLink(t)) { e.preventDefault(); void readLink(t, true); } }} />
         </Field>
-        {p && <p className="muted small place-geo">{p.lat != null ? `📍 ${p.lat}, ${p.lng}` : "No location yet."}</p>}
+        {!editing && !picked && <PlaceResults q={searchFor} near={near} onPick={pick} />}
+        <div className="field">
+          <span className="field-label">Location</span>
+          {geo ? (
+            <div className="place-geo">
+              <span className="muted small tabnum">📍 {geo.lat.toFixed(5)}, {geo.lng.toFixed(5)}</span>
+              <a className="link small" href={placeUrl({ name, ...geo })} target="_blank" rel="noopener">Google Maps</a>
+              <button type="button" className="text-btn small" onClick={() => { setGeo(null); setPicked(editing); }}>Remove</button>
+            </div>
+          ) : <p className="muted small place-geo">{editing ? "None yet: search for it, or paste a Google Maps link." : "None: pick a search result, paste a link, or add it without one."}</p>}
+          {editing && (
+            <>
+              <input className="text-input" dir="auto" value={q} autoComplete="off" placeholder={geo ? "Search to move it" : "Search, or paste a Google Maps link"} aria-label="Search for the place's location"
+                onChange={(e) => { setQ(e.target.value); setHint(""); }}
+                onPaste={(e) => { const t = e.clipboardData.getData("text"); if (readMapLink(t)) { e.preventDefault(); void readLink(t, false); } }} />
+              <PlaceResults q={q} near={near} onPick={pick} />
+            </>
+          )}
+          {hint && <p className="muted small" role="status">{hint}</p>}
+        </div>
         <div className="field">
           <span className="field-label">Kind</span>
           <div className="chips" role="radiogroup" aria-label="Kind">
             {PLACE_KINDS.map((k) => (
-              <button key={k.id} type="button" className="chip" role="radio" aria-checked={kind === k.id} aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>{k.icon} {k.label}</button>
+              <button key={k.id} type="button" className="chip" role="radio" aria-checked={kind === k.id} aria-pressed={kind === k.id} onClick={() => { setKind(k.id); setKindSet(true); }}>{k.icon} {k.label}</button>
             ))}
           </div>
         </div>
@@ -145,7 +210,7 @@ export function PlaceSheet({ path, line, keyOf, day: startDay, onClose }: { path
             <div className="chips mode-chips" role="group" aria-label="How">
               {MODES.filter((m) => LEG_MODES.includes(m.label)).map((m) => (
                 <button key={m.icon} type="button" className="chip" aria-label={m.label} title={m.label} aria-pressed={leg.startsWith(m.icon)}
-                  onClick={() => setLeg((l) => `${m.icon} ${l.replace(/^\p{Extended_Pictographic}️?\s*/u, "")}`.trimEnd() + " ")}>{m.icon}</button>
+                  onClick={() => setLeg((l) => `${m.icon} ${l.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, "")}`.trimEnd() + " ")}>{m.icon}</button>
               ))}
             </div>
             <input className="text-input" dir="auto" value={leg} onChange={(e) => setLeg(e.target.value)} placeholder="🚋 tram 15E · 25 min · €3" aria-label="How to get to the next stop" />
@@ -158,6 +223,58 @@ export function PlaceSheet({ path, line, keyOf, day: startDay, onClose }: { path
         </div>
       </form>
     </Sheet>
+  );
+}
+
+/** Google's consent page (in some countries) holds the real link in `continue`. */
+const unwrapConsent = (url: string) => {
+  try { const u = new URL(url); return u.hostname.startsWith("consent.") ? u.searchParams.get("continue") ?? url : url; } catch { return url; }
+};
+
+/** Where to search near: the middle of the trip's places that have a location, else its first city. */
+function useTripCenter(places: { lat?: number; lng?: number }[], cities: string[]): LatLng | undefined {
+  const pts = places.filter(hasGeo).map((x) => ({ lat: x.lat, lng: x.lng }));
+  const mid = centerOf(pts);
+  const [city, setCity] = useState<LatLng | undefined>();
+  const first = cities[0];
+  useEffect(() => {
+    if (mid || !first) return;
+    let live = true;
+    cityCenter(first).then((c) => { if (live) setCity(c); }, () => { /* search without it */ });
+    return () => { live = false; };
+  }, [first, !!mid]); // eslint-disable-line react-hooks/exhaustive-deps
+  return mid ?? city;
+}
+
+/** What a search finds, as you type (after a pause); a tap picks one. */
+function PlaceResults({ q, near, onPick }: { q: string; near?: LatLng; onPick: (h: PlaceHit) => void }) {
+  const [hits, setHits] = useState<PlaceHit[] | null>(null);
+  const [state, setState] = useState<"idle" | "busy" | "error">("idle");
+  const text = q.trim();
+  useEffect(() => {
+    if (text.length < 3 || readMapLink(text)) { setHits(null); setState("idle"); return; }
+    const ac = new AbortController();
+    const t = setTimeout(() => {
+      setState("busy");
+      searchPlaces(text, near, ac.signal).then((h) => { setHits(h); setState("idle"); }, (e: unknown) => { if ((e as Error).name !== "AbortError") setState("error"); });
+    }, 350);
+    return () => { clearTimeout(t); ac.abort(); };
+  }, [text, near?.lat, near?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (text.length < 3) return null;
+  if (state === "error") return <p className="muted small">Search isn't reachable right now (offline?). You can add it by name and find it later.</p>;
+  if (!hits) return state === "busy" ? <p className="muted small" role="status">Searching…</p> : null;
+  if (!hits.length) return <p className="muted small">Nothing found for “{text}”. Add it by name, or paste a Google Maps link.</p>;
+  return (
+    <ul className="place-hits" aria-label="Places found">
+      {hits.slice(0, 6).map((h) => (
+        <li key={h.id}>
+          <button type="button" onClick={() => onPick(h)}>
+            <span className="stop-kind" aria-hidden="true">{placeKind(h.kind).icon}</span>
+            <span className="grow" dir="auto"><span className="hit-name">{h.name}</span>{h.sub && <span className="muted small clamp1">{h.sub}</span>}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 

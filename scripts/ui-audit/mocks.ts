@@ -1,6 +1,6 @@
 /* Made-up answers for the few web APIs a screen needs (everything else fails as if offline): Wiktionary's
    definitions for the word view (PLAN.md §27), frankfurter.dev's rates for the launcher's currency answers (§28) and
-   Google's voice lists (§29).
+   Google's voice lists (§29) and Photon's place search (§34).
    Shaped like the real ones, trimmed. */
 
 const a = (w: string) => `<a rel="mw:WikiLink" href="/wiki/${w}" title="${w}">${w}</a>`;
@@ -36,8 +36,16 @@ const GOOGLE_VOICES = [
   { name: "he-IL-Wavenet-A", languageCodes: ["he-IL"], ssmlGender: "FEMALE" },
 ];
 
+/** Photon's place search (PLAN.md §34), trimmed: a few places in Lisbon whatever is typed. */
+const PHOTON = { type: "FeatureCollection", features: [
+  { type: "Feature", properties: { osm_type: "W", osm_id: 24341353, osm_key: "tourism", osm_value: "attraction", name: "Tower of Belém", street: "Avenida de Brasília", city: "Lisbon", country: "Portugal" }, geometry: { type: "Point", coordinates: [-9.2159288, 38.691586] } },
+  { type: "Feature", properties: { osm_type: "N", osm_id: 1, osm_key: "amenity", osm_value: "cafe", name: "Pastéis de Belém", street: "Rua de Belém", housenumber: "84", city: "Lisbon", country: "Portugal" }, geometry: { type: "Point", coordinates: [-9.2032, 38.6975] } },
+  { type: "Feature", properties: { osm_type: "N", osm_id: 2, osm_key: "tourism", osm_value: "museum", name: "MAAT – Museum of Art, Architecture and Technology", city: "Lisbon", country: "Portugal" }, geometry: { type: "Point", coordinates: [-9.1945, 38.6957] } },
+] };
+
 /** The body for a request the audit answers, else undefined (it fails offline). */
 export function mockFor(url: string): string | undefined {
+  if (url.startsWith("https://photon.komoot.io/api/")) return JSON.stringify(PHOTON);
   const tts = /^https:\/\/texttospeech\.googleapis\.com\/v1\/voices\?languageCode=([\w-]+)/.exec(url);
   if (tts) return JSON.stringify({ voices: GOOGLE_VOICES.filter((v) => v.languageCodes.includes(tts[1])) });
   if (url.startsWith("https://api.frankfurter.dev/v1/latest")) {

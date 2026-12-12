@@ -457,6 +457,21 @@ async fn try_browser_link() -> Option<String> {
   None
 }
 
+/// A short Google Maps link (maps.app.goo.gl) followed to the full one, which says where the place is (PLAN.md §34):
+/// a web page can't read where a redirect goes. Only Google's short-link hosts, with the Mac's own curl.
+#[tauri::command]
+async fn follow_map_link(url: String) -> Option<String> {
+  let u = url::Url::parse(&url).ok()?;
+  if u.scheme() != "https" || !matches!(u.host_str(), Some("maps.app.goo.gl") | Some("goo.gl") | Some("g.co")) { return None; }
+  tauri::async_runtime::spawn_blocking(move || {
+    let out = Command::new("/usr/bin/curl")
+      .args(["-sS", "-L", "--max-redirs", "6", "--max-time", "10", "-o", "/dev/null", "-w", "%{url_effective}", u.as_str()])
+      .output().ok()?;
+    let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    s.starts_with("https://").then_some(s)
+  }).await.ok().flatten()
+}
+
 /// The menu bar menu's live lines: flashcards due, a running fast.
 #[tauri::command]
 fn tray_status(app: AppHandle, cards: u32, fast: Option<String>) {
@@ -589,7 +604,7 @@ pub fn run() {
     .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
     .invoke_handler(tauri::generate_handler![
       mac_info, set_shortcut, set_browser_link, try_browser_link, tray_status, capture_take, capture_done, capture_open_app, quit_now, mac_log,
-      scratch_show, scratch_hide, open_take
+      scratch_show, scratch_hide, open_take, follow_map_link
     ])
     .setup(|app| {
       let h = app.handle().clone();

@@ -604,6 +604,23 @@ export const SCREENS: Screen[] = [
     if (!(await c.p.tap(`.trip-day .stop-open`))) return c.fail("No stop to open");
     await sleep(600);
   } },
+  { id: "sh-place-search", name: "Add a place: search as you type", hash: doc("Trips/Lisbon.md"), steps: async (c) => {
+    await sheet({ kind: "place", path: "Trips/Lisbon.md", day: null })(c);
+    await c.p.type("Belem");
+    await sleep(1200);
+    if (!(await c.p.eval<number>(`document.querySelectorAll(".place-hits button").length`))) return c.fail("No search results");
+    if (!(await c.p.tap(`.place-hits button`))) return c.fail("Can't pick a result");
+    await sleep(300);
+    if (!(await c.p.eval<boolean>(`[...document.querySelectorAll("dialog[open] .place-geo")].some((e) => e.textContent.includes("38.69159"))`))) c.fail("Picking a result didn't set the location");
+    if ((await c.p.eval<string>(`document.querySelector("dialog[open] input").value`)) !== "Tower of Belém") c.fail("Picking a result didn't set the name");
+  } },
+  { id: "sh-place-link", name: "Add a place: a Google Maps link pasted", hash: doc("Trips/Lisbon.md"), steps: async (c) => {
+    await sheet({ kind: "place", path: "Trips/Lisbon.md", day: 2 })(c);
+    await c.p.eval(`(() => { const i = document.querySelector("dialog[open] input"); const dt = new DataTransfer(); dt.setData("text", "https://www.google.com/maps/place/Pena+Palace/@38.78,-9.39,17z/data=!3d38.7876!4d-9.3906"); i.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); })()`);
+    await sleep(400);
+    if ((await c.p.eval<string>(`document.querySelector("dialog[open] input").value`)) !== "Pena Palace") c.fail("The link's name didn't fill the name");
+    if (!(await c.p.eval<boolean>(`document.querySelector("dialog[open] .place-geo")?.textContent.includes("38.78760")`))) c.fail("The link's location wasn't read");
+  } },
   { id: "sh-trip-day", name: "Name a day", hash: doc("Trips/Lisbon.md"), steps: sheet({ kind: "tripDay", path: "Trips/Lisbon.md", day: 3 }) },
   { id: "sh-booking-add", name: "Add a booking", hash: doc("Trips/Lisbon.md"), steps: sheet({ kind: "booking", path: "Trips/Lisbon.md" }) },
   { id: "roadmap-made", name: "Make the roadmap from the draft (one stage left out)", hash: "#topics/Longevity", bottom: true, steps: async ({ p, fail }) => {
