@@ -33,6 +33,8 @@ if (isCaptureWindow()) {
 }
 
 function startApp() {
+  // the Mac app's window without a title bar (src-tauri/src/lib.rs build_main): room for the traffic lights
+  if ((window as { __kpOverlay?: boolean }).__kpOverlay) document.documentElement.classList.add("mac-overlay");
   trackHistory();
   startExternalLinks();
   watchViewport();

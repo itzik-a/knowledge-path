@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The web app (the live site, or the dev server under npm run mac) may call the app's commands, open links in the browser, put text on the clipboard (the launcher's Copy) and turn launch at login on and off, and open or hide the scratch note. Nothing else gets the bridge.",
+  "description": "The web app (the live site, or the dev server under npm run mac) may call the app's commands, open links in the browser, put text on the clipboard (the launcher's Copy) and turn launch at login on and off, and open or hide the scratch note, and drag the window by its top (data-tauri-drag-region). Nothing else gets the bridge.",
   "windows": [
     "main",
     "capture",
@@ -15,6 +15,8 @@
   },
   "permissions": [
     "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
     "opener:allow-open-url",
     "opener:allow-default-urls",
     "clipboard-manager:allow-write-text",

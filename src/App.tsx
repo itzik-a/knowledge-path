@@ -199,7 +199,7 @@ export function App() {
   return (
     <PanesContext.Provider value={panes}>
     <div className={`shell${sideSlim ? " side-slim" : ""}`}>
-      <aside className="sidebar">
+      <aside className="sidebar" data-tauri-drag-region>
         <div className="side-top">
           <a className="brand" href="#home" aria-label="Knowledge Hub, home" title={sideSlim ? "Home" : undefined}>
             <img src={logoOf(accent)} alt="" width={30} height={30} />
@@ -277,7 +277,7 @@ export function App() {
         </div>
       </aside>
 
-      <header className="topbar">
+      <header className="topbar" data-tauri-drag-region>
         <a className="brand" href="#home" aria-label="Knowledge Hub, home">
           <img src={iconOf(accent)} alt="" width={28} height={28} />
           <span>Knowledge Hub</span>

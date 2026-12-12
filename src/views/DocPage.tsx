@@ -206,7 +206,7 @@ function NoteTop({ title, left, tools, watch }: { title: string; left: ReactNode
     return () => io.disconnect();
   }, [watch]);
   return (
-    <div className={`note-top${past ? " past" : ""}`}>
+    <div className={`note-top${past ? " past" : ""}`} data-tauri-drag-region>
       {left}
       <span className="note-top-title clamp1" dir="auto" aria-hidden={!past}>{title}</span>
       <div className="head-tools">{tools}</div>

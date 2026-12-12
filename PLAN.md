@@ -1060,3 +1060,16 @@ Built. On the iPhone: Claude 2.4 → ~1 screen (models folded; 2 open), Search &
 130. **Notes in three columns**: sections and tags in the sidebar, the one-row head, clean previews, thumbnails.
 131. **The editor's details**.
 132. **The Mac window**; docs (FEATURES.md, CLAUDE.md, this plan's status), the UI audit, deploy.
+
+### Status 2026-12-12
+All seven milestones are built (126–132). What changed while building:
+- **Aa stays out of ⋯**: it's in the sidebar's row of icons and the iPhone's top bar, where it already was for every page.
+- **Page heads' add buttons** (Library, Inbox, Paths, Recipes, Topics, Habits, Anime, People, Reminders) became grey pills; a filled accent button is left only for a sheet's main action.
+- **The layouts** in a note's ⋯: hide / show the sidebar, and beside the Notes list Bear's three (the note only, notes and the note, all three); the old button above the note that hid the list is gone.
+- **The sections column** stays where the sidebar can't hold them: with the sidebar narrowed to its rail, Notes shows its own column again (and on the iPhone the section's name opens them).
+- **Journal and Graph** keep their Notes · Journal · Graph tabs; the Notes list reaches them from its ⋯.
+- **Thumbnails** come from a note's first sketch (drawn without its paper) or first `https` image; a locked note never shows one, and locked files aren't shown.
+- **The word count** left notes, journal days and people for the ⓘ panel; topic overviews and a saved link's notes keep it under the editor.
+- **Rules** were already a hairline; nothing changed there.
+- **The Mac window** needs the app built again (`npm run mac:build`); the page only makes room for the traffic lights when the new build tells it to (`html.mac-overlay`), so an older build that loads the site looks as before. Still to check by hand: dragging the window, double-click to zoom, the lights over a narrowed sidebar.
+

@@ -117,7 +117,7 @@ export function NotesView({ nav, pane = false, open, sectionsFirst = false }: { 
       {!hidden && <div className="notes-list-col" ref={listRef}>
         {/* Bear's head: the section (a button for the sections when they aren't beside it), ⋯ (sort, the journal, the
             graph, select), search, new note */}
-        <div className="nlist-head">
+        <div className="nlist-head" data-tauri-drag-region>
           {showNav || inSide
             ? <h1 className="notes-title" dir="auto">{label} <span className="muted">{shown.length}</span></h1>
             : (

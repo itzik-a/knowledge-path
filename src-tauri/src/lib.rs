@@ -158,11 +158,19 @@ fn web_window<'a>(app: &'a AppHandle, label: &str, url: Url) -> WebviewWindowBui
 }
 
 fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
-  web_window(app, "main", base_url())
+  let b = web_window(app, "main", base_url())
     .title("Knowledge Hub")
     .inner_size(1240.0, 860.0)
-    .min_inner_size(380.0, 480.0)
-    .build()
+    .min_inner_size(380.0, 480.0);
+  // Bear's window (PLAN.md §33): no title bar, the page reaches the top and the traffic lights sit over the sidebar.
+  // The flag tells the page (main.tsx: html.mac-overlay), so a build without this keeps the page as it was.
+  #[cfg(target_os = "macos")]
+  let b = b
+    .title_bar_style(tauri::TitleBarStyle::Overlay)
+    .hidden_title(true)
+    .traffic_light_position(tauri::LogicalPosition::new(18.0, 20.0))
+    .initialization_script("window.__kpOverlay = true;");
+  b.build()
 }
 
 /// The launcher's size: the page's box is inside it, with room for its shadow; the rest of the window is see-through.

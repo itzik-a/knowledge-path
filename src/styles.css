@@ -2756,3 +2756,8 @@ html.listening .fmt-bar { bottom: 96px; } /* above the reading dock */
 .biu span { display: inline-flex; gap: 1px; font: 600 .95rem var(--font); }
 .biu i { font-family: Georgia, serif; }
 .icon-btn.biu.on { color: var(--ink); background: var(--side-on); }
+
+/* The Mac app's window without a title bar (PLAN.md §33; html.mac-overlay from main.tsx): the traffic lights sit over
+   the sidebar's top, the brand row under them; on a narrow window, beside the top bar's start */
+@media (min-width: 768px) { html.mac-overlay .sidebar { padding-top: 48px; } }
+html.mac-overlay .topbar { padding-inline-start: 84px; }
