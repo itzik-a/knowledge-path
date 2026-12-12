@@ -3034,3 +3034,6 @@ body:has(.main.flat) { background: var(--surface); }
 /* on a page a filled accent button is too loud (PLAN.md §33: a sheet's main action only): Bear's soft accent */
 .main.flat .btn.primary:where(:not(dialog *)) { background: var(--accent-soft); color: var(--accent); }
 .main.flat .btn.primary .fc-kbd { opacity: 1; }
+/* the iPhone's bars, quieter: the tab names in a regular weight */
+.tabbar a { font-weight: 500; }
+.tabbar a[aria-current="page"] { font-weight: 600; }

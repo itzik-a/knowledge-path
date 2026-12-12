@@ -1171,3 +1171,13 @@ Status 2026-12-12: 133–138 built, one commit each. Changed while building: Cla
 143. **The other list pages**.
 144. **The other pages** as pages.
 145. **The iPhone's bars**, every device and theme checked; docs (FEATURES.md, CLAUDE.md, this plan's status), the UI audit, deploy.
+
+### Status 2026-12-12
+All seven milestones are built (139–145), one commit each except 139–141, which went in together (the shared pieces were shaped on Home and Topics). What changed while building:
+- **Select stays a word** ("Select" / "Cancel") in page heads; Add, New …, and Ask Claude became icons with a tooltip. Study paths and People on the Topics page stay as quiet words.
+- **A page's accent buttons** (Cook, Start, + Place, Show, Keep, +1) are the soft accent (`--accent-soft` with the accent's text), not removed: §33's rule (filled only for a sheet's main action) now holds on every page.
+- **Section headings** are small and grey in sentence case, not capitals (a button inside a heading doesn't take `text-transform`, and sentence case is calmer).
+- **Detail pages** keep the page's 760 px column (not the note's 700 px); they lost their cards and the emoji tile beside the title.
+- **A topic's word count** stays under its overview (a topic page has no ⓘ).
+- **The iPhone's bars** were already glass with quiet icons; only the tab names got lighter.
+- Checked: the full UI audit (13 devices and themes, 1404 screens), 143 findings against 231 before, no new kind. Left as they were (older than this plan): the Training card's "Week plan" link and a recipe's stars are under 44 px on the iPhone.
