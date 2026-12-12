@@ -50,6 +50,9 @@
   /* sketches: the highlighter ink, and the page behind an SVG drawn elsewhere (it may expect white) */
   --hl-ink: #FFD60A;
   --paper: #FFFFFF;
+  /* ==highlights== in notes, Bear's lime green, the text on it a shade darker */
+  --mark: #CBFF9F;
+  --mark-ink: #182C08;
   /* Training (src/workout/): a dose's mode (reps / hold / time), the progress charts and the movement drawings */
   --reps: #1D4ED8; --reps-soft: #E6EDFD;
   --hold: #B4410C; --hold-soft: #FDECE1;
@@ -61,6 +64,8 @@
 
 /* Dark: <html data-theme="dark">, set from the choice in settings or the system's (src/lib/theme.ts) */
 :root[data-theme="dark"] {
+  --mark: #3A5A1C;
+  --mark-ink: #E8F7D8;
   --bg: #0C0B0A;
   --surface: #171513;
   --surface-2: #211F1C;
@@ -161,6 +166,8 @@
    tokens with the surfaces changed; after the accents so it wins over Crimson's and Graphite's surfaces. Teal, green and their red get
    darker on this paper to keep 4.5:1 (every accent checked on bg, surface and surface-2). */
 :root[data-theme="sepia"] {
+  --mark: #D4F2A2;
+  --mark-ink: #1F2C0C;
   --bg: #F2E8CF; --surface: #F9F1DC; --surface-2: #ECE1C4; --raised: #FDF7E7; --ink: #3A2E1F; --muted: #6A5A41;
   --line: rgba(58, 46, 31, .11); --track: rgba(58, 46, 31, .09); --toast-bg: #3A2E1F; --toast-ink: #F2E8CF;
   --glass: rgba(249, 241, 220, .78); --glass-line: rgba(58, 46, 31, .08); --grid: #E4D8B9; --axis: #C4B592;
@@ -1870,7 +1877,7 @@ html.listening .main { padding-bottom: calc(var(--tabbar-h) + 96px + env(safe-ar
 
 /* ==highlight== and Obsidian callouts (src/lib/markdown.ts). The family's colour is only the stripe, a faint wash and
    the icon; the text stays ink. */
-.prose mark { background: color-mix(in srgb, var(--s4) 30%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }
+.prose mark { background: var(--mark); color: var(--mark-ink); border-radius: 3px; padding: 0 2px; }
 .prose blockquote.callout {
   --c: var(--s1);
   color: var(--ink); padding: 10px 14px; border-radius: 10px;
@@ -2750,7 +2757,7 @@ html.listening .fmt-bar { bottom: 96px; } /* above the reading dock */
 .fmt-ic { display: inline-flex; align-items: center; }
 .fmt-txt.b { font-weight: 800; }
 .fmt-txt.i { font-style: italic; font-family: Georgia, serif; }
-.fmt-txt.hl { padding: 1px 4px; border-radius: 3px; background: var(--hl-ink); color: #15120F; }
+.fmt-txt.hl { padding: 1px 4px; border-radius: 3px; background: var(--mark); color: var(--mark-ink); }
 .fmt-txt.tbl { font-size: 1.15rem; font-weight: 400; }
 .fmt-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
 .fmt-menu .menu-list { bottom: calc(100% + 8px); left: 50%; right: auto; translate: -50% 0; min-width: 180px; }
@@ -2809,7 +2816,7 @@ html.mac-overlay .topbar { padding-inline-start: 84px; }
 .leg-rail { flex: none; width: 2px; align-self: stretch; min-height: 18px; margin-inline-start: 24px; border-radius: 1px; background: var(--line); }
 .mode-chips .chip { min-width: 44px; justify-content: center; }
 .mode-chips { gap: 6px 4px; }
-.place-geo { margin: -8px 0 0; text-align: start; font-variant-numeric: tabular-nums; }
+
 .form-row.place-when { grid-template-columns: minmax(0, 1fr) 128px; }
 .bookings { list-style: none; margin: 0; padding: 0; display: grid; }
 .booking { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
@@ -2835,3 +2842,10 @@ html.mac-overlay .topbar { padding-inline-start: 84px; }
 .trip-today { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: .9rem; }
 .trip-today li.done { color: var(--muted); text-decoration: line-through; }
 .tabnum { font-variant-numeric: tabular-nums; }
+.place-geo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; }
+.place-hits { list-style: none; margin: -6px 0 0; padding: 0; display: grid; border-radius: var(--radius-sm); background: var(--surface-2); overflow: hidden; }
+.place-hits li + li { border-top: 1px solid var(--line); }
+.place-hits button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 6px 10px; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.place-hits button:hover { background: var(--line); }
+.place-hits .grow { display: grid; gap: 1px; min-width: 0; }
+.place-hits .hit-name { overflow-wrap: anywhere; }

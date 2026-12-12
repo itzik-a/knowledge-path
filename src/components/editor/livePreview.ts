@@ -295,8 +295,12 @@ function build(view: EditorView, host: PreviewHost): { deco: DecorationSet; atom
           const at = l.from + m.index!;
           if (inCode(tree.resolveInner(at, 1))) continue;
           const end = at + m[0].length;
-          out.push(mark("cm-lp-hl").range(at + 2, end - 2));
-          if (!near(at, end)) { hide(at, at + 2); hide(end - 2, end); }
+          // Bear's: while editing it, the == marks sit in the green too, muted
+          if (near(at, end)) {
+            out.push(mark("cm-lp-hl cm-lp-hl-open").range(at, end));
+            out.push(mark("cm-lp-hl-eq").range(at, at + 2), mark("cm-lp-hl-eq").range(end - 2, end));
+          }
+          else { out.push(mark("cm-lp-hl").range(at + 2, end - 2)); hide(at, at + 2); hide(end - 2, end); }
         }
       }
       if (l.text.includes("#")) {
@@ -598,7 +602,9 @@ const theme = EditorView.baseTheme({
     WebkitMask: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3 1.5h5.5V7M8.5 1.5 1.5 8.5' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") center/contain no-repeat",
   },
   ".cm-line[dir=rtl] .cm-lp-ext": { transform: "scaleX(-1)" },
-  ".cm-lp-hl": { background: "color-mix(in srgb, var(--s4) 35%, transparent)", borderRadius: "3px", padding: "0 1px" },
+  ".cm-lp-hl": { background: "var(--mark)", color: "var(--mark-ink)", borderRadius: "3px", padding: "0 1px" },
+  ".cm-lp-hl-open": { padding: "0" },
+  ".cm-lp-hl-eq": { color: "color-mix(in srgb, var(--mark-ink) 45%, var(--mark))" },
   ".cm-lp-quote": { borderInlineStart: "3px solid var(--accent)", paddingInlineStart: "12px !important", color: "var(--muted)" },
   ".cm-lp-callout-title": { fontWeight: "650", color: "var(--ink)" },
   ".cm-lp-cbox": {
