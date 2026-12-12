@@ -19,6 +19,7 @@ import { getReading, useReading } from "../lib/reading";
 import { resolve } from "../../shared/index.ts";
 import { docHref, go, tagHref } from "../lib/route";
 import { headingSizes, livePreview, type PreviewHost } from "./editor/livePreview";
+import { folding } from "./editor/folding";
 import { listenMark } from "./editor/listenMark";
 import { createNote } from "../state/actions";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -181,6 +182,7 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
           markdown({ base: markdownLanguage }),
           syntaxHighlighting(style),
           headingSizes,
+          folding(path),
           preview.current.of(getReading().editor === "live" ? livePreview(previewHost(path)) : []),
           listenMark(path),
           // on a touch screen CodeMirror's own menu is hidden (it can't place itself above the iPhone keyboard): the

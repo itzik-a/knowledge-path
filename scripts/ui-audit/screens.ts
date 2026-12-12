@@ -282,7 +282,7 @@ export const SCREENS: Screen[] = [
     if (!(await p.waitFor(`document.querySelector(".cm-content")`, 8000))) return fail("The note didn't open in the editor");
     await sleep(300);
     const h = `[...document.querySelectorAll(".cm-line")].find((l) => l.textContent.endsWith("Lists"))`;
-    const at = await p.eval<[number, number] | null>(`(() => { const l = ${h}; if (!l) return null; l.scrollIntoView({ block: "center" }); const r = l.getBoundingClientRect(); return [r.left + 60, r.top + r.height / 2]; })()`);
+    const at = await p.eval<[number, number] | null>(`(() => { const l = ${h}; if (!l) return null; l.scrollIntoView({ block: "center" }); const r = l.getBoundingClientRect(); return [r.left + 12, r.top + r.height / 2]; })()`);
     if (!at) return fail("No “Lists” heading in the editor");
     await p.tapAt(at[0], at[1]);
     await sleep(400);
@@ -297,6 +297,35 @@ export const SCREENS: Screen[] = [
     if (bullets < 3) fail(`Only ${bullets} bullets drawn`);
     if (!(await p.eval<boolean>(`!!document.querySelector(".cm-lp-tag")`))) fail("The #tag isn't a pill");
     if (!(await p.eval<boolean>(`!!document.querySelector(".cm-lp-missing")`))) fail("A link to a note not written yet isn't dimmed");
+  } },
+  { id: "edit-fold", name: "Folding in the editor: ## Cards starts folded, a heading folds and stays folded", hash: doc("Notes/Flashcards on sleep.md"), steps: async (c) => {
+    const { p, fail } = c;
+    if (!(await p.waitFor(`document.querySelector(".cm-content")`, 8000))) return fail("The note didn't open in the editor");
+    await sleep(500);
+    if (!(await p.eval<boolean>(`!!document.querySelector(".cm-fold-ph")`))) fail("## Cards isn't folded at first");
+    if (await p.eval<boolean>(`[...document.querySelectorAll(".cm-line")].some((l) => l.textContent.includes("half-life"))`)) fail("The folded cards still show");
+    await p.eval(`location.hash = ${JSON.stringify(doc("Notes/Live preview.md"))}`);
+    if (!(await p.waitFor(`[...document.querySelectorAll(".cm-line")].some((l) => l.textContent.endsWith("Lists"))`, 8000))) return fail("The Live preview note didn't open");
+    await sleep(400);
+    const lists = `[...document.querySelectorAll(".cm-line")].find((l) => l.textContent.endsWith("Lists"))`;
+    const at = await p.eval<[number, number] | null>(`(() => { const l = ${lists}; l.scrollIntoView({ block: "center" }); const r = l.getBoundingClientRect(); return [r.left + 30, r.top + r.height / 2]; })()`);
+    await p.tapAt(at![0], at![1]);
+    await sleep(300);
+    const chev = await p.eval<[number, number] | null>(`(() => { const b = ${lists}?.querySelector(".cm-fold-chev"); if (!b || getComputedStyle(b).opacity === "0") return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    if (!chev) return fail("No chevron on the heading the cursor is on");
+    await p.tapAt(chev[0], chev[1]);
+    await sleep(300);
+    if (await p.eval<boolean>(`[...document.querySelectorAll(".cm-line")].some((l) => l.textContent === "one")`)) return fail("Tapping the chevron didn't fold the section");
+    await p.eval(`location.hash = "#notes"`);
+    await sleep(600);
+    await p.eval(`location.hash = ${JSON.stringify(doc("Notes/Live preview.md"))}`);
+    await p.waitFor(`document.querySelector(".cm-fold-ph")`, 8000);
+    await sleep(400);
+    if (await p.eval<boolean>(`[...document.querySelectorAll(".cm-line")].some((l) => l.textContent === "one")`)) fail("The fold wasn't kept when the note opened again");
+    await p.eval(`${lists}?.scrollIntoView({ block: "center" })`);
+    await sleep(300);
+    const ph = await p.eval<boolean>(`(() => { const b = document.querySelector(".cm-fold-ph"); return !!b && b.getBoundingClientRect().width > 0; })()`);
+    if (!ph) fail("No … where the section is folded");
   } },
   { id: "edit-note-scrolled", name: "Editing, scrolled down", hash: doc("Notes/Long note.md"), steps: async (c) => { await editNote(c); await c.p.eval(`(document.querySelector(".cm-scroller")?.scrollHeight > innerHeight ? document.querySelector(".cm-scroller") : document.scrollingElement).scrollBy(0, 900)`); await sleep(800); } },
   { id: "select-library", name: "Library, two selected", hash: "#library", steps: selectTwo, bottom: true },
