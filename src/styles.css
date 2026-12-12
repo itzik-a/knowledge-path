@@ -2761,3 +2761,10 @@ html.listening .fmt-bar { bottom: 96px; } /* above the reading dock */
    the sidebar's top, the brand row under them; on a narrow window, beside the top bar's start */
 @media (min-width: 768px) { html.mac-overlay .sidebar { padding-top: 48px; } }
 html.mac-overlay .topbar { padding-inline-start: 84px; }
+/* the format bar and the floating buttons: the selection's Claude / Highlight above the bar, and the bar above the
+   reading dock while Listen plays */
+@media (min-width: 768px) {
+  body:has(.fmt-bar) .hl-float { bottom: 76px; }
+  html.listening .fmt-bar { bottom: 82px; }
+  html.listening body:has(.fmt-bar) .hl-float { bottom: 140px; }
+}

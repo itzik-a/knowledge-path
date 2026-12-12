@@ -114,6 +114,11 @@ window.__checks = function (o) {
     const inside = (x, y) => x.left >= y.left - 1 && x.right <= y.right + 1 && x.top >= y.top - 1 && x.bottom <= y.bottom + 1;
     const small = (x) => x.width <= 72 && x.height <= 72;
     if ((inside(ra, rb) && small(ra)) || (inside(rb, ra) && small(rb))) continue; // a button docked in a bar (the + in the tab bar)
+    // a popover (the Aa and ⓘ panels) is meant to lie over what's under it, and a sticky column as tall as the screen
+    // (the sidebar, the Notes list beside a note) is a column, not a floating thing
+    const popover = (x) => x.matches(".read-panel, .info-panel");
+    const column = (x, r) => cs(x).position === "sticky" && r.height >= H * 0.8;
+    if (popover(a) || popover(b) || column(a, ra) || column(b, rb)) continue;
     if (w > 6 && h > 6) add("overlap", "high", "Two floating things overlap by " + Math.round(w) + "×" + Math.round(h) + "px: " + sel(a) + " and " + sel(b), a, { left: Math.max(ra.left, rb.left), top: Math.max(ra.top, rb.top), width: w, height: h });
   }
 

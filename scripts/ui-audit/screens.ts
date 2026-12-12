@@ -59,9 +59,10 @@ const tapOut = (opener: string, popup: string) => async ({ p, fail }: Ctx) => {
 /** Read the note aloud: its Listen button, or on a phone Listen in its More menu. */
 async function startListen({ p, fail }: Ctx) {
   if (!(await p.tap(`.head-tools button[aria-label="Listen"]`))) {
-    if (!(await p.tap(`.doc-bar button[aria-label="More"]`))) return fail("No Listen button and no More menu");
+    // a note's Listen is in its ⋯ menu (PLAN.md §33)
+    if (!(await p.tap(`.note-top .menu > button`))) return fail("No Listen button and no ⋯ menu");
     await sleep(300);
-    if (!(await p.tapText("Listen", ".menu-list"))) return fail("No Listen in the More menu");
+    if (!(await p.tapText("Listen", ".menu-list"))) return fail("No Listen in the ⋯ menu");
   }
   if (!(await p.waitFor(`document.querySelector(".listen-dock")`, 3000))) fail("The reading dock didn't show");
   await p.eval(`__audit.hideToast()`).catch(() => {});
@@ -415,7 +416,7 @@ export const SCREENS: Screen[] = [
     const text = await p.eval<string>(`document.querySelector(".read-panel")?.textContent ?? ""`);
     if (!text.includes("Leda · Chirp 3 HD") || !text.includes("Achernar · Chirp 3 HD")) fail("The Google voices aren't in the Aa panel");
   } },
-  { id: "aa-tap-out", name: "Tap outside the Aa panel", hash: "#notes", steps: tapOut(".aa-btn", ".read-panel") },
+  { id: "aa-tap-out", name: "Tap outside the Aa panel", hash: "#library", steps: tapOut(".aa-btn", ".read-panel") },
   { id: "menu-tap-out", name: "Tap outside a ••• menu", hash: "#topics/Longevity", steps: tapOut(".main .menu > button", ".menu-list") },
   { id: "feed-entry", name: "Feed, an entry opened", hash: "#inbox/feed", steps: async ({ p }) => { await p.tap(".main article, .main .entry-card, .main .card"); await sleep(500); } },
   { id: "sidebar-slim", name: "Sidebar narrowed (⌘\\)", hash: "#library", on: ["mac"], steps: async ({ p }) => { await p.key("\\", 4); await sleep(500); } },
