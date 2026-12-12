@@ -329,11 +329,22 @@ export const SCREENS: Screen[] = [
   { id: "scratchpad", name: "The Scratchpad note", hash: "#doc/Scratchpad.md" },
   { id: "sh-search-web", name: "Search, a site's keyword", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("yt stoicism lecture"); await sleep(800); } },
   { id: "sh-settings", name: "Vault & settings", hash: "#home", steps: sheet({ kind: "data" }), core: true },
-  ...["vault", "claude", "voices", "reminders", "appearance", "home", "notes", "search", "capture", "more"].map((s): Screen => ({ id: `sh-settings-${s}`, name: `Settings → ${s}`, hash: "#home", steps: sheet({ kind: "data", section: s }) })),
+  ...["vault", "claude", "voices", "reminders", "appearance", "home", "search", "more"].map((s): Screen => ({ id: `sh-settings-${s}`, name: `Settings → ${s}`, hash: "#home", steps: sheet({ kind: "data", section: s }) })),
   { id: "sh-topic", name: "New topic", hash: "#topics", steps: sheet({ kind: "topic" }) },
   { id: "sh-topic-edit", name: "Edit a topic", hash: "#topics/Longevity", steps: sheet({ kind: "topic", id: "Longevity" }) },
   { id: "sh-habit", name: "Edit a habit", hash: "#habits", steps: sheet({ kind: "habit", path: "Habits/Read.md" }) },
   { id: "sh-shortcuts", name: "Shortcuts", hash: "#home", steps: sheet({ kind: "shortcuts" }) },
+  { id: "sh-settings-claude-models", name: "Settings → Claude, the models open", hash: "#home", steps: async (c) => {
+    await sheet({ kind: "data", section: "claude" })(c);
+    if (!(await c.p.tapText("Choose the model for each feature", "dialog[open]"))) c.fail("No models disclosure");
+    await sleep(400);
+    if (!(await c.p.eval<boolean>(`document.querySelectorAll("dialog[open] .claude-model-row select").length >= 15`))) c.fail("The model rows aren't shown");
+  } },
+  { id: "sh-shortcuts-search", name: "Shortcuts, at what to type in Search", hash: "#home", steps: async (c) => {
+    await sheet({ kind: "shortcuts", section: "search" })(c);
+    const first = await c.p.eval<string>(`document.querySelector("dialog[open] .dlg-section h3")?.id ?? ""`);
+    if (first !== "k-typed") c.fail("The Shortcuts sheet didn't open at what to type in Search");
+  } },
   { id: "sh-private", name: "Passphrase for locked notes", hash: "#home", steps: sheet({ kind: "private" }) },
   { id: "note-files", name: "A note with locked files", hash: "#home", core: true, steps: async (c) => {
     const r = await c.p.eval(`__audit.files().then((x) => { location.hash = "#doc/" + x.note.split("/").map(encodeURIComponent).join("/"); return x; })`) as { files?: string[] } | undefined;

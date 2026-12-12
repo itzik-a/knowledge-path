@@ -87,6 +87,16 @@ export function Select<T extends string>({ value, onChange, options, id, label }
   );
 }
 
+/** The longer explanation of a setting, folded: privacy, cost and how it works (settings pages). */
+export function How({ children, label = "How it works" }: { children: ReactNode; label?: string }) {
+  return (
+    <details className="how">
+      <summary>{label}</summary>
+      <div className="how-body muted small">{children}</div>
+    </details>
+  );
+}
+
 /** A modal sheet (bottom sheet on phones, centred dialog on wider screens). */
 export function Sheet({ title, onClose, children, actions, wide }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);

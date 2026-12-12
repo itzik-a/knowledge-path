@@ -13,7 +13,7 @@ import { go } from "../lib/route";
 import { closeSheetReq } from "../lib/sheets";
 import { comingUp, resyncReminders, syncReminders, useReminderState } from "../state/reminders";
 import { setCardReminder, useCardReminder } from "../state/settings";
-import { Field, Stepper, Switch } from "./ui";
+import { Field, How, Stepper, Switch } from "./ui";
 
 const errText = (e: unknown) => (e instanceof PushError ? e.message : (e as Error).message || "Something went wrong.");
 const when = (t: number) => new Date(t).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -24,11 +24,10 @@ export function RemindersSection() {
   return (
     <section className="dlg-section" aria-labelledby="rem-title">
       <h3 id="rem-title">Reminders</h3>
-      <p className="muted small">
-        Notifications while the app is closed: a fast reaching its length, a habit not done by its time, flashcards due, a cook or session timer
-        ending. Your reminders server (a small Cloudflare Worker) sends each one at its time. Every reminder is encrypted on your device for
-        the device it goes to, so the server knows only when to send it, not what it says.
-      </p>
+      <p className="muted small">Notifications while the app is closed: fasts, habits, flashcards due, note reminders and timers.</p>
+      <How>
+        <p>Your reminders server (a small Cloudflare Worker) sends each one at its time. Every reminder is encrypted on your device for the device it goes to, so the server knows only when to send it, not what it says.</p>
+      </How>
       {!support.ok ? <p className="small">{support.why}</p> : !cfg ? <ConnectPush /> : <PushSettings cfg={cfg} />}
     </section>
   );

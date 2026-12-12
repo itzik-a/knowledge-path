@@ -980,3 +980,15 @@ RSUs are an investment of their own kind, made of **grants**: the company's tick
 ### Status 2026-12-12
 116 built. **Checked**: typecheck, the tests (67 files, 680), the UI audit's `sh-settings-voices` and `aa-google` on the iPhone, iPad and Mac (Google's voice lists mocked; the Aa panel's findings are the ones `aa` already had). **Not checked here** (needs the user): a real key, Chirp's Hebrew voice (Test lists the best voice per language), playing on the iPhone (the first tap unlocks the clip player), the Mac app's launcher Say it.
 
+
+## 30. Vault & settings, reorganised (planned and built 2026-12-12)
+
+**Asked by the user**: the settings sheet had grown long; a better layout, agreed before changing anything. **Decided with the user** (all four): the Search page's how-to tables move to the Shortcuts sheet; the Claude page's models grouped, one dropdown each, and filling in saved links moves to Vault & sync; the menu in groups with fewer rows; shorter intros with the details folded.
+
+- **The menu**: Connections (Vault & sync, Claude, Voices, Reminders, Mac app), The app (Appearance & notes, which takes in Checklists; Home; Search & launcher), Other (Import, backup & more, which takes in Save from other apps). 11 rows → 9 (8 outside the Mac app). Old section ids still open the right page.
+- **Claude**: the model choices under "Choose the model for each feature" (folded; a line says how many differ from the defaults), grouped Reading and asking / Making things / Food / Tools, a dropdown each, "· default X" beside a changed one.
+- **Search & launcher**: the web search and the word languages, and "What you can type in Search →", which opens the Shortcuts sheet with that section first (sites' keywords, answers, `def` / `tr`, type-to-add words, the launcher's links in the Mac app).
+- **How it works**: `How` in ui.tsx, a folded `<details>`, on Claude, Voices (privacy and cost; getting a key), Reminders and filling in saved links.
+
+### Status 2026-12-12
+Built. On the iPhone: Claude 2.4 → ~1 screen (models folded; 2 open), Search & launcher 2.8 → 1, Voices 1.2 → 1. **Checked**: typecheck, the tests (67 files, 680), the UI audit's settings screens on every device (new: `sh-settings-claude-models`, `sh-shortcuts-search`; the pages `notes` and `capture` are gone from the list); the findings left are older ones (the vault page's repo link, the Aa panel's).

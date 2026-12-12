@@ -19,7 +19,7 @@ export type SheetReq =
   /** add a recipe's ingredients to the shopping list */
   | { kind: "shop"; path: string }
   /** every keyboard shortcut and slash command */
-  | { kind: "shortcuts" }
+  | { kind: "shortcuts"; section?: "search" }
   /** /ask: a question to Claude about a note */
   | { kind: "ask"; path: string }
   /** start a timed habit (a fast): choose how long */

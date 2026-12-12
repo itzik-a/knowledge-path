@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { clearClips, listVoices, setGoogleKey, setGooglePrefs, useGoogleChars, useGoogleKey, useGooglePrefs, cloudLang, type CloudVoice } from "../lib/cloudTts";
 import { showToast } from "../lib/toast";
-import { Field, Select, Switch } from "./ui";
+import { Field, How, Select, Switch } from "./ui";
 
 const TESTED = [["en-US", "English"], ["he-IL", "Hebrew"]] as const;
 
@@ -51,13 +51,11 @@ export function GoogleVoicesSection() {
   return (
     <section className="dlg-section" aria-labelledby="voices-title">
       <h3 id="voices-title">Google voices</h3>
-      <p className="muted small">
-        Google's most natural voices (Chirp 3 HD where a language has them) for Listen and for Say it on words, instead of
-        this device's own. It uses your own Google Cloud API key, billed to your account past Google's monthly free
-        allowance. While it's on, the text being read goes from here to Google; locked notes and Finance are never read
-        aloud. Each clip is kept on this device, so a paragraph is paid for once. Switched off, or when Google can't be
-        reached, the device's voice reads, sending nothing anywhere.
-      </p>
+      <p className="muted small">Google's most natural voices (Chirp 3 HD) for Listen and Say it, with your own Google Cloud key. Off: this device's own voices.</p>
+      <How label="Privacy and cost">
+        <p>While it's on, the text being read goes from here to Google; locked notes and Finance are never read aloud.</p>
+        <p>It's billed to your Google Cloud account past Google's monthly free allowance. Each clip is kept on this device, so a paragraph is paid for once. When Google can't be reached, the device's voice reads.</p>
+      </How>
       <label className="switch-row">
         <Switch on={p.on && !!key} onChange={(on) => setGooglePrefs({ on })} label="Use Google voices on this device" />
         Use Google voices on this device{!key && <span className="muted small"> (add a key first)</span>}
@@ -80,11 +78,10 @@ export function GoogleVoicesSection() {
             </Field>
             <div className="btn-row"><button className="btn primary sm" type="submit" disabled={!v.trim()}>Save</button></div>
           </form>
-          <p className="muted small">
-            The same key as Language Path works. Otherwise, in the Google Cloud console: turn on the Cloud Text-to-Speech
-            API, create an API key under Credentials and restrict it to that API and the website itzik-a.github.io. The key
-            stays on this device (not in the vault, not synced).
-          </p>
+          <How label="Getting a key">
+            <p>The same key as Language Path works. Otherwise, in the Google Cloud console: turn on the Cloud Text-to-Speech API, create an API key under Credentials and restrict it to that API and the website itzik-a.github.io.</p>
+            <p>The key stays on this device (not in the vault, not synced).</p>
+          </How>
         </>
       )}
       <div className="btn-row">

@@ -471,6 +471,15 @@ html.dragging, html.dragging * { user-select: none; -webkit-user-select: none; c
 .settings-back { display: inline-flex; align-items: center; gap: 4px; justify-self: start; min-height: 36px; }
 .settings-page > .dlg-section:first-of-type { border-top: 0; padding-top: 0; }
 .settings-page > .dlg-section:only-of-type > h3 { display: none; }
+.settings-group { display: grid; gap: 6px; }
+.settings-group-title { margin: 0; font-size: .75rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.how > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--accent); font-weight: 550; font-size: .9rem; cursor: pointer; list-style: none; }
+.how > summary::-webkit-details-marker { display: none; }
+.how > summary::after { content: "›"; transition: transform .15s; }
+.how[open] > summary::after { transform: rotate(90deg); }
+.how-body { display: grid; gap: 8px; padding-bottom: 4px; }
+.how-body .claude-models { color: var(--ink); font-size: 1rem; }
+.how-body p { margin: 0; }
 .dlg-actions { display: grid; gap: 8px; }
 .dlg-actions .btn { justify-self: stretch; }
 .dlg-actions.row { grid-template-columns: 1fr 1fr; }
@@ -999,8 +1008,9 @@ a.cite:hover { background: var(--ink); color: var(--bg); }
 .ask-start .chip { text-align: start; height: auto; }
 .ask-history li { display: flex; align-items: center; gap: 6px; }
 .ask-history-open { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: start; min-height: 48px; padding: 8px 4px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
-.claude-models { display: grid; gap: 8px; margin-top: 14px; }
-.claude-model-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.claude-models { display: grid; gap: 4px; }
+.claude-models > .field-label { margin-top: 6px; }
+.claude-model-row { display: grid; grid-template-columns: minmax(0, 1fr) 136px; align-items: center; gap: 12px; }
 /* Vault & settings → Reminders (components/Reminders.tsx) */
 .rem-block { display: grid; gap: 6px; margin-top: 18px; }
 .rem-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-height: 44px; }
@@ -1841,7 +1851,7 @@ kbd {
   font: 600 .82rem/1.5 ui-monospace, "SF Mono", Menlo, monospace; color: var(--ink);
   background: var(--surface-2); box-shadow: inset 0 -1px 0 var(--line);
 }
-.slash-group h4 { font-size: .78rem; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 10px 0 2px; }
+.slash-group h4, .dlg-section > h4 { font-size: .78rem; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 10px 0 2px; }
 .kb-row { display: flex; align-items: center; }
 /* the completion menu, shown in the bar on touch screens (CodeMirror's own is hidden there) */
 .cm-tooltip.cm-menu-in-bar { display: none !important; }

@@ -1,6 +1,8 @@
-/* "Vault & settings": a list of groups (with what each is set to now), each its own page with a way back: the vault
-   and locked notes, Claude (this device's key, the models, filling in saved links), appearance, Home, checklists,
-   search and the launcher, saving from other apps, backup and more. `openSheet({ kind: "data", section })` opens a page straight away. */
+/* "Vault & settings": the pages in three groups (with what each is set to now), each its own page with a way back.
+   Connections: the vault (sync, locked notes, filling in saved links), Claude (this device's key, the models), Voices,
+   Reminders, the Mac app. The app: Appearance & notes (theme, accent, checklists), Home, Search & launcher. Other:
+   Import, backup & more (saving from other apps, backup, shortcuts, clearing this device).
+   `openSheet({ kind: "data", section })` opens a page straight away; older section names are mapped in SECTION_PAGE. */
 import { ClaudeSection } from "./ClaudeKey";
 import { GoogleVoicesSection } from "./GoogleVoices";
 import { useGoogleChars, useGoogleKey, useGoogleOn } from "../lib/cloudTts";
@@ -18,14 +20,14 @@ import { removeSuggestions, suggestionCount } from "../state/actions";
 import { clearAll } from "../state/db";
 import { allRecords, readFile, useIndex, useVault, writeFiles } from "../state/store";
 import { DEFAULT_REPO, TOKEN_URL, checkRepo, connect, disconnect, getConfig, syncNow, useSyncStatus, type RepoCheck, type SyncStatus } from "../state/sync";
-import { IconListen, IconBack, IconBell, IconCheckbox, IconDownload, IconExternal, IconGrip, IconHome, IconLaptop, IconLink, IconNext, IconRefresh, IconSearch, IconSliders, IconSpark } from "./Icons";
+import { IconListen, IconBack, IconBell, IconDownload, IconExternal, IconGrip, IconHome, IconLaptop, IconNext, IconRefresh, IconSearch, IconSliders, IconSpark } from "./Icons";
 import { MacSection } from "./MacSettings";
 import { inMacApp } from "../lib/native";
 import { AccentPicker, THEMES, ThemePicker } from "./ThemePicker";
 import { homeCards, resetHome, setHomeOrder, setHomeCardShown, setSinkChecked, useHomeLayout, useSinkChecked, useWebSearch } from "../state/settings";
 import { SearchSection } from "./SearchSettings";
 import { PrivateForm } from "./PrivateNotes";
-import { Sheet, Switch, closeSheet } from "./ui";
+import { How, Sheet, Switch, closeSheet } from "./ui";
 import { useFeed } from "../state/feed";
 
 const dotClass = (s: SyncStatus) => (s.kind === "ok" ? "ok" : s.kind === "busy" ? "busy" : s.kind === "pending" ? "pending" : s.kind === "error" ? "err" : "");
@@ -40,23 +42,32 @@ export function DataPill({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-type Page = "vault" | "claude" | "voices" | "reminders" | "appearance" | "home" | "notes" | "search" | "capture" | "mac" | "more";
-const PAGES: { id: Page; label: string; icon: (p: { width?: number; height?: number }) => ReactNode }[] = [
-  { id: "vault", label: "Vault & sync", icon: IconRefresh },
-  { id: "claude", label: "Claude", icon: IconSpark },
-  { id: "voices", label: "Voices", icon: IconListen },
-  { id: "reminders", label: "Reminders", icon: IconBell },
-  { id: "appearance", label: "Appearance", icon: IconSliders },
-  { id: "home", label: "Home", icon: IconHome },
-  { id: "notes", label: "Checklists", icon: IconCheckbox },
-  { id: "search", label: "Search & launcher", icon: IconSearch },
-  { id: "capture", label: "Save from other apps", icon: IconLink },
-  // only inside the Mac app (src-tauri/)
-  ...(inMacApp() ? [{ id: "mac" as const, label: "Mac app", icon: IconLaptop }] : []),
-  { id: "more", label: "Backup & more", icon: IconDownload },
+type Page = "vault" | "claude" | "voices" | "reminders" | "mac" | "appearance" | "home" | "search" | "more";
+type PageInfo = { id: Page; label: string; icon: (p: { width?: number; height?: number }) => ReactNode };
+const GROUPS: { title: string; pages: PageInfo[] }[] = [
+  { title: "Connections", pages: [
+    { id: "vault", label: "Vault & sync", icon: IconRefresh },
+    { id: "claude", label: "Claude", icon: IconSpark },
+    { id: "voices", label: "Voices", icon: IconListen },
+    { id: "reminders", label: "Reminders", icon: IconBell },
+    // only inside the Mac app (src-tauri/)
+    ...(inMacApp() ? [{ id: "mac" as const, label: "Mac app", icon: IconLaptop }] : []),
+  ] },
+  { title: "The app", pages: [
+    { id: "appearance", label: "Appearance & notes", icon: IconSliders },
+    { id: "home", label: "Home", icon: IconHome },
+    { id: "search", label: "Search & launcher", icon: IconSearch },
+  ] },
+  { title: "Other", pages: [
+    { id: "more", label: "Import, backup & more", icon: IconDownload },
+  ] },
 ];
+const PAGES = GROUPS.flatMap((g) => g.pages);
 // older section names that open a page
-const SECTION_PAGE: Record<string, Page> = { sync: "vault", priv: "vault", private: "vault", en: "claude", theme: "appearance", cap: "capture", push: "reminders" };
+const SECTION_PAGE: Record<string, Page> = {
+  sync: "vault", priv: "vault", private: "vault", en: "vault", theme: "appearance", notes: "appearance",
+  cap: "more", capture: "more", push: "reminders",
+};
 
 export function DataSheet({ onClose, section }: { onClose: () => void; section?: string }) {
   const [, tick] = useState(0);
@@ -81,26 +92,25 @@ export function DataSheet({ onClose, section }: { onClose: () => void; section?:
                 <h3 id="priv-title">Locked notes</h3>
                 <PrivateForm />
               </section>
+              <EnricherSection />
             </>}
-            {page === "claude" && <><ClaudeSection /><EnricherSection /></>}
+            {page === "claude" && <ClaudeSection />}
             {page === "voices" && <GoogleVoicesSection />}
             {page === "reminders" && <RemindersSection />}
-            {page === "appearance" && (
+            {page === "appearance" && <>
               <section className="dlg-section" aria-labelledby="theme-title">
                 <h3 id="theme-title">Appearance</h3>
                 <ThemePicker />
                 <p className="muted small">System follows this device's light or dark setting; Sepia is warm paper, easy on the eyes at night. Each device keeps its own choice.</p>
                 <AccentPicker />
-                <p className="muted small">The accent colour is the same on every device (it syncs with the vault).</p>
-                <p className="muted small">The font, text size, line spacing and page width are in the <b>Aa</b> button, beside search.</p>
+                <p className="muted small">The accent colour is the same on every device. The font, text size, line spacing and page width are in the <b>Aa</b> button, beside search.</p>
               </section>
-            )}
+              <ChecklistsSection />
+            </>}
             {page === "home" && <HomeSection />}
-            {page === "notes" && <NotesSection />}
             {page === "search" && <SearchSection />}
-            {page === "capture" && <CaptureSection />}
             {page === "mac" && <MacSection />}
-            {page === "more" && <MoreSection />}
+            {page === "more" && <><CaptureSection /><MoreSection /></>}
           </>
         )}
       </div>
@@ -134,37 +144,42 @@ function SettingsMenu({ onPick }: { onPick: (p: Page) => void }) {
     claude: key ? `Key on this device · ${usd(spent)} this month` : "No key on this device",
     voices: !gKey ? "This device's own voices" : gOn ? `Google voices on · ${gChars.toLocaleString()} characters this month` : "Google voices off: this device's own",
     reminders: !push ? "Not set up on this device" : push.device ? `On here · ${push.name ?? "this device"}` : "Off on this device",
-    appearance: `${THEMES.find((t) => t.id === theme)?.label ?? "System"} · ${ACCENTS.find((a) => a.id === accent)?.name ?? "Plum"}`,
+    appearance: `${THEMES.find((t) => t.id === theme)?.label ?? "System"} · ${ACCENTS.find((a) => a.id === accent)?.name ?? "Plum"} · ticked items ${sink ? "sink" : "stay"}`,
     home: `${shown} of ${order.length} cards shown`,
-    notes: sink ? "Ticked items move to the bottom" : "Ticked items stay in place",
-    search: `Web search with ${web.name} · type to add`,
-    capture: "The bookmarklet and the iPhone Shortcut",
+    search: `Web search with ${web.name} · word languages`,
     mac: "The launcher's shortcut, open at login",
-    more: "Backup, keyboard shortcuts, clear this device",
+    more: "Save from other apps, backup, shortcuts",
   };
   return (
-    <ul className="settings-list">
-      {PAGES.map((x) => (
-        <li key={x.id}>
-          <button type="button" className="settings-row" onClick={() => onPick(x.id)}>
-            <span className="settings-icon"><x.icon width={20} height={20} /></span>
-            <span className="grow"><b>{x.label}</b><span className="muted small">{sub[x.id]}</span></span>
-            <IconNext className="chev" width={18} height={18} />
-          </button>
-        </li>
+    <>
+      {GROUPS.map((g) => (
+        <section key={g.title} className="settings-group" aria-label={g.title}>
+          <h3 className="settings-group-title">{g.title}</h3>
+          <ul className="settings-list">
+            {g.pages.map((x) => (
+              <li key={x.id}>
+                <button type="button" className="settings-row" onClick={() => onPick(x.id)}>
+                  <span className="settings-icon"><x.icon width={20} height={20} /></span>
+                  <span className="grow"><b>{x.label}</b><span className="muted small">{sub[x.id]}</span></span>
+                  <IconNext className="chev" width={18} height={18} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </>
   );
 }
 
 /* Settings for every device (synced in .hub/settings.json, src/state/settings.ts). */
-function NotesSection() {
+function ChecklistsSection() {
   const sink = useSinkChecked();
   return (
     <section className="dlg-section" aria-labelledby="notes-title">
       <h3 id="notes-title">Checklists</h3>
       <label className="switch-row"><Switch on={sink} onChange={setSinkChecked} label="Move ticked items to the bottom" /> Move ticked items to the bottom</label>
-      <p className="muted small">Like Apple Notes: a ticked item moves down to the top of the ticked ones, and an unticked one goes back to the end of the items still to do. In notes, journal entries and topic pages; study paths keep their order. The same on every device.</p>
+      <p className="muted small">Like Apple Notes, in notes, journal entries and topic pages (study paths keep their order). The same on every device.</p>
     </section>
   );
 }
@@ -348,11 +363,10 @@ function EnricherSection() {
   return (
     <section className="dlg-section" aria-labelledby="en-title">
       <h3 id="en-title">Filling in saved links</h3>
-      <p className="muted small">
-        After a sync, a GitHub Action in the vault fetches each new link's title, author, image and readable text (a browser can't
-        read other sites). It never asks Claude: for a summary and the topics a link fits, tap Summarise on the link, which asks
-        Claude from this device with its own key.
-      </p>
+      <p className="muted small">A GitHub Action in the vault fills in each new link's title, author, image and text after a sync.</p>
+      <How>
+        <p>A browser can't read other sites, so the Action fetches them. It never asks Claude: for a summary and the topics a link fits, tap Summarise on the link, which asks Claude from this device with its own key.</p>
+      </How>
       {st ? (
         <p className="small">
           Links: last run {st.at ? ago(Date.parse(st.at)) : "—"}{st.enriched ? ` · filled in ${st.enriched}` : ""}{st.failed ? ` · ${st.failed} couldn't be read` : ""}
@@ -362,7 +376,10 @@ function EnricherSection() {
         <p className="muted small">Links: it hasn't run yet{cfg ? "" : " (connect the vault first)"}.</p>
       )}
       <FeedUsage />
-      {cfg && <a className="link" href={`https://github.com/${cfg.owner}/${cfg.repo}/actions`} target="_blank" rel="noopener">See its runs on GitHub <IconExternal /></a>}
+      <div className="btn-row">
+        <a className="btn ghost sm" href="#inbox/feed/settings" onClick={(e) => closeSheet(e.currentTarget)}>Feed settings</a>
+        {cfg && <a className="btn ghost sm" href={`https://github.com/${cfg.owner}/${cfg.repo}/actions`} target="_blank" rel="noopener">Its runs on GitHub <IconExternal /></a>}
+      </div>
     </section>
   );
 }
@@ -374,7 +391,6 @@ function FeedUsage() {
   return (
     <p className="small">
       Feed: {last ? <>last run {ago(last.at)}{last.added ? ` · ${last.added} new` : ""}</> : "it hasn't run yet"}
-      {" · "}<a className="link" href="#inbox/feed/settings" onClick={(e) => closeSheet(e.currentTarget)}>Feed settings</a>
     </p>
   );
 }
@@ -440,8 +456,8 @@ function MoreSection() {
 
   return (
     <section className="dlg-section" aria-labelledby="more-title">
-      <h3 id="more-title">More</h3>
-      <button type="button" className="text-btn" onClick={() => openSheet({ kind: "shortcuts" })}>Keyboard shortcuts and slash commands</button>
+      <h3 id="more-title">Backup and more</h3>
+      <button type="button" className="text-btn" onClick={() => openSheet({ kind: "shortcuts" })}>Keyboard shortcuts, slash commands and what to type in Search</button>
       {n > 0 && (
         <div className="row-between">
           <span className="small">{n} starter suggestions you haven't touched</span>

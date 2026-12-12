@@ -58,6 +58,9 @@ const DEFAULT_MODEL: Record<ClaudeFeature, string> = {
   recipe: SONNET, recipePage: HAIKU, estimate: HAIKU, food: SONNET, handwriting: HAIKU, words: HAIKU, clip: HAIKU,
 };
 
+/** The model a feature uses unless one is chosen. */
+export const defaultModelFor = (f: ClaudeFeature) => DEFAULT_MODEL[f];
+
 type Models = Partial<Record<ClaudeFeature, string>>;
 function modelsOf(s: Record<string, unknown>): Models {
   const m = s.claudeModels;

@@ -312,7 +312,7 @@ export function App() {
       {sheet?.kind === "search" && <SearchDialog key={sheet.word ? JSON.stringify(sheet.word) : "search"} word={sheet.word as WordStart | undefined} onClose={() => { if (currentSheet()?.kind === "search") closeSheetReq(); }} />}
       {sheet?.kind === "data" && <DataSheet onClose={closeSheetReq} section={sheet.section} />}
       {sheet?.kind === "private" && <PrivateSheet then={sheet.then} onClose={closeSheetReq} />}
-      {sheet?.kind === "shortcuts" && <ShortcutsSheet onClose={closeSheetReq} />}
+      {sheet?.kind === "shortcuts" && <ShortcutsSheet onClose={closeSheetReq} section={sheet.section} />}
       {sheet?.kind === "ask" && <AskSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "mentions" && <MentionsSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "claudeKey" && <ClaudeKeySheet onClose={closeSheetReq} />}
