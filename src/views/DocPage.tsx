@@ -14,7 +14,8 @@ import { FindButton, FindHost, findItem } from "../components/FindBar";
 import { ReadingButton } from "../components/ReadingPanel";
 import { InfoButton } from "../components/NoteInfo";
 import { ResourceSheet } from "../components/ResourceSheet";
-import { Menu, Seg, type MenuItem } from "../components/ui";
+import { Menu, Seg, useMedia, type MenuItem } from "../components/ui";
+import { setFormatBar, useFormatBar } from "../lib/formatbar";
 import { layoutItems, usePanes, type Panes } from "../lib/panes";
 import { ReminderLine, remindItem } from "../components/NoteRemind";
 import { PeriodLine, periodItem } from "../components/PeriodSheet";
@@ -176,6 +177,19 @@ function noteMenu({ d, path, sealed, listen, panes, wide, extra = [], end = [] }
     "-",
     ...end,
   ];
+}
+
+/** Bear's BIU: shows or hides the format bar under the note (with a mouse, from 768 px; lib/formatbar.ts). */
+function FormatToggle({ off }: { off?: boolean }) {
+  const on = useFormatBar();
+  const wide = useMedia("(min-width: 768px) and (pointer: fine)");
+  if (off || !wide) return null;
+  const label = on ? "Hide the format bar" : "Show the format bar";
+  return (
+    <button type="button" className={`icon-btn subtle biu${on ? " on" : ""}`} aria-pressed={on} aria-label={label} title={label} onClick={() => setFormatBar(!on)}>
+      <span aria-hidden="true"><b>B</b><i>I</i><u>U</u></span>
+    </button>
+  );
 }
 
 /** Bear's bar over a note (PLAN.md §33): Back (hidden when the list is beside the note), the title once the page has
@@ -681,6 +695,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
   const tools = (
     <>
       {d.private && !d.sealed && <PrivateButton path={d.path} on />}
+      <FormatToggle off={!!d.sealed} />
       <InfoButton path={d.path} body={d.sealed ? "" : d.body} created={d.created} updated={d.updated} links={<>
         <LinkedFrom ix={ix} path={d.path} />
         <UnlinkedMentions ix={ix} path={d.path} />
@@ -705,7 +720,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
           </div>
         </div>
         <div className="body-wrap">
-          {d.sealed ? <LockedBody /> : <ExplainOnSelect target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} autoFocus={!d.body.trim()} wordCount={false} placeholder="Write… [[ links a note or topic, # adds a tag." /></ExplainOnSelect>}
+          {d.sealed ? <LockedBody /> : <ExplainOnSelect target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} autoFocus={!d.body.trim()} wordCount={false} formatBar placeholder="Write… [[ links a note or topic, # adds a tag." /></ExplainOnSelect>}
         </div>
         {/* Bear's tags at the end of the note: the topics, then the text's #tags */}
         <div className="note-foot">
@@ -741,6 +756,7 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
   const tools = (
     <>
       {d.private && !d.sealed && <PrivateButton path={d.path} on />}
+      <FormatToggle off={!!d.sealed} />
       <InfoButton path={d.path} body={d.sealed ? "" : d.body} created={d.created} updated={d.updated} links={<>
         <LinkedFrom ix={ix} path={d.path} title="Mentioned in" skip={(x) => listed.has(x.path)} />
         <UnlinkedMentions ix={ix} path={d.path} />
@@ -772,7 +788,7 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
           </div>
         </div>
         <div className="body-wrap">
-          {d.sealed ? <LockedBody /> : <ExplainOnSelect target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} wordCount={false} placeholder="Who they were, their ideas, what to read… [[ links a note, # adds a tag." /></ExplainOnSelect>}
+          {d.sealed ? <LockedBody /> : <ExplainOnSelect target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} wordCount={false} formatBar placeholder="Who they were, their ideas, what to read… [[ links a note, # adds a tag." /></ExplainOnSelect>}
         </div>
         <div className="note-foot">
           <Topics ix={ix} d={d} />
@@ -885,6 +901,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
         <a className="icon-btn subtle" href={docHref(journalPath(addDays(date, 1)))} aria-label="Day after" title="Day after"><IconNext /></a>
       </div>
       {d?.private && !sealed && <PrivateButton path={path} on />}
+      <FormatToggle off={sealed} />
       <InfoButton path={path} body={sealed ? "" : body} created={d?.created} updated={d?.updated} links={d && <LinkedFrom ix={ix} path={path} />} />
       <Menu label="More" icon={<IconMore />} items={noteMenu({ d, path, sealed, listen, panes, wide: !narrow,
         extra: d ? [remindItem(d), cardsItem(d), !sealed && findLinksItem(path)] : [],
@@ -904,7 +921,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
         </div>
         <HabitsThatDay ix={ix} date={date} />
         <div className="body-wrap">
-          {sealed ? <LockedBody /> : <ExplainOnSelect off={!d} target={{ path, title: longDate(date) }}><NoteBody key={path} path={path} body={body} autoFocus={!body.trim()} wordCount={false}
+          {sealed ? <LockedBody /> : <ExplainOnSelect off={!d} target={{ path, title: longDate(date) }}><NoteBody key={path} path={path} body={body} autoFocus={!body.trim()} wordCount={false} formatBar
             placeholder="How was today? What did you read, think, notice? [[Stoicism]] puts this entry under that topic." /></ExplainOnSelect>}
         </div>
         {d && (

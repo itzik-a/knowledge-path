@@ -31,6 +31,8 @@ import { slashSource } from "./editor/slash";
 import { keys, wrapOnType } from "./editor/commands";
 import { pasteLinks } from "./editor/paste";
 import { Toolbar, menuOf, sameMenu, touchScreen, type Menu } from "./editor/Toolbar";
+import { FormatBar } from "./editor/FormatBar";
+import { useFormatBar } from "../lib/formatbar";
 
 const style = HighlightStyle.define([
   // headings' sizes are on their lines (headingSizes in editor/livePreview.ts)
@@ -145,12 +147,14 @@ export function openEditorFind(el: HTMLElement): boolean {
   return openSearchPanel(view);
 }
 
-export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label, onInsertReady, onGotoReady, onWhereReady, path, toolbarExtra }: {
+export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label, onInsertReady, onGotoReady, onWhereReady, path, toolbarExtra, formatBar }: {
   value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; onBlur?: () => void; label?: string;
   /** the file being edited, for commands that need it (/sketch, templates' {{title}}) */
   path?: string;
   /** more buttons for the keyboard bar */
   toolbarExtra?: ReactNode;
+  /** with a mouse, Bear's format bar under the note (shown or hidden by the note's BIU button, lib/formatbar.ts) */
+  formatBar?: boolean;
   /** Gets a function that puts text on its own line at the cursor (null when the editor goes away). */
   onInsertReady?: (insert: ((text: string) => void) | null) => void;
   /** Gets a function that moves the cursor to a line (0-based) and scrolls it to the top (the outline). */
@@ -162,6 +166,12 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
   const view = useRef<EditorView | null>(null);
   const [focused, setFocused] = useState(false);
   const [touch] = useState(touchScreen);
+  const fmtOn = useFormatBar();
+  // the format bar's height: the cursor stays clear of it (read when CodeMirror scrolls)
+  // the view exists only after the first render: the format bar shows once it's there
+  const [ready, setReady] = useState(false);
+  const fmt = useRef(false);
+  fmt.current = !touch && !!formatBar && fmtOn;
   const [menu, setMenu] = useState<Menu | null>(null);
   const mine = useRef<string[]>([value]);
   const preview = useRef(new Compartment());
@@ -181,7 +191,7 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
           wrapOnType,
           pasteLinks,
           // keep the cursor clear of the keyboard's floating bar (taller while it shows a menu) and the gap under it
-          EditorView.scrollMargins.of(() => (touch ? { bottom: (document.querySelector<HTMLElement>(".kb-bar")?.offsetHeight ?? 48) + 28 } : null)),
+          EditorView.scrollMargins.of(() => (touch ? { bottom: (document.querySelector<HTMLElement>(".kb-bar")?.offsetHeight ?? 48) + 28 } : fmt.current ? { bottom: 80 } : null)),
           markdown({ base: markdownLanguage }),
           syntaxHighlighting(style),
           headingSizes,
@@ -225,6 +235,7 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
       v.dispatch({ selection: { anchor: line.to }, effects: EditorView.scrollIntoView(line.from, { y: "start", yMargin: 80 }) });
       v.focus();
     });
+    setReady(true);
     onWhereReady?.(() => {
       const y = Math.max(0, 90 - v.documentTop);
       return v.state.doc.lineAt(v.lineBlockAtHeight(y).from).number - 1;
@@ -254,6 +265,7 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
     <>
       <div className="editor" ref={host} />
       {touch && focused && view.current && <Toolbar view={view.current} path={path} extra={toolbarExtra} menu={menu} />}
+      {!touch && formatBar && fmtOn && ready && view.current && <FormatBar view={view.current} path={path} />}
     </>
   );
 }

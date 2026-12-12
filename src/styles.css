@@ -2706,3 +2706,31 @@ body:has(.note-card-main) .main .card:not(.note-card-main, .nlist-rows) { box-sh
 .info-links > .card { padding: 0; background: none; box-shadow: none !important; border-radius: 0; }
 .info-links > .card h2 { font-size: .8rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .info-links:empty::before { content: "Nothing links here yet."; display: block; padding: 8px 0; text-align: center; color: var(--muted); font-size: .88rem; }
+
+/* The format bar under a note with a mouse (editor/FormatBar.tsx), Bear's capsule: sticky at the window's bottom while
+   the note goes on, centred on it */
+.fmt-bar {
+  position: sticky; bottom: 18px; z-index: 5; justify-self: center; display: flex; align-items: center; gap: 2px;
+  margin-top: 8px; padding: 4px 6px; border-radius: 12px;
+  background: var(--glass); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .08), 0 6px 20px rgba(0, 0, 0, .08), inset 0 0 0 1px var(--line);
+}
+html.listening .fmt-bar { bottom: 96px; } /* above the reading dock */
+.fmt-btn, .fmt-menu > .icon-btn {
+  width: auto; min-width: 32px; height: 32px; display: grid; place-items: center; padding: 0 6px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--ink); cursor: pointer;
+}
+.fmt-btn:hover, .fmt-menu > .icon-btn:hover, .fmt-menu > .icon-btn[aria-expanded="true"] { background: var(--side-on); }
+.fmt-txt { font: 600 .98rem var(--font); line-height: 1; }
+.fmt-txt small, .fmt-ic small { font-size: .55rem; margin-inline-start: 2px; color: var(--muted); }
+.fmt-ic { display: inline-flex; align-items: center; }
+.fmt-txt.b { font-weight: 800; }
+.fmt-txt.i { font-style: italic; font-family: Georgia, serif; }
+.fmt-txt.hl { padding: 1px 4px; border-radius: 3px; background: var(--hl-ink); color: #15120F; }
+.fmt-txt.tbl { font-size: 1.15rem; font-weight: 400; }
+.fmt-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
+.fmt-menu .menu-list { bottom: calc(100% + 8px); left: 50%; right: auto; translate: -50% 0; min-width: 180px; }
+/* BIU over the note */
+.biu span { display: inline-flex; gap: 1px; font: 600 .95rem var(--font); }
+.biu i { font-family: Georgia, serif; }
+.icon-btn.biu.on { color: var(--ink); background: var(--side-on); }

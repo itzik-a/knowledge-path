@@ -15,10 +15,12 @@ import { Markdown } from "./Markdown";
 // CodeMirror is most of the app's code: load it the first time something is edited.
 const Editor = lazyPart(() => import("./Editor").then((m) => ({ default: m.Editor })));
 
-export function NoteBody({ path, body, placeholder, autoFocus, hideHighlights, onBlur, newFile, wordCount = true }: {
+export function NoteBody({ path, body, placeholder, autoFocus, hideHighlights, onBlur, newFile, wordCount = true, formatBar }: {
   path: string; body: string; placeholder?: string; autoFocus?: boolean; onBlur?: () => void;
   /** the word count under it (notes, journal days and people have theirs in the ⓘ panel) */
   wordCount?: boolean;
+  /** with a mouse, the format bar under it (the pages with the BIU button) */
+  formatBar?: boolean;
   /** a saved link's notes: its `## Highlights` section stays out of the editor (its own card shows them) */
   hideHighlights?: boolean;
   /** How to create the file if it doesn't exist yet (default: just the body). */
@@ -34,7 +36,7 @@ export function NoteBody({ path, body, placeholder, autoFocus, hideHighlights, o
   return (
     <Suspense fallback={shown.trim() ? <Markdown body={shown} from={path} className="editor-stand-in" /> : <div className="editor loading" aria-busy="true" />}>
       <Editor value={shown} onChange={write} placeholder={placeholder} autoFocus={autoFocus} onBlur={onBlur} path={path}
-        onInsertReady={(insert) => registerEditor(path, insert)} onGotoReady={(g) => registerGoto(path, g)} onWhereReady={(w) => registerWhere(path, w)} />
+        onInsertReady={(insert) => registerEditor(path, insert)} onGotoReady={(g) => registerGoto(path, g)} onWhereReady={(w) => registerWhere(path, w)} formatBar={formatBar} />
       {wordCount && <WordCount body={body} />}
     </Suspense>
   );

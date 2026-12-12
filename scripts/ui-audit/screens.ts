@@ -256,6 +256,12 @@ export const SCREENS: Screen[] = [
       if (!ok) fail(`The ${tab} tab is empty`);
     },
   })),
+  { id: "note-format", name: "A note's format bar (a mouse), its heading menu open", hash: doc("Notes/Long note.md"), on: ["mac"], steps: async ({ p, fail }) => {
+    await sleep(500);
+    if (!(await p.eval<boolean>(`!!document.querySelector(".fmt-bar")`))) return fail("No format bar under the note");
+    await p.tap(".fmt-bar .fmt-menu > button"); await sleep(300);
+    if (!(await p.eval<boolean>(`!!document.querySelector(".fmt-bar .menu-list")`))) fail("The heading menu didn't open");
+  } },
   { id: "note-menu", name: "A note's ⋯ menu (its tools, the layouts)", hash: doc("Notes/Meeting notes.md"), steps: async ({ p, fail }) => {
     await p.tap(".note-top .menu > button"); await sleep(400);
     if (!(await p.eval<boolean>(`!!document.querySelector(".note-top .menu-list")`))) return fail("The ⋯ menu didn't open");
