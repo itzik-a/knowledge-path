@@ -16,6 +16,19 @@ describe("the calculator", () => {
     expect(calc("7 ÷ 2")).toBe("3.5");
     expect(calc("2(3+4)")).toBe("14");
   });
+  it("shows ** as a power, not two times signs", () => {
+    expect(calcAnswer("2**3")?.sub).toBe("2^3");
+    expect(calcAnswer("2**3")?.line).toBe("2^3 = 8");
+  });
+  it("puts a minus sign below powers, as in maths", () => {
+    expect(calc("-2^2")).toBe("-4");
+    expect(calc("(-2)^2")).toBe("4");
+    expect(calc("2^-1")).toBe("0.5");
+    expect(calc("3 * -2")).toBe("-6");
+    expect(calc("2^3^2")).toBe("512");
+    expect(calc("-3 + 5")).toBe("2");
+    expect(calc("sin -30")).toBe("-0.5");
+  });
   it("hides float noise", () => {
     expect(calc("0.1+0.2")).toBe("0.3");
     expect(calc("1/3")).toBe("0.3333333333");
@@ -25,6 +38,14 @@ describe("the calculator", () => {
     expect(calc("340 + 17%")).toBe("397.8");
     expect(calc("200 - 10%")).toBe("180");
     expect(calc("50% * 30")).toBe("15");
+  });
+  it("adds percentages to percentages", () => {
+    expect(calcAnswer("10%+5%")?.title).toBe("15%");
+    expect(calc("10% + 5%")).toBe("15%");
+    expect(calc("20% - 5%")).toBe("15%");
+    expect(calc("10% + 5")).toBe("5.1");
+    expect(calc("2 * 10%")).toBe("0.2");
+    expect(calcAnswer("50%")).toBeNull();
   });
   it("reads commas, k, functions and π", () => {
     expect(calc("1,200 * 2")).toBe("2400");
@@ -44,11 +65,21 @@ describe("the calculator", () => {
     expect(calcAnswer("2026")).toBeNull();
     expect(calcAnswer("hello world")).toBeNull();
     expect(calcAnswer("2026-12-11")).toBeNull();
+    expect(calcAnswer("2024-12")).toBeNull();
+    expect(calcAnswer("2024-03")).toBeNull();
+    expect(calcAnswer("1939-1945")).toBeNull();
+    expect(calcAnswer("1939–1945")).toBeNull();
     expect(calcAnswer("11/12/2026")).toBeNull();
     expect(calcAnswer("054-1234567")).toBeNull();
     expect(calcAnswer("1.2.3")).toBeNull();
     expect(calcAnswer("2 +")).toBeNull();
     expect(calcAnswer("buy 2 milk")).toBeNull();
+  });
+  it("still does sums that only look a little like dates", () => {
+    expect(calc("2024-13")).toBe("2011");
+    expect(calc("1200-12")).toBe("1188");
+    expect(calc("2000-1500")).toBe("500");
+    expect(calc("2024 - 12")).toBe("2012");
   });
   it("counts operations", () => {
     expect(evaluate("5")?.ops).toBe(0);
@@ -80,6 +111,16 @@ describe("units", () => {
     expect(unitAnswer("10 miles")?.title).toBe("16.09 km");
     expect(unitAnswer("180 c")?.title).toBe("356 °F");
     expect(unitAnswer("1 cup")?.title).toBe("240 ml");
+  });
+  it("says one cup, not one cups", () => {
+    expect(unitAnswer("1 cup")?.sub).toBe("1 cup in ml");
+    expect(unitAnswer("240 ml in cups")?.title).toBe("1 cup");
+    expect(unitAnswer("480 ml in cups")?.title).toBe("2 cups");
+    expect(unitAnswer("120 ml in cups")?.title).toBe("0.5 cups");
+    expect(unitAnswer("24 hours in days")?.title).toBe("1 day");
+    expect(unitAnswer("36 hours in days")?.title).toBe("1.5 days");
+    expect(unitAnswer("1 pint in cups")?.line).toBe("1 pint = 1.972 cups");
+    expect(unitAnswer("4 dunams in acres")?.title).toBe("0.9884 acres");
   });
   it("weighs a cup by what's in it", () => {
     expect(unitAnswer("2 cups flour in g")?.title).toBe("250 g");

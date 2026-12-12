@@ -74,8 +74,9 @@ function tokenize(src: string): Tok[] | null {
 
 interface Val { v: number; pct?: boolean }
 
-/** Evaluate an arithmetic expression; null if it isn't one. `ops` counts what it did, so a lone number isn't an answer. */
-export function evaluate(src: string): { value: number; ops: number } | null {
+/** Evaluate an arithmetic expression; null if it isn't one. `ops` counts what it did, so a lone number (or "50%") isn't
+    an answer; `pct`: the result is a percentage ("10% + 5%"), `value` its fraction (0.15). */
+export function evaluate(src: string): { value: number; ops: number; pct?: boolean } | null {
   const toks = tokenize(src);
   if (!toks?.length) return null;
   let p = 0;
@@ -91,42 +92,49 @@ export function evaluate(src: string): { value: number; ops: number } | null {
       if (isOp("+") || isOp("-")) {
         const sub = peek()!.v === "-"; p++; ops++;
         const b = term();
+        if (a.pct && b.pct) { a = { v: sub ? a.v - b.v : a.v + b.v, pct: true }; continue; } // 10% + 5% → 15%
+        const av = a.pct ? a.v / 100 : a.v;
         // 340 + 17% → 340 × 1.17
-        const bv = b.pct ? a.v * b.v / 100 : b.v;
-        a = { v: sub ? a.v - bv : a.v + bv };
+        const bv = b.pct ? av * b.v / 100 : b.v;
+        a = { v: sub ? av - bv : av + bv };
       } else return a;
     }
   }
   function term(): Val {
-    let a = factor();
+    let a = unary();
     for (;;) {
       if (isOp("*") || isOp("/") || isWord("of")) {
         const div = peek()!.v === "/"; p++; ops++;
-        const b = factor();
+        const b = unary();
         const av = a.pct ? a.v / 100 : a.v, bv = b.pct ? b.v / 100 : b.v;
         a = { v: div ? av / bv : av * bv };
       } else if (isOp("(") || (peek()?.t === "word" && peek()!.v !== "of")) {
         // 2(3+4), 2pi
         ops++;
-        const b = factor();
+        const b = power();
         a = { v: (a.pct ? a.v / 100 : a.v) * b.v };
       } else return a;
     }
   }
-  function factor(): Val {
-    const a = unary();
-    if (isOp("^")) {
-      p++; ops++;
-      const b = factor();
-      return { v: Math.pow(a.pct ? a.v / 100 : a.v, b.v) };
-    }
-    return a;
-  }
+  // a sign binds looser than ^, as in maths: -2^2 is -4, 2^-1 is 0.5
   function unary(): Val {
     if (isOp("-")) { p++; const a = unary(); return { v: -a.v, pct: a.pct }; }
     if (isOp("+")) { p++; return unary(); }
+    return power();
+  }
+  function power(): Val {
+    const a = postfix();
+    if (isOp("^")) {
+      p++; ops++;
+      const b = unary();
+      return { v: Math.pow(a.pct ? a.v / 100 : a.v, b.pct ? b.v / 100 : b.v) };
+    }
+    return a;
+  }
+  function postfix(): Val {
     const a = primary();
-    if (isOp("%")) { p++; ops++; return { v: a.v, pct: true }; }
+    // a percent sign isn't an operation by itself: "50%" alone is no answer
+    if (isOp("%")) { p++; return { v: a.v, pct: true }; }
     return a;
   }
   function primary(): Val {
@@ -151,30 +159,35 @@ export function evaluate(src: string): { value: number; ops: number } | null {
   try {
     const r = expr();
     if (p !== toks.length) return null;
-    return { value: r.pct ? r.v / 100 : r.v, ops };
+    return r.pct ? { value: r.v / 100, ops, pct: true } : { value: r.v, ops };
   } catch {
     return null;
   }
 }
 
-/** Things that look like sums but aren't: dates, phone numbers, version numbers. */
-const NOT_SUMS = [/^\d{4}-\d{1,2}-\d{1,2}$/, /^\d{1,2}[/.]\d{1,2}[/.]\d{2,4}$/, /^0\d+-\d+$/, /^\d+(-\d+){2,}$/, /^\d+\.\d+\.\d+/];
+/** Things that look like sums but aren't: dates, a year and month ("2024-12"), a span of years ("1939–1945"), phone
+    numbers, version numbers. */
+const yearSpan = (s: string) => {
+  const m = /^((?:1\d|20)\d{2})[-–]((?:1\d|20)\d{2})$/.exec(s);
+  return !!m && Number(m[2]) > Number(m[1]);
+};
+const NOT_SUMS = [/^\d{4}[-–]\d{1,2}[-–]\d{1,2}$/, /^(?:19|20)\d{2}[-–](?:0[1-9]|1[0-2])$/, /^\d{1,2}[/.]\d{1,2}[/.]\d{2,4}$/, /^0\d+-\d+$/, /^\d+(-\d+){2,}$/, /^\d+\.\d+\.\d+/];
 
 /** "12.5 * 3" → 37.5. Needs at least one operation, and something other than letters. */
 export function calcAnswer(q: string): Answer | null {
   const s = q.trim().replace(/=\s*$/, "").trim();
-  if (!s || !/\d|π|pi\b/i.test(s) || NOT_SUMS.some((r) => r.test(s))) return null;
+  if (!s || !/\d|π|pi\b/i.test(s) || NOT_SUMS.some((r) => r.test(s)) || yearSpan(s)) return null;
   const r = evaluate(s);
   if (!r || r.ops === 0 || !Number.isFinite(r.value)) return null;
-  const shown = s.replace(/\*/g, " × ").replace(/\//g, " ÷ ").replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")");
-  const title = fmtNum(r.value);
+  const shown = s.replace(/\*\*/g, "^").replace(/\*/g, " × ").replace(/\//g, " ÷ ").replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")");
+  const title = r.pct ? `${fmtNum(r.value * 100)}%` : fmtNum(r.value);
   return { title, sub: shown, copy: plain(title), line: `${shown} = ${title}` };
 }
 
 // ── units ────────────────────────────────────────────────────────────────────
 
 type Dim = "length" | "mass" | "volume" | "temp" | "speed" | "area" | "data" | "time" | "energy";
-interface Unit { id: string; dim: Dim; f: number; names: string[]; label: string }
+interface Unit { id: string; dim: Dim; f: number; names: string[]; label: string; one?: string }
 
 /** `f`: how many of the dimension's base (m, g, ml, m/s, m², byte, s, kJ) one is. */
 const UNITS: Unit[] = [
@@ -202,9 +215,9 @@ const UNITS: Unit[] = [
   { id: "tsp", dim: "volume", f: 5, names: ["tsp", "teaspoon", "teaspoons"], label: "tsp" },
   { id: "tbsp", dim: "volume", f: 15, names: ["tbsp", "tablespoon", "tablespoons", "tbs"], label: "tbsp" },
   { id: "floz", dim: "volume", f: 29.5735295625, names: ["fl oz", "floz", "fluid ounce", "fluid ounces"], label: "fl oz" },
-  { id: "cup", dim: "volume", f: 240, names: ["cup", "cups"], label: "cups" },
-  { id: "pt", dim: "volume", f: 473.176473, names: ["pt", "pint", "pints"], label: "pints" },
-  { id: "qt", dim: "volume", f: 946.352946, names: ["qt", "quart", "quarts"], label: "quarts" },
+  { id: "cup", dim: "volume", f: 240, names: ["cup", "cups"], label: "cups", one: "cup" },
+  { id: "pt", dim: "volume", f: 473.176473, names: ["pt", "pint", "pints"], label: "pints", one: "pint" },
+  { id: "qt", dim: "volume", f: 946.352946, names: ["qt", "quart", "quarts"], label: "quarts", one: "quart" },
   { id: "gal", dim: "volume", f: 3785.411784, names: ["gal", "gallon", "gallons"], label: "gal" },
   { id: "c", dim: "temp", f: 1, names: ["c", "°c", "celsius", "degc", "deg c", "℃"], label: "°C" },
   { id: "f", dim: "temp", f: 1, names: ["f", "°f", "fahrenheit", "degf", "deg f", "℉"], label: "°F" },
@@ -212,14 +225,14 @@ const UNITS: Unit[] = [
   { id: "kmh", dim: "speed", f: 1 / 3.6, names: ["km/h", "kmh", "kph", "kmph", "km per hour"], label: "km/h" },
   { id: "mph", dim: "speed", f: 0.44704, names: ["mph", "mi/h", "miles per hour"], label: "mph" },
   { id: "ms", dim: "speed", f: 1, names: ["m/s", "mps", "meters per second", "metres per second"], label: "m/s" },
-  { id: "kn", dim: "speed", f: 1852 / 3600, names: ["kn", "knot", "knots", "kt"], label: "knots" },
+  { id: "kn", dim: "speed", f: 1852 / 3600, names: ["kn", "knot", "knots", "kt"], label: "knots", one: "knot" },
   { id: "m2", dim: "area", f: 1, names: ["m2", "m²", "sqm", "sq m", "square meter", "square meters", "square metre", "square metres"], label: "m²" },
   { id: "km2", dim: "area", f: 1e6, names: ["km2", "km²", "sq km", "square kilometer", "square kilometers", "square kilometre", "square kilometres"], label: "km²" },
   { id: "ft2", dim: "area", f: 0.09290304, names: ["ft2", "ft²", "sqft", "sq ft", "square foot", "square feet"], label: "sq ft" },
   { id: "mi2", dim: "area", f: 2589988.110336, names: ["mi2", "mi²", "sq mi", "square mile", "square miles"], label: "sq mi" },
   { id: "ha", dim: "area", f: 1e4, names: ["ha", "hectare", "hectares"], label: "ha" },
-  { id: "acre", dim: "area", f: 4046.8564224, names: ["acre", "acres", "ac"], label: "acres" },
-  { id: "dunam", dim: "area", f: 1000, names: ["dunam", "dunams", "dunum", "dunums", "dönüm", "דונם"], label: "dunams" },
+  { id: "acre", dim: "area", f: 4046.8564224, names: ["acre", "acres", "ac"], label: "acres", one: "acre" },
+  { id: "dunam", dim: "area", f: 1000, names: ["dunam", "dunams", "dunum", "dunums", "dönüm", "דונם"], label: "dunams", one: "dunam" },
   { id: "b", dim: "data", f: 1, names: ["b", "byte", "bytes"], label: "B" },
   { id: "kb", dim: "data", f: 1e3, names: ["kb", "kilobyte", "kilobytes"], label: "KB" },
   { id: "mb", dim: "data", f: 1e6, names: ["mb", "megabyte", "megabytes"], label: "MB" },
@@ -231,10 +244,10 @@ const UNITS: Unit[] = [
   { id: "sec", dim: "time", f: 1, names: ["s", "sec", "secs", "second", "seconds"], label: "s" },
   { id: "min", dim: "time", f: 60, names: ["min", "mins", "minute", "minutes"], label: "min" },
   { id: "h", dim: "time", f: 3600, names: ["h", "hr", "hrs", "hour", "hours"], label: "h" },
-  { id: "day", dim: "time", f: 86400, names: ["d", "day", "days"], label: "days" },
-  { id: "week", dim: "time", f: 604800, names: ["wk", "wks", "week", "weeks"], label: "weeks" },
-  { id: "month", dim: "time", f: 2629746, names: ["mo", "month", "months"], label: "months" },
-  { id: "year", dim: "time", f: 31556952, names: ["yr", "yrs", "year", "years"], label: "years" },
+  { id: "day", dim: "time", f: 86400, names: ["d", "day", "days"], label: "days", one: "day" },
+  { id: "week", dim: "time", f: 604800, names: ["wk", "wks", "week", "weeks"], label: "weeks", one: "week" },
+  { id: "month", dim: "time", f: 2629746, names: ["mo", "month", "months"], label: "months", one: "month" },
+  { id: "year", dim: "time", f: 31556952, names: ["yr", "yrs", "year", "years"], label: "years", one: "year" },
   { id: "kcal", dim: "energy", f: 4.184, names: ["kcal", "calorie", "calories", "cal", "kilocalorie", "kilocalories"], label: "kcal" },
   { id: "kj", dim: "energy", f: 1, names: ["kj", "kilojoule", "kilojoules"], label: "kJ" },
 ];
@@ -293,6 +306,9 @@ export function readAmount(s: string): { n: number; rest: string } | null {
   return Number.isFinite(n) ? { n, rest: s.slice(k[0].length) } : null;
 }
 
+/** "1 cup", "1 day", but "2 cups", "0.5 cups", "1.5 days". */
+const labelFor = (u: Unit, shown: string) => (u.one && /^[−-]?1$/.test(shown) ? u.one : u.label);
+
 const TO = /\s+(?:in|to|into|as|=|->|→)\s+/i;
 
 /** "5 km in mi", "350f to c", "2 cups flour in g", "70 kg" (to the other system). */
@@ -327,8 +343,8 @@ export function unitAnswer(q: string): Answer | null {
     note = pc ? ` · ${what}, ${fmtMeasure(pc.g)} g a cup` : " · as water, 1 g a ml";
     n = u.unit.dim === "volume" ? a.n * u.unit.f * gPerMl / to.f : a.n * u.unit.f / gPerMl / to.f;
   } else return null;
-  const from = `${fmtNum(a.n)} ${u.unit.label}${what ? " " + what : ""}`;
-  const title = `${fmtMeasure(n)} ${to.label}`;
+  const from = `${fmtNum(a.n)} ${labelFor(u.unit, fmtNum(a.n))}${what ? " " + what : ""}`;
+  const title = `${fmtMeasure(n)} ${labelFor(to, fmtMeasure(n))}`;
   return { title, sub: `${from} in ${to.label}${note}`, copy: plain(fmtMeasure(n, false)), line: `${from} = ${title}` };
 }
 
