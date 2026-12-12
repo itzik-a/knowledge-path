@@ -237,6 +237,9 @@ kbd {
    the page past the screen; with this the card keeps its width and the wide thing scrolls (tables) or wraps */
 .card > *, .body-wrap > * { min-width: 0; }
 :where(:root[data-theme="dark"]) .card { box-shadow: inset 0 0 0 1px var(--line); }
+/* PLAN.md §35: on a page (not Training or Finance, not inside a sheet) a card is no card, its content sits on Bear's plain
+   surface. Kept at a card's own weight (one class), so a card with a colour of its own, defined below, keeps it. */
+:where(.main.flat) .card:where(:not(dialog *)) { background: none; box-shadow: none; border-radius: 0; padding: 0; }
 
 .tag {
   display: inline-flex; align-items: center; gap: 4px; justify-self: start;
@@ -1078,17 +1081,9 @@ a.cite:hover { background: var(--ink); color: var(--bg); }
 .crumbs { padding: 4px 4px 0; }
 .crumb { padding: 4px 4px 0; justify-self: start; color: var(--muted); }
 a.crumb.eyebrow { display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0 -8px; }
-.topic-grid { display: grid; gap: 12px; }
-@media (min-width: 640px) { .topic-grid { grid-template-columns: 1fr 1fr; } }
-.topic-card { gap: 10px; }
 /* a topic's colour: its icon on a tile of that colour, lightened (a light wash over it in dark mode too, so the emoji reads),
    and a dot on each subtopic chip */
-.topic-card .topic-icon, .topic-head .topic-icon { background: color-mix(in srgb, var(--tc) 45%, #fff); box-shadow: 0 6px 16px -10px var(--tc); }
-:where(:root[data-theme="dark"]) .topic-card .topic-icon, :where(:root[data-theme="dark"]) .topic-head .topic-icon { background: color-mix(in srgb, var(--tc) 55%, var(--surface)); }
-.topic-card .sub-chips .chip::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--tc); }
-.topic-card-head { display: flex; align-items: flex-start; gap: 12px; color: var(--ink); }
-.topic-card-head .grow { display: grid; gap: 2px; }
-.topic-name { font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; letter-spacing: -0.02em; }
+:where(:root[data-theme="dark"]) .topic-head .topic-icon { background: color-mix(in srgb, var(--tc) 55%, var(--surface)); }
 .topic-icon { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 12px; font-size: 1.35rem; background: color-mix(in srgb, var(--tc, var(--s-other)) 16%, var(--surface)); }
 .topic-icon.big { width: 52px; height: 52px; font-size: 1.7rem; border-radius: 15px; }
 .sub-chips .chip { font-size: .85rem; min-height: 34px; }
@@ -1106,10 +1101,6 @@ a.crumb.eyebrow { display: inline-flex; align-items: center; min-height: 44px; m
 }
 .tabs button { flex: none; min-height: 44px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: none; font-weight: 600; color: var(--muted); }
 .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
-.topic-list { display: grid; }
-.topic-list li + li { border-top: 1px solid var(--line); }
-.topic-list a { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; color: var(--ink); }
-.topic-list .grow { display: grid; }
 
 /* home */
 .journal-card, .inbox-banner { display: flex; align-items: center; gap: 12px; color: var(--ink); padding: 14px 16px; }
@@ -2683,7 +2674,6 @@ html.scratch-page, html.scratch-page body, html.scratch-page #root { height: 100
    Notes, journal days and people: no card, a centred column on the plain surface, Bear's bar over it (Back, the title
    once it's scrolled away, the tools), the topics and #tags at the end. */
 body:has(.note-card-main) { background: var(--surface); }
-body:has(.note-card-main) .main .card:not(.note-card-main, .nlist-rows) { box-shadow: inset 0 0 0 1px var(--line); }
 .card.note-card-main { width: 100%; max-width: 700px; justify-self: center; padding: 0; background: transparent; box-shadow: none; border-radius: 0; }
 .card.note-card-main .note-head .grow { gap: 4px; }
 .note-top {
@@ -2894,3 +2884,111 @@ html.mac-overlay .topbar { padding-inline-start: 84px; }
 .trip-map-col .map-box { height: calc(100vh - 110px); }
 @media (min-width: 1280px) { .main:has(.trip-cols) { max-width: 1320px; } }
 .maplibregl-ctrl-attrib { font-size: 10px; }
+
+/* ---------- Everything else like Bear (PLAN.md §35) ----------
+   Pages (.main.flat: every view but Training and Finance) are Bear's plain surface: cards flattened (above, by .card),
+   a section's heading small and grey, rows with hairlines, quiet heads and filters, banners as a line. */
+body:has(.main.flat) { background: var(--surface); }
+.main.flat { gap: 30px; }
+/* the title and the first section stay close */
+.main.flat > .page-head { margin-bottom: -12px; }
+/* a section's heading: small and grey */
+.main.flat .card:where(:not(dialog *)) > .card-head h2, .main.flat .card:where(:not(dialog *)) > h2:first-child {
+  font: 650 .84rem/1.3 var(--font); letter-spacing: 0; color: var(--muted);
+}
+.main.flat .card:where(:not(dialog *)) > .card-head + * { margin-top: -4px; }
+.main.flat .pin-head svg { color: var(--muted); }
+.main.flat .card:where(:not(dialog *)) > .card-head h2 :is(svg:not(.fold-chev)) { width: 14px; height: 14px; }
+.main.flat .card:where(:not(dialog *)) > .card-head h2 .muted { color: inherit; }
+.main.flat .card:where(:not(dialog *)) > .card-head { min-height: 28px; }
+.main.flat .card-head .link { font-size: .84rem; font-weight: 550; }
+.main.flat .fold-btn { min-height: 36px; margin: -6px 0; }
+.main.flat .fold-chev { width: 14px; height: 14px; }
+/* lists on the page: the rows' hairlines from the first row on, none above it */
+.main.flat .card.item-list:where(:not(dialog *)) { padding: 0; }
+/* Bear's rows: a picture at the end, a bare emoji (no grey tile) at the start, a grey wash under a mouse */
+.main.flat .thumb.emoji { width: 24px; height: auto; margin-top: 1px; background: none; border-radius: 0; font-size: 1.05rem; line-height: 1.3; }
+.main.flat .item-row > img.thumb { order: 3; width: 54px; height: 54px; margin-top: 2px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); }
+.main.flat .item-title { font-weight: 600; }
+@media (pointer: fine) {
+  .main.flat .item-list > li > a.item-row { margin-inline: -10px; padding-inline: 10px; border-radius: 6px; transition: background .12s; }
+  .main.flat .item-list > li > a.item-row:hover { background: var(--side-hover); }
+  .main.flat .item-list > li:has(> a.item-row:hover) + li, .main.flat .item-list > li:has(+ li > a.item-row:hover) { border-top-color: transparent; }
+}
+/* page heads: the buttons quiet (no fill), an icon or a word, the title's count grey */
+.main.flat .page-head .head-actions { gap: 2px; }
+.main.flat .page-head .head-actions .btn:not(.primary) { min-height: 36px; padding: 6px 10px; background: none; box-shadow: none; color: var(--muted); font-weight: 550; }
+.main.flat .page-head .head-actions .btn:not(.primary):hover { background: var(--side-hover); color: var(--ink); }
+.main.flat .page-head .head-actions .btn[aria-pressed="true"] { color: var(--accent); }
+.main.flat .page-head .head-actions .icon-btn { width: 36px; height: 36px; }
+@media (pointer: coarse) { .main.flat .page-head .head-actions :is(.btn, .icon-btn) { min-height: 44px; } .main.flat .page-head .head-actions .icon-btn { width: 44px; height: 44px; } }
+/* a search field on the page: Bear's grey well */
+.main.flat .search:not(.sm) { background: var(--surface-2); box-shadow: none; }
+.main.flat .search:not(.sm):focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+/* banners (the Inbox, the feed, the shopping list) as one quiet line */
+.main.flat :is(.inbox-banner, .journal-card):where(:not(dialog *)) { padding: 2px 0; min-height: 44px; gap: 10px; background: none; }
+.main.flat .inbox-banner svg { width: 18px; height: 18px; color: var(--muted); }
+.main.flat .inbox-banner b, .main.flat .journal-card b { font-weight: 600; }
+.main.flat .journal-icon { width: 24px; height: 24px; border-radius: 0; background: none; color: var(--muted); }
+.main.flat .journal-icon svg { width: 20px; height: 20px; }
+.main.flat :is(.inbox-banner, .journal-card) .chev { color: var(--muted); }
+.main.flat :is(.inbox-banner, .journal-card):hover b { color: var(--accent); }
+/* banners that follow each other sit together */
+.main.flat :is(.inbox-banner, .journal-card) + :is(.inbox-banner, .journal-card) { margin-top: -26px; }
+
+/* the filter menus (Menu with `text`): a quiet word and a chevron; the menu opens from its start when it's at a row's start */
+.menu-pick {
+  display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; min-height: 32px; padding: 0 8px;
+  border: 0; border-radius: 7px; background: none; color: var(--ink); font: 550 .88rem var(--font); cursor: pointer; white-space: nowrap;
+}
+.menu-pick svg { flex: none; color: var(--muted); }
+.menu-pick:hover, .menu-pick[aria-expanded="true"] { background: var(--side-hover); }
+.menu.on .menu-pick { color: var(--accent); }
+@media (pointer: coarse) { .menu-pick { min-height: 44px; } }
+.menu-list.start { right: auto; left: 0; }
+:where([dir="rtl"]) .menu-list.start { left: auto; right: 0; }
+.menu-list { max-height: min(70dvh, 460px); overflow-y: auto; overscroll-behavior: contain; }
+.menu-note { margin-inline-start: auto; padding-inline-start: 16px; color: var(--muted); font-size: .84rem; font-variant-numeric: tabular-nums; }
+/* a row of filter menus (and the search toggle) over a list */
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin-inline: -8px; }
+
+.filter-bar > .grow { flex: 1; }
+.filter-bar + .card, .filter-bar + .search { margin-top: -18px; }
+@media (pointer: coarse) { .main.flat .fold-btn { min-height: 44px; margin: -8px 0; } }
+/* Home's highlight: Bear's quote, an accent bar at its start, no wash */
+.main.flat .hl-card { background: none; }
+.main.flat .hl-card blockquote { padding-inline-start: 14px; border-inline-start: 3px solid var(--accent); }
+.main.flat .hl-card .eyebrow { color: var(--muted); }
+@media (pointer: coarse) { .train-home-row .eyebrow a { position: relative; } .train-home-row .eyebrow a::after { content: ""; position: absolute; inset: -8px 0; } }
+/* the topics as a list: the emoji bare, how much is in each at the end, subtopics as Bear's grey tag pills under it */
+.topic-li { display: grid; padding-bottom: 4px; }
+.topic-row .item-title { font-size: 1.05rem; }
+.topic-counts { flex: none; align-self: center; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sub-pills { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 10px 36px; }
+:where([dir="rtl"]) .sub-pills { padding: 0 36px 10px 0; }
+.sub-pill { position: relative; display: inline-flex; align-items: center; min-height: 26px; padding: 2px 10px; border-radius: 999px; background: var(--surface-2); color: var(--ink); font-size: .82rem; font-weight: 550; }
+.sub-pill:hover { background: var(--side-on); }
+@media (pointer: coarse) { .sub-pill::after { content: ""; position: absolute; inset: -9px 0; } .sub-pills { gap: 18px 6px; padding-top: 4px; padding-bottom: 14px; } }
+@media (max-width: 560px) { .topic-row .topic-counts { display: none; } }
+/* a topic's page: the emoji bare, the subtopics as pills, plain tabs (the one you're on in the ink) */
+.main.flat .topic-head .topic-icon { width: auto; height: auto; background: none; box-shadow: none; border-radius: 0; font-size: 2rem; }
+.main.flat .topic-head .sub-chips .chip { min-height: 30px; padding: 2px 11px; border: 0; font-size: .84rem; }
+.main.flat .topic-head .sub-chips .chip.add { background: none; color: var(--muted); }
+.main.flat .topic-head .sub-chips .chip.add:hover { color: var(--ink); }
+.main.flat .tabs { margin: 0; border-bottom: 1px solid var(--line); }
+.main.flat .tabs button { padding: 0 10px; font-weight: 550; }
+.main.flat .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.main.flat .tabs button:first-child { padding-inline-start: 0; }
+/* a tick in a quiet toggle ("Subtopics too") */
+.tick { flex: none; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--muted); color: var(--on-accent); }
+.tick.on { background: var(--accent); box-shadow: none; }
+/* "+ New note" under a list: a quiet line */
+.add-line { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 40px; padding: 0 2px; border: 0; background: none; color: var(--muted); font: 550 .9rem var(--font); cursor: pointer; }
+.add-line svg { width: 16px; height: 16px; }
+.add-line:hover { color: var(--ink); }
+@media (pointer: coarse) { .add-line { min-height: 44px; } }
+@media (pointer: coarse) {
+  .main.flat .topic-head .sub-chips { gap: 14px 6px; }
+  .main.flat .topic-head .sub-chips .chip::after { inset: -8px 0; }
+  .explore-tabs button { min-width: 44px; }
+}

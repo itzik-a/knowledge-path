@@ -1147,3 +1147,27 @@ Status 2026-12-12: 133–138 built, one commit each. Changed while building: Cla
 
 ### Not in this plan
 - Routes drawn on the app's map (decided 2026-12-12: Google Maps links and Claude on tap are enough), Apple Maps, documenting a trip afterwards (§8).
+
+## 35. Everything else like Bear (planned 2026-12-12)
+
+**Asked by the user**: give the rest of the app the Bear look the notes got in §31–33: Home, Topics and the other pages. **Decided with the user**: no cards on any page (sheets and dialogs keep theirs); Training and Finance stay as they are for now (their own stylesheets; a later plan); the Library doesn't become three columns (a feature, not a look); topics and habits keep their emoji, bare, without the grey tile.
+
+- **The page is Bear's plain surface** (`--surface`, as a note already is), the sidebar stays on `--bg`. A page's sections are a small grey heading (with its fold chevron where it folds) and rows on the page, hairlines between them, space between sections; no card, no shadow.
+- **One row** across the app, the Notes list's: the title, a line or two of quiet text, the date and meta in grey, a thumbnail at the end when there is one; a grey wash on hover with a mouse.
+- **Page heads**: the title and a quiet count; Select, Add, Ask Claude and the rest as faint icon buttons with a tooltip, like the Notes list's head.
+- **Filters**: status, type, topic and sort as small menu buttons in one row ("In progress ▾"), not pills and big select boxes; no emoji on them.
+- **Banners** ("22 in the Inbox", "Shopping list") as one quiet line with a chevron.
+- **Home**: the cards become sections (folding, order and hiding as before); widgets keep their controls, flat.
+- **Topics**: a list (the bare emoji, the name, a line of description, counts at the end, subtopics as grey tag pills). **A topic's page** is a page like a note's: the overview on the surface in the column, its tabs as plain text tabs, Explore and the roadmap as quiet sections.
+- **Library, Inbox, Feed** and **the other list pages** (Study paths, People, Habits, Recipes, Trips, Anime, Reminders, Flashcards, Shopping list): the same rows, heads and filters. Recipes keep their pictures, without card frames.
+- **The other pages** (a saved link, study path, recipe, habit, trip) without cards, in the note's column; what's inside them stays.
+- **Not in this plan**: Training and Finance, sheets and dialogs, the Mac launcher, three columns for the Library.
+
+### Milestones
+139. **The shared pieces**: the plain surface, sections without cards, the row, page heads, filter menus, banners as lines.
+140. **Home**.
+141. **Topics and a topic's page**.
+142. **Library, Inbox and Feed**.
+143. **The other list pages**.
+144. **The other pages** as pages.
+145. **The iPhone's bars**, every device and theme checked; docs (FEATURES.md, CLAUDE.md, this plan's status), the UI audit, deploy.

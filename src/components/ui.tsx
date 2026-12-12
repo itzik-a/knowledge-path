@@ -126,10 +126,16 @@ export function Sheet({ title, onClose, children, actions, wide }: { title: stri
 /** Close the sheet this element is in (lets the dialog's own close animation and onClose run). */
 export const closeSheet = (el: HTMLElement | null) => el?.closest("dialog")?.close();
 
-export type MenuItem = { label: string; run: () => void; danger?: boolean; checked?: boolean; icon?: ReactNode };
+export type MenuItem = { label: string; run: () => void; danger?: boolean; checked?: boolean; icon?: ReactNode; note?: ReactNode };
 /** A small ⋯ menu. Items close it when chosen; "-" separates groups (dropped at the ends and where a group is empty),
     `checked` puts a tick before an item, `icon` an icon. */
-export function Menu({ label, items, up, icon, className }: { label: string; items: (MenuItem | "-" | false | null | undefined)[]; up?: boolean; icon: ReactNode; className?: string }) {
+export function Menu({ label, items, up, icon, className, text, start }: {
+  label: string; items: (MenuItem | "-" | false | null | undefined)[]; up?: boolean; icon?: ReactNode; className?: string;
+  /** a text button ("Newest first ▾", PLAN.md §35's filter menus) in place of the icon */
+  text?: ReactNode;
+  /** open from the button's start edge (a menu at the left of a row) */
+  start?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -150,9 +156,11 @@ export function Menu({ label, items, up, icon, className }: { label: string; ite
   const marks = shown.some((x) => x !== "-" && (x.checked != null || x.icon));
   return (
     <div className={`menu${className ? ` ${className}` : ""}`} ref={ref}>
-      <button type="button" className="icon-btn subtle" aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen((o) => !o)}>{icon}</button>
+      {text != null
+        ? <button type="button" className="menu-pick" title={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><span className="clamp1">{text}</span><IconChevronDown width={14} height={14} /></button>
+        : <button type="button" className="icon-btn subtle" aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen((o) => !o)}>{icon}</button>}
       {open && (
-        <div className={`menu-list${up ? " up" : ""}${marks ? " has-marks" : ""}`} role="menu">
+        <div className={`menu-list${up ? " up" : ""}${start ? " start" : ""}${marks ? " has-marks" : ""}`} role="menu">
           {shown.map((it, i) => it === "-"
             ? <hr key={`sep${i}`} role="separator" />
             : (
@@ -160,6 +168,7 @@ export function Menu({ label, items, up, icon, className }: { label: string; ite
                 className={it.danger ? "danger" : undefined} onClick={() => { setOpen(false); it.run(); }}>
                 {marks && <span className="menu-mark" aria-hidden="true">{it.checked ? <IconCheck width={15} height={15} /> : it.icon}</span>}
                 {it.label}
+                {it.note != null && <span className="menu-note">{it.note}</span>}
               </button>
             ))}
         </div>

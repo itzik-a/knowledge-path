@@ -2,10 +2,10 @@
 import { useMemo, useState } from "react";
 import { byRecentlyUpdated, subtree, type Doc } from "../../shared/index.ts";
 import { RESOURCE_TYPES, STATUSES, type ResourceType, type Status } from "../../shared/vault.ts";
-import { ResourceRow, STATUS_LABEL, TYPE_EMOJI, TYPE_LABEL } from "../components/bits";
+import { ResourceRow, STATUS_LABEL, TYPE_LABEL } from "../components/bits";
 import { IconClose, IconInbox, IconPlus, IconSearch } from "../components/Icons";
 import { SelectBar, SelectButton, useSelection } from "../components/Select";
-import { Select, useSessionState } from "../components/ui";
+import { Menu, useSessionState } from "../components/ui";
 import { openSheet } from "../lib/sheets";
 import { inbox } from "../../shared/index.ts";
 import { useWaiting } from "../state/feed";
@@ -14,6 +14,7 @@ import { linkPdf, unlinkedPdfs } from "../state/pdfs";
 import { docHref, go } from "../lib/route";
 
 type Sort = "added" | "updated" | "title" | "author";
+const SORTS: { id: Sort; label: string }[] = [{ id: "added", label: "Newest first" }, { id: "updated", label: "Recently updated" }, { id: "title", label: "By title" }, { id: "author", label: "By author" }];
 
 /** PDFs in the vault with no page here (put there from Obsidian, say): one tap gives each a saved link. */
 function UnlinkedPdfs() {
@@ -79,7 +80,7 @@ export function Library() {
         <div><h1 className="display">Library</h1><p className="muted">{all.length} resources · {counts["in-progress"]} in progress · {counts.done} done</p></div>
         <div className="head-actions">
           <SelectButton sel={sel} />
-          {!sel.on && <button type="button" className="btn sm" onClick={() => openSheet({ kind: "capture", init: { mode: "link" } })}><IconPlus /> Add</button>}
+          {!sel.on && <button type="button" className="icon-btn subtle" title="Add a link" aria-label="Add a link" onClick={() => openSheet({ kind: "capture", init: { mode: "link" } })}><IconPlus /></button>}
         </div>
       </div>
       {waiting > 0 && (
@@ -89,28 +90,29 @@ export function Library() {
         <a className="card inbox-banner" href="#inbox/feed"><IconInbox /> <span className="grow"><b>{feed} from the feed</b> <span className="muted">to review</span></span><span className="chev">›</span></a>
       )}
       <UnlinkedPdfs />
-      <section className="card filters">
-        <label className="search">
-          <IconSearch />
-          <input type="search" dir="auto" placeholder="Filter by title or author" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter by title or author" />
-          {q && <button type="button" className="search-clear" onClick={() => setQ("")} aria-label="Clear"><IconClose /></button>}
-        </label>
-        <div className="chips" role="group" aria-label="Status">
-          <button type="button" className="chip" aria-pressed={status === "all"} onClick={() => setStatus("all")}>All</button>
-          {(["in-progress", "next", "saved", "done"] as Status[]).map((s) => (
-            <button key={s} type="button" className="chip" aria-pressed={status === s} onClick={() => setStatus(status === s ? "all" : s)}>{STATUS_LABEL[s]} <span className="count">{counts[s]}</span></button>
-          ))}
-        </div>
-        <div className="chips" role="group" aria-label="Type">
-          {types.map((t) => (
-            <button key={t} type="button" className="chip" aria-pressed={type === t} onClick={() => setType(type === t ? "all" : t)}>{TYPE_EMOJI[t]} {TYPE_LABEL[t]}</button>
-          ))}
-        </div>
-        <div className="form-row">
-          <Select<string> value={topic} onChange={setTopic} label="Topic" options={[{ id: "", label: "Every topic" }, ...ix.topicOrder.map((id) => { const t = ix.topics.get(id)!; return { id, label: `${"  ".repeat(t.depth)}${t.name}` }; })]} />
-          <Select<Sort> value={sort} onChange={setSort} label="Sort" options={[{ id: "added", label: "Newest first" }, { id: "updated", label: "Recently updated" }, { id: "title", label: "By title" }, { id: "author", label: "By author" }]} />
-        </div>
-      </section>
+      <label className="search">
+        <IconSearch />
+        <input type="search" dir="auto" placeholder="Filter by title or author" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter by title or author" />
+        {q && <button type="button" className="search-clear" onClick={() => setQ("")} aria-label="Clear"><IconClose /></button>}
+      </label>
+      <div className="filter-bar">
+        <Menu label="Status" start className={status !== "all" ? "on" : undefined} text={status === "all" ? "Any status" : STATUS_LABEL[status]} items={[
+          { label: "Any status", note: all.length, checked: status === "all", run: () => setStatus("all") },
+          ...(["in-progress", "next", "saved", "done"] as Status[]).map((s) => ({ label: STATUS_LABEL[s], note: counts[s], checked: status === s, run: () => setStatus(s) })),
+        ]} />
+        {types.length > 1 && (
+          <Menu label="Type" start className={type !== "all" ? "on" : undefined} text={type === "all" ? "Any type" : TYPE_LABEL[type]} items={[
+            { label: "Any type", checked: type === "all", run: () => setType("all") },
+            ...types.map((t) => ({ label: TYPE_LABEL[t], note: all.filter((d) => d.resource!.type === t).length, checked: type === t, run: () => setType(t) })),
+          ]} />
+        )}
+        <Menu label="Topic" start className={topic ? "on" : undefined} text={ix.topics.get(topic)?.name ?? "Every topic"} items={[
+          { label: "Every topic", checked: !topic, run: () => setTopic("") },
+          ...ix.topicOrder.map((id) => { const t = ix.topics.get(id)!; return { label: `${"\u2003".repeat(t.depth)}${t.name}`, checked: topic === id, run: () => setTopic(id) }; }),
+        ]} />
+        <span className="grow" />
+        <Menu label="Sort" text={SORTS.find((x) => x.id === sort)?.label} items={SORTS.map((x) => ({ label: x.label, checked: sort === x.id, run: () => setSort(x.id) }))} />
+      </div>
       {list.length ? (
         <ul className="card item-list">{list.map((d) => <ResourceRow key={d.path} d={d} ix={ix} sel={sel} />)}</ul>
       ) : (

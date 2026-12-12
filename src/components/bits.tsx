@@ -141,7 +141,8 @@ export function ResourceRow({ d, ix, showTopics = true, sel }: { d: Doc; ix: Ind
   return (
     <li>
       <RowShell path={d.path} sel={sel}>
-        {r.image ? <img className="thumb" src={r.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="thumb emoji" aria-hidden="true">{TYPE_EMOJI[r.type]}</span>}
+        {/* Bear's rows (PLAN.md §35): a picture at the end when there is one; the type is in the meta line */}
+        {r.image && <img className="thumb" src={r.image} alt="" loading="lazy" referrerPolicy="no-referrer" />}
         <span className="item-main">
           <span className="item-title" dir="auto">{d.title}</span>
           <span className="item-meta" dir="auto">{meta}</span>

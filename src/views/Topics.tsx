@@ -7,9 +7,9 @@ import { Breadcrumb, DocRow, PersonRow, STATUS_LABEL, topicColor } from "../comp
 import { Explore } from "../components/Explore";
 import { RoadmapNow } from "../components/Roadmap";
 import { TopicTimeline, timelineCount } from "../components/TopicTimeline";
-import { IconMore, IconPath, IconPeople, IconPlus, IconSpark } from "../components/Icons";
+import { IconCheck, IconMore, IconPath, IconPeople, IconPlus, IconSpark } from "../components/Icons";
 import { NoteBody } from "../components/NoteBody";
-import { Menu, Switch, useSessionState } from "../components/ui";
+import { Menu, useSessionState } from "../components/ui";
 import { askHref, docHref, go, graphHref, topicHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
 import { createNote, createPath, createPerson } from "../state/actions";
@@ -37,35 +37,35 @@ export function Topics({ sub }: { sub?: string }) {
         <div className="head-actions">
           <a className="btn ghost sm" href="#paths"><IconPath /> Study paths</a>
           <a className="btn ghost sm" href="#people"><IconPeople /> People</a>
-          <button type="button" className="btn sm" onClick={() => openSheet({ kind: "topic" })}><IconPlus /> Topic</button>
+          <button type="button" className="icon-btn subtle" title="New topic" aria-label="New topic" onClick={() => openSheet({ kind: "topic" })}><IconPlus /></button>
         </div>
       </div>
-      <div className="topic-grid">
-        {top.map((t) => <TopicCard key={t.id} t={t} ix={ix} />)}
-      </div>
+      {top.length > 0 && <ul className="item-list topic-list">{top.map((t) => <TopicRow key={t.id} t={t} ix={ix} />)}</ul>}
       {!top.length && <div className="card empty"><p className="muted">No topics yet. Add the first thing you want to learn about.</p></div>}
     </>
   );
 }
 
-function TopicCard({ t, ix }: { t: Topic; ix: Index }) {
+/** A topic in the list (PLAN.md §35): its emoji bare, the name, a line of description, how much is in it, and its
+    subtopics as grey pills like Bear's tags. */
+function TopicRow({ t, ix }: { t: Topic; ix: Index }) {
   const c = count(itemsIn(ix, t.id));
   return (
-    <section className="card topic-card" style={{ ["--tc" as string]: topicColor(t) }}>
-      <a className="topic-card-head" href={topicHref(t.id)}>
-        <span className="topic-icon" aria-hidden="true">{t.icon ?? "•"}</span>
-        <span className="grow">
-          <span className="topic-name" dir="auto">{t.name}</span>
-          {t.description && <span className="muted small clamp" dir="auto">{t.description}</span>}
+    <li className="topic-li">
+      <a className="item-row topic-row" href={topicHref(t.id)}>
+        <span className="thumb emoji" aria-hidden="true">{t.icon ?? "•"}</span>
+        <span className="item-main">
+          <span className="item-title" dir="auto">{t.name}</span>
+          {t.description && <span className="item-meta clamp" dir="auto">{t.description}</span>}
         </span>
+        <span className="topic-counts">{c.resources} {c.resources === 1 ? "resource" : "resources"} · {c.notes} {c.notes === 1 ? "note" : "notes"}</span>
       </a>
-      <p className="muted small">{c.resources} resources · {c.notes} notes</p>
       {t.children.length > 0 && (
-        <div className="chips sub-chips">
-          {t.children.map((id) => { const s = ix.topics.get(id)!; return <a key={id} className="chip" href={topicHref(id)} dir="auto">{s.name}</a>; })}
+        <div className="sub-pills">
+          {t.children.map((id) => { const s = ix.topics.get(id)!; return <a key={id} className="sub-pill" href={topicHref(id)} dir="auto">{s.name}</a>; })}
         </div>
       )}
-    </section>
+    </li>
   );
 }
 
@@ -174,18 +174,23 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
             </button>
           ))}
         </div>
-        <div className="row-between">
-          {section === "resources" ? (
-            <div className="chips">
-              {(["all", "next", "in-progress", "done", "saved"] as Filter[]).map((f) => (
-                <button key={f} type="button" className="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>{f === "all" ? "All" : STATUS_LABEL[f]}</button>
-              ))}
-            </div>
-          ) : <span />}
-          {t.children.length > 0 && (
-            <label className="switch-row small"><Switch on={deep} onChange={setDeep} label="Include subtopics" /> Subtopics too</label>
-          )}
-        </div>
+        {(section === "resources" || t.children.length > 0) && (
+          <div className="filter-bar">
+            {section === "resources" && (
+              <Menu label="Status" start className={filter !== "all" ? "on" : undefined} text={filter === "all" ? "Any status" : STATUS_LABEL[filter]}
+                items={(["all", "next", "in-progress", "done", "saved"] as Filter[]).map((f) => ({
+                  label: f === "all" ? "Any status" : STATUS_LABEL[f], checked: filter === f, run: () => setFilter(f),
+                  note: f === "all" ? groups.resources.length : groups.resources.filter((d) => d.resource!.status === f).length,
+                }))} />
+            )}
+            <span className="grow" />
+            {t.children.length > 0 && (
+              <button type="button" className="menu-pick" aria-pressed={deep} onClick={() => setDeep(!deep)} title="Include what's in its subtopics">
+                <span className={`tick${deep ? " on" : ""}`} aria-hidden="true">{deep && <IconCheck width={12} height={12} />}</span> Subtopics too
+              </button>
+            )}
+          </div>
+        )}
         {section === "timeline" ? (
           <TopicTimeline t={t} ix={ix} items={items} people={groups.people} deep={deep} />
         ) : list.length ? (
@@ -196,7 +201,7 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
           <p className="muted small">{EMPTY[section as ListSection]}</p>
         )}
         {section !== "journal" && section !== "timeline" && (
-          <button type="button" className="btn ghost sm" onClick={add}><IconPlus /> {section === "resources" ? "Add a resource" : section === "notes" ? "New note" : section === "habits" ? "New habit" : section === "recipes" ? "New recipe" : section === "people" ? "New person" : "New study path"}</button>
+          <button type="button" className="add-line" onClick={add}><IconPlus /> {section === "resources" ? "Add a resource" : section === "notes" ? "New note" : section === "habits" ? "New habit" : section === "recipes" ? "New recipe" : section === "people" ? "New person" : "New study path"}</button>
         )}
       </section>
     </>

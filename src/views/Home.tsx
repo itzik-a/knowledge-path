@@ -193,7 +193,7 @@ function CardsCard({ fold }: { fold: Fold }) {
       link={<a className="link" href="#review">All</a>}>
       <div className="habit-row">
         <span className="item-meta grow">{due ? `${due} to review` : "All reviewed for now"} · {all} {all === 1 ? "card" : "cards"}</span>
-        {due > 0 && <a className="btn primary sm" href="#review">Review</a>}
+        {due > 0 && <a className="btn sm" href="#review">Review</a>}
       </div>
     </HomeCard>
   );
@@ -333,8 +333,8 @@ export function Home() {
     trips: <TripsCard key="trips" fold={fold} />,
     feed: feedWaiting.length > 0 && (
       <HomeCard id="feed" fold={fold} count={feedWaiting.length} title="Feed to review" link={<a className="link" href="#inbox/feed">Review</a>}>
-        <ul className="feed-peek">
-          {feedWaiting.slice(0, 3).map((e) => <li key={e.id} dir="auto"><a href="#inbox/feed">{e.title}</a></li>)}
+        <ul className="item-list">
+          {feedWaiting.slice(0, 3).map((e) => <li key={e.id}><a className="item-row" href="#inbox/feed"><span className="item-main"><span className="item-title" dir="auto">{e.title}</span></span></a></li>)}
         </ul>
         {feedWaiting.length > 3 && <a className="link small" href="#inbox/feed">and {feedWaiting.length - 3} more</a>}
       </HomeCard>
