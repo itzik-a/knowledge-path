@@ -149,17 +149,19 @@
   --glass: rgba(31, 32, 34, .76); --glass-line: rgba(255, 255, 255, .06); --grid: #2C2D2F; --axis: #393A3C;
   --side-bg: #292A2C; --side-sel: #535355; --side-sel-ink: #E2E2E4; --side-ink: #ACADAF; --side-muted: #959597; --side-edge: #2C2D2F;
 }
-/* Graphite's dark sidebar (not on Sepia's paper): the usual tokens, redefined inside it, so its links, buttons, headings
+/* Graphite's dark sidebar (on Sepia's paper too, the user's choice 2026-12-12): the usual tokens, redefined inside it, so its links, buttons, headings
    and the sync pill all follow; the page you're on is Bear's grey row, not a red tint. */
 @media (min-width: 768px) {
-  :root[data-accent="graphite"]:not([data-theme="sepia"]) .sidebar {
+  :root[data-accent="graphite"] .sidebar {
     --surface: var(--side-bg); --surface-2: var(--side-sel); --ink: var(--side-ink); --muted: var(--side-muted);
     background: var(--side-bg); border-right-color: var(--side-edge); color: var(--side-ink); color-scheme: dark;
   }
-  :root[data-accent="graphite"]:not([data-theme="sepia"]) .sidebar :is(.side-nav, .side-topics) a:hover { background: rgba(255, 255, 255, .06); }
-  :root[data-accent="graphite"]:not([data-theme="sepia"]) .sidebar :is(.side-nav, .side-topics) a[aria-current="page"],
-  :root[data-accent="graphite"]:not([data-theme="sepia"]) .sidebar :is(.side-nav, .side-topics) a[aria-current="page"] svg { background: var(--side-sel); color: var(--side-sel-ink); }
-  :root[data-accent="graphite"]:not([data-theme="sepia"]) .sidebar :is(.side-nav, .side-topics) a[aria-current="page"] svg { background: none; }
+  :root[data-accent="graphite"] .sidebar :is(.side-nav, .side-topics) a:hover { background: rgba(255, 255, 255, .06); }
+  :root[data-accent="graphite"] .sidebar :is(.side-nav, .side-topics) a[aria-current="page"],
+  :root[data-accent="graphite"] .sidebar :is(.side-nav, .side-topics) a[aria-current="page"] svg { background: var(--side-sel); color: var(--side-sel-ink); }
+  :root[data-accent="graphite"] .sidebar :is(.side-nav, .side-topics) a[aria-current="page"] svg { background: none; }
+  /* Sepia's darker red is for its paper; on the dark sidebar, Graphite's own */
+  :root[data-theme="sepia"][data-accent="graphite"] .sidebar { --accent: #DD4C4F; --accent-2: #DD4C4F; }
 }
 
 /* Sepia: <html data-theme="sepia"> (src/lib/theme.ts), warm paper and brown ink, easy on the eyes at night. The light
