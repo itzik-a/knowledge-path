@@ -370,12 +370,18 @@ const unsent = () => allRecords().some((r) => r.dirty && isSynced(r.path));
 const SAFETY_MS = 10 * 60_000;
 /** While the vault's Action owes an answer, check the vault this often. */
 const WAIT_POLL_MS = 60_000;
+/** Notes are always open in the editor (no Done to send them, PLAN.md §31): what's unsent goes this long after the
+    last change. */
+const IDLE_MS = 60_000;
+let idleTimer = 0;
 
-/** A change was made here: it goes out with the next save, at the latest in 10 minutes; at once when it asks the
-    vault's Action for something. */
+/** A change was made here: it goes out a minute after the last change (or with the next save, leaving the page or
+    the app), at the latest in 10 minutes; at once when it asks the vault's Action for something. */
 function schedulePush() {
   if (!getConfig()) return;
   if (status.kind === "ok") setStatus({ kind: "pending" });
+  clearTimeout(idleTimer);
+  idleTimer = window.setTimeout(uploadNow, IDLE_MS);
   if (allRecords().some(asksTheVault)) {
     clearTimeout(pushTimer);
     firstChange = 0;

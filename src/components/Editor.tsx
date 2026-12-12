@@ -19,6 +19,8 @@ import { getReading, useReading } from "../lib/reading";
 import { resolve } from "../../shared/index.ts";
 import { docHref, go } from "../lib/route";
 import { livePreview } from "./editor/livePreview";
+import { listenMark } from "./editor/listenMark";
+import { createNote } from "../state/actions";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getIndex } from "../state/store";
 import { slashSource } from "./editor/slash";
@@ -115,10 +117,14 @@ function complete(ctx: CompletionContext) {
   return null;
 }
 
-/** A [[link]]'s target opened from the editor (⌘-click in live preview): the page it resolves to, from this note. */
+/** A [[link]]'s target opened from the editor (a tap or click in live preview): the page it resolves to, from this
+    note; a note that doesn't exist yet is made, as the reading view did. */
 const openLinkFrom = (path?: string) => (target: string) => {
-  const p = resolve(getIndex(), target.split("#")[0], path);
-  if (p) go(docHref(p));
+  const name = target.split("#")[0].trim();
+  if (!name) return;
+  const p = resolve(getIndex(), name, path);
+  if (p) { go(docHref(p)); return; }
+  go(docHref(createNote({ title: name.split("/").pop()!, folder: name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : undefined })));
 };
 
 /** ⌘F / "Find on page" while a note is being edited: the editor's own find and replace (src/lib/find.ts). */
@@ -169,6 +175,7 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
           markdown({ base: markdownLanguage }),
           syntaxHighlighting(style),
           preview.current.of(getReading().editor === "live" ? livePreview(openLinkFrom(path)) : []),
+          listenMark(path),
           // on a touch screen CodeMirror's own menu is hidden (it can't place itself above the iPhone keyboard): the
           // keyboard bar shows the same choices (editor/Toolbar.tsx, from `menuOf`)
           autocompletion({ override: [complete, slashSource({ path })], icons: false, maxRenderedOptions: 60, tooltipClass: () => (touch ? "cm-menu-in-bar" : "") }),

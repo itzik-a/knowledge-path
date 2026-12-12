@@ -322,9 +322,6 @@ function FloatEdit({ editing, label, onClick }: { editing: boolean; label: strin
 function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
   const r = d.resource!;
   const [details, setDetails] = useState(false);
-  const notesBody = d.body;
-  const hasNotes = !!notesBody.replace(/^##\s+highlights[\s\S]*$/im, "").trim();
-  const [editing, setEditing] = useEditing(false);
   const articlePath = typeof d.fm.article === "string" ? d.fm.article : undefined;
   const article = articlePath ? readFile(articlePath) : undefined;
   const [reading, setReading] = useState(false);
@@ -423,10 +420,8 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
       <section className="card">
         <div className="card-head">
           <h2>My notes</h2>
-          <EditToggle editing={editing} set={setEditing} write={!hasNotes} path={d.path} />
         </div>
-        <NoteBody path={d.path} body={d.body} editing={editing} hideHighlights={!editing} autoFocus placeholder="What I think, what I learned, questions… [[link]] anything."
-          empty="Nothing yet. What did you think?" />
+        <NoteBody path={d.path} body={d.body} editing hideHighlights placeholder="What I think, what I learned, questions… [[link]] anything." />
       </section>
 
       <Highlights path={d.path} hls={hls} pdf={!!pdf} />
@@ -678,22 +673,19 @@ export function TitleInput({ d }: { d: Doc }) {
 }
 
 function NotePage({ d, ix }: { d: Doc; ix: Index }) {
-  const [editing, setEditing] = useEditing(!d.body.trim());
-  const bodyBox = useRef<HTMLDivElement>(null);
   const folder = d.path.includes("/") ? d.path.slice(0, d.path.lastIndexOf("/")) : "";
   const narrow = useNarrow();
-  const listen = useListenItem({ root: bodyBox, listenKey: d.path, title: d.title, href: docHref(d.path) }, narrow && !d.sealed && !editing && !!d.body.trim());
+  const listen = useListenItem({ body: d.body, listenKey: d.path, title: d.title, href: docHref(d.path) }, narrow && !d.sealed && !!d.body.trim());
   const tools = (
       <div className="head-tools">
         {!d.sealed && <PrivateButton path={d.path} on={!!d.private} />}
         <PinButton d={d} />
         {!narrow && <GraphButton path={d.path} />}
-        {!d.sealed && <OutlineButton path={d.path} body={d.body} editing={editing} />}
+        {!d.sealed && <OutlineButton path={d.path} body={d.body} editing />}
         {!d.sealed && <SketchButton note={d.path} />}
         {!narrow && !d.sealed && <AttachButton note={d.path} />}
-        {!narrow && !d.sealed && !editing && d.body.trim() && <ListenButton root={bodyBox} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
+        {!narrow && !d.sealed && d.body.trim() && <ListenButton body={d.body} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
         {!d.sealed && <ReadingButton />}
-        {!d.sealed && <EditToggle editing={editing} set={setEditing} path={d.path} />}
         <Menu label="More" icon={<IconMore />} items={[
           !d.sealed && findItem,
           ...narrowItems(d, narrow, listen),
@@ -724,8 +716,8 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
           {!narrow && tools}
         </div>
         <Topics ix={ix} d={d} />
-        <div className="body-wrap" ref={bodyBox}>
-          {d.sealed ? <LockedBody /> : <ExplainOnSelect off={editing} target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} editing={editing} autoFocus={!d.body.trim()} placeholder="Write… [[ links a note or topic, # adds a tag." /></ExplainOnSelect>}
+        <div className="body-wrap">
+          {d.sealed ? <LockedBody /> : <ExplainOnSelect target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} editing autoFocus={!d.body.trim()} placeholder="Write… [[ links a note or topic, # adds a tag." /></ExplainOnSelect>}
         </div>
         <Tags d={d} />
       </section>
@@ -743,8 +735,6 @@ const cardsItem = (d: Doc, stage?: number) => (canMakeCards(d) ? { label: "Make 
 
 // ── person ────────────────────────────────────────────────────
 function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
-  const [editing, setEditing] = useEditing(false);
-  const bodyBox = useRef<HTMLDivElement>(null);
   const p = d.person!;
   const life = lifeText(p);
   const age = ageOf(p);
@@ -756,16 +746,15 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
   const sel = useSelection([...works, ...about].map((x) => x.path));
   const details = () => openSheet({ kind: "person", path: d.path });
   const narrow = useNarrow();
-  const listen = useListenItem({ root: bodyBox, listenKey: d.path, title: d.title, href: docHref(d.path) }, narrow && !d.sealed && !editing && !!d.body.trim());
+  const listen = useListenItem({ body: d.body, listenKey: d.path, title: d.title, href: docHref(d.path) }, narrow && !d.sealed && !!d.body.trim());
   const tools = (
       <div className="head-tools">
         {!d.sealed && <PrivateButton path={d.path} on={!!d.private} />}
         <PinButton d={d} />
         {!narrow && <GraphButton path={d.path} />}
-        {!d.sealed && <OutlineButton path={d.path} body={d.body} editing={editing} />}
-        {!narrow && !d.sealed && !editing && d.body.trim() && <ListenButton root={bodyBox} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
+        {!d.sealed && <OutlineButton path={d.path} body={d.body} editing />}
+        {!narrow && !d.sealed && d.body.trim() && <ListenButton body={d.body} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
         {!d.sealed && <ReadingButton />}
-        {!d.sealed && <EditToggle editing={editing} set={setEditing} write={!d.body.trim()} path={d.path} />}
         <Menu label="More" icon={<IconMore />} items={[
           !d.sealed && findItem,
           ...narrowItems(d, narrow, listen),
@@ -804,9 +793,8 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
         {through.length > 0 && (
           <p className="muted small through-works">Through their works: {through.map((id) => <a key={id} className="chip quiet" href={topicHref(id)} dir="auto">{ix.topics.get(id)?.name ?? id}</a>)}</p>
         )}
-        <div className="body-wrap" ref={bodyBox}>
-          {d.sealed ? <LockedBody /> : <ExplainOnSelect off={editing} target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} editing={editing} autoFocus placeholder="Who they were, their ideas, what to read… [[ links a note, # adds a tag."
-            empty="No note about them yet." /></ExplainOnSelect>}
+        <div className="body-wrap">
+          {d.sealed ? <LockedBody /> : <ExplainOnSelect target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} editing placeholder="Who they were, their ideas, what to read… [[ links a note, # adds a tag." /></ExplainOnSelect>}
         </div>
         <Tags d={d} />
       </section>
@@ -902,9 +890,7 @@ function byYear(ix: Index, paths: string[]): Doc[] {
 function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
   const date = journalDate(path) ?? todayISO();
   const today = todayISO();
-  const [editing, setEditing] = useEditing(!d?.body.trim());
   const body = d?.body ?? "";
-  const bodyBox = useRef<HTMLDivElement>(null);
   const narrow = useNarrow();
   return (
     <>
@@ -927,19 +913,18 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
             {!d?.sealed && <PrivateButton path={path} on={!!d?.private} />}
             {d && <PinButton d={d} />}
             {d && <GraphButton path={path} />}
-            {!d?.sealed && <OutlineButton path={path} body={body} editing={editing} />}
+            {!d?.sealed && <OutlineButton path={path} body={body} editing />}
             {!d?.sealed && <SketchButton note={path} />}
             {!narrow && !d?.sealed && <AttachButton note={path} />}
-            {!d?.sealed && !editing && body.trim() && <ListenButton root={bodyBox} listenKey={path} title={longDate(date)} href={docHref(path)} />}
+            {!d?.sealed && body.trim() && <ListenButton body={body} listenKey={path} title={longDate(date)} href={docHref(path)} />}
             {!d?.sealed && <ReadingButton />}
-            {!d?.sealed && <EditToggle editing={editing} set={setEditing} write={!body.trim()} path={path} />}
             {d && <Menu label="More" icon={<IconMore />} items={[!d.sealed && findItem, !d.sealed && attachItem(path), !d.sealed && findLinksItem(path), cardsItem(d), remindItem(d), { label: "Delete this entry", danger: true, run: () => void deleteDocs([path], `the entry for ${longDate(date)}`) }]} />}
           </div>
         </div>
         {d && <Topics ix={ix} d={d} />}
         <HabitsThatDay ix={ix} date={date} />
-        <div className="body-wrap" ref={bodyBox}>
-          {d?.sealed ? <LockedBody /> : <ExplainOnSelect off={editing || !d} target={{ path, title: longDate(date) }}><NoteBody key={path} path={path} body={body} editing={editing} autoFocus={!body.trim()}
+        <div className="body-wrap">
+          {d?.sealed ? <LockedBody /> : <ExplainOnSelect off={!d} target={{ path, title: longDate(date) }}><NoteBody key={path} path={path} body={body} editing autoFocus={!body.trim()}
             placeholder="How was today? What did you read, think, notice? [[Stoicism]] puts this entry under that topic." /></ExplainOnSelect>}
         </div>
         {d && <Tags d={d} />}

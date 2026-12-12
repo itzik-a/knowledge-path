@@ -7,11 +7,12 @@
    (localStorage `knowledgePath.listenPlace`), and the speed and a voice per language too (`knowledgePath.listen`).
    Pausing cancels the speech and starts the paragraph's piece again on resume: speechSynthesis.pause() is unreliable. */
 import { useSyncExternalStore } from "react";
-import { speechChunks, speechLang, speechText, type SpeechLang } from "../../shared/speech.ts";
+import { bodyBlocks, speechChunks, speechLang, speechText, type SpeechLang } from "../../shared/speech.ts";
 import { googleOn, playCloud, prefetchCloud, setCloudRate, stopCloud } from "./cloudTts";
 import { showToast } from "./toast";
 
-export interface Block { text: string; lang: SpeechLang }
+/** `lines`: in a note read from its text (the editor), the lines it's on (0-based, inclusive). */
+export interface Block { text: string; lang: SpeechLang; lines?: [number, number] }
 export interface ListenState {
   /** what's being read: a file path, or a path + "#summary" */
   key: string;
@@ -49,6 +50,8 @@ const listeners = new Set<() => void>();
 const emit = () => { listeners.forEach((l) => l()); };
 
 export const getListen = () => state;
+/** Told whenever what's read changes (the editor marks the paragraph being read: editor/listenMark.ts). */
+export function onListenChange(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; }
 export const useListen = () => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, getListen);
 
 // ── prefs and places ─────────────────────────────────────────────
@@ -128,6 +131,7 @@ const MARK = "kp-listen";
 const canMark = () => typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight !== "undefined";
 function mark() {
   if (!canMark()) return;
+  if (state?.blocks[0]?.lines) { CSS.highlights.delete(MARK); return; } // read from the text: the editor marks it
   const el = state ? els[state.i] : undefined;
   const own = state ? (nodes[state.i] ?? []).filter((n) => n.isConnected) : [];
   if (!el?.isConnected || !own.length) { CSS.highlights.delete(MARK); return; }
@@ -194,10 +198,14 @@ function finish() {
   stopListen(false);
 }
 
-/** Start reading `root` (from where I stopped, or `from`). Call it from a tap: iOS speaks only after one. */
-export function startListen(opts: { key: string; title: string; href: string; root: HTMLElement; from?: number }): boolean {
+/** The blocks of a note's text (the editor's pages, which draw only what's on screen, so their DOM can't be read). */
+export const textBlocks = (body: string, skipHighlights?: boolean) => ({ els: [] as HTMLElement[], nodes: [] as Text[][], blocks: bodyBlocks(body, { skipHighlights }) as Block[] });
+
+/** Start reading `root`, or a note's text `body` (from where I stopped, or `from`). Call it from a tap: iOS speaks only after one. */
+export function startListen(opts: { key: string; title: string; href: string; root?: HTMLElement | null; body?: string; from?: number }): boolean {
   if (!canListen()) return false;
-  const got = collectBlocks(opts.root);
+  const got = opts.body != null ? textBlocks(opts.body) : opts.root ? collectBlocks(opts.root) : null;
+  if (!got) return false;
   if (!got.blocks.length) return false;
   els = got.els;
   nodes = got.nodes;
@@ -211,7 +219,7 @@ export function startListen(opts: { key: string; title: string; href: string; ro
 
 /** The page being read was drawn again (back on it, or its text changed): mark on the new copy. */
 export function attachListen(key: string, root: HTMLElement) {
-  if (state?.key !== key) return;
+  if (state?.key !== key || state.blocks[0]?.lines) return;
   const got = collectBlocks(root);
   if (got.blocks.length !== state.blocks.length) return; // the text changed: keep reading what was there
   els = got.els;

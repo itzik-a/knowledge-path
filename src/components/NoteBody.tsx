@@ -1,6 +1,9 @@
-/* A file's body: rendered for reading, or the editor. Saves as I type; a file that doesn't exist yet
-   (today's journal entry) is created by the first keystroke. */
+/* A file's body: the editor (notes, journal days, people, topic overviews, a saved link's notes are always in it,
+   PLAN.md §31), or rendered for reading. Saves as I type; a file that doesn't exist yet (today's journal entry) is
+   created by the first keystroke. Until CodeMirror has loaded, the reading view stands in for it. */
 import { registerEditor, registerGoto, registerTopLine } from "../lib/insert";
+import { getIndex } from "../state/store";
+import { joinHighlights, splitHighlights } from "../lib/highlightsSection";
 import { WordCount } from "./editor/outline";
 import { setBodyOf, toggleStep } from "../state/actions";
 import { exists, writeFile } from "../state/store";
@@ -28,13 +31,16 @@ export function NoteBody({ path, body, editing, placeholder, empty, autoFocus, h
   newFile?: (body: string) => string;
 }) {
   const write = (b: string) => {
-    if (exists(path)) setBodyOf(path, b, { lazy: true });
-    else if (b.trim()) writeFile(path, newFile ? newFile(b) : b);
+    // the Highlights section kept out of the editor goes back in, as it is in the file now
+    const text = hideHighlights ? joinHighlights(b, splitHighlights(getIndex().docs.get(path)?.body ?? body).section) : b;
+    if (exists(path)) setBodyOf(path, text, { lazy: true });
+    else if (text.trim()) writeFile(path, newFile ? newFile(text) : text);
   };
   if (editing) {
+    const shown = hideHighlights ? splitHighlights(body).rest : body;
     return (
-      <Suspense fallback={<div className="editor loading" aria-busy="true" />}>
-        <Editor value={body} onChange={write} placeholder={placeholder} autoFocus={autoFocus} onBlur={onBlur} path={path}
+      <Suspense fallback={shown.trim() ? <Markdown body={shown} from={path} className="editor-stand-in" /> : <div className="editor loading" aria-busy="true" />}>
+        <Editor value={shown} onChange={write} placeholder={placeholder} autoFocus={autoFocus} onBlur={onBlur} path={path}
           onInsertReady={(insert) => registerEditor(path, insert)} onGotoReady={(g) => registerGoto(path, g)} onTopLineReady={(f) => registerTopLine(path, f)} />
         <WordCount body={body} />
       </Suspense>

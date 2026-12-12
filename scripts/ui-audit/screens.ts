@@ -79,9 +79,9 @@ async function dockFree({ p, fail }: Ctx) {
 }
 
 async function editNote({ p, fail }: Ctx) {
-  const on = await p.tap(`button[aria-pressed][title*="⌘E"]`);
-  if (!on) { fail("No Edit button on the note page"); return; }
-  if (!(await p.waitFor(`document.querySelector(".cm-content")`, 8000))) { fail("The editor didn't open"); return; }
+  // Notes open in the editor (no Edit button since milestone 117).
+  if (await p.eval<boolean>(`!!document.querySelector('button[aria-pressed][title*="⌘E"]')`)) fail("A note still has an Edit button");
+  if (!(await p.waitFor(`document.querySelector(".cm-content")`, 8000))) { fail("The note didn't open in the editor"); return; }
   await sleep(400);
   if (p.device.touch && p.device.width < 768) {
     await p.tap(".cm-content .cm-line:nth-child(3)");
@@ -255,8 +255,7 @@ export const SCREENS: Screen[] = [
   { id: "edit-note", name: "Editing a note (keyboard up on the iPhone)", hash: doc("Notes/Long note.md"), steps: editNote, core: true },
   { id: "edit-live", name: "Live preview while editing", hash: doc("Notes/Live preview.md"), steps: async (c) => {
     const { p, fail } = c;
-    if (!(await p.tap(`button[aria-pressed][title*="⌘E"]`))) return fail("No Edit button on the note page");
-    if (!(await p.waitFor(`document.querySelector(".cm-content")`, 8000))) return fail("The editor didn't open");
+    if (!(await p.waitFor(`document.querySelector(".cm-content")`, 8000))) return fail("The note didn't open in the editor");
     await sleep(300);
     const last = `[...document.querySelectorAll(".cm-line")].find((l) => l.textContent === "The last line.")`;
     const at = await p.eval<[number, number] | null>(`(() => { const l = ${last}; if (!l) return null; l.scrollIntoView({ block: "center" }); const r = l.getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]; })()`);
@@ -278,24 +277,13 @@ export const SCREENS: Screen[] = [
     await p.eval(`document.querySelector(".cm-line")?.scrollIntoView({ block: "start" })`);
     await sleep(300);
   } },
-  { id: "edit-done-float", name: "Editing → the floating check (Done) ends editing", hash: doc("Notes/Long note.md"), steps: async (c) => {
-    const { p, fail } = c;
-    await editNote(c);
-    await sleep(500);
-    const at = await p.eval<[number, number] | null>(`(() => { const b = document.querySelector(".edit-float.on"); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
-    if (!at) return fail("No floating check while editing");
-    await p.tapAt(at[0], at[1]);
-    await sleep(700);
-    if (await p.eval<boolean>(`!!document.querySelector(".cm-content")`)) fail("The floating check didn't end editing");
-  } },
   { id: "edit-note-scrolled", name: "Editing, scrolled down", hash: doc("Notes/Long note.md"), steps: async (c) => { await editNote(c); await c.p.eval(`(document.querySelector(".cm-scroller")?.scrollHeight > innerHeight ? document.querySelector(".cm-scroller") : document.scrollingElement).scrollBy(0, 900)`); await sleep(800); } },
-  { id: "float-edit", name: "Reading, scrolled (floating pencil)", hash: doc("Notes/Long note.md"), on: ["phone", "tablet"], steps: async ({ p }) => { await p.eval(`scrollBy(0, 1400)`); await sleep(700); } },
   { id: "select-library", name: "Library, two selected", hash: "#library", steps: selectTwo, bottom: true },
   { id: "select-inbox", name: "Inbox, two selected", hash: "#inbox", steps: selectTwo, bottom: true },
   { id: "select-feed", name: "Feed, two selected", hash: "#inbox/feed", steps: selectTwo, bottom: true },
   { id: "select-notes", name: "Notes, two selected", hash: "#notes", steps: selectTwo, bottom: true },
   { id: "aa", name: "The Aa panel", hash: doc("Notes/Long note.md"), steps: async ({ p, fail }) => { if (!(await p.tap(".main .aa-btn, .topbar .aa-btn, .aa-btn"))) fail("No Aa button"); await sleep(500); } },
-  { id: "listen-read", name: "Reading aloud, scrolled (floating Edit)", hash: doc("Notes/Long note.md"), steps: async (c) => { await startListen(c); await c.p.eval(`scrollTo(0, 1400)`); await dockFree(c); } },
+  { id: "listen-read", name: "Reading aloud, scrolled", hash: doc("Notes/Long note.md"), steps: async (c) => { await startListen(c); await sleep(400); if (!(await c.p.eval<boolean>(`!!document.querySelector(".cm-listen")`))) c.fail("The paragraph being read isn't marked in the editor"); await c.p.eval(`scrollTo(0, 1400)`); await dockFree(c); } },
   { id: "listen-edit", name: "Reading aloud while editing", hash: doc("Notes/Long note.md"), steps: async (c) => { await startListen(c); await editNote(c); if (c.p.device.touch && c.p.device.width < 768) { await c.p.setViewport(c.p.device.height); await sleep(900); } await dockFree(c); } },
   { id: "aa-google", name: "The Aa panel with Google voices on", hash: doc("Notes/Long note.md"), steps: async ({ p, fail }) => {
     await p.eval(`(() => { localStorage.setItem("knowledgePath.googleKey", "AIzaAudit"); localStorage.setItem("knowledgePath.google", JSON.stringify({ on: true, voice: {} }));

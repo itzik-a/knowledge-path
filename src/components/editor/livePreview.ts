@@ -210,7 +210,7 @@ function build(view: EditorView): DecorationSet {
   return Decoration.set(out, true);
 }
 
-/** ⌘-click on a link opens it: a [[link]] in the app, a web link outside it. */
+/** A tap or click on a link opens it: a [[link]] in the app, a web link outside it (PLAN.md §31, as in Bear). */
 function follow(el: HTMLElement, open: (target: string) => void): boolean {
   const wl = el.closest<HTMLElement>("[data-lp-target]");
   if (wl) { open(wl.dataset.lpTarget!); return true; }
@@ -232,21 +232,37 @@ export function livePreview(openLink: (target: string) => void) {
     decorations: DecorationSet;
     // a tap on a box ticks it: stopped at touchstart, before iOS puts the caret there (which shows the line's Markdown)
     touch = (e: TouchEvent) => {
-      const box = (e.target as HTMLElement).closest?.<HTMLElement>(".cm-lp-task");
-      if (!box || e.touches.length > 1) return;
+      const el = e.target as HTMLElement;
+      const box = el.closest?.<HTMLElement>(".cm-lp-task");
+      if (e.touches.length > 1) { this.press = null; return; }
+      const t = e.touches[0];
+      // a link: followed on a tap that didn't move (touchend), so a swipe that starts on one still scrolls
+      this.press = el.closest?.("[data-lp-target], [data-lp-href]") ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+      if (!box) return;
       e.preventDefault();
       tick(this.view, box);
     };
+    press: { x: number; y: number; at: number } | null = null;
+    touchEnd = (e: TouchEvent) => {
+      const p = this.press;
+      this.press = null;
+      const t = e.changedTouches[0];
+      if (!p || !t || Math.hypot(t.clientX - p.x, t.clientY - p.y) > 10 || Date.now() - p.at > 600) return;
+      // no caret and no keyboard: the link opens
+      if (follow(e.target as HTMLElement, this.openLink)) e.preventDefault();
+    };
+    openLink: (target: string) => void = openLink;
     view: EditorView;
     constructor(view: EditorView) {
       this.view = view;
       this.decorations = build(view);
       view.contentDOM.addEventListener("touchstart", this.touch, { passive: false });
+      view.contentDOM.addEventListener("touchend", this.touchEnd, { passive: false });
     }
     update(u: ViewUpdate) {
       if (u.docChanged || u.viewportChanged || u.selectionSet || u.focusChanged || syntaxTree(u.startState) !== syntaxTree(u.state)) this.decorations = build(u.view);
     }
-    destroy() { this.view.contentDOM.removeEventListener("touchstart", this.touch); }
+    destroy() { this.view.contentDOM.removeEventListener("touchstart", this.touch); this.view.contentDOM.removeEventListener("touchend", this.touchEnd); }
   }, { decorations: (v) => v.decorations });
 
   const events = EditorView.domEventHandlers({
@@ -259,7 +275,7 @@ export function livePreview(openLink: (target: string) => void) {
         e.preventDefault();
         return true;
       }
-      if ((e.metaKey || e.ctrlKey) && follow(el, openLink)) { e.preventDefault(); return true; }
+      if (e.button === 0 && !e.shiftKey && follow(el, openLink)) { e.preventDefault(); return true; }
       return false;
     },
   });

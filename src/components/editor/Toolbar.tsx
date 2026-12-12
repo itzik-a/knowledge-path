@@ -14,7 +14,7 @@ import { openSheet } from "../../lib/sheets";
 import { openSearchPanel } from "@codemirror/search";
 import { stopDictation } from "./dictation";
 import { keyboardUp, listenDockTop, onListenDock, setKbBarBottom } from "../../lib/kbbar";
-import { IconSpark, IconSearch, IconCheckbox, IconIndent, IconList, IconOutdent, IconRedo, IconSketch, IconPaperclip, IconUndo } from "../Icons";
+import { IconSpark, IconSearch, IconCheckbox, IconIndent, IconKeyboardDown, IconList, IconOutdent, IconRedo, IconSketch, IconPaperclip, IconUndo } from "../Icons";
 import { cycleHeading, indentLess, indentMore, linkSel, redo, toggleTask, undo, wrap } from "./commands";
 
 /** The completion menu open in the editor (slash commands, [[ notes, # tags), for the bar to show. */
@@ -159,6 +159,8 @@ export function Toolbar({ view, path, extra, menu }: { view: EditorView; path?: 
         {path && b("Ask Claude about this note", () => openSheet({ kind: "ask", path }), <IconSpark />)}
         {extra}
       </div>
+      <button type="button" className="kb-btn kb-hide" aria-label="Hide the keyboard" title="Hide the keyboard"
+        onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => view.contentDOM.blur()}><IconKeyboardDown /></button>
       </div>
     </div>,
     document.body,

@@ -1,5 +1,5 @@
 /* #topics: every topic. #topics/<id>: one topic: its overview, subtopics, and everything in it. */
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { itemsIn, subtree, type Doc, type Index, type Topic } from "../../shared/index.ts";
 import { peopleIn } from "../../shared/people.ts";
 import type { Status } from "../../shared/vault.ts";
@@ -7,7 +7,7 @@ import { Breadcrumb, DocRow, PersonRow, STATUS_LABEL, topicColor } from "../comp
 import { Explore } from "../components/Explore";
 import { RoadmapNow } from "../components/Roadmap";
 import { TopicTimeline, timelineCount } from "../components/TopicTimeline";
-import { IconEdit, IconMore, IconPath, IconPeople, IconPlus, IconSpark } from "../components/Icons";
+import { IconMore, IconPath, IconPeople, IconPlus, IconSpark } from "../components/Icons";
 import { NoteBody } from "../components/NoteBody";
 import { Menu, Switch, useSessionState } from "../components/ui";
 import { askHref, docHref, go, graphHref, topicHref } from "../lib/route";
@@ -87,7 +87,6 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
   const [deep, setDeep] = useSessionState("kp.topic.deep", true);
   const [chosen, setSection] = useSessionState<Section>(`kp.topic.section`, "resources");
   const [filter, setFilter] = useSessionState<Filter>("kp.topic.filter", "all");
-  const [editing, setEditing] = useState(false);
   const overview = ix.docs.get(t.path);
   const items = useMemo(() => itemsIn(ix, t.id, deep), [ix, t.id, deep]);
   // people who list this topic, or have a work in it
@@ -139,9 +138,6 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
             {overview && <PeriodLine d={overview} />}
           </div>
           <div className="head-tools">
-            {editing
-              ? <button type="button" className="btn ghost sm" onClick={() => setEditing(false)}>Done</button>
-              : <button type="button" className="icon-btn subtle" onClick={() => setEditing(true)} aria-label="Edit the overview" title="Edit the overview"><IconEdit /></button>}
             <a className="icon-btn subtle" href={askHref(undefined, t.id)} aria-label={`Ask Claude about ${t.name}`} title={`Ask Claude about ${t.name}`}><IconSpark /></a>
             <Menu label="Topic options" icon={<IconMore />} items={[
               { label: "Edit topic", run: () => openSheet({ kind: "topic", id: t.id }) },
@@ -153,8 +149,7 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
           </div>
         </div>
         <div className="body-wrap">
-          <NoteBody path={t.path} body={overview?.body ?? ""} editing={editing} autoFocus placeholder={`What ${t.name} means to me, what I want to learn, open questions…`}
-            empty="No overview yet: what do you want from this topic?" />
+          <NoteBody path={t.path} body={overview?.body ?? ""} editing placeholder={`What ${t.name} means to me, what I want to learn, open questions…`} />
         </div>
         {(t.children.length > 0) && (
           <div className="chips sub-chips">
