@@ -116,6 +116,8 @@ const CALLOUT: Record<string, string> = {
   warning: "warn", caution: "warn", attention: "warn", failure: "bad", fail: "bad", missing: "bad", danger: "bad", error: "bad", bug: "bad",
   example: "example", quote: "quote", cite: "quote",
 };
+/** A callout kind's colour family (`callout-<family>` in styles.css); unknown kinds are notes. */
+export const calloutFamily = (kind: string) => CALLOUT[kind.toLowerCase()] ?? "note";
 export const CALLOUT_TYPES = ["note", "tip", "info", "success", "question", "warning", "danger", "example", "quote"];
 
 const BLOCKS = new Set(["paragraph_open", "heading_open", "blockquote_open", "list_item_open", "table_open"]);

@@ -20,6 +20,7 @@ import { resolve } from "../../shared/index.ts";
 import { docHref, go, tagHref } from "../lib/route";
 import { headingSizes, livePreview, type PreviewHost } from "./editor/livePreview";
 import { folding } from "./editor/folding";
+import { blocks } from "./editor/blocks";
 import { listenMark } from "./editor/listenMark";
 import { createNote } from "../state/actions";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -183,7 +184,7 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
           syntaxHighlighting(style),
           headingSizes,
           folding(path),
-          preview.current.of(getReading().editor === "live" ? livePreview(previewHost(path)) : []),
+          preview.current.of(getReading().editor === "live" ? [livePreview(previewHost(path)), blocks(path)] : []),
           listenMark(path),
           // on a touch screen CodeMirror's own menu is hidden (it can't place itself above the iPhone keyboard): the
           // keyboard bar shows the same choices (editor/Toolbar.tsx, from `menuOf`)
@@ -238,7 +239,7 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
   useEffect(() => { view.current?.requestMeasure(); }, [reading]);
   // the Aa panel's Editor: Live preview or the Markdown as written
   useEffect(() => {
-    view.current?.dispatch({ effects: preview.current.reconfigure(reading.editor === "live" ? livePreview(previewHost(path)) : []) });
+    view.current?.dispatch({ effects: preview.current.reconfigure(reading.editor === "live" ? [livePreview(previewHost(path)), blocks(path)] : []) });
   }, [reading.editor, path]);
 
   useEffect(() => {

@@ -18,6 +18,7 @@ import { EditorSelection, EditorState, Prec, RangeSet, type Range, type Transact
 import { Decoration, EditorView, keymap, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
 import { TAG_RE } from "../../../shared/vault.ts";
+import { calloutFamily } from "../../lib/markdown";
 
 export type PreviewHost = {
   /** opens a [[link]]'s target */
@@ -92,6 +93,15 @@ const inLinkUrl = (n: SyntaxNode | null) => {
   for (let x = n; x; x = x.parent) if (x.name === "URL" || x.name === "Link" || x.name === "Image" || x.name === "Autolink") return true;
   return false;
 };
+
+/** Whether line `n` is in a `## Cards` section (it ends at the next # or ## heading), as shared/cards.ts reads it. */
+function inCards(doc: { line: (n: number) => { text: string } }, n: number): boolean {
+  for (let i = n - 1; i >= 1; i--) {
+    const m = /^(#{1,6})\s+(.*)$/.exec(doc.line(i).text);
+    if (m && m[1].length <= 2) return /^cards\s*$/i.test(m[2]);
+  }
+  return false;
+}
 
 const WIKI = /(!?)\[\[([^\]|\n]+?)(?:\|([^\]\n]+?))?\]\]/g;
 const HL = /==(?=\S)([^=\n]+?)==/g;
@@ -188,9 +198,13 @@ function build(view: EditorView, host: PreviewHost): { deco: DecorationSet; atom
           return;
         }
         if (name === "Blockquote") {
+          // a callout gets its family's colour as a box, like the reading view's
+          const first = doc.lineAt(n.from), last = doc.lineAt(n.to);
+          const c = CALLOUT.exec(first.text);
+          const box = c ? ` cm-lp-cbox callout-${calloutFamily(c[2])}` : "";
           for (let p = n.from; p <= n.to;) {
             const l = doc.lineAt(p);
-            out.push(line("cm-lp-quote").range(l.from));
+            out.push(line(`cm-lp-quote${box}${box && l.number === first.number ? " cm-lp-cfirst" : ""}${box && l.number === last.number ? " cm-lp-clast" : ""}`).range(l.from));
             p = l.to + 1;
           }
           return;
@@ -215,9 +229,33 @@ function build(view: EditorView, host: PreviewHost): { deco: DecorationSet; atom
       },
     });
 
-    // what the Markdown grammar doesn't know: [[links]], ==highlights== and #tags, line by line, outside code
+    // what the Markdown grammar doesn't know: [[links]], ==highlights==, #tags, footnotes and card lines, line by line,
+    // outside code
+    let cards = inCards(doc, doc.lineAt(from).number);
     for (let p = from; p <= to;) {
       const l = doc.lineAt(p);
+      const hd = /^(#{1,6})\s+(.*)$/.exec(l.text);
+      if (hd && hd[1].length <= 2) cards = /^cards\s*$/i.test(hd[2]);
+      else if (cards && l.text.includes("::")) {
+        // `Question::Answer` reads "Question → Answer"
+        const m = /^(\s*(?:[-*+]\s+)?)(.*?)(:{2,3})(?=\S|\s*$)/.exec(l.text);
+        if (m && m[2].trim()) {
+          const at = l.from + m[1].length + m[2].length;
+          if (!near(at, at + m[3].length)) replace(new Label("→", "cm-lp-qa"), at, at + m[3].length);
+        }
+      }
+      if (l.text.includes("[^")) {
+        const def = /^\[\^([^\]\s]+)\]:\s?/.exec(l.text);
+        if (def && !inCode(tree.resolveInner(l.from, 1))) {
+          if (!near(l.from, l.from + def[0].length)) replace(new Label(`${def[1]}.`, "cm-lp-fndef"), l.from, l.from + def[0].length);
+        }
+        for (const m of l.text.matchAll(/\[\^([^\]\s]+)\](?!:)/g)) {
+          const at = l.from + m.index!;
+          if (def && m.index === 0) continue;
+          if (inCode(tree.resolveInner(at, 1)) || near(at, at + m[0].length)) continue;
+          replace(new Label(m[1], "cm-lp-fn"), at, at + m[0].length);
+        }
+      }
       if (l.text.includes("[[")) {
         for (const m of l.text.matchAll(WIKI)) {
           const at = l.from + m.index!;
@@ -522,6 +560,16 @@ const theme = EditorView.baseTheme({
   ".cm-lp-hl": { background: "color-mix(in srgb, var(--s4) 35%, transparent)", borderRadius: "3px", padding: "0 1px" },
   ".cm-lp-quote": { borderInlineStart: "3px solid var(--accent)", paddingInlineStart: "12px !important", color: "var(--muted)" },
   ".cm-lp-callout-title": { fontWeight: "650", color: "var(--ink)" },
+  ".cm-lp-cbox": {
+    "--c": "var(--s1)", color: "var(--ink)", borderInlineStartColor: "var(--c)", background: "color-mix(in srgb, var(--c) 9%, var(--raised))",
+    paddingInlineEnd: "14px !important",
+  },
+  ".cm-lp-cfirst": { borderStartEndRadius: "10px", paddingTop: "8px !important" },
+  ".cm-lp-clast": { borderEndEndRadius: "10px", paddingBottom: "8px !important" },
+  ".cm-lp-cbox .cm-lp-callout": { color: "var(--c)" },
+  ".cm-lp-qa": { color: "var(--accent)", padding: "0 .35em", fontWeight: "600" },
+  ".cm-lp-fn": { fontSize: ".7em", verticalAlign: "super", lineHeight: "0", color: "var(--accent)", padding: "0 1px", cursor: "text" },
+  ".cm-lp-fndef": { color: "var(--muted)", fontSize: ".85em", fontVariantNumeric: "tabular-nums", marginInlineEnd: ".5em" },
   ".cm-lp-callout": { color: "var(--accent)", fontWeight: "650" },
   ".cm-lp-hr": { backgroundImage: "linear-gradient(var(--line), var(--line))", backgroundSize: "100% 1px", backgroundPosition: "center", backgroundRepeat: "no-repeat" },
   // the heading's level, in the margin: on the cursor's line, and under a hovering mouse (the scroller mustn't clip the
