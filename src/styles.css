@@ -2959,7 +2959,6 @@ body:has(.main.flat) { background: var(--surface); }
 .main.flat .hl-card { background: none; }
 .main.flat .hl-card blockquote { padding-inline-start: 14px; border-inline-start: 3px solid var(--accent); }
 .main.flat .hl-card .eyebrow { color: var(--muted); }
-@media (pointer: coarse) { .train-home-row .eyebrow a { position: relative; } .train-home-row .eyebrow a::after { content: ""; position: absolute; inset: -8px 0; } }
 /* the topics as a list: the emoji bare, how much is in each at the end, subtopics as Bear's grey tag pills under it */
 .topic-li { display: grid; padding-bottom: 4px; }
 .topic-row .item-title { font-size: 1.05rem; }
@@ -3030,3 +3029,8 @@ body:has(.main.flat) { background: var(--surface); }
 .main.flat .recipe-card { background: none; box-shadow: none; border-radius: 0; overflow: visible; }
 .main.flat .recipe-card > img, .main.flat .recipe-card .recipe-ph { border-radius: 10px; }
 .main.flat .recipe-card-text { padding: 8px 2px 0; }
+/* a page's emoji (a saved link's type, a recipe, a trip, a habit) bare beside its title, no tile */
+.main.flat .res-emoji, .main.flat .note-head > .topic-icon.big { width: auto; height: auto; padding-top: 2px; background: none; box-shadow: none; border-radius: 0; font-size: 2rem; line-height: 1; }
+/* on a page a filled accent button is too loud (PLAN.md §33: a sheet's main action only): Bear's soft accent */
+.main.flat .btn.primary:where(:not(dialog *)) { background: var(--accent-soft); color: var(--accent); }
+.main.flat .btn.primary .fc-kbd { opacity: 1; }
