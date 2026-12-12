@@ -200,6 +200,8 @@ const BOOKING_ICONS: Record<string, BookingKind> = {
   "🚗": "car", "🚙": "car", "🏠": "stay", "🏨": "stay", "🛏": "stay", "🎟": "ticket", "🎫": "ticket", "🍽": "table", "📌": "other",
 };
 export const bookingKind = (id: BookingKind) => BOOKING_KINDS.find((k) => k.id === id)!;
+/** The kind a booking's icon stands for. */
+export const kindOfIcon = (icon: string): BookingKind => BOOKING_ICONS[plain(icon)] ?? "other";
 
 export interface Booking {
   line: number;
@@ -678,6 +680,72 @@ export function updateBooking(body: string, line: number, b: BookingFields): str
 
 export function removeBooking(body: string, line: number): string {
   return parseTrip(body).bookings.some((x) => x.line === line) ? removeLine(body, line) : body;
+}
+
+// ── Booking reminders (frontmatter) ───────────────────────────
+
+/* A booking's reminder lives in the trip's frontmatter, `alerts:`, one line each:
+     - 2026-05-01 18:00 eve ✈️ 2026-05-02 06:10
+   when it rings, the rule it came from (`eve` the evening before, `3h` hours before, none: a time I chose), then the
+   booking it's for: its icon and when it starts. Frontmatter stays readable in a locked trip, so every device works
+   out the same reminders (the push sync needs that), and nothing in it says more than the kind of booking and when. */
+
+export type AlertRule = "eve" | { hours: number } | "at";
+export interface BookingAlert { at: string; rule: AlertRule; icon: string; start: string }
+
+/** The evening before rings at this time. */
+export const EVE_AT = "18:00";
+const ALERT = /^(\d{4}-\d{2}-\d{2})[T ](\d{1,2}:\d{2})\s+(?:(eve|\d{1,2}h)\s+)?(\p{Extended_Pictographic}️?)\s*(\d{4}-\d{2}-\d{2})(?:[T ](\d{1,2}:\d{2}))?\s*$/u;
+const pad5 = (t: string) => t.padStart(5, "0");
+
+export function alertsOf(fm: Record<string, unknown>): BookingAlert[] {
+  const v = fm.alerts;
+  const items = Array.isArray(v) ? v : typeof v === "string" ? [v] : [];
+  const out: BookingAlert[] = [];
+  for (const x of items) {
+    const m = ALERT.exec(String(x ?? "").trim());
+    if (!m) continue;
+    const rule: AlertRule = m[3] === "eve" ? "eve" : m[3] ? { hours: Number(m[3].slice(0, -1)) } : "at";
+    out.push({ at: `${m[1]}T${pad5(m[2])}`, rule, icon: m[4], start: m[6] ? `${m[5]} ${pad5(m[6])}` : m[5] });
+  }
+  return out;
+}
+
+export const alertLine = (a: BookingAlert) =>
+  `${a.at.replace("T", " ")} ${a.rule === "eve" ? "eve " : a.rule === "at" ? "" : `${a.rule.hours}h `}${a.icon} ${a.start}`;
+
+/** What finds a booking's reminders again: its icon and when it starts. */
+export const alertStart = (b: Pick<Booking, "date" | "time">) => (b.date ? (b.time ? `${b.date} ${pad5(b.time)}` : b.date) : "");
+export const isAlertFor = (a: BookingAlert, b: Pick<Booking, "icon" | "date" | "time">) => !!b.date && plain(a.icon) === plain(b.icon) && a.start === alertStart(b);
+
+const stampAt = (d: Date) => `${iso(d)}T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+
+/** A reminder for a booking by a rule (`at`: the time chosen, "YYYY-MM-DDTHH:MM"); none for a booking without a date. */
+export function alertFor(b: Pick<Booking, "icon" | "date" | "time">, rule: AlertRule, at?: string): BookingAlert | undefined {
+  if (!b.date) return undefined;
+  const start = alertStart(b);
+  if (rule === "eve") return { at: `${addDaysISO(b.date, -1)}T${EVE_AT}`, rule, icon: b.icon, start };
+  if (rule === "at") return at && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(at) ? { at, rule, icon: b.icon, start } : undefined;
+  const [h, m] = (b.time ?? "09:00").split(":").map(Number);
+  const d = parseISO(b.date);
+  d.setHours(h, m - rule.hours * 60);
+  return { at: stampAt(d), rule, icon: b.icon, start };
+}
+
+/** The alerts after a booking changed (`next` undefined: removed): its own follow it by their rule (a time I chose
+    stays), and go when it has no date any more or was removed. */
+export function moveAlerts(alerts: BookingAlert[], was: Pick<Booking, "icon" | "date" | "time">, next?: Pick<Booking, "icon" | "date" | "time">): BookingAlert[] {
+  return alerts.flatMap((a) => {
+    if (!isAlertFor(a, was)) return [a];
+    if (!next?.date) return [];
+    return alertFor(next, a.rule, a.at) ?? [];
+  });
+}
+
+/** How a reminder reads in the sheet. */
+export function alertText(a: BookingAlert): string {
+  const when = `${shortDay(a.at.slice(0, 10))} ${a.at.slice(11)}`;
+  return a.rule === "eve" ? `The evening before (${when})` : a.rule === "at" ? when : `${a.rule.hours} h before (${when})`;
 }
 
 // ── The trip's facts (frontmatter) ────────────────────────────

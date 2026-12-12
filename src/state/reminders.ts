@@ -10,6 +10,7 @@ import { collectCards, reviewQueue } from "../../shared/cards.ts";
 import { contentOf, refPrefix, remindersFor, type NoteIn, type Reminder, type ReminderInput } from "../../shared/reminders.ts";
 import type { Doc } from "../../shared/index.ts";
 import { isLockedName } from "../../shared/private.ts";
+import { alertsOf, bookingKind, kindOfIcon, shortDay } from "../../shared/trips.ts";
 import { b64url } from "../../shared/webpush.ts";
 import { docHref } from "../lib/route";
 import { getTimers, subscribeTimers } from "../lib/timers";
@@ -49,7 +50,7 @@ export function reminderInput(now = Date.now()): ReminderInput {
   const sit = s && s.paused == null && s.doneAt == null && s.total > 0
     ? { path: s.path, title: s.title, started: s.started, ends: s.started + s.pausedMs + s.settle + s.total, minutes: Math.round(s.total / 60_000) }
     : undefined;
-  const notes = [...ix.docs.values()].flatMap((d) => noteIn(d) ?? []);
+  const notes = [...ix.docs.values()].flatMap((d) => [...(noteIn(d) ? [noteIn(d)!] : []), ...bookingAlertsIn(d)]);
   return { now, habits, notes, cardDue, cards: cardReminderOf(), timers, sit, href: docHref };
 }
 
@@ -62,6 +63,20 @@ export function noteIn(d: Doc): NoteIn | undefined {
   const line = d.private ? "" : d.excerpt.split("\n")[0].trim();
   const body = line && line !== title ? (line.length > 140 ? `${line.slice(0, 139)}…` : line) : undefined;
   return { path: d.path, title: title || "A note", ...(body ? { body } : {}), remind: d.remind };
+}
+
+/** A trip's booking reminders (`alerts:` in its frontmatter, which a locked trip keeps readable): "✈️ Flight · Lisbon",
+    "Thu 24 Dec 06:10". Only what the frontmatter says, so every device works out the same text. */
+export function bookingAlertsIn(d: Doc): NoteIn[] {
+  if (d.kind !== "trip") return [];
+  const hidden = d.private && isLockedName(d.name) && !(typeof d.fm.title === "string" && d.fm.title.trim());
+  const trip = hidden ? "a locked trip" : d.title;
+  return alertsOf(d.fm).map((a) => ({
+    path: d.path, id: `${d.path}#${a.icon}${a.start}`,
+    title: `${a.icon} ${bookingKind(kindOfIcon(a.icon)).label} · ${trip}`,
+    body: `${shortDay(a.start.slice(0, 10))}${a.start.length > 10 ? ` ${a.start.slice(11)}` : ""}`,
+    remind: { at: a.at },
+  }));
 }
 
 // ── state for the settings page ───────────────────────────────

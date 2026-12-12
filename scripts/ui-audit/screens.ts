@@ -346,6 +346,14 @@ export const SCREENS: Screen[] = [
     if (!/Jerónimos[^\n]*\n(?:  [^\n]*\n)*- \[ \] \[Pastéis de Belém\][^\n]*\n- \[ \] \[Belém Tower\]/.test(t ?? "")) fail("Day 1 wasn't ordered Jerónimos, Pastéis, Tower");
     if (!t?.includes("[Belém Tower](geo:38.6916,-9.2160) tag:see\n  - 🚋 tram 15E")) fail("The tower's leg didn't move with it");
   } },
+  { id: "sh-booking", name: "A booking with a reminder", hash: doc("Trips/Lisbon.md"), steps: async ({ p, fail }) => {
+    if (!(await p.tapText("Bookings · 3"))) return fail("No Bookings tab");
+    await sleep(300);
+    if (!(await p.eval<boolean>(`[...document.querySelectorAll(".booking-alert")].some((e) => e.textContent.includes("The evening before"))`))) fail("The flight's reminder isn't on its row");
+    if (!(await p.tap(".booking-open"))) return fail("No booking to open");
+    await sleep(600);
+    if ((await p.eval<string>(`[...document.querySelectorAll("dialog[open] select")].map((s) => s.value).join()`)) !== "eve") fail("The sheet doesn't show the reminder");
+  } },
   { id: "sh-legs", name: "Claude's How do I get there? for a day", hash: doc("Trips/Lisbon.md"), steps: async ({ p }) => {
     await p.eval(`localStorage.setItem("knowledgePath.claudeKey", "sk-ant-audit")`);
     await p.eval(`__audit.sheet(${JSON.stringify({ kind: "legs", path: "Trips/Lisbon.md", day: 1 })})`);

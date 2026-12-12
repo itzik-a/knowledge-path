@@ -5,7 +5,7 @@ import { lazyPart } from "../lib/lazy";
 import { Boundary } from "../components/Boundary";
 import type { MapDay } from "../components/TripMap";
 import type { Doc, Index } from "../../shared/index.ts";
-import { bookingAt, dayDate, daysBetween, hasGeo, shortDay, tripDates, tripLength, tripPhase, type Day, type Place, type Trip } from "../../shared/trips.ts";
+import { alertsOf, alertText, bookingAt, dayDate, isAlertFor, daysBetween, hasGeo, shortDay, tripDates, tripLength, tripPhase, type Day, type Place, type Trip } from "../../shared/trips.ts";
 import { directionsUrl, distanceKm, kmText, minText, modeFor, walkMinutes } from "../../shared/geo.ts";
 import { todayISO } from "../../shared/vault.ts";
 import { BookingRow, nextBookingText, StopRow, TRIP_EMOJI, TripRow, tripWhen } from "../components/trips";
@@ -318,6 +318,7 @@ function BookingsTab({ d, trip }: { d: Doc; trip: Trip }) {
   const today = todayISO();
   const list = [...trip.bookings].sort((a, b) => (bookingAt(a) || "9").localeCompare(bookingAt(b) || "9"));
   const add = () => openSheet({ kind: "booking", path: d.path });
+  const alerts = alertsOf(d.fm);
   return (
     <section className="card">
       <div className="card-head">
@@ -325,7 +326,10 @@ function BookingsTab({ d, trip }: { d: Doc; trip: Trip }) {
         <button type="button" className="btn ghost sm" onClick={add}><IconPlus /> Booking</button>
       </div>
       {list.length
-        ? <ul className="bookings">{list.map((b) => <BookingRow key={b.line} b={b} past={!!b.date && (b.endDate ?? b.date) < today} onOpen={() => openSheet({ kind: "booking", path: d.path, line: b.line })} />)}</ul>
+        ? <ul className="bookings">{list.map((b) => {
+            const a = alerts.find((x) => isAlertFor(x, b));
+            return <BookingRow key={b.line} b={b} past={!!b.date && (b.endDate ?? b.date) < today} alert={a && alertText(a)} onOpen={() => openSheet({ kind: "booking", path: d.path, line: b.line })} />;
+          })}</ul>
         : <p className="muted small">Flights, trains, where you stay, tickets and tables: when, the reference and the link, in one place.</p>}
     </section>
   );

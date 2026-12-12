@@ -149,7 +149,7 @@ export function fixtureFiles(): Record<string, string> {
   put("People/אריסטו.md", { born: "384 BC", died: "322 BC", role: "פילוסוף", topics: L("Philosophy"), aliases: ["Aristotle"] }, "תלמידו של אפלטון ומורהו של אלכסנדר.");
 
   // ── trips (PLAN.md §34) ─────────────────────────────────────
-  put("Trips/Lisbon.md", { start: dayISO(12), end: dayISO(15), cities: ["Lisbon", "Sintra"], with: ["Ana"], created: dayISO(-20) }, `Four days by the sea.
+  put("Trips/Lisbon.md", { start: dayISO(12), end: dayISO(15), cities: ["Lisbon", "Sintra"], with: ["Ana"], created: dayISO(-20), alerts: [`${dayISO(11)} 18:00 eve ✈️ ${dayISO(12)} 06:10`] }, `Four days by the sea.
 
 ## Bookings
 - ✈️ ${dayISO(12)} 06:10 → 10:05 · TLV → LIS · TP 1234 · ref K7XQ2P · €310 · [booking](https://example.com/b)

@@ -6,12 +6,16 @@ import type { Doc, Index } from "../../shared/index.ts";
 import {
   addBooking, addDay, dayDate, hasGeo, reorderDay, stayOn, addPacking, addPlace, fillDays, movePlace, NEW_TRIP_BODY, parseTrip, placeAt, placeKey, removeBooking, removeDay,
   removeLine, removePlace, renumberDays, setDayTitle, setLeg, setPacked, tripOf, updateBooking, updatePlace,
+  alertFor, alertLine, alertsOf, isAlertFor, moveAlerts, type AlertRule, type BookingAlert,
   type BookingFields, type NewPlace, type Place, type PlacePatch, type Trip, type TripInfo,
 } from "../../shared/trips.ts";
 import { kmText, orderStops, pathKm, type LatLng } from "../../shared/geo.ts";
 import { basename, FOLDER, safeName, setBody, setFrontmatter, splitFrontmatter, todayISO, uniquePath } from "../../shared/vault.ts";
 import { isSealed } from "../../shared/private.ts";
 import { showToast } from "../lib/toast";
+import { getPassphrase } from "../lib/passphrase";
+import { openSheet } from "../lib/sheets";
+import { setPrivate } from "./privacy";
 import { readFile, taken, writeFile } from "./store";
 import { retitle } from "./actions";
 
@@ -164,6 +168,53 @@ export const removeTripLine = (path: string, line: number, what: string) => chan
 
 // ── Bookings ──────────────────────────────────────────────────
 
-export const addTripBooking = (path: string, b: BookingFields) => change(path, (x) => addBooking(x, b), "Booking added");
-export const editTripBooking = (path: string, line: number, b: BookingFields) => change(path, (x) => updateBooking(x, line, b));
-export const removeTripBooking = (path: string, line: number) => change(path, (x) => removeBooking(x, line), "Booking removed");
+/** Change a trip's body and its booking reminders (`alerts:` in the frontmatter) in one write. */
+function changeWithAlerts(path: string, fn: (body: string, alerts: BookingAlert[]) => { body: string; alerts: BookingAlert[] }, toast?: string): boolean {
+  const before = readFile(path);
+  if (before == null || isSealed(before)) return false;
+  const { fm, body } = splitFrontmatter(before);
+  const was = alertsOf(fm);
+  const r = fn(body, was);
+  const lines = r.alerts.map(alertLine).sort();
+  const same = lines.join("\n") === was.map(alertLine).sort().join("\n");
+  if (r.body === body && same) return false;
+  let next = setBody(before, r.body);
+  if (!same) next = setFrontmatter(next, { alerts: lines.length ? lines : undefined });
+  writeFile(path, next);
+  if (toast) showToast(toast, { label: "Undo", run: () => writeFile(path, before) });
+  return true;
+}
+
+/** A booking's reminder as the sheet sets it: none, or a rule (`at` for a time I chose). */
+export type AlertPick = { rule: AlertRule; at?: string } | null;
+const withPick = (alerts: BookingAlert[], b: BookingFields, pick: AlertPick | undefined) => {
+  if (pick === undefined) return alerts;
+  const rest = alerts.filter((a) => !isAlertFor(a, b));
+  const a = pick && alertFor(b, pick.rule, pick.at);
+  return a ? [...rest, a] : rest;
+};
+
+export const addTripBooking = (path: string, b: BookingFields, pick?: AlertPick) =>
+  changeWithAlerts(path, (x, al) => ({ body: addBooking(x, b), alerts: withPick(al, b, pick) }), "Booking added");
+
+/** Edit a booking: its reminders follow a new date or time by their rule; `pick` (when given) sets its reminder. */
+export function editTripBooking(path: string, line: number, b: BookingFields, pick?: AlertPick) {
+  return changeWithAlerts(path, (x, al) => {
+    const was = parseTrip(x).bookings.find((k) => k.line === line);
+    if (!was) return { body: x, alerts: al };
+    return { body: updateBooking(x, line, b), alerts: withPick(moveAlerts(al, was, b), b, pick) };
+  });
+}
+
+export function removeTripBooking(path: string, line: number) {
+  return changeWithAlerts(path, (x, al) => {
+    const was = parseTrip(x).bookings.find((k) => k.line === line);
+    return was ? { body: removeBooking(x, line), alerts: moveAlerts(al, was) } : { body: x, alerts: al };
+  }, "Booking removed");
+}
+
+/** Lock the trip (booking references are why); asks for a passphrase first on a device without one. */
+export function lockTrip(path: string) {
+  if (!getPassphrase()) openSheet({ kind: "private", then: path });
+  else void setPrivate(path, true);
+}

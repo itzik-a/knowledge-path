@@ -99,7 +99,8 @@ const when = (b: Booking) => {
 };
 
 /** A booking: its kind, when, what, its ref (copied with a tap), price and link. */
-export function BookingRow({ b, past, onOpen }: { b: Booking; past?: boolean; onOpen?: () => void }) {
+/** A booking: `alert` is its reminder, when it has one ("The evening before (Wed 23 Dec 18:00)"). */
+export function BookingRow({ b, past, alert, onOpen }: { b: Booking; past?: boolean; alert?: string; onOpen?: () => void }) {
   const k = bookingKind(b.kind);
   const title = b.what || b.place?.name || k.label;
   const copy = () => void navigator.clipboard?.writeText(b.ref!).then(() => showToast(`Copied ${b.ref}`), () => showToast("Couldn't copy"));
@@ -110,6 +111,7 @@ export function BookingRow({ b, past, onOpen }: { b: Booking; past?: boolean; on
         {onOpen ? <button type="button" className="booking-open" onClick={onOpen}><b dir="auto">{title}</b></button> : <b dir="auto">{title}</b>}
         <span className="muted small" dir="auto">{[when(b), b.what && b.place ? b.place.name : "", ...b.extra, b.price].filter(Boolean).join(" · ")}</span>
         {b.note && <span className="muted small" dir="auto">{b.note}</span>}
+        {alert && !past && <span className="muted small booking-alert">⏰ {alert}</span>}
       </span>
       <span className="booking-tools">
         {b.ref && <button type="button" className="ref-chip" onClick={copy} aria-label={`Copy the reference ${b.ref}`} title="Copy"><span>{b.ref}</span><IconCopy width={14} height={14} /></button>}

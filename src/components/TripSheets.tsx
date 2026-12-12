@@ -5,15 +5,17 @@ import { centerOf, placeUrl, readMapLink, type LatLng } from "../../shared/geo.t
 import { cityCenter, placeAt, searchPlaces, type PlaceHit } from "../lib/photon";
 import { followMapLink, inMacApp } from "../lib/native";
 import {
-  BOOKING_KINDS, bookingKind, dayDate, hasGeo, MODES, parseTrip, placeKind, PLACE_KINDS, shortDay,
+  addDaysISO, alertsOf, BOOKING_KINDS, bookingKind, dayDate, EVE_AT, isAlertFor, type BookingAlert, hasGeo, MODES, parseTrip, placeKind, PLACE_KINDS, shortDay,
   type Booking, type BookingKind, type PlaceKind,
 } from "../../shared/trips.ts";
 import { docHref, go } from "../lib/route";
 import { useIndex } from "../state/store";
 import {
   addTripBooking, addTripPlace, createTrip, editTripBooking, nameTripDay, removeTripBooking, removeTripPlace, saveTripPlace,
-  setTripDetails, type TripFields,
+  lockTrip, setTripDetails, type AlertPick, type TripFields,
 } from "../state/trips";
+import { confirmAsk } from "../lib/confirm";
+import { getPushConfig } from "../lib/push";
 import { Field, Select, Sheet, closeSheet } from "./ui";
 
 /** The ways offered as buttons for a leg (any other can be typed). */
@@ -329,15 +331,26 @@ export function BookingSheet({ path, line, onClose }: { path: string; line?: num
   const [price, setPrice] = useState(b?.price ?? "");
   const [url, setUrl] = useState(b?.url ?? "");
   const [note, setNote] = useState(b?.note ?? "");
+  const was = b ? alertsOf(d?.fm ?? {}).find((a) => isAlertFor(a, b)) : undefined;
+  const ruleId = (a?: BookingAlert) => (!a ? "" : a.rule === "eve" ? "eve" : a.rule === "at" ? "at" : `${a.rule.hours}h`);
+  const [remind, setRemind] = useState(ruleId(was));
+  const [remindAt, setRemindAt] = useState(was?.rule === "at" ? was.at : "");
   const [err, setErr] = useState("");
   const form = useRef<HTMLFormElement>(null);
   if (!d) return null;
   const stay = kind === "stay";
+  const pickOf = (): AlertPick | undefined => {
+    if (remind === ruleId(was) && (remind !== "at" || remindAt === was?.at)) return undefined; // as it was: it follows the booking
+    if (!remind) return null;
+    if (remind === "at") return { rule: "at", at: remindAt };
+    return remind === "eve" ? { rule: "eve" } : { rule: { hours: Number(remind.slice(0, -1)) } };
+  };
 
   function save(e: FormEvent) {
     e.preventDefault();
     if (!what.trim()) { setErr(stay ? "Where are you staying?" : "What is it? e.g. TLV → LIS"); return; }
     if (url.trim() && !/^https?:\/\//i.test(url.trim())) { setErr("The link should start with https://"); return; }
+    if (date && remind === "at" && !remindAt) { setErr("When should it remind you?"); return; }
     const k = bookingKind(kind);
     const keepPlace = b?.place && b.place.name === what.trim();
     const fields: Omit<Booking, "line"> = {
@@ -349,8 +362,15 @@ export function BookingSheet({ path, line, onClose }: { path: string; line?: num
       url: url.trim() || undefined, urlLabel: url.trim() ? (b?.url === url.trim() ? b.urlLabel : "booking") : undefined,
       extra: b?.extra ?? [], note: note.trim() || undefined,
     };
-    if (b) editTripBooking(path, b.line, fields); else addTripBooking(path, fields);
+    const pick = date ? pickOf() : undefined;
+    // the trip's first reference: offer to lock it (references are why a trip is worth locking)
+    const firstRef = !!fields.ref && !d!.private && !parseTrip(d!.body).bookings.some((x) => x.ref);
+    if (b) editTripBooking(path, b.line, fields, pick); else addTripBooking(path, fields, pick);
     closeSheet(form.current);
+    if (firstRef) {
+      void confirmAsk({ title: "Lock this trip?", body: "Booking references are better kept encrypted: locked, the trip's text goes to the vault sealed with your passphrase, and opens in the app on your devices.", ok: "Lock" })
+        .then((ok) => { if (ok) lockTrip(path); });
+    }
   }
 
   return (
@@ -393,7 +413,27 @@ export function BookingSheet({ path, line, onClose }: { path: string; line?: num
         <Field label="Note">
           <input className="text-input" dir="auto" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Seat 14C, check-in from 15:00" />
         </Field>
-        {(ref.trim() && !d.private) && <p className="muted small">The note isn't locked, so this reference is stored as plain text in the vault. Lock the trip from its ⋯ menu to encrypt it.</p>}
+        {date && (
+          <div className="form-row">
+            <Field label="Remind me">
+              <Select value={remind} onChange={(v) => { setRemind(v); if (v === "at" && !remindAt) setRemindAt(`${addDaysISO(date, -1)}T${EVE_AT}`); }}
+                options={[
+                  { id: "", label: "No reminder" },
+                  { id: "eve", label: "The evening before" },
+                  ...(time ? [{ id: "3h", label: "3 hours before" }, { id: "1h", label: "1 hour before" }] : []),
+                  ...(remind && remind !== "eve" && remind !== "at" && !["3h", "1h"].includes(remind) ? [{ id: remind, label: `${remind.slice(0, -1)} hours before` }] : []),
+                  { id: "at", label: "At a time…" },
+                ]} />
+            </Field>
+            {remind === "at" && (
+              <Field label="When">
+                <input className="text-input" type="datetime-local" value={remindAt} onChange={(e) => setRemindAt(e.target.value)} />
+              </Field>
+            )}
+          </div>
+        )}
+        {date && remind && !getPushConfig() && <p className="muted small">Reminders come by push: turn them on in Vault &amp; settings → Reminders.</p>}
+        {(ref.trim() && !d.private) && <p className="muted small">The trip isn't locked, so this reference is stored as plain text in the vault. Lock the trip from its ⋯ menu to encrypt it.</p>}
         {err && <p className="form-error" role="alert">{err}</p>}
         <div className="btn-row">
           <button className="btn primary" type="submit">{b ? "Save" : "Add"}</button>

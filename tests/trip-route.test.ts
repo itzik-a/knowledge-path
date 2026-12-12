@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { orderStops, pathKm, shortestPath, type LatLng } from "../shared/geo.ts";
-import { parseTrip, reorderDay, stayOn } from "../shared/trips.ts";
+import { alertFor, alertLine, alertsOf, alertText, isAlertFor, moveAlerts, parseTrip, reorderDay, stayOn } from "../shared/trips.ts";
+import { noteReminders } from "../shared/reminders.ts";
 import { legFromAnswer, legsPrompt, readLegs } from "../shared/trip-legs.ts";
 
 // points along a line, 1 km-ish apart (0.01° of latitude ≈ 1.1 km)
@@ -105,5 +106,49 @@ describe("Claude's legs", () => {
     expect(q).toContain("2. C at 18:00");
     expect(q).toMatch(/Legs to plan \(1\):\n0 → 1: 1\.\d km/);
     expect(q).not.toContain("1 → 2");
+  });
+});
+
+describe("booking reminders", () => {
+  const flight = { icon: "✈️", date: "2026-05-02", time: "06:10" };
+  it("reads and writes the frontmatter lines", () => {
+    const fm = { alerts: ["2026-05-01 18:00 eve ✈️ 2026-05-02 06:10", "2026-05-02 03:10 3h ✈️ 2026-05-02 06:10", "2026-04-30 9:00 🏠 2026-05-02", "nonsense"] };
+    const a = alertsOf(fm);
+    expect(a).toEqual([
+      { at: "2026-05-01T18:00", rule: "eve", icon: "✈️", start: "2026-05-02 06:10" },
+      { at: "2026-05-02T03:10", rule: { hours: 3 }, icon: "✈️", start: "2026-05-02 06:10" },
+      { at: "2026-04-30T09:00", rule: "at", icon: "🏠", start: "2026-05-02" },
+    ]);
+    expect(a.map(alertLine)).toEqual(["2026-05-01 18:00 eve ✈️ 2026-05-02 06:10", "2026-05-02 03:10 3h ✈️ 2026-05-02 06:10", "2026-04-30 09:00 🏠 2026-05-02"]);
+    expect(alertsOf({})).toEqual([]);
+  });
+  it("works out the time by the rule", () => {
+    expect(alertFor(flight, "eve")?.at).toBe("2026-05-01T18:00");
+    expect(alertFor(flight, { hours: 3 })?.at).toBe("2026-05-02T03:10");
+    expect(alertFor(flight, { hours: 8 })?.at).toBe("2026-05-01T22:10"); // across midnight
+    expect(alertFor({ icon: "🎟️", date: "2026-05-03" }, { hours: 1 })?.at).toBe("2026-05-03T08:00"); // no time: from 09:00
+    expect(alertFor(flight, "at", "2026-04-29T12:00")?.at).toBe("2026-04-29T12:00");
+    expect(alertFor(flight, "at")).toBeUndefined();
+    expect(alertFor({ icon: "✈️" }, "eve")).toBeUndefined();
+  });
+  it("follows its booking when it moves, and goes with it", () => {
+    const a = [alertFor(flight, "eve")!, alertFor(flight, "at", "2026-04-29T12:00")!, alertFor({ icon: "🏠", date: "2026-05-02" }, "eve")!];
+    const later = { icon: "✈️", date: "2026-05-03", time: "07:00" };
+    const m = moveAlerts(a, flight, later);
+    expect(m.map((x) => x.at)).toEqual(["2026-05-02T18:00", "2026-04-29T12:00", "2026-05-01T18:00"]);
+    expect(m.filter((x) => isAlertFor(x, later))).toHaveLength(2);
+    expect(moveAlerts(a, flight)).toHaveLength(1);
+    expect(moveAlerts(a, flight, { icon: "✈️" })).toHaveLength(1);
+  });
+  it("reads in the sheet", () => {
+    expect(alertText(alertFor(flight, "eve")!)).toBe("The evening before (Fri 1 May 18:00)");
+  });
+  it("a trip's reminders keep apart from the note's own", () => {
+    const now = new Date(2026, 3, 30).getTime();
+    const r = noteReminders([
+      { path: "Trips/Lisbon.md", title: "Lisbon", remind: { at: "2026-05-01T18:00" } },
+      { path: "Trips/Lisbon.md", id: "Trips/Lisbon.md#✈️2026-05-02 06:10", title: "✈️ Flight · Lisbon", remind: { at: "2026-05-01T18:00" } },
+    ], now, (p) => `#doc/${p}`);
+    expect(new Set(r.map((x) => x.ref)).size).toBe(2);
   });
 });

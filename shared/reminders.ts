@@ -49,7 +49,8 @@ export interface CookTimerIn { id: string; label: string; path: string; ends: nu
 export interface SitIn { path: string; title: string; started: number; ends: number; minutes: number }
 
 /** A page with a reminder: `title` and `body` as the notification shows them (the same on every device). */
-export interface NoteIn { path: string; title: string; body?: string; remind: NoteRemind }
+/** `id` keeps apart reminders of one page that aren't its own `remind:` (a trip's bookings); else the path. */
+export interface NoteIn { path: string; id?: string; title: string; body?: string; remind: NoteRemind }
 
 export interface ReminderInput {
   now: number;
@@ -207,7 +208,7 @@ export const rang = (r: NoteRemind, now: number) => !r.repeat && occurrence(r, 0
 export function noteReminders(notes: NoteIn[], now: number, href: ReminderInput["href"]): Reminder[] {
   const until = now + AHEAD_DAYS * 86_400_000;
   return notes.flatMap((n) => remindTimes(n.remind, now, until).map((at) => ({
-    ref: `n|${n.path}|${stampOf(new Date(at))}`, kind: "notes" as const, at, title: n.title,
+    ref: `n|${n.id ?? n.path}|${stampOf(new Date(at))}`, kind: "notes" as const, at, title: n.title,
     ...(n.body ? { body: n.body } : {}), open: href(n.path), ttl: 12 * 3600,
   })));
 }
