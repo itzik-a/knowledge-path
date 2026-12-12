@@ -145,7 +145,7 @@ export function openEditorFind(el: HTMLElement): boolean {
   return openSearchPanel(view);
 }
 
-export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label, onInsertReady, onGotoReady, path, toolbarExtra }: {
+export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label, onInsertReady, onGotoReady, onWhereReady, path, toolbarExtra }: {
   value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; onBlur?: () => void; label?: string;
   /** the file being edited, for commands that need it (/sketch, templates' {{title}}) */
   path?: string;
@@ -155,6 +155,8 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
   onInsertReady?: (insert: ((text: string) => void) | null) => void;
   /** Gets a function that moves the cursor to a line (0-based) and scrolls it to the top (the outline). */
   onGotoReady?: (goto: ((line: number) => void) | null) => void;
+  /** Gets a function giving the line (0-based) at the top of the window, below the note's bar (the ⓘ panel's Contents). */
+  onWhereReady?: (where: (() => number) | null) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -223,7 +225,11 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
       v.dispatch({ selection: { anchor: line.to }, effects: EditorView.scrollIntoView(line.from, { y: "start", yMargin: 80 }) });
       v.focus();
     });
-    return () => { onInsertReady?.(null); onGotoReady?.(null); v.destroy(); view.current = null; };
+    onWhereReady?.(() => {
+      const y = Math.max(0, 90 - v.documentTop);
+      return v.state.doc.lineAt(v.lineBlockAtHeight(y).from).number - 1;
+    });
+    return () => { onInsertReady?.(null); onGotoReady?.(null); onWhereReady?.(null); v.destroy(); view.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

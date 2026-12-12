@@ -1,8 +1,5 @@
-/* A note's outline (its headings, outside code blocks) as a menu: jump to one, in the editor or the reading view.
-   And the word count shown under the editor. */
-import { gotoInEditor } from "../../lib/insert";
-import { IconOutline } from "../Icons";
-import { Menu } from "../ui";
+/* A note's headings (outside code blocks), for the ⓘ panel's Contents (components/NoteInfo.tsx), and the word count
+   (that panel's Statistics, and under the editor on pages without the panel). */
 
 export interface Heading { level: number; text: string; line: number }
 
@@ -32,19 +29,4 @@ export function WordCount({ body }: { body: string }) {
   if (!n) return null;
   const min = Math.max(1, Math.round(n / 230));
   return <p className="word-count muted small" aria-live="off">{n.toLocaleString("en-GB")} {n === 1 ? "word" : "words"} · {min} min read</p>;
-}
-
-/** The outline button (only with two headings or more). In the reading view it scrolls to the heading. */
-export function OutlineButton({ path, body, editing }: { path: string; body: string; editing: boolean }) {
-  const hs = headingsOf(body);
-  if (hs.length < 2) return null;
-  const top = Math.min(...hs.map((h) => h.level));
-  const jump = (h: Heading, i: number) => {
-    if (editing && gotoInEditor(path, h.line)) return;
-    const els = [...document.querySelectorAll<HTMLElement>(".note-card-main .prose :is(h1,h2,h3,h4,h5,h6)")].filter((e) => !e.closest(".note-embed"));
-    els[i]?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-  return (
-    <Menu label="Outline" icon={<IconOutline />} items={hs.map((h, i) => ({ label: " ".repeat(h.level - top) + h.text, run: () => jump(h, i) }))} />
-  );
 }

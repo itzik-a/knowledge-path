@@ -245,6 +245,17 @@ export const SCREENS: Screen[] = [
   { id: "note-locked", name: "A locked note", hash: doc("Notes/Locked thoughts.md") },
   { id: "note-tags", name: "A pinned note with tags", hash: doc("Notes/Meeting notes.md") },
   { id: "note-remind", name: "A note with a reminder", hash: doc("Notes/Remind me.md") },
+  ...(["stats", "contents", "links"] as const).map((tab, i) => ({
+    id: `note-info-${tab}`, name: `A note's ⓘ panel: ${["Statistics", "Contents", "Links"][i]}`, hash: doc(tab === "links" ? "Notes/Meeting notes.md" : "Notes/Long note.md"),
+    steps: async ({ p, fail }: { p: Page; fail: (m: string) => void }) => {
+      await p.tap(".note-top button[aria-label^='Info']"); await sleep(400);
+      const sel = ":is(.info-panel, dialog[open]) .info-tabs button";
+      if (!(await p.eval<boolean>(`!!document.querySelector("${sel}")`))) return fail("The ⓘ panel didn't open");
+      await p.tap(`${sel}:nth-child(${i + 1})`); await sleep(300);
+      const ok = await p.eval<boolean>(tab === "stats" ? `!!document.querySelector(".info-tile")` : tab === "contents" ? `document.querySelectorAll(".info-toc button").length > 1` : `!!document.querySelector(".info-links .item-list")`);
+      if (!ok) fail(`The ${tab} tab is empty`);
+    },
+  })),
   { id: "note-menu", name: "A note's ⋯ menu (its tools, the layouts)", hash: doc("Notes/Meeting notes.md"), steps: async ({ p, fail }) => {
     await p.tap(".note-top .menu > button"); await sleep(400);
     if (!(await p.eval<boolean>(`!!document.querySelector(".note-top .menu-list")`))) return fail("The ⋯ menu didn't open");

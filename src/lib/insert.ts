@@ -5,6 +5,7 @@ type Goto = (line: number) => void;
 
 const open = new Map<string, Insert>();
 const gotos = new Map<string, Goto>();
+const wheres = new Map<string, () => number>();
 
 /** Called by NoteBody when its editor mounts (with a function) and unmounts (with null). */
 export function registerEditor(path: string, insert: Insert | null) {
@@ -30,3 +31,14 @@ export function gotoInEditor(path: string, line: number): boolean {
   return true;
 }
 
+
+/** Called by NoteBody: a function giving the body's line (0-based) at the top of the window, under the note's bar. */
+export function registerWhere(path: string, where: (() => number) | null) {
+  if (where) wheres.set(path, where); else wheres.delete(path);
+}
+
+/** The line (0-based) of this note's open editor at the top of the window, or null if it isn't open. */
+export function whereInEditor(path: string): number | null {
+  const f = wheres.get(path);
+  return f ? f() : null;
+}

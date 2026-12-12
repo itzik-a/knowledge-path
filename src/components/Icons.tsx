@@ -270,3 +270,14 @@ export const IconCloudOff = (p: P) => (
 export const IconCompose = (p: P) => (
   <svg {...base({ width: 20, height: 20, ...p })}><path d="M11 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V13" /><path d="M10 14v-2.6l7.7-7.7a1.8 1.8 0 0 1 2.6 2.6L12.6 14Z" /></svg>
 );
+export const IconInfo = (p: P) => (
+  <svg {...base({ width: 20, height: 20, ...p })}><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5.5" /><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none" /></svg>
+);
+/** Bear's statistics: three bars */
+export const IconStats = (p: P) => (
+  <svg {...base({ width: 20, height: 20, ...p })}><path d="M6 19.5V11M12 19.5V5M18 19.5v-6" /></svg>
+);
+/** a link coming back (backlinks) */
+export const IconBacklink = (p: P) => (
+  <svg {...base({ width: 20, height: 20, ...p })}><path d="M9.5 6.5 5 11l4.5 4.5" /><path d="M5 11h9a5 5 0 0 1 5 5v1.5" /></svg>
+);

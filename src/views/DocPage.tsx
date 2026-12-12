@@ -12,7 +12,7 @@ import { Markdown } from "../components/Markdown";
 import { NoteBody } from "../components/NoteBody";
 import { FindButton, FindHost, findItem } from "../components/FindBar";
 import { ReadingButton } from "../components/ReadingPanel";
-import { OutlineButton } from "../components/editor/outline";
+import { InfoButton } from "../components/NoteInfo";
 import { ResourceSheet } from "../components/ResourceSheet";
 import { Menu, Seg, type MenuItem } from "../components/ui";
 import { layoutItems, usePanes, type Panes } from "../lib/panes";
@@ -681,7 +681,11 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
   const tools = (
     <>
       {d.private && !d.sealed && <PrivateButton path={d.path} on />}
-      {!d.sealed && <OutlineButton path={d.path} body={d.body} editing />}
+      <InfoButton path={d.path} body={d.sealed ? "" : d.body} created={d.created} updated={d.updated} links={<>
+        <LinkedFrom ix={ix} path={d.path} />
+        <UnlinkedMentions ix={ix} path={d.path} />
+        {!d.sealed && <RelatedCard ix={ix} d={d} />}
+      </>} />
       <Menu label="More" icon={<IconMore />} items={noteMenu({ d, path: d.path, sealed: !!d.sealed, listen, panes, wide: !narrow,
         extra: [remindItem(d), periodItem(d), cardsItem(d), !d.sealed && findLinksItem(d.path)],
         end: [inboxItem(d), { label: "Delete", danger: true, icon: <IconTrash />, run: async () => { if (await deleteDocs([d.path])) back("#notes"); } }] })} />
@@ -701,7 +705,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
           </div>
         </div>
         <div className="body-wrap">
-          {d.sealed ? <LockedBody /> : <ExplainOnSelect target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} autoFocus={!d.body.trim()} placeholder="Write… [[ links a note or topic, # adds a tag." /></ExplainOnSelect>}
+          {d.sealed ? <LockedBody /> : <ExplainOnSelect target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} autoFocus={!d.body.trim()} wordCount={false} placeholder="Write… [[ links a note or topic, # adds a tag." /></ExplainOnSelect>}
         </div>
         {/* Bear's tags at the end of the note: the topics, then the text's #tags */}
         <div className="note-foot">
@@ -709,9 +713,6 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
           <Tags d={d} />
         </div>
       </section>
-      <LinkedFrom ix={ix} path={d.path} />
-      <UnlinkedMentions ix={ix} path={d.path} />
-      {!d.sealed && <RelatedCard ix={ix} d={d} />}
     </>
   );
 }
@@ -740,7 +741,11 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
   const tools = (
     <>
       {d.private && !d.sealed && <PrivateButton path={d.path} on />}
-      {!d.sealed && <OutlineButton path={d.path} body={d.body} editing />}
+      <InfoButton path={d.path} body={d.sealed ? "" : d.body} created={d.created} updated={d.updated} links={<>
+        <LinkedFrom ix={ix} path={d.path} title="Mentioned in" skip={(x) => listed.has(x.path)} />
+        <UnlinkedMentions ix={ix} path={d.path} />
+        {!d.sealed && <RelatedCard ix={ix} d={d} />}
+      </>} />
       <Menu label="More" icon={<IconMore />} items={noteMenu({ d, path: d.path, sealed: !!d.sealed, listen, panes, wide: !narrow,
         extra: [{ label: "Edit details", icon: <IconEdit />, run: details }, remindItem(d), cardsItem(d), !d.sealed && findLinksItem(d.path)],
         end: [{ label: "Delete", danger: true, icon: <IconTrash />, run: async () => { if (await deleteDocs([d.path])) back("#people"); } }] })} />
@@ -767,7 +772,7 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
           </div>
         </div>
         <div className="body-wrap">
-          {d.sealed ? <LockedBody /> : <ExplainOnSelect target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} placeholder="Who they were, their ideas, what to read… [[ links a note, # adds a tag." /></ExplainOnSelect>}
+          {d.sealed ? <LockedBody /> : <ExplainOnSelect target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} wordCount={false} placeholder="Who they were, their ideas, what to read… [[ links a note, # adds a tag." /></ExplainOnSelect>}
         </div>
         <div className="note-foot">
           <Topics ix={ix} d={d} />
@@ -798,9 +803,6 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
           )}
         </section>
       )}
-      <LinkedFrom ix={ix} path={d.path} title="Mentioned in" skip={(x) => listed.has(x.path)} />
-      <UnlinkedMentions ix={ix} path={d.path} />
-      {!d.sealed && <RelatedCard ix={ix} d={d} />}
       <SelectBar sel={sel} />
     </>
   );
@@ -883,7 +885,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
         <a className="icon-btn subtle" href={docHref(journalPath(addDays(date, 1)))} aria-label="Day after" title="Day after"><IconNext /></a>
       </div>
       {d?.private && !sealed && <PrivateButton path={path} on />}
-      {!sealed && <OutlineButton path={path} body={body} editing />}
+      <InfoButton path={path} body={sealed ? "" : body} created={d?.created} updated={d?.updated} links={d && <LinkedFrom ix={ix} path={path} />} />
       <Menu label="More" icon={<IconMore />} items={noteMenu({ d, path, sealed, listen, panes, wide: !narrow,
         extra: d ? [remindItem(d), cardsItem(d), !sealed && findLinksItem(path)] : [],
         end: d ? [{ label: "Delete this entry", danger: true, icon: <IconTrash />, run: () => void deleteDocs([path], `the entry for ${longDate(date)}`) }] : [] })} />
@@ -902,7 +904,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
         </div>
         <HabitsThatDay ix={ix} date={date} />
         <div className="body-wrap">
-          {sealed ? <LockedBody /> : <ExplainOnSelect off={!d} target={{ path, title: longDate(date) }}><NoteBody key={path} path={path} body={body} autoFocus={!body.trim()}
+          {sealed ? <LockedBody /> : <ExplainOnSelect off={!d} target={{ path, title: longDate(date) }}><NoteBody key={path} path={path} body={body} autoFocus={!body.trim()} wordCount={false}
             placeholder="How was today? What did you read, think, notice? [[Stoicism]] puts this entry under that topic." /></ExplainOnSelect>}
         </div>
         {d && (
@@ -912,7 +914,6 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
           </div>
         )}
       </section>
-      {d && <LinkedFrom ix={ix} path={path} />}
     </>
   );
 }

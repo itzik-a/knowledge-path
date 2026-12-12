@@ -2,7 +2,7 @@
    PLAN.md §32; recipes, Anime and the shopping list for their Edit as text). Saves as I type; a file that doesn't
    exist yet (today's journal entry) is created by the first keystroke. Until CodeMirror has loaded, the reading view
    stands in for it. */
-import { registerEditor, registerGoto } from "../lib/insert";
+import { registerEditor, registerGoto, registerWhere } from "../lib/insert";
 import { getIndex } from "../state/store";
 import { joinHighlights, splitHighlights } from "../lib/highlightsSection";
 import { WordCount } from "./editor/outline";
@@ -15,8 +15,10 @@ import { Markdown } from "./Markdown";
 // CodeMirror is most of the app's code: load it the first time something is edited.
 const Editor = lazyPart(() => import("./Editor").then((m) => ({ default: m.Editor })));
 
-export function NoteBody({ path, body, placeholder, autoFocus, hideHighlights, onBlur, newFile }: {
+export function NoteBody({ path, body, placeholder, autoFocus, hideHighlights, onBlur, newFile, wordCount = true }: {
   path: string; body: string; placeholder?: string; autoFocus?: boolean; onBlur?: () => void;
+  /** the word count under it (notes, journal days and people have theirs in the ⓘ panel) */
+  wordCount?: boolean;
   /** a saved link's notes: its `## Highlights` section stays out of the editor (its own card shows them) */
   hideHighlights?: boolean;
   /** How to create the file if it doesn't exist yet (default: just the body). */
@@ -32,8 +34,8 @@ export function NoteBody({ path, body, placeholder, autoFocus, hideHighlights, o
   return (
     <Suspense fallback={shown.trim() ? <Markdown body={shown} from={path} className="editor-stand-in" /> : <div className="editor loading" aria-busy="true" />}>
       <Editor value={shown} onChange={write} placeholder={placeholder} autoFocus={autoFocus} onBlur={onBlur} path={path}
-        onInsertReady={(insert) => registerEditor(path, insert)} onGotoReady={(g) => registerGoto(path, g)} />
-      <WordCount body={body} />
+        onInsertReady={(insert) => registerEditor(path, insert)} onGotoReady={(g) => registerGoto(path, g)} onWhereReady={(w) => registerWhere(path, w)} />
+      {wordCount && <WordCount body={body} />}
     </Suspense>
   );
 }

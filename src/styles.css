@@ -2670,3 +2670,39 @@ body:has(.note-card-main) .main .card:not(.note-card-main, .nlist-rows) { box-sh
 .note-foot .chip.on { background: var(--surface-2); color: var(--ink); border-color: transparent; }
 .note-foot .chip.add { color: var(--muted); }
 .note-foot .chip.add:hover { color: var(--ink); }
+
+/* The ⓘ panel (components/NoteInfo.tsx), like Bear's: a popover by the button from 768 px, a sheet on the iPhone */
+.info-panel {
+  position: fixed; z-index: 45; width: 340px; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px 14px;
+  border-radius: 16px; background: var(--raised); box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--line); outline: none;
+  animation: fade .12s ease-out;
+}
+.info-title { margin: 0 0 10px; text-align: center; font: 600 .9rem var(--font); color: var(--muted); }
+.info-body { display: grid; gap: 12px; }
+.info-tabs { width: 100%; }
+.info-tabs button { flex: 1; display: grid; place-items: center; }
+.info-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.info-tile, .info-dates > div { display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
+.info-tile b { font: 700 1.3rem var(--font-display); font-variant-numeric: tabular-nums; }
+.info-tile span, .info-dates span { font-size: .8rem; color: var(--muted); }
+.info-dates { display: grid; gap: 2px; }
+.info-dates > div { gap: 2px; padding: 10px 14px; border-radius: 4px; }
+.info-dates > div:first-child { border-radius: 12px 12px 4px 4px; }
+.info-dates > div:last-child { border-radius: 4px 4px 12px 12px; }
+.info-dates > div:only-child { border-radius: 12px; }
+.info-dates b { font-size: .92rem; }
+.info-toc { margin: 0; padding: 0; list-style: none; display: grid; }
+.info-toc button {
+  width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+  background: none; color: var(--ink); text-align: start; font: 450 .92rem var(--font); cursor: pointer;
+}
+.info-toc li:last-child button { border-bottom: 0; }
+.info-toc button:hover { background: var(--surface-2); }
+.info-toc button[aria-current] { border-radius: 8px; border-color: transparent; background: var(--side-on); font-weight: 600; }
+@media (pointer: coarse) { .info-toc button { min-height: 44px; } }
+.info-empty { margin: 4px 0; text-align: center; }
+/* the link cards without their card: headings small, rows as they are */
+.info-links { display: grid; gap: 14px; }
+.info-links > .card { padding: 0; background: none; box-shadow: none !important; border-radius: 0; }
+.info-links > .card h2 { font-size: .8rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.info-links:empty::before { content: "Nothing links here yet."; display: block; padding: 8px 0; text-align: center; color: var(--muted); font-size: .88rem; }
