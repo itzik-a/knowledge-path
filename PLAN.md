@@ -1195,3 +1195,6 @@ All seven milestones are built (139–145), one commit each except 139–141, wh
 146. **Training**.
 147. **Finance**.
 148. Every device and theme checked; docs (FEATURES.md, CLAUDE.md, this plan's status), the UI audit, deploy.
+
+### Status 2026-12-12
+All three built. Training: its lists are rows with hairlines, a superset or circuit, the routine followed and the next in a rotation have an accent strip, the head buttons are quiet and the search and filters are grey wells; the player is unchanged. Finance: its cards are sections through §35's card rule, the examples note is a quiet line and the ghost buttons have no ring; tiles and charts are unchanged. The full UI audit (13 variants, 1404 screens) found 143 findings, the same as after §35, all older ones (small tap targets such as Week plan, recipe stars, the Projection's 1y, the token links, drag handles; the fin-folded flow's "No Upcoming payments card").
