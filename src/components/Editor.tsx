@@ -47,7 +47,7 @@ const style = HighlightStyle.define([
 const theme = EditorView.theme({
   "&": { color: "var(--ink)", backgroundColor: "transparent", fontSize: "var(--editor-size)" }, // the Aa panel's size (styles.css)
   "&.cm-focused": { outline: "none" },
-  ".cm-content": { fontFamily: "var(--read-font)", lineHeight: "calc(1.6 + var(--read-lh))", padding: "4px 0", caretColor: "var(--accent)" },
+  ".cm-content": { fontFamily: "var(--read-font)", lineHeight: "calc(1.7 + var(--read-lh))", padding: "4px 0", caretColor: "var(--accent)" },
   ".cm-line": { padding: "0" },
   ".cm-cursor": { borderLeftColor: "var(--accent)", borderLeftWidth: "2px" },
   "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection": { backgroundColor: "var(--accent-soft) !important" },

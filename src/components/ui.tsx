@@ -1,7 +1,7 @@
 
 /* Small shared UI pieces. */
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { IconChevronDown, IconMinus, IconPlus } from "./Icons";
+import { IconCheck, IconChevronDown, IconMinus, IconPlus } from "./Icons";
 import { backdropClose, swallowClick } from "../lib/backdrop";
 
 /** State kept in sessionStorage, so a filter survives switching tabs but not closing the app. */
@@ -126,8 +126,10 @@ export function Sheet({ title, onClose, children, actions, wide }: { title: stri
 /** Close the sheet this element is in (lets the dialog's own close animation and onClose run). */
 export const closeSheet = (el: HTMLElement | null) => el?.closest("dialog")?.close();
 
-/** A small ⋯ menu. Items close it when chosen. */
-export function Menu({ label, items, up, icon }: { label: string; items: ({ label: string; run: () => void; danger?: boolean } | false | null | undefined)[]; up?: boolean; icon: ReactNode }) {
+export type MenuItem = { label: string; run: () => void; danger?: boolean; checked?: boolean; icon?: ReactNode };
+/** A small ⋯ menu. Items close it when chosen; "-" separates groups (dropped at the ends and where a group is empty),
+    `checked` puts a tick before an item, `icon` an icon. */
+export function Menu({ label, items, up, icon, className }: { label: string; items: (MenuItem | "-" | false | null | undefined)[]; up?: boolean; icon: ReactNode; className?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -138,14 +140,28 @@ export function Menu({ label, items, up, icon }: { label: string; items: ({ labe
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("pointerdown", off); document.removeEventListener("keydown", esc); };
   }, [open]);
+  const shown: (MenuItem | "-")[] = [];
+  for (const it of items) {
+    if (!it) continue;
+    if (it === "-") { if (shown.length && shown[shown.length - 1] !== "-") shown.push(it); }
+    else shown.push(it);
+  }
+  if (shown[shown.length - 1] === "-") shown.pop();
+  const marks = shown.some((x) => x !== "-" && (x.checked != null || x.icon));
   return (
-    <div className="menu" ref={ref}>
-      <button type="button" className="icon-btn subtle" aria-label={label} aria-expanded={open} onClick={() => setOpen((o) => !o)}>{icon}</button>
+    <div className={`menu${className ? ` ${className}` : ""}`} ref={ref}>
+      <button type="button" className="icon-btn subtle" aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen((o) => !o)}>{icon}</button>
       {open && (
-        <div className={`menu-list${up ? " up" : ""}`} role="menu">
-          {items.filter((x): x is { label: string; run: () => void; danger?: boolean } => !!x).map((it) => (
-            <button key={it.label} type="button" role="menuitem" className={it.danger ? "danger" : undefined} onClick={() => { setOpen(false); it.run(); }}>{it.label}</button>
-          ))}
+        <div className={`menu-list${up ? " up" : ""}${marks ? " has-marks" : ""}`} role="menu">
+          {shown.map((it, i) => it === "-"
+            ? <hr key={`sep${i}`} role="separator" />
+            : (
+              <button key={it.label} type="button" role={it.checked != null ? "menuitemcheckbox" : "menuitem"} aria-checked={it.checked ?? undefined}
+                className={it.danger ? "danger" : undefined} onClick={() => { setOpen(false); it.run(); }}>
+                {marks && <span className="menu-mark" aria-hidden="true">{it.checked ? <IconCheck width={15} height={15} /> : it.icon}</span>}
+                {it.label}
+              </button>
+            ))}
         </div>
       )}
     </div>

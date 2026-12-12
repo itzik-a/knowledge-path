@@ -1,5 +1,5 @@
 import { FileViewer } from "./components/Attachments";
-import { Fragment, Suspense, useEffect, useState, type ComponentType, type MouseEvent, type ReactNode, type SVGProps } from "react";
+import { Fragment, Suspense, useEffect, useMemo, useState, type ComponentType, type MouseEvent, type ReactNode, type SVGProps } from "react";
 import { lazyPart, reopenSheet } from "./lib/lazy";
 import { Boundary } from "./components/Boundary";
 import { inbox, pinnedDocs } from "../shared/index.ts";
@@ -9,6 +9,7 @@ import { CaptureSheet } from "./components/CaptureSheet";
 import { ConfirmDialog } from "./components/Confirm";
 import { useLocalState } from "./components/ui";
 import { DataPill, DataSheet } from "./components/DataSheet";
+import { PanesContext } from "./lib/panes";
 import { HabitSheet } from "./components/HabitSheet";
 import { TimerStartSheet } from "./components/TimerStartSheet";
 import { AskSheet } from "./components/AskSheet";
@@ -137,6 +138,7 @@ export function App() {
   const notePane = notesCols.pane && route.view === "doc" && !!route.sub && kindOf(route.sub) === "note";
   const notesKeep = notePane || (notesCols.pane && route.view === "notes" && (!route.sub || route.sub === "tags"));
   const toggleSide = () => setSideSlim((c) => !c);
+  const panes = useMemo(() => ({ slim: sideSlim, setSlim: setSideSlim }), [sideSlim, setSideSlim]);
 
   // ⌘K search, ⌘\ the sidebar, N new, ? shortcuts
   useEffect(() => {
@@ -191,6 +193,7 @@ export function App() {
   }
 
   return (
+    <PanesContext.Provider value={panes}>
     <div className={`shell${sideSlim ? " side-slim" : ""}`}>
       <aside className="sidebar">
         <div className="side-top">
@@ -360,6 +363,7 @@ export function App() {
         ))}
       </nav>
     </div>
+    </PanesContext.Provider>
   );
 }
 

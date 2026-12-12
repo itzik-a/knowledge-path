@@ -387,11 +387,18 @@ kbd {
 }
 .menu-list.up { top: auto; bottom: calc(100% + 4px); }
 .menu-list button {
+  display: flex; align-items: center; gap: 10px;
   min-height: 44px; padding: 0 12px; border: 0; border-radius: 9px;
-  background: transparent; text-align: left; font-weight: 550; white-space: nowrap;
+  background: transparent; color: var(--ink); text-align: start; font-weight: 450; white-space: nowrap;
 }
+/* Bear's menu with a mouse: tighter rows, an icon or tick column, hairline separators */
+@media (pointer: fine) { .menu-list button { min-height: 32px; border-radius: 6px; } .menu-list { padding: 5px; border-radius: 12px; } }
 .menu-list button:hover, .menu-list button:focus-visible { background: var(--surface-2); outline: none; }
 .menu-list button.danger { color: var(--danger); }
+.menu-list hr { height: 1px; margin: 4px 8px; border: 0; background: var(--line); }
+.menu-mark { flex: none; display: grid; place-items: center; width: 18px; color: var(--muted); }
+.menu-mark svg { width: 17px; height: 17px; }
+.menu-list [aria-checked="true"] .menu-mark { color: var(--ink); }
 
 .toast {
   position: fixed; z-index: 50; left: 50%; transform: translateX(-50%);
@@ -1185,7 +1192,7 @@ body:has(.notes-view.has-pane.has-nav) { --beside: 530px; }
 .nlist-rows .item-row.nlist-row[aria-current="page"] { margin-inline: -10px; padding-inline: 10px; border-radius: 4px 8px 8px 4px; background: var(--side-on); box-shadow: inset 3px 0 0 var(--accent); }
 .nlist-rows .item-row.nlist-row[aria-current="page"]:dir(rtl) { box-shadow: inset -3px 0 0 var(--accent); }
 .nlist-rows > li:has(> [aria-current="page"]) + li, .nlist-rows > li:has(+ li > [aria-current="page"]) { border-color: transparent; }
-.note-col { display: grid; gap: 14px; align-content: start; min-width: 0; padding: 6px 24px 0; }
+.note-col { display: grid; gap: 14px; align-content: start; min-width: 0; padding: 6px 40px 0; }
 .note-col > * { width: 100%; max-width: 760px; justify-self: center; min-width: 0; }
 .note-col > .back { display: none; } /* the list beside it is the way back */
 .note-col-bar { display: flex; align-items: center; margin-bottom: -8px; }
@@ -2634,3 +2641,32 @@ html.scratch-page, html.scratch-page body, html.scratch-page #root { height: 100
 .kb-hide { flex: none; border-inline-start: 1px solid var(--line); border-radius: 0; }
 /* the reading view standing in for the editor while CodeMirror loads */
 .editor-stand-in { min-height: 1.6em; }
+
+/* ---------- A note as a page, like Bear (PLAN.md §33) ----------
+   Notes, journal days and people: no card, a centred column on the plain surface, Bear's bar over it (Back, the title
+   once it's scrolled away, the tools), the topics and #tags at the end. */
+body:has(.note-card-main) { background: var(--surface); }
+body:has(.note-card-main) .main .card:not(.note-card-main, .nlist-rows) { box-shadow: inset 0 0 0 1px var(--line); }
+.card.note-card-main { width: 100%; max-width: 700px; justify-self: center; padding: 0; background: transparent; box-shadow: none; border-radius: 0; }
+.card.note-card-main .note-head .grow { gap: 4px; }
+.note-top {
+  position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 4px; min-width: 0;
+  min-height: 52px; margin: -8px 0 -6px; background: var(--surface);
+}
+.note-top > .back { flex: none; margin: 0 0 0 -10px; }
+.note-top .head-tools { flex: none; flex-wrap: nowrap; gap: 0; margin-inline-start: auto; margin-inline-end: -8px; }
+.note-top-title { flex: 1; min-width: 0; font-weight: 650; font-size: .95rem; opacity: 0; transition: opacity .15s; pointer-events: none; }
+.note-top.past { box-shadow: 0 1px 0 var(--line); }
+.note-top.past .note-top-title { opacity: 1; }
+.note-col .note-top > .back { display: none; } /* the list beside it is the way back */
+.note-col .note-top { margin-top: 0; }
+/* the iPhone: under the top bar */
+@media (max-width: 767px) { .note-top { top: calc(52px + env(safe-area-inset-top)); margin: -12px 0 -8px; } }
+@media (min-width: 768px) { .main:has(> .note-top) { padding-top: 8px; } }
+.note-top .day-nav { margin-inline-end: 4px; }
+/* Bear's tags at the end: grey chips, + Topic quiet */
+.note-foot { display: grid; gap: 10px; padding-top: 18px; margin-top: 10px; }
+.note-foot:not(:has(.chip, .hashtag-chip, p)) { display: none; }
+.note-foot .chip.on { background: var(--surface-2); color: var(--ink); border-color: transparent; }
+.note-foot .chip.add { color: var(--muted); }
+.note-foot .chip.add:hover { color: var(--ink); }

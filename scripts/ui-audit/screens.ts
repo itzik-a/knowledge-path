@@ -245,6 +245,11 @@ export const SCREENS: Screen[] = [
   { id: "note-locked", name: "A locked note", hash: doc("Notes/Locked thoughts.md") },
   { id: "note-tags", name: "A pinned note with tags", hash: doc("Notes/Meeting notes.md") },
   { id: "note-remind", name: "A note with a reminder", hash: doc("Notes/Remind me.md") },
+  { id: "note-menu", name: "A note's ⋯ menu (its tools, the layouts)", hash: doc("Notes/Meeting notes.md"), steps: async ({ p, fail }) => {
+    await p.tap(".note-top .menu > button"); await sleep(400);
+    if (!(await p.eval<boolean>(`!!document.querySelector(".note-top .menu-list")`))) return fail("The ⋯ menu didn't open");
+    if (!(await p.eval<boolean>(`[...document.querySelectorAll(".note-top .menu-list button")].some((b) => /^(Pin|Unpin)$/.test(b.textContent.trim()))`))) fail("No Pin in the ⋯ menu");
+  } },
   { id: "note-cards", name: "A note with cards", hash: doc("Notes/Flashcards on sleep.md"), bottom: true },
   { id: "journal-today", name: "Today's journal", hash: ({ today }) => doc(`Journal/${today.slice(0, 4)}/${today}.md`) },
   { id: "link", name: "A saved link (highlights)", hash: doc("Resources/The Body Keeps the Score.md"), bottom: true },

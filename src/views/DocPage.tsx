@@ -1,20 +1,21 @@
 /* One file's page: a resource, a note, a journal entry, a study path, a habit, a recipe or a book's chapter (#doc/<path>). */
 import { confirmAsk } from "../lib/confirm";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { kbBarBottom, listenDockTop, onKbBar, onListenDock } from "../lib/kbbar";
 import { useNarrow } from "../lib/narrow";
 import { resolve, topicIdOf, type Doc, type Index } from "../../shared/index.ts";
 import { currentStage, journalDate, journalPath, kindOf, parseHighlights, parseStages, parseSteps, STATUSES, todayISO, type Highlight, type Status, type Step } from "../../shared/vault.ts";
 import { DocDates, DocRow, PersonAvatar, Progress, QuoteText, STATUS_LABEL, TYPE_EMOJI, TYPE_LABEL, TopicPicker } from "../components/bits";
-import { IconBook, IconCheck, IconPlus, IconSpark, IconRecipe, IconBack, IconEdit, IconExternal, IconLock, IconMore, IconPin, IconUnlock, IconNext, IconQuote, IconRead, IconSketch, IconGraph, IconCards, IconPaperclip } from "../components/Icons";
+import { IconBook, IconCheck, IconPlus, IconSpark, IconRecipe, IconBack, IconEdit, IconExternal, IconLock, IconMore, IconPin, IconUnlock, IconNext, IconQuote, IconRead, IconSketch, IconGraph, IconCards, IconPaperclip, IconSearch, IconListen, IconTrash } from "../components/Icons";
 import { Markdown } from "../components/Markdown";
 import { NoteBody } from "../components/NoteBody";
 import { FindButton, FindHost, findItem } from "../components/FindBar";
 import { ReadingButton } from "../components/ReadingPanel";
 import { OutlineButton } from "../components/editor/outline";
 import { ResourceSheet } from "../components/ResourceSheet";
-import { Menu, Seg } from "../components/ui";
+import { Menu, Seg, type MenuItem } from "../components/ui";
+import { layoutItems, usePanes, type Panes } from "../lib/panes";
 import { ReminderLine, remindItem } from "../components/NoteRemind";
 import { PeriodLine, periodItem } from "../components/PeriodSheet";
 import { WordsLine } from "../components/Words";
@@ -37,7 +38,7 @@ import { canMakeCards } from "../../shared/cardmaker.ts";
 import { amountText, habitIcon } from "../components/habits";
 import { HabitPage } from "./Habits";
 import { RecipePage } from "./Recipes";
-import { LockedBody, PrivateBadge } from "../components/PrivateNotes";
+import { LockedBody } from "../components/PrivateNotes";
 import { getPassphrase } from "../lib/passphrase";
 import { setPrivate } from "../state/privacy";
 import { bookOf, chaptersIn, isRsarchive, plainLinks, readingText, sectionsOf } from "../../shared/books.ts";
@@ -89,13 +90,6 @@ function Back({ fallback = "#home", icon = false }: { fallback?: string; icon?: 
   );
 }
 
-/** Back, and on the iPhone the page's tools beside it on the same row (they'd take a row of their own above the
-    title otherwise); from 768px the tools stay in the card's head (`HeadTools` renders them there). */
-function DocBar({ fallback, narrow, tools }: { fallback: string; narrow: boolean; tools: ReactNode }) {
-  if (!narrow) return <Back fallback={fallback} />;
-  return <div className="doc-bar"><Back fallback={fallback} icon />{tools}</div>;
-}
-
 function Missing({ path }: { path: string }) {
   return (
     <>
@@ -135,43 +129,6 @@ function Topics({ ix, d }: { ix: Index; d: Doc }) {
   return <TopicPicker value={named} onChange={(ids) => setTopics(d.path, ids)} fixed={fixed} suggested={d.resource?.suggestedTopics.map((n) => [...ix.topics.values()].find((t) => t.name.toLowerCase() === n.toLowerCase() || t.id === n)?.id ?? "") ?? []} />;
 }
 
-/** Pin / unpin, for the note and journal pages' tools. */
-function PinButton({ d }: { d: Doc }) {
-  const label = d.pinned ? "Unpin" : "Pin";
-  return (
-    <button type="button" className={`icon-btn subtle${d.pinned ? " on" : ""}`} aria-pressed={!!d.pinned} aria-label={label} title={label} onClick={() => setPinned(d.path, !d.pinned)}>
-      <IconPin />
-    </button>
-  );
-}
-
-/** This note's local graph (what links to it and what it links to). */
-/** On a phone the Back row holds at most seven tools: Listen and the graph are in the More menu there. */
-const narrowItems = (d: Doc, narrow: boolean, listen: { label: string; run: () => void } | null) => (narrow ? [listen, { label: "Show in graph", run: () => go(graphHref(d.path)) }] : []);
-
-function GraphButton({ path }: { path: string }) {
-  return (
-    <a className="icon-btn subtle" href={graphHref(path)} aria-label="Local graph" title="Local graph"><IconGraph /></a>
-  );
-}
-
-/** Draw a sketch and put it in this note (at the cursor while editing, else at the end). */
-function SketchButton({ note }: { note: string }) {
-  return (
-    <button type="button" className="icon-btn subtle" onClick={() => openSheet({ kind: "sketch", note })} aria-label="Add a sketch" title="Add a sketch">
-      <IconSketch />
-    </button>
-  );
-}
-
-/** Attach files to this note: encrypted here, then sent to the vault (src/state/attachments.ts). */
-function AttachButton({ note }: { note: string }) {
-  return (
-    <button type="button" className="icon-btn subtle" onClick={() => attachTo(note)} aria-label="Attach a file (encrypted)" title="Attach a file (encrypted)">
-      <IconPaperclip />
-    </button>
-  );
-}
 const attachItem = (note: string) => ({ label: "Attach a file", run: () => attachTo(note) });
 
 /** Lock / unlock (private: true). On a new, empty note (or a journal day not written yet) it's locked before a word is typed. */
@@ -187,6 +144,59 @@ function PrivateButton({ path, on }: { path: string; on: boolean }) {
     <button type="button" className={`icon-btn subtle${on ? " on" : ""}`} aria-pressed={on} aria-label={label} title={label} onClick={() => void toggle()}>
       {on ? <IconLock /> : <IconUnlock />}
     </button>
+  );
+}
+
+/** Lock or unlock (the ⋯ menu's item; the top bar's padlock while a note is locked). */
+async function togglePrivate(path: string, on: boolean) {
+  if (on) {
+    if (await confirmAsk({ title: "Unlock this note?", body: "Its text goes to the vault unencrypted, readable by anyone who can open the repo.", ok: "Unlock" })) void setPrivate(path, false);
+  } else if (!getPassphrase()) openSheet({ kind: "private", then: path });
+  else void setPrivate(path, true);
+}
+
+/** The ⋯ menu's items for a note, a person or a journal day, Bear's way (PLAN.md §33): what used to be a row of icons
+    over the page, by group. `extra` goes after the page's own tools. */
+function noteMenu({ d, path, sealed, listen, panes, wide, extra = [], end = [] }: {
+  d?: Doc; path: string; sealed: boolean; listen: MenuItem | null; panes: Panes | null; wide: boolean; extra?: (MenuItem | false | null)[]; end?: (MenuItem | false | null)[];
+}): (MenuItem | "-" | false | null | undefined)[] {
+  const icon = (it: MenuItem | null | false, el: ReactNode) => it && { ...it, icon: el };
+  return [
+    !sealed && icon(findItem, <IconSearch />),
+    icon(listen, <IconListen />),
+    d && { label: "Show in graph", icon: <IconGraph />, run: () => go(graphHref(path)) },
+    "-",
+    d && { label: d.pinned ? "Unpin" : "Pin", icon: <IconPin />, run: () => setPinned(path, !d.pinned) },
+    !sealed && { label: d?.private ? "Unlock…" : "Lock", icon: d?.private ? <IconUnlock /> : <IconLock />, run: () => void togglePrivate(path, !!d?.private) },
+    !sealed && { label: "Add a sketch", icon: <IconSketch />, run: () => openSheet({ kind: "sketch", note: path }) },
+    !sealed && icon(attachItem(path), <IconPaperclip />),
+    ...extra,
+    "-",
+    ...layoutItems(panes, wide),
+    "-",
+    ...end,
+  ];
+}
+
+/** Bear's bar over a note (PLAN.md §33): Back (hidden when the list is beside the note), the title once the page has
+    scrolled past it, and the tools at its end, sticky at the top. */
+function NoteTop({ title, left, tools, watch }: { title: string; left: ReactNode; tools: ReactNode; watch: RefObject<HTMLElement | null> }) {
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    const el = watch.current;
+    if (!el) return;
+    // under the iPhone's top bar the bar sits lower
+    const top = matchMedia("(max-width: 767px)").matches ? 110 : 56;
+    const io = new IntersectionObserver(([e]) => setPast(!e.isIntersecting && e.boundingClientRect.top < top), { rootMargin: `-${top}px 0px 0px 0px` });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [watch]);
+  return (
+    <div className={`note-top${past ? " past" : ""}`}>
+      {left}
+      <span className="note-top-title clamp1" dir="auto" aria-hidden={!past}>{title}</span>
+      <div className="head-tools">{tools}</div>
+    </div>
   );
 }
 
@@ -664,53 +674,40 @@ export function TitleInput({ d }: { d: Doc }) {
 }
 
 function NotePage({ d, ix }: { d: Doc; ix: Index }) {
-  const folder = d.path.includes("/") ? d.path.slice(0, d.path.lastIndexOf("/")) : "";
   const narrow = useNarrow();
-  const listen = useListenItem({ body: d.body, listenKey: d.path, title: d.title, href: docHref(d.path) }, narrow && !d.sealed && !!d.body.trim());
+  const panes = usePanes();
+  const titleRef = useRef<HTMLDivElement>(null);
+  const listen = useListenItem({ body: d.body, listenKey: d.path, title: d.title, href: docHref(d.path) }, !d.sealed && !!d.body.trim());
   const tools = (
-      <div className="head-tools">
-        {!d.sealed && <PrivateButton path={d.path} on={!!d.private} />}
-        <PinButton d={d} />
-        {!narrow && <GraphButton path={d.path} />}
-        {!d.sealed && <OutlineButton path={d.path} body={d.body} editing />}
-        {!d.sealed && <SketchButton note={d.path} />}
-        {!narrow && !d.sealed && <AttachButton note={d.path} />}
-        {!narrow && !d.sealed && d.body.trim() && <ListenButton body={d.body} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
-        {!d.sealed && <ReadingButton />}
-        <Menu label="More" icon={<IconMore />} items={[
-          !d.sealed && findItem,
-          ...narrowItems(d, narrow, listen),
-          !d.sealed && attachItem(d.path),
-          !d.sealed && findLinksItem(d.path),
-          cardsItem(d),
-          remindItem(d),
-          periodItem(d),
-          inboxItem(d),
-          { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#notes"); } },
-        ]} />
-      </div>
+    <>
+      {d.private && !d.sealed && <PrivateButton path={d.path} on />}
+      {!d.sealed && <OutlineButton path={d.path} body={d.body} editing />}
+      <Menu label="More" icon={<IconMore />} items={noteMenu({ d, path: d.path, sealed: !!d.sealed, listen, panes, wide: !narrow,
+        extra: [remindItem(d), periodItem(d), cardsItem(d), !d.sealed && findLinksItem(d.path)],
+        end: [inboxItem(d), { label: "Delete", danger: true, icon: <IconTrash />, run: async () => { if (await deleteDocs([d.path])) back("#notes"); } }] })} />
+    </>
   );
   return (
     <>
-      <DocBar fallback="#notes" narrow={narrow} tools={tools} />
+      <NoteTop title={d.title} left={<Back fallback="#notes" icon />} tools={tools} watch={titleRef} />
       <section className="card note-card-main">
         <div className="note-head">
           <div className="grow">
-            <span className="eyebrow">{folder || "Vault"}{d.private && <PrivateBadge />}</span>
-            <TitleInput d={d} />
-            <DocDates d={d} />
+            <div ref={titleRef}><TitleInput d={d} /></div>
             <ReminderLine d={d} />
             <PeriodLine d={d} />
             <WordsLine d={d} />
             {typeof d.fm.exercise === "string" && <a className="link" href={`#train/exercises/${encodeURIComponent(d.fm.exercise)}`}>The exercise in Training</a>}
           </div>
-          {!narrow && tools}
         </div>
-        <Topics ix={ix} d={d} />
         <div className="body-wrap">
           {d.sealed ? <LockedBody /> : <ExplainOnSelect target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} autoFocus={!d.body.trim()} placeholder="Write… [[ links a note or topic, # adds a tag." /></ExplainOnSelect>}
         </div>
-        <Tags d={d} />
+        {/* Bear's tags at the end of the note: the topics, then the text's #tags */}
+        <div className="note-foot">
+          <Topics ix={ix} d={d} />
+          <Tags d={d} />
+        </div>
       </section>
       <LinkedFrom ix={ix} path={d.path} />
       <UnlinkedMentions ix={ix} path={d.path} />
@@ -737,36 +734,26 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
   const sel = useSelection([...works, ...about].map((x) => x.path));
   const details = () => openSheet({ kind: "person", path: d.path });
   const narrow = useNarrow();
-  const listen = useListenItem({ body: d.body, listenKey: d.path, title: d.title, href: docHref(d.path) }, narrow && !d.sealed && !!d.body.trim());
+  const panes = usePanes();
+  const titleRef = useRef<HTMLDivElement>(null);
+  const listen = useListenItem({ body: d.body, listenKey: d.path, title: d.title, href: docHref(d.path) }, !d.sealed && !!d.body.trim());
   const tools = (
-      <div className="head-tools">
-        {!d.sealed && <PrivateButton path={d.path} on={!!d.private} />}
-        <PinButton d={d} />
-        {!narrow && <GraphButton path={d.path} />}
-        {!d.sealed && <OutlineButton path={d.path} body={d.body} editing />}
-        {!narrow && !d.sealed && d.body.trim() && <ListenButton body={d.body} listenKey={d.path} title={d.title} href={docHref(d.path)} />}
-        {!d.sealed && <ReadingButton />}
-        <Menu label="More" icon={<IconMore />} items={[
-          !d.sealed && findItem,
-          ...narrowItems(d, narrow, listen),
-          { label: "Edit details", run: details },
-          !d.sealed && findLinksItem(d.path),
-          { label: "Add a sketch", run: () => openSheet({ kind: "sketch", note: d.path }) },
-          cardsItem(d),
-          remindItem(d),
-          { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#people"); } },
-        ]} />
-      </div>
+    <>
+      {d.private && !d.sealed && <PrivateButton path={d.path} on />}
+      {!d.sealed && <OutlineButton path={d.path} body={d.body} editing />}
+      <Menu label="More" icon={<IconMore />} items={noteMenu({ d, path: d.path, sealed: !!d.sealed, listen, panes, wide: !narrow,
+        extra: [{ label: "Edit details", icon: <IconEdit />, run: details }, remindItem(d), cardsItem(d), !d.sealed && findLinksItem(d.path)],
+        end: [{ label: "Delete", danger: true, icon: <IconTrash />, run: async () => { if (await deleteDocs([d.path])) back("#people"); } }] })} />
+    </>
   );
   return (
     <>
-      <DocBar fallback="#people" narrow={narrow} tools={tools} />
+      <NoteTop title={d.title} left={<Back fallback="#people" icon />} tools={tools} watch={titleRef} />
       <section className="card note-card-main person-card">
         <div className="note-head">
           <button type="button" className="avatar-btn" onClick={details} aria-label="Edit details" title="Edit details"><PersonAvatar d={d} big /></button>
           <div className="grow">
-            <span className="eyebrow"><a href="#people">People</a>{d.private && <PrivateBadge />}</span>
-            <TitleInput d={d} />
+            <div ref={titleRef}><TitleInput d={d} /></div>
             {(life || p.role) && (
               <p className="person-life" dir="auto">
                 {life && <span>{life}</span>}
@@ -778,16 +765,17 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
             {!life && !p.role && <button type="button" className="link-btn small" onClick={details}>Add life dates, role and other names</button>}
             <ReminderLine d={d} />
           </div>
-          {!narrow && tools}
         </div>
-        <Topics ix={ix} d={d} />
-        {through.length > 0 && (
-          <p className="muted small through-works">Through their works: {through.map((id) => <a key={id} className="chip quiet" href={topicHref(id)} dir="auto">{ix.topics.get(id)?.name ?? id}</a>)}</p>
-        )}
         <div className="body-wrap">
           {d.sealed ? <LockedBody /> : <ExplainOnSelect target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} placeholder="Who they were, their ideas, what to read… [[ links a note, # adds a tag." /></ExplainOnSelect>}
         </div>
-        <Tags d={d} />
+        <div className="note-foot">
+          <Topics ix={ix} d={d} />
+          {through.length > 0 && (
+            <p className="muted small through-works">Through their works: {through.map((id) => <a key={id} className="chip quiet" href={topicHref(id)} dir="auto">{ix.topics.get(id)?.name ?? id}</a>)}</p>
+          )}
+          <Tags d={d} />
+        </div>
       </section>
       {!d.sealed && <ProfileCard d={d} />}
       {!d.sealed && <SourcesCard d={d} ix={ix} />}
@@ -883,42 +871,46 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
   const today = todayISO();
   const body = d?.body ?? "";
   const narrow = useNarrow();
+  const panes = usePanes();
+  const titleRef = useRef<HTMLDivElement>(null);
+  const sealed = !!d?.sealed;
+  const listen = useListenItem({ body, listenKey: path, title: longDate(date), href: docHref(path) }, !sealed && !!body.trim());
+  const tools = (
+    <>
+      <div className="day-nav">
+        <a className="icon-btn subtle" href={docHref(journalPath(addDays(date, -1)))} aria-label="Day before" title="Day before"><IconBack /></a>
+        {date !== today && <a className="btn ghost sm" href={docHref(journalPath(today))}>Today</a>}
+        <a className="icon-btn subtle" href={docHref(journalPath(addDays(date, 1)))} aria-label="Day after" title="Day after"><IconNext /></a>
+      </div>
+      {d?.private && !sealed && <PrivateButton path={path} on />}
+      {!sealed && <OutlineButton path={path} body={body} editing />}
+      <Menu label="More" icon={<IconMore />} items={noteMenu({ d, path, sealed, listen, panes, wide: !narrow,
+        extra: d ? [remindItem(d), cardsItem(d), !sealed && findLinksItem(path)] : [],
+        end: d ? [{ label: "Delete this entry", danger: true, icon: <IconTrash />, run: () => void deleteDocs([path], `the entry for ${longDate(date)}`) }] : [] })} />
+    </>
+  );
   return (
     <>
-      <div className="row-between">
-        <a className="back link-row" href="#notes/journal"><IconBack /> Journal</a>
-        <div className="day-nav">
-          <a className="icon-btn subtle" href={docHref(journalPath(addDays(date, -1)))} aria-label="Day before"><IconBack /></a>
-          {date !== today && <a className="btn ghost sm" href={docHref(journalPath(today))}>Today</a>}
-          <a className="icon-btn subtle" href={docHref(journalPath(addDays(date, 1)))} aria-label="Day after"><IconNext /></a>
-        </div>
-      </div>
+      <NoteTop title={longDate(date)} left={<a className="back link-row" href="#notes/journal"><IconBack /> Journal</a>} tools={tools} watch={titleRef} />
       <section className="card note-card-main">
         <div className="note-head">
           <div className="grow">
-            <span className="eyebrow">{date === today ? "Today" : date === addDays(today, -1) ? "Yesterday" : "Journal"}{d?.private && <PrivateBadge />}</span>
-            <h1 className="display">{longDate(date)}</h1>
+            <span className="eyebrow">{date === today ? "Today" : date === addDays(today, -1) ? "Yesterday" : "Journal"}</span>
+            <div ref={titleRef}><h1 className="display">{longDate(date)}</h1></div>
             {d && <ReminderLine d={d} />}
           </div>
-          <div className="head-tools">
-            {!d?.sealed && <PrivateButton path={path} on={!!d?.private} />}
-            {d && <PinButton d={d} />}
-            {d && <GraphButton path={path} />}
-            {!d?.sealed && <OutlineButton path={path} body={body} editing />}
-            {!d?.sealed && <SketchButton note={path} />}
-            {!narrow && !d?.sealed && <AttachButton note={path} />}
-            {!d?.sealed && body.trim() && <ListenButton body={body} listenKey={path} title={longDate(date)} href={docHref(path)} />}
-            {!d?.sealed && <ReadingButton />}
-            {d && <Menu label="More" icon={<IconMore />} items={[!d.sealed && findItem, !d.sealed && attachItem(path), !d.sealed && findLinksItem(path), cardsItem(d), remindItem(d), { label: "Delete this entry", danger: true, run: () => void deleteDocs([path], `the entry for ${longDate(date)}`) }]} />}
-          </div>
         </div>
-        {d && <Topics ix={ix} d={d} />}
         <HabitsThatDay ix={ix} date={date} />
         <div className="body-wrap">
-          {d?.sealed ? <LockedBody /> : <ExplainOnSelect off={!d} target={{ path, title: longDate(date) }}><NoteBody key={path} path={path} body={body} autoFocus={!body.trim()}
+          {sealed ? <LockedBody /> : <ExplainOnSelect off={!d} target={{ path, title: longDate(date) }}><NoteBody key={path} path={path} body={body} autoFocus={!body.trim()}
             placeholder="How was today? What did you read, think, notice? [[Stoicism]] puts this entry under that topic." /></ExplainOnSelect>}
         </div>
-        {d && <Tags d={d} />}
+        {d && (
+          <div className="note-foot">
+            <Topics ix={ix} d={d} />
+            <Tags d={d} />
+          </div>
+        )}
       </section>
       {d && <LinkedFrom ix={ix} path={path} />}
     </>

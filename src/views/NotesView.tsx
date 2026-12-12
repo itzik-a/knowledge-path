@@ -13,11 +13,12 @@ import {
 } from "../../shared/notelist.ts";
 import { todayISO } from "../../shared/vault.ts";
 import {
-  IconCheck, IconCheckbox, IconChevronDown, IconClose, IconFolder, IconHash, IconLock, IconMore, IconNotes, IconPin, IconPlus, IconSearch, IconSidebar, IconSort, IconSun,
+  IconCheck, IconCheckbox, IconChevronDown, IconClose, IconFolder, IconHash, IconLock, IconMore, IconNotes, IconPin, IconPlus, IconSearch, IconSort, IconSun,
 } from "../components/Icons";
 import { SelectBar, useSelection, type Selection } from "../components/Select";
 import { Menu, Sheet, useLocalState } from "../components/ui";
 import { docHref, go } from "../lib/route";
+import { PanesContext, usePanes } from "../lib/panes";
 import { usePinnedTags } from "../state/tagpins";
 import { useIndex } from "../state/store";
 import { DocPage } from "./DocPage";
@@ -82,6 +83,8 @@ export function NotesView({ nav, pane = false, open, sectionsFirst = false }: { 
   const label = sectionLabel(section);
   const fixed = SECTIONS.some((s) => s.id === section);
   const hidden = pane && !!open && prefs.hideList;
+  const panes = usePanes();
+  const colPanes = useMemo(() => panes && { ...panes, list: { hidden, setHidden: (h: boolean) => setPrefs({ hideList: h }) } }, [panes, hidden, setPrefs]);
 
   // the open note's row in sight (a note opened from elsewhere, or by Back), without moving the page
   const listRef = useRef<HTMLDivElement>(null);
@@ -128,13 +131,8 @@ export function NotesView({ nav, pane = false, open, sectionsFirst = false }: { 
       </div>}
       {pane && (
         <div className="note-col">
-          {open && (
-            <div className="note-col-bar">
-              <button type="button" className="icon-btn subtle" onClick={() => setPrefs({ hideList: !hidden })} aria-pressed={hidden}
-                aria-label={hidden ? "Show the notes list" : "Hide the notes list"} title={hidden ? "Show the notes list" : "Hide the notes list"}><IconSidebar /></button>
-            </div>
-          )}
-          {open ? <DocPage key={open} path={open} /> : (
+          {/* the note's ⋯ menu shows or hides the list (lib/panes.ts) */}
+          {open ? <PanesContext.Provider value={colPanes}><DocPage key={open} path={open} /></PanesContext.Provider> : (
             <div className="note-col-empty">
               <IconNotes width={40} height={40} />
               <p className="muted">No note open</p>
