@@ -48,10 +48,10 @@ function ToFile() {
   return (
     <InboxShell tab="file" actions={<>
       <SelectButton sel={sel} />
-      {!sel.on && <button type="button" className="btn sm" onClick={() => openSheet({ kind: "capture", init: {} })}><IconPlus /> Add</button>}
+      {!sel.on && <button type="button" className="icon-btn subtle" title="Add" aria-label="Add" onClick={() => openSheet({ kind: "capture", init: {} })}><IconPlus /></button>}
     </>}>
       <p className="muted inbox-sub">{items.length ? `${items.length} waiting for a topic` : "All sorted"}</p>
-      {items.map((d) => <InboxItem key={d.path} d={d} ix={ix} sel={sel} />)}
+      {items.length > 0 && <div className="inbox-list">{items.map((d) => <InboxItem key={d.path} d={d} ix={ix} sel={sel} />)}</div>}
       <SelectBar sel={sel} />
       {!items.length && <div className="card empty"><p className="muted">Things you save without a topic wait here until you file them, or keep them without one.</p></div>}
     </InboxShell>

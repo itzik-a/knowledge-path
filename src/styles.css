@@ -2893,7 +2893,7 @@ body:has(.main.flat) { background: var(--surface); }
 /* the title and the first section stay close */
 .main.flat > .page-head { margin-bottom: -12px; }
 /* a section's heading: small and grey */
-.main.flat .card:where(:not(dialog *)) > .card-head h2, .main.flat .card:where(:not(dialog *)) > h2:first-child {
+.main.flat :is(.card, .feed-settings-group):where(:not(dialog *)) > .card-head h2, .main.flat .card:where(:not(dialog *)) > h2:first-child {
   font: 650 .84rem/1.3 var(--font); letter-spacing: 0; color: var(--muted);
 }
 .main.flat .card:where(:not(dialog *)) > .card-head + * { margin-top: -4px; }
@@ -2992,3 +2992,29 @@ body:has(.main.flat) { background: var(--surface); }
   .main.flat .topic-head .sub-chips .chip::after { inset: -8px 0; }
   .explore-tabs button { min-width: 44px; }
 }
+/* the Inbox: its two tabs as plain tabs; items one after another with hairlines */
+.main.flat .inbox-tabs { display: flex; gap: 2px; margin: 0; padding: 0; border-radius: 0; background: none; border-bottom: 1px solid var(--line); }
+.main.flat .inbox-tabs a { min-height: 44px; padding: 0 10px; border-radius: 0; border-bottom: 2px solid transparent; box-shadow: none; background: none; font-weight: 550; }
+.main.flat .inbox-tabs a:first-child { padding-inline-start: 0; }
+.main.flat .inbox-tabs a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); box-shadow: none; background: none; }
+.main.flat .inbox-tabs + * { margin-top: -14px; }
+.inbox-list { display: grid; }
+.inbox-list > .inbox-item { padding: 6px 0 14px; }
+.inbox-list > .inbox-item + .inbox-item { border-top: 1px solid var(--line); }
+.main.flat .inbox-item .item-list { margin: 0 0 -6px; }
+/* the feed: entries on the page with hairlines; Keep a soft accent, Dismiss quiet */
+.main.flat .feed-day { gap: 0; }
+.main.flat .feed-day-head { padding: 0 0 4px; }
+.main.flat .entry-toggle { padding: 12px 0 6px; }
+.main.flat .entry-more { padding: 4px 0 6px; }
+.main.flat .entry-actions { padding-inline: 0; }
+.main.flat .feed-day > .entry + .entry { border-top: 1px solid var(--line); }
+.main.flat .entry.selected { box-shadow: none; background: var(--side-on); }
+.main.flat .entry-actions .btn.primary { background: var(--accent-soft); color: var(--accent); }
+.main.flat .entry-actions .btn.ghost, .main.flat .feed-bar .btn.ghost, .main.flat .card-head .btn.ghost { box-shadow: none; color: var(--muted); }
+.main.flat .entry-actions .btn.ghost:hover, .main.flat .feed-bar .btn.ghost:hover, .main.flat .card-head .btn.ghost:hover { background: var(--side-hover); color: var(--ink); }
+.main.flat .inbox-tabs { justify-self: stretch; }
+.main.flat .inbox-sub { padding: 0; }
+.main.flat .inbox-item { gap: 6px; }
+.feed-select-bar .text-btn { min-width: 44px; min-height: 44px; }
+.run-list details > summary { min-height: 44px; }
