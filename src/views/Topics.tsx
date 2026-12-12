@@ -149,7 +149,7 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
           </div>
         </div>
         <div className="body-wrap">
-          <NoteBody path={t.path} body={overview?.body ?? ""} editing placeholder={`What ${t.name} means to me, what I want to learn, open questions…`} />
+          <NoteBody path={t.path} body={overview?.body ?? ""} placeholder={`What ${t.name} means to me, what I want to learn, open questions…`} />
         </div>
         {(t.children.length > 0) && (
           <div className="chips sub-chips">

@@ -51,7 +51,7 @@ export function Anime({ sub }: { sub?: string }) {
       {editing && d ? (
         <section className="card">
           <p className="muted small">The list is the note <code>{ANIME_PATH}</code>: a line per show under <code>## Watching</code>, <code>## Want to watch</code> and <code>## Watched</code>, like <code>- Title · 3/12 · ★ 8 · 2026-11-29 — a note</code>.</p>
-          <NoteBody path={ANIME_PATH} body={d.body} editing autoFocus />
+          <NoteBody path={ANIME_PATH} body={d.body} autoFocus />
         </section>
       ) : tab === "watching" ? <WatchingList shows={shows} info={info} />
         : tab === "want" ? <WantGrid shows={shows} info={info} />

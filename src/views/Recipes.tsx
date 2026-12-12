@@ -168,7 +168,7 @@ export function RecipePage({ d, ix }: { d: Doc; ix: Index }) {
             <button type="button" className="btn ghost sm" onClick={() => setEditing(false)}>Done</button>
           </div>
           <p className="muted small">One ingredient per line under <code>## Ingredients</code> (<code>### For the sauce</code> starts a group), numbered steps under <code>## Steps</code>.</p>
-          <NoteBody path={d.path} body={d.body} editing autoFocus={blank} />
+          <NoteBody path={d.path} body={d.body} autoFocus={blank} />
         </section>
       ) : (
         <>

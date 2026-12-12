@@ -1,7 +1,6 @@
 /* Find on the page you're reading (components/FindBar.tsx): the text of the page's DOM, the matches as Ranges, marked
    with the CSS Custom Highlight API (no DOM changes, so React never sees them). The matching itself is pure and tested
    (tests/find.test.ts). In the editor, ⌘F is CodeMirror's own find and replace; `openFind` opens that one there. */
-import { unfoldAround } from "./fold";
 
 /** Where `q` occurs in `text`, case-insensitive, as [start, end) pairs; spaces in `q` match any run of white space. */
 export function matchSpans(text: string, q: string, limit = 2000): [number, number][] {
@@ -75,8 +74,8 @@ export function findRanges(root: Element, q: string): Range[] {
     const r = document.createRange();
     r.setStart(m.nodes[i], Math.min(a - m.starts[i], m.nodes[i].length));
     r.setEnd(m.nodes[j], Math.min(b - m.starts[j], m.nodes[j].length));
-    // a match in a closed <details> or a folded section counts: going to it opens it
-    if (r.getClientRects().length || inClosedDetails(m.nodes[i]) || !!m.nodes[i].parentElement?.closest(".hf-hid")) out.push(r);
+    // a match in a closed <details> counts: going to it opens it
+    if (r.getClientRects().length || inClosedDetails(m.nodes[i])) out.push(r);
   }
   return out;
 }
@@ -97,7 +96,6 @@ export function clearMarks() {
 
 /** Scroll a match into view (below `topClear` px, which the sticky bars cover), opening a folded callout it's in. */
 export function revealRange(r: Range, topClear: number) {
-  unfoldAround(r.startContainer);
   for (let el = r.startContainer.parentElement; el; el = el.parentElement) if (el instanceof HTMLDetailsElement && !el.open) el.open = true;
   const rect = r.getBoundingClientRect();
   const bottom = window.visualViewport?.height ?? window.innerHeight;

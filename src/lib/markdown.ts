@@ -20,8 +20,6 @@ export interface MdEnv {
   embed?: (target: string, heading?: string) => { path: string; title: string; body: string } | undefined;
   /** How deep in embeds this is (embeds stop at 2, and never show the note they're in). */
   depth?: number;
-  /** mark each block with the body line it starts on (`data-line`), for Edit where I'm reading (lib/editspot.ts) */
-  lines?: boolean;
   /** The note being shown, so it never embeds itself. */
   self?: string;
 }
@@ -128,8 +126,6 @@ md.core.ruler.push("obsidian", (state: StateCore) => {
     const t = toks[i];
     if (BLOCKS.has(t.type)) {
       t.attrSet("dir", "auto");
-      // the body line it starts on, so Edit can open the editor where I'm reading (lib/editspot.ts)
-      if (t.map && (state.env as unknown as MdEnv).lines && !(state.env as unknown as MdEnv).depth) t.attrSet("data-line", String(t.map[0]));
     }
     // a list whose first item is Hebrew is rtl, so its bullets or numbers get their room on the right
     if ((t.type === "bullet_list_open" || t.type === "ordered_list_open") && !t.attrGet("dir")) {

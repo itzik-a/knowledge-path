@@ -30,10 +30,3 @@ export function gotoInEditor(path: string, line: number): boolean {
   return true;
 }
 
-const tops = new Map<string, () => number>();
-/** Called by NoteBody's editor: a function giving the body line (0-based) at the top of the screen. */
-export function registerTopLine(path: string, f: (() => number) | null) {
-  if (f) tops.set(path, f); else tops.delete(path);
-}
-/** The line the open editor of this note shows at the top of the screen, or null if it isn't open. */
-export const topLineInEditor = (path: string): number | null => tops.get(path)?.() ?? null;

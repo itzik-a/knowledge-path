@@ -223,14 +223,22 @@ export const SCREENS: Screen[] = [
     await sleep(400);
   } },
   { id: "note-beside-find", name: "Find on page beside the list finds only in the note", hash: doc("Notes/Long note.md"), on: ["mac"], steps: async ({ p, fail }) => {
+    // notes are always in the editor (PLAN.md §32): ⌘F is its find and replace, which searches the note's text only
+    await p.waitFor(`document.querySelector(".cm-content")`, 8000);
     await p.key("f", 4);
     await sleep(400);
-    if (!(await p.eval<boolean>(`!!document.querySelector(".find-bar input")`))) return fail("⌘F didn't open Find on page");
+    if (!(await p.eval<boolean>(`!!document.querySelector(".cm-search input")`))) return fail("⌘F didn't open the editor's find");
     // words only in another note's row (Meeting notes), never in this one
     await p.type("Recent notes on Home");
+    await p.eval(`document.querySelector(".cm-search input").dispatchEvent(new Event("change", { bubbles: true }))`); // the panel takes its query on keyup or change
     await sleep(600);
-    const n = await p.eval<string>(`document.querySelector(".find-count")?.textContent ?? ""`);
-    if (n !== "None") fail(`Find counted words in the list's rows: "${n}"`);
+    const n = await p.eval<number>(`document.querySelectorAll(".cm-searchMatch").length`);
+    if (n) fail(`Find found ${n} matches of words that aren't in the note`);
+    await p.eval(`document.querySelector(".cm-search input").value = ""; document.querySelector(".cm-search input").dispatchEvent(new Event("input", { bubbles: true }))`);
+    await p.type("scrolling"); // near the top: the editor marks matches only in the lines it has drawn
+    await p.eval(`document.querySelector(".cm-search input").dispatchEvent(new Event("change", { bubbles: true }))`); // the panel takes its query on keyup or change
+    await sleep(600);
+    if (!(await p.eval<number>(`document.querySelectorAll(".cm-searchMatch, .cm-searchMatch-selected").length`))) fail("Find didn't find words that are in the note");
   } },
   { id: "note-long", name: "A long note (reading)", hash: doc("Notes/Long note.md"), bottom: true, core: true },
   { id: "note-he", name: "A Hebrew note", hash: doc("Notes/מחשבות על הרגלים.md") },

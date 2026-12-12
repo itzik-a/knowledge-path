@@ -2,10 +2,8 @@
 import { confirmAsk } from "../lib/confirm";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { topLineInEditor } from "../lib/insert";
 import { kbBarBottom, listenDockTop, onKbBar, onListenDock } from "../lib/kbbar";
 import { useNarrow } from "../lib/narrow";
-import { gotoWhenOpen, readingLineAtTop, scrollReadingTo } from "../lib/editspot";
 import { resolve, topicIdOf, type Doc, type Index } from "../../shared/index.ts";
 import { currentStage, journalDate, journalPath, kindOf, parseHighlights, parseStages, parseSteps, STATUSES, todayISO, type Highlight, type Status, type Step } from "../../shared/vault.ts";
 import { DocDates, DocRow, PersonAvatar, Progress, QuoteText, STATUS_LABEL, TYPE_EMOJI, TYPE_LABEL, TopicPicker } from "../components/bits";
@@ -196,10 +194,9 @@ function useEditing(empty: boolean) {
   return useState(empty);
 }
 
-/** Edit / Done as an icon: a pencil while reading, a check while editing. With `path` (a page's own body, NoteBody),
-    it keeps my place both ways (lib/editspot.ts); once it's scrolled out of sight, the same button floats at the
-    bottom of the screen; ⌘E does it from the keyboard. */
-function EditToggle({ editing, set, write, path }: { editing: boolean; set: (f: (x: boolean) => boolean) => void; write?: boolean; path?: string }) {
+/** Edit / Done as an icon (a study path's steps): a pencil while reading, a check while editing; once it's scrolled out
+    of sight, the same button floats at the bottom of the screen; ⌘E does it from the keyboard. */
+function EditToggle({ editing, set, write }: { editing: boolean; set: (f: (x: boolean) => boolean) => void; write?: boolean }) {
   const label = editing ? "Done" : write ? "Write" : "Edit";
   const btn = useRef<HTMLButtonElement>(null);
   const [away, setAway] = useState(false);
@@ -211,16 +208,8 @@ function EditToggle({ editing, set, write, path }: { editing: boolean; set: (f: 
     return () => io.disconnect();
   }, []);
   const toggle = () => {
-    if (editing) {
-      uploadNow();
-      const line = path ? topLineInEditor(path) : null;
-      set(() => false);
-      if (path && line) scrollReadingTo(path, line);
-    } else {
-      const line = path ? readingLineAtTop(path) : null;
-      set(() => true);
-      if (path && line != null) gotoWhenOpen(path, line);
-    }
+    if (editing) uploadNow();
+    set((x) => !x);
   };
   const latest = useRef(toggle);
   latest.current = toggle;
@@ -421,7 +410,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
         <div className="card-head">
           <h2>My notes</h2>
         </div>
-        <NoteBody path={d.path} body={d.body} editing hideHighlights placeholder="What I think, what I learned, questions… [[link]] anything." />
+        <NoteBody path={d.path} body={d.body} hideHighlights placeholder="What I think, what I learned, questions… [[link]] anything." />
       </section>
 
       <Highlights path={d.path} hls={hls} pdf={!!pdf} />
@@ -719,7 +708,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
         </div>
         <Topics ix={ix} d={d} />
         <div className="body-wrap">
-          {d.sealed ? <LockedBody /> : <ExplainOnSelect target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} editing autoFocus={!d.body.trim()} placeholder="Write… [[ links a note or topic, # adds a tag." /></ExplainOnSelect>}
+          {d.sealed ? <LockedBody /> : <ExplainOnSelect target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} autoFocus={!d.body.trim()} placeholder="Write… [[ links a note or topic, # adds a tag." /></ExplainOnSelect>}
         </div>
         <Tags d={d} />
       </section>
@@ -796,7 +785,7 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
           <p className="muted small through-works">Through their works: {through.map((id) => <a key={id} className="chip quiet" href={topicHref(id)} dir="auto">{ix.topics.get(id)?.name ?? id}</a>)}</p>
         )}
         <div className="body-wrap">
-          {d.sealed ? <LockedBody /> : <ExplainOnSelect target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} editing placeholder="Who they were, their ideas, what to read… [[ links a note, # adds a tag." /></ExplainOnSelect>}
+          {d.sealed ? <LockedBody /> : <ExplainOnSelect target={{ path: d.path, title: d.title }}><NoteBody path={d.path} body={d.body} placeholder="Who they were, their ideas, what to read… [[ links a note, # adds a tag." /></ExplainOnSelect>}
         </div>
         <Tags d={d} />
       </section>
@@ -926,7 +915,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
         {d && <Topics ix={ix} d={d} />}
         <HabitsThatDay ix={ix} date={date} />
         <div className="body-wrap">
-          {d?.sealed ? <LockedBody /> : <ExplainOnSelect off={!d} target={{ path, title: longDate(date) }}><NoteBody key={path} path={path} body={body} editing autoFocus={!body.trim()}
+          {d?.sealed ? <LockedBody /> : <ExplainOnSelect off={!d} target={{ path, title: longDate(date) }}><NoteBody key={path} path={path} body={body} autoFocus={!body.trim()}
             placeholder="How was today? What did you read, think, notice? [[Stoicism]] puts this entry under that topic." /></ExplainOnSelect>}
         </div>
         {d && <Tags d={d} />}
@@ -1002,7 +991,7 @@ function PathPage({ d, ix }: { d: Doc; ix: Index }) {
         {editing ? (
           <>
             <p className="muted small">One step per line: <code>- [ ] [[Meditations]]: books 2–4</code>. Type <code>[[</code> to pick a resource or note. A <code>## Heading</code> starts a stage.</p>
-            <NoteBody path={d.path} body={d.body} editing autoFocus />
+            <NoteBody path={d.path} body={d.body} autoFocus />
           </>
         ) : (
           <>

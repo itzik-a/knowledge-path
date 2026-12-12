@@ -52,7 +52,7 @@ export function Shopping() {
       {editing && d ? (
         <section className="card">
           <p className="muted small">The list is the note <code>{SHOPPING_PATH}</code>: one <code>- [ ]</code> line per item under <code>## Aisle</code> headings.</p>
-          <NoteBody path={SHOPPING_PATH} body={d.body} editing autoFocus />
+          <NoteBody path={SHOPPING_PATH} body={d.body} autoFocus />
         </section>
       ) : items.length ? (
         <>

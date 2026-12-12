@@ -14,7 +14,7 @@ import { Markdown } from "../Markdown";
 const setFocus = StateEffect.define<boolean>();
 
 /** Interactive parts of a drawn block, which act themselves instead of putting the cursor there. */
-const ACTIVE = "a, button, input, select, textarea, [data-sketch], [data-file], .file-embed, .hf-btn";
+const ACTIVE = "a, button, input, select, textarea, [data-sketch], [data-file], .file-embed";
 
 class Block extends WidgetType {
   readonly text: string;

@@ -934,28 +934,6 @@ a.chip { color: var(--ink); }
 .explain-ask .text-input { flex: 1; min-width: 0; }
 .explain-idle { display: grid; gap: 8px; justify-items: start; }
 .explain-answer { padding: 2px 0; }
-/* ---------- Folding sections by their headings (lib/fold.ts; "hf-" so it never meets Home's and the sidebar's .fold-btn) ---------- */
-.prose > .hf-able { cursor: pointer; }
-/* the chevron sits right after the heading's text (no gutter to fall off, on the iPhone or the Mac) */
-.hf-btn {
-  position: relative; display: inline-grid; place-items: center; vertical-align: middle;
-  width: 1.1em; height: 1.1em; margin-inline-start: .3em; padding: 0; border: 0; background: none;
-  color: var(--muted); font-size: .8em; cursor: pointer; opacity: .55; transition: opacity .15s;
-}
-.hf-btn::after { content: ""; position: absolute; inset: -12px -10px; } /* a bigger tap target */
-.hf-btn::before {
-  content: ""; width: .4em; height: .4em; margin-top: -.2em;
-  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .15s;
-}
-.hf-folded > .hf-btn::before { transform: rotate(-45deg); margin-top: 0; margin-inline-start: -.15em; }
-.hf-folded[dir="rtl"] > .hf-btn::before, [dir="rtl"] .hf-folded > .hf-btn::before { transform: rotate(135deg); }
-.hf-folded > .hf-btn { opacity: .8; }
-@media (hover: hover) {
-  .hf-btn { opacity: 0; }
-  .hf-able:hover > .hf-btn, .hf-btn:focus-visible { opacity: .7; }
-  .hf-folded > .hf-btn { opacity: .8; }
-}
-.hf-hid { display: none !important; }
 /* the iPhone: a note, a person's page or a journal day reads edge to edge, like Apple Notes (no card around it) */
 @media (max-width: 767px) {
   .view-doc .card.note-card-main {
