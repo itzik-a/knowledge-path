@@ -153,7 +153,7 @@ Milestones 20, 21 and 23 built in `src-tauri/` (how it fits together is in CLAUD
 - A Share-menu extension (it needs a native Swift app extension).
 - **The vault as a local folder** (maybe later): a git clone at ~/Knowledge Vault that Rust pulls and pushes, which Obsidian on the Mac would open too, maybe with a SQLite full-text index over it. It would need a second storage backend in the app (`isTauri()` → local files, else the GitHub API) and its own tests; chosen against for now (2026-12-03).
 
-## 8. Travel (planned 2026-11-27, not built)
+## 8. Travel (planned 2026-11-27, not built; planning a trip comes first, §34)
 
 Documenting my trips: a note per trip with its days, the places I stopped and how I got between them, links to the photo albums, and the journal entries I wrote on the way, plus a map of everywhere I've been. The timeline comes from Google Maps where I have it.
 
@@ -1073,3 +1073,75 @@ All seven milestones are built (126–132). What changed while building:
 - **Rules** were already a hairline; nothing changed there.
 - **The Mac window** needs the app built again (`npm run mac:build`); the page only makes room for the traffic lights when the new build tells it to (`html.mac-overlay`), so an older build that loads the site looks as before. Still to check by hand: dragging the window, double-click to zoom, the lights over a narrowed sidebar.
 
+## 34. Planning a trip (planned 2026-12-12)
+
+**Asked by the user**: for now only planning a trip, not documenting it (§8 waits): the places I want to visit, a map, and how to get to each one. **Decided with the user**: directions open Google Maps (no Apple Maps, no setting); links plus Claude on tap are enough for getting around (no routes drawn in the app); place names in English; bookings (flights, stays, the rest) are part of the trip. The note is the same `Trips/` note §8 describes, so a planned trip can later become the record of it.
+
+### The vault
+```
+Trips/Lisbon 2027.md     frontmatter: status (idea | planned | done), start, end (both optional: an idea has no dates),
+                         cities, countries, with, topics, tags
+```
+```markdown
+## Places
+- [ ] [Time Out Market](geo:38.7069,-9.1459) tag:eat — the croquettes
+- [ ] [LX Factory](geo:38.7032,-9.1789) tag:shop · Sundays a market
+
+## Day 1 · Sat 3 May · Belém
+- [ ] 09:30 [Jerónimos Monastery](geo:38.6979,-9.2068) tag:see · 2 h · €12 · closed Mondays
+  - 🚶 12 min · 900 m
+- [ ] [Belém Tower](geo:38.6916,-9.2160) tag:see
+  - 🚋 tram 15E to Cais do Sodré · 25 min · €3
+
+## Bookings
+- ✈️ 2026-05-02 06:10 · TLV → LIS · TP 1234 · ref K7XQ2P · €310 · [booking](https://…)
+- 🏠 2026-05-02 → 2026-05-06 · [Hotel Lis](geo:38.7155,-9.1406) · ref 4471-889 · €520 · check-in 15:00
+- 🎟️ 2026-05-03 09:30 · Jerónimos Monastery tickets · €24
+- ✈️ 2026-05-06 18:40 · LIS → TLV · TP 1235
+
+## Packing
+- [ ] Adapter
+```
+- **One line a place**, written the way Obsidian's **Map View** plugin reads it (`[name](geo:lat,lng)`, `tag:` for its marker), so the trip shows on a map in Obsidian too. `## Places` holds the places not yet on a day; moving one to a day moves its line, never copies it. The box is ticked when I've been there.
+- **A leg** is the indented line under a stop: how I get from it to the next stop (mode, line, time, cost, my words).
+- **Kinds**: see, eat, drink, shop, stay, do, other (a colour and an icon each); unknown `tag:`s are kept.
+- **A booking** is one line in `## Bookings`: an icon for its kind (✈️ flight, 🚆 train, 🚌 bus, ⛴️ ferry, 🚗 car, 🏠 stay, 🎟️ ticket, 🍽️ table, 📌 other), when (a day and a time; a stay from → to), then `·` parts: what (a route like `TLV → LIS`, or a place with `geo:` for a stay), the flight or train number, `ref` the confirmation, a price, a link, and my words. Unknown parts are kept. A stay with a place is the map's 🏠 and where **Order the day** starts from.
+- Everything else in the note (intro, `## Notes`, links) is kept as written. Booking references are why a trip note can be **locked** (§25): offered when the first `ref` is added.
+
+### Screens
+- **#trips**: upcoming trips with a countdown, then ideas (no dates); past trips folded (they're §8's later).
+- **A trip's page**: dates, cities and countdown at the top; **Bookings** in time order (the next one first while the trip is on; a ref copies on tap, a link opens); **Plan**: the unplanned places, then the days, each with its stops and legs; move a place to a day (drag on wide screens, "Move to…" on the iPhone), reorder, tick visited. **Map** beside the plan on wide screens, a tab on the iPhone. **Packing** as a checklist. The note itself is a tap away, editable as Markdown.
+- **Home**: "Lisbon in 12 days · 18 places · 3 of 4 days planned" while a trip is coming up or under way, with the next booking ("✈️ Tomorrow 06:10 · TLV → LIS"); during the trip, today's day.
+- **Reminders** (§17, by push): a booking's ⋯ has "Remind me" (the day before, 3 hours before, or a time); nothing is set by itself.
+- Search finds places by name; the launcher opens a trip and adds a place to one.
+
+### Adding a place
+1. **Search by name** with **Photon** (komoot's free geocoder, made for search-as-you-type; Nominatim's rules forbid that), biased to the trip's cities, **names in English** (`lang=en`; a place with no English name keeps its local one). Only what I type and the trip's area leave the device.
+2. **Paste a Google Maps link**: a full link carries the name and coordinates and is read on the device. A short `maps.app.goo.gl` link can't be followed from a web page (CORS): the Mac app can follow it (Tauri), otherwise search by name. (iOS doesn't let a web app appear in the Share sheet, so it's copy and paste.)
+3. **Drop a pin**: long-press the map.
+4. Then a small sheet: name, kind, a note (hours, price, why), which day or unplanned.
+
+### The map
+MapLibre GL with **OpenFreeMap** tiles (free, no key), loaded on first use through `lazyPart`. Markers in each kind's colour; a day's stops numbered and joined in the day's order; the stay as a 🏠. Show one day or all. A marker's card: name, note, **Directions** from the stop before it, open in Google Maps, Move to day. **Where I am** (the browser's location, asked only when I tap it). Tiles I've looked at are kept by the service worker, so the map works on the trip with what I've already seen; the plan itself is already offline.
+
+### Getting from place to place
+- **On the device, free**: each leg shows the straight-line distance and a walking estimate (×1.3 for streets, 4.8 km/h), until I write the real one.
+- **Directions**: each leg has a button that opens **Google Maps** with directions from this stop to the next (`google.com/maps/dir/?api=1`, transit by default, walking or driving from the leg's ⋯). Live times and lines, no key; on the iPhone it opens the Google Maps app.
+- **Order the day**: put a day's stops in the shortest walking order from the stay (nearest neighbour, then 2-opt; on the device). Times already written keep their place.
+- **Claude, only when I tap**: "How do I get there?" on a leg, or "Plan the legs" for a day, writes options (tram 15E, 25 min, €3; or a 20-minute walk) into the leg lines, using web search through the existing `/ask`, with Undo.
+
+### Milestones (133–138)
+133. **Trips**: `shared/trips.ts` (DOM- and Node-free, tested: read and write places, kinds, days, legs, bookings, packing; move and reorder lines without touching the rest), the `Trips/` kind, #trips, the trip's page (Bookings, Plan, Packing), new trip from +, Home card, search, launcher.
+134. **Adding places**: Photon search, Google Maps links (and short links in the Mac app), the place sheet.
+135. **The map**: MapLibre + OpenFreeMap through `lazyPart`, markers by kind and day, the marker card, where I am, the map beside the plan, tiles kept for offline.
+136. **Getting there**: leg distances and estimates, Google Maps directions, Order the day, Claude's "How do I get there?" and "Plan the legs".
+137. **Bookings**: the booking sheet (add, edit, by kind), copy a ref, lock offered, booking reminders by push, the next booking on Home.
+138. **Docs** (FEATURES.md, CLAUDE.md, this plan's status), the UI audit, deploy.
+
+### Ideas noted (not in 133–138)
+- **Places from a saved link**: "Lisbon's 20 best cafés" → Claude lists its places (on tap) → I tick which go into the trip.
+- **Suggest places** for a city or near a stop (Claude on tap, web search).
+- **A packing template** in `Templates/` copied into each trip; reminders before the flight (§17).
+
+### Not in this plan
+- Routes drawn on the app's map (decided 2026-12-12: Google Maps links and Claude on tap are enough), Apple Maps, documenting a trip afterwards (§8).
