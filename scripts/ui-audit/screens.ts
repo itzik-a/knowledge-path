@@ -174,6 +174,16 @@ export const SCREENS: Screen[] = [
     await sleep(500);
     if (!(await p.eval<boolean>(`!!document.querySelector(".nlist-row")`))) fail("#dev lists nothing");
   } },
+  { id: "notes-tags-folded", name: "Notes with the Tags heading folded", hash: "#notes", steps: async ({ p, fail }) => {
+    if (!(await p.eval<boolean>(`!!document.querySelector(".notes-nav, .side-notes")`)) && !(await p.tap(".notes-pick"))) return fail("No section button");
+    await sleep(500);
+    const tags = `[...document.querySelectorAll(".nn-head-btn")].find((b) => b.textContent.trim().startsWith("Tags"))`;
+    if (!(await p.eval<boolean>(`!!(${tags})`))) return fail("The Tags heading isn't a button");
+    await p.eval(`(${tags}).click()`);
+    await sleep(300);
+    if (await p.eval<boolean>(`[...document.querySelectorAll(".nn .nn-label")].some((l) => l.textContent === "dev")`)) fail("Folding Tags left the tags showing");
+    if (await p.eval<string>(`(${tags})?.getAttribute("aria-expanded") ?? ""`) !== "false") fail("The Tags heading doesn't say it's folded");
+  } },
   { id: "tag", name: "A tag", hash: "#tag/dev" },
   { id: "graph", name: "Graph", hash: "#notes/graph", steps: async () => { await sleep(1500); } },
   { id: "inbox", name: "Inbox", hash: "#inbox", bottom: true },

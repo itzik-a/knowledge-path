@@ -42,10 +42,12 @@ interface NotesPrefs {
   /** tags whose sub-tags show */
   open: string[];
   folders: boolean;
+  /** the tags shown (their heading folds them, like Folders) */
+  tags: boolean;
   /** beside a note: the sections and list hidden, for a wide note */
   hideList: boolean;
 }
-const PREFS: NotesPrefs = { section: "notes", sort: "updated", open: [], folders: false, hideList: false };
+const PREFS: NotesPrefs = { section: "notes", sort: "updated", open: [], folders: false, tags: true, hideList: false };
 
 // one store for the list and the sidebar's sections (PLAN.md §33), so both follow a change
 const PREFS_KEY = "knowledgePath.notesView";
@@ -265,9 +267,11 @@ function NotesNav({ listed, section, today, prefs, setPrefs, pick, side = false 
       <div className="nn-group">{SECTIONS.filter((s) => !side || s.id !== "notes").map((s) => <div key={s.id}>{item(s.id, SECTION_ICON[s.id], s.label, counts[s.id])}</div>)}</div>
       {(tree.pinned.length > 0 || tree.rest.length > 0) && (
         <div className="nn-group">
-          <h3 className="nn-head">Tags</h3>
-          {tree.pinned.map((n) => tagRows(n, 0, true))}
-          {tree.rest.map((n) => tagRows(n, 0))}
+          <button type="button" className="nn-head nn-head-btn" aria-expanded={prefs.tags} onClick={() => setPrefs({ tags: !prefs.tags })}>
+            Tags <IconChevronDown width={14} height={14} className={prefs.tags ? "open" : undefined} />
+          </button>
+          {prefs.tags && tree.pinned.map((n) => tagRows(n, 0, true))}
+          {prefs.tags && tree.rest.map((n) => tagRows(n, 0))}
         </div>
       )}
       {folders.length > 1 && (
