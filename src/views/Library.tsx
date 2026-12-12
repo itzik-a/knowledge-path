@@ -79,7 +79,7 @@ export function Library() {
         <div><h1 className="display">Library</h1><p className="muted">{all.length} resources · {counts["in-progress"]} in progress · {counts.done} done</p></div>
         <div className="head-actions">
           <SelectButton sel={sel} />
-          {!sel.on && <button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "capture", init: { mode: "link" } })}><IconPlus /> Add</button>}
+          {!sel.on && <button type="button" className="btn sm" onClick={() => openSheet({ kind: "capture", init: { mode: "link" } })}><IconPlus /> Add</button>}
         </div>
       </div>
       {waiting > 0 && (

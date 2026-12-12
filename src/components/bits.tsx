@@ -191,7 +191,8 @@ export function NoteRow({ d, ix, showTopics = true, sel }: { d: Doc; ix: Index; 
   return (
     <li>
       <RowShell path={d.path} sel={sel}>
-        <span className="thumb emoji" aria-hidden="true">{docEmoji(d)}</span>
+        {/* a plain note has no picture (PLAN.md §33: no 📝 tile on every row); journal days, paths, recipes… keep theirs */}
+        {d.kind !== "note" && <span className="thumb emoji" aria-hidden="true">{docEmoji(d)}</span>}
         <span className="item-main">
           <span className="item-title" dir="auto">{label}{d.private && <IconLock className="inline-icon" role="img" aria-label="Locked" aria-hidden={false} />}{d.pinned && <IconPin className="inline-icon pin-mark" role="img" aria-label="Pinned" aria-hidden={false} />}</span>
           {d.excerpt && <span className="item-meta clamp" dir="auto">{d.excerpt}</span>}

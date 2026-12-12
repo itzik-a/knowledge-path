@@ -38,8 +38,8 @@ export function NotesHead({ tab, sel, newNote }: { tab: NotesTab; sel?: Selectio
         <div className="head-actions">
           {sel && <SelectButton sel={sel} />}
           {(tab === "notes" || tab === "journal") && !sel?.on && (tab === "notes"
-            ? <button type="button" className="btn primary sm" onClick={() => go(docHref(newNoteIn(newNote)))}><IconPlus /> Note</button>
-            : <a className="btn primary sm" href={docHref(journalPath(todayISO()))}>Today</a>)}
+            ? <button type="button" className="btn sm" onClick={() => go(docHref(newNoteIn(newNote)))}><IconPlus /> Note</button>
+            : <a className="btn sm" href={docHref(journalPath(todayISO()))}>Today</a>)}
         </div>
       </div>
       <Seg<NotesTab> label="Notes, journal or graph" value={tab} onChange={(t) => go(t === "notes" ? "#notes" : `#notes/${t}`)}

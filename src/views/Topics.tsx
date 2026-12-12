@@ -37,7 +37,7 @@ export function Topics({ sub }: { sub?: string }) {
         <div className="head-actions">
           <a className="btn ghost sm" href="#paths"><IconPath /> Study paths</a>
           <a className="btn ghost sm" href="#people"><IconPeople /> People</a>
-          <button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "topic" })}><IconPlus /> Topic</button>
+          <button type="button" className="btn sm" onClick={() => openSheet({ kind: "topic" })}><IconPlus /> Topic</button>
         </div>
       </div>
       <div className="topic-grid">

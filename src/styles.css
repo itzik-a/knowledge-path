@@ -29,8 +29,11 @@
   --glass-line: rgba(21, 18, 15, .06);
   --shadow: 0 1px 2px rgba(21, 18, 15, .04), 0 4px 16px rgba(21, 18, 15, .04);
   --shadow-chip: 0 1px 3px rgba(0, 0, 0, .12);
-  --radius: 20px;
-  --radius-sm: 12px;
+  --radius: 14px;
+  --radius-sm: 10px;
+  /* the sidebar's rows (PLAN.md §33): a grey wash from the ink, so it suits every theme */
+  --side-hover: color-mix(in srgb, var(--ink) 5%, transparent);
+  --side-on: color-mix(in srgb, var(--ink) 8%, transparent);
   --font: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
   --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
   --tabbar-h: 58px;
@@ -274,7 +277,7 @@ kbd {
   border-bottom: 1px solid var(--glass-line);
 }
 .topbar { justify-content: space-between; gap: 12px; }
-.brand { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); font-weight: 700; font-family: var(--font-display); letter-spacing: -0.02em; font-size: 1.05rem; }
+.brand { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); font-weight: 650; font-family: var(--font-display); letter-spacing: -0.015em; font-size: 1rem; }
 .brand img { border-radius: 8px; }
 
 .tabbar {
@@ -300,25 +303,27 @@ kbd {
   .shell { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); min-height: 100dvh; }
   .sidebar {
     position: sticky; top: 0; height: 100dvh;
-    display: flex; flex-direction: column; gap: 18px;
-    padding: max(18px, env(safe-area-inset-top)) 12px max(18px, env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 12px;
+    padding: max(16px, env(safe-area-inset-top)) 10px max(14px, env(safe-area-inset-bottom));
     border-right: 1px solid var(--line);
-    background: var(--surface);
+    background: var(--bg);
   }
   .sidebar .brand { padding: 0 8px; }
   /* Installed from Safari on the Mac: the window's close / minimise buttons sit over the top of the page */
   @media (display-mode: standalone) and (pointer: fine) { .sidebar { padding-top: 40px; } }
-  .side-nav { display: grid; gap: 2px; }
+  .side-nav { display: grid; gap: 1px; }
+  /* Bear's rows: a regular weight, the page you're on a grey wash (not the accent), the counts quiet */
   .side-nav a {
-    display: flex; align-items: center; gap: 12px;
-    min-height: 44px; padding: 0 12px; border-radius: 10px;
-    color: var(--ink); font-weight: 550;
+    display: flex; align-items: center; gap: 10px;
+    min-height: 34px; padding: 0 10px; border-radius: 8px;
+    color: var(--ink); font-size: .94rem; font-weight: 420;
     transition: background .15s, color .15s;
   }
-  .side-nav a svg { color: var(--muted); }
-  .side-nav a:hover { background: var(--surface-2); }
-  .side-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
-  .side-nav a[aria-current="page"] svg { color: var(--accent); }
+  .side-nav a svg { flex: none; width: 19px; height: 19px; color: var(--muted); }
+  .side-nav a:hover { background: var(--side-hover); }
+  .side-nav a[aria-current="page"] { background: var(--side-on); font-weight: 520; }
+  .side-nav a[aria-current="page"] svg { color: var(--ink); }
+  .sidebar .badge { min-width: 0; padding: 0; background: none; color: var(--muted); font-size: .8rem; font-weight: 500; font-variant-numeric: tabular-nums; }
   .main { padding: 28px 32px 40px; width: 100%; }
 }
 
@@ -444,8 +449,12 @@ html.dragging, html.dragging * { user-select: none; -webkit-user-select: none; c
 .dot.busy { background: var(--accent-2); animation: pulse 1.2s ease-in-out infinite; }
 .dot.err { background: var(--danger); }
 .dot.pending { background: var(--accent-2); } /* changes saved here, waiting for the next batched sync */
-.side-foot { margin-top: auto; }
-.side-foot .sync { margin: 0; width: 100%; justify-content: flex-start; padding: 4px 12px; }
+/* the sync status as Bear's cloud (DataPill): muted, a dot while busy or waiting, crossed out when off, red when it failed */
+.sync-cloud { position: relative; width: 44px; height: 44px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.sync-cloud:hover { background: var(--surface-2); color: var(--ink); }
+.sync-cloud.err, .sync-cloud.err:hover { color: var(--danger); }
+.sync-cloud .dot { position: absolute; top: 9px; right: 7px; width: 7px; height: 7px; box-shadow: 0 0 0 2px var(--bg); }
+.top-actions .sync-cloud .dot { box-shadow: 0 0 0 2px var(--surface); }
 
 .dlg {
   border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 520px; max-height: 90dvh;
@@ -668,12 +677,17 @@ html.sheet-open .fab { visibility: hidden; }
 .edit-float:active { scale: .94; }
 @media (min-width: 768px) { .edit-float { right: 24px; } }
 html.sheet-open .edit-float { display: none; }
-.side-actions { display: flex; gap: 8px; align-items: center; padding: 0 4px; }
-.side-actions .btn { justify-self: stretch; }
+.side-actions { display: flex; gap: 0; align-items: center; padding: 0 2px; }
+/* with a mouse the sidebar's icons are Bear's size; touch keeps 44 px */
+@media (pointer: fine) {
+  .side-actions :is(.icon-btn, .sync-cloud) { width: 34px; height: 34px; border-radius: 8px; }
+  .side-actions .sync-cloud .dot { top: 5px; right: 3px; }
+}
+.side-actions :is(.icon-btn.subtle, .sync-cloud):hover { background: var(--side-hover); }
 .badge { margin-left: auto; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: .74rem; font-weight: 700; text-align: center; }
 /* pinned items, then the topics: one scrolling area between the sections and the sync pill */
 /* the sections, pins and topics scroll as one (the brand, Add and the sync pill stay); out to the sidebar's edge so the scrollbar doesn't sit on the badges */
-.side-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 18px; margin: 0 -12px; padding: 0 12px 8px; }
+.side-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 16px; margin: 0 -10px; padding: 0 10px 8px; }
 .side-topics { display: grid; gap: 0; padding-top: 4px; }
 .side-emoji { width: 18px; flex: none; text-align: center; font-size: .9rem; line-height: 1; }
 .clamp1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -706,24 +720,27 @@ html.sheet-open .edit-float { display: none; }
   .side-top .brand { flex: 1; min-width: 0; gap: 8px; padding: 0 0 0 4px; }
   .side-top .brand span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* narrow (still 44 px tall) and into the sidebar's padding, so the whole name fits beside it */
-  .side-toggle { width: 36px; border-radius: 10px; margin-inline-end: -6px; color: var(--muted); }
+  .side-toggle { width: 34px; height: 34px; border-radius: 8px; margin-inline-end: -4px; color: var(--muted); }
+  .side-toggle:hover { background: var(--side-hover); }
   .shell.side-slim { --sidebar-w: 68px; }
   .side-slim .sidebar { align-items: center; }
   .side-slim .side-top { flex-direction: column; gap: 8px; }
   .side-slim .side-top .brand { flex: none; padding: 0; }
   .side-slim .side-toggle { width: 44px; border-radius: 50%; margin: 0; }
   .side-slim :is(.brand span, .side-label, .side-nav a > span:not(.badge)) { display: none; }
-  .side-slim .side-actions { flex-direction: column; padding: 0; }
-  .side-slim .side-actions .btn { flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; }
+  .side-slim .side-actions { flex-direction: column; gap: 4px; padding: 0; }
+  .side-slim .side-actions .grow { display: none; }
   .side-slim .side-scroll > :not(.side-main) { display: none; }
   .side-slim .side-nav a { position: relative; justify-content: center; width: 44px; padding: 0; }
-  .side-slim .side-nav .badge { position: absolute; top: 3px; right: 0; min-width: 17px; margin: 0; padding: 0 4px; font-size: .62rem; line-height: 17px; }
-  .side-slim .side-foot .sync { width: 44px; justify-content: center; padding: 4px 0; }
-  .side-slim .side-foot .sync > span:not(.dot) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .side-slim .side-nav .badge { position: absolute; top: 3px; right: 0; min-width: 17px; margin: 0; padding: 0 4px; font-size: .62rem; line-height: 17px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
 }
-.side-topics a { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 12px; border-radius: 10px; color: var(--ink); font-size: .92rem; font-weight: 500; }
-.side-topics a:hover { background: var(--surface-2); }
-.side-topics a[aria-current="page"] { background: var(--surface-2); font-weight: 650; }
+.side-topics a { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border-radius: 8px; color: var(--ink); font-size: .92rem; font-weight: 420; }
+.side-topics a:hover { background: var(--side-hover); }
+.side-topics a[aria-current="page"] { background: var(--side-on); font-weight: 520; }
+@media (pointer: coarse) {
+  :is(.side-nav, .side-topics) a, :is(.side-topics, .side-nav) .side-head { min-height: 44px; }
+  .sidebar .side-toggle { width: 44px; height: 44px; }
+}
 @media (min-width: 768px) {
   .fab { display: none; }
   .main { max-width: var(--page-w, 820px); }
@@ -1113,12 +1130,12 @@ a.crumb.eyebrow { display: inline-flex; align-items: center; min-height: 44px; m
 .nn-row { display: flex; align-items: center; }
 .nn-item {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px;
-  border: 0; border-radius: 10px; background: none; color: var(--ink); font: 550 .95rem var(--font); text-align: start; cursor: pointer;
+  border: 0; border-radius: 10px; background: none; color: var(--ink); font: 420 .94rem var(--font); text-align: start; cursor: pointer;
 }
 .nn-item svg { flex: none; color: var(--muted); }
-.nn-item:hover { background: var(--surface-2); }
-.nn-item[aria-current] { background: var(--accent-soft); color: var(--accent); }
-.nn-item[aria-current] svg { color: var(--accent); }
+.nn-item:hover { background: var(--side-hover); }
+.nn-item[aria-current] { background: var(--side-on); }
+.nn-item[aria-current] svg { color: var(--ink); }
 .nn-label { flex: 1; }
 .nn-count { font-size: .82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .nn-fold-space { flex: none; width: 32px; }
@@ -1165,7 +1182,8 @@ body:has(.notes-view.has-pane.has-nav) { --beside: 530px; }
   body:has(.notes-view.has-pane:not(.list-hidden)) .kb-bar { --kb-side: calc(232px + var(--beside)); }
   body:has(.shell.side-slim):has(.notes-view.has-pane:not(.list-hidden)) .kb-bar { --kb-side: calc(68px + var(--beside)); }
 }
-.nlist-rows .item-row.nlist-row[aria-current="page"] { margin-inline: -10px; padding-inline: 10px; border-radius: 10px; background: var(--accent-soft); }
+.nlist-rows .item-row.nlist-row[aria-current="page"] { margin-inline: -10px; padding-inline: 10px; border-radius: 4px 8px 8px 4px; background: var(--side-on); box-shadow: inset 3px 0 0 var(--accent); }
+.nlist-rows .item-row.nlist-row[aria-current="page"]:dir(rtl) { box-shadow: inset -3px 0 0 var(--accent); }
 .nlist-rows > li:has(> [aria-current="page"]) + li, .nlist-rows > li:has(+ li > [aria-current="page"]) { border-color: transparent; }
 .note-col { display: grid; gap: 14px; align-content: start; min-width: 0; padding: 6px 24px 0; }
 .note-col > * { width: 100%; max-width: 760px; justify-self: center; min-width: 0; }

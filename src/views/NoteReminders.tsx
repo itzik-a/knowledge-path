@@ -63,7 +63,7 @@ export function RemindersPage() {
           <h1 className="display">Reminders</h1>
           <p className="muted small">The ones set on a page (More → Remind me…) and with + → Reminder.</p>
         </div>
-        <div className="head-actions"><button type="button" className="btn primary sm" onClick={newReminder}><IconPlus /> New reminder</button></div>
+        <div className="head-actions"><button type="button" className="btn sm" onClick={newReminder}><IconPlus /> New reminder</button></div>
       </div>
       <PushHint />
       {!upcoming.length && !rung.length && (

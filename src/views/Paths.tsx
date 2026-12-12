@@ -38,7 +38,7 @@ export function Paths() {
         </div>
         <div className="head-actions">
           <SelectButton sel={sel} />
-          {!sel.on && <button type="button" className="btn primary sm" onClick={() => go(docHref(createPath("New study path", [])))}><IconPlus /> Path</button>}
+          {!sel.on && <button type="button" className="btn sm" onClick={() => go(docHref(createPath("New study path", [])))}><IconPlus /> Path</button>}
         </div>
       </div>
       {section("In progress", groups.going)}

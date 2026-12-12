@@ -37,7 +37,7 @@ export function Anime({ sub }: { sub?: string }) {
           <p className="muted">{list.shows.length ? `${count("watching")} watching · ${count("want")} to watch · ${count("watched")} watched` : "Nothing on the list yet"}</p>
         </div>
         <div className="head-actions">
-          <button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "animeAdd", status: tab })}><IconPlus /> Add</button>
+          <button type="button" className="btn sm" onClick={() => openSheet({ kind: "animeAdd", status: tab })}><IconPlus /> Add</button>
           <Menu label="More" icon={<IconMore />} items={[
             exists && { label: editing ? "Done editing" : "Edit as text", run: () => setEditing((x) => !x) },
             { label: "Import from AniList or MAL", run: () => openSheet({ kind: "animeImport" }) },

@@ -201,10 +201,13 @@ export function App() {
           <button type="button" className="icon-btn subtle side-toggle" onClick={toggleSide} aria-expanded={!sideSlim}
             aria-label={sideSlim ? "Show the sidebar (⌘\\)" : "Hide the sidebar (⌘\\)"} title={sideSlim ? "Show the sidebar (⌘\\)" : "Hide the sidebar (⌘\\)"}><IconSidebar /></button>
         </div>
+        {/* Bear's quiet row of icons: add, search, Aa, and the sync cloud at its end */}
         <div className="side-actions">
-          <button type="button" className="btn primary sm grow" onClick={() => openSheet({ kind: "capture", init: {} })} aria-label="Add" title={sideSlim ? "Add (N)" : undefined}><IconPlus /><span className="side-label">Add</span></button>
-          <button type="button" className="icon-btn" onClick={() => openSheet({ kind: "search" })} aria-label="Search (⌘K)" title="Search (⌘K)"><IconSearch /></button>
-          <ReadingButton className="icon-btn" />
+          <button type="button" className="icon-btn subtle" onClick={() => openSheet({ kind: "capture", init: {} })} aria-label="Add (N)" title="Add (N)"><IconPlus width={20} height={20} /></button>
+          <button type="button" className="icon-btn subtle" onClick={() => openSheet({ kind: "search" })} aria-label="Search (⌘K)" title="Search (⌘K)"><IconSearch width={19} height={19} /></button>
+          <ReadingButton className="icon-btn subtle" />
+          <span className="grow" />
+          <DataPill onOpen={() => openSheet({ kind: "data" })} />
         </div>
         <div className="side-scroll">
           <nav className="side-nav side-main" aria-label="Sections">
@@ -259,7 +262,6 @@ export function App() {
               { key: "settings", on: fin?.view === "settings", link: <a href={finHref("settings")} aria-current={fin?.view === "settings" ? "page" : undefined}><FinSettingsIcon /><span>Finance settings</span></a> },
             ]} />
         </div>
-        <div className="side-foot"><DataPill onOpen={() => openSheet({ kind: "data" })} /></div>
       </aside>
 
       <header className="topbar">

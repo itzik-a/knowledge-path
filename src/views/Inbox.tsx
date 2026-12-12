@@ -48,7 +48,7 @@ function ToFile() {
   return (
     <InboxShell tab="file" actions={<>
       <SelectButton sel={sel} />
-      {!sel.on && <button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "capture", init: {} })}><IconPlus /> Add</button>}
+      {!sel.on && <button type="button" className="btn sm" onClick={() => openSheet({ kind: "capture", init: {} })}><IconPlus /> Add</button>}
     </>}>
       <p className="muted inbox-sub">{items.length ? `${items.length} waiting for a topic` : "All sorted"}</p>
       {items.map((d) => <InboxItem key={d.path} d={d} ix={ix} sel={sel} />)}

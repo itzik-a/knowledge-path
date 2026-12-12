@@ -43,7 +43,7 @@ export function People() {
         </div>
         <div className="head-actions">
           {view === "list" && <SelectButton sel={sel} />}
-          {!sel.on && <button type="button" className="btn primary sm" onClick={add}><IconPlus /> Person</button>}
+          {!sel.on && <button type="button" className="btn sm" onClick={add}><IconPlus /> Person</button>}
         </div>
       </div>
       {total > 0 && (

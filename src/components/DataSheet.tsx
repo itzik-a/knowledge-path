@@ -20,7 +20,7 @@ import { removeSuggestions, suggestionCount } from "../state/actions";
 import { clearAll } from "../state/db";
 import { allRecords, readFile, useIndex, useVault, writeFiles } from "../state/store";
 import { DEFAULT_REPO, TOKEN_URL, checkRepo, connect, disconnect, getConfig, syncNow, useSyncStatus, type RepoCheck, type SyncStatus } from "../state/sync";
-import { IconListen, IconBack, IconBell, IconDownload, IconExternal, IconGrip, IconHome, IconLaptop, IconNext, IconRefresh, IconSearch, IconSliders, IconSpark } from "./Icons";
+import { IconCloud, IconCloudOff, IconListen, IconBack, IconBell, IconDownload, IconExternal, IconGrip, IconHome, IconLaptop, IconNext, IconRefresh, IconSearch, IconSliders, IconSpark } from "./Icons";
 import { MacSection } from "./MacSettings";
 import { inMacApp } from "../lib/native";
 import { AccentPicker, THEMES, ThemePicker } from "./ThemePicker";
@@ -34,10 +34,13 @@ const dotClass = (s: SyncStatus) => (s.kind === "ok" ? "ok" : s.kind === "busy" 
 
 export function DataPill({ onOpen }: { onOpen: () => void }) {
   const s = useSyncStatus();
+  const cls = dotClass(s);
+  // Bear's cloud: quiet while all is well, a dot while busy or waiting, crossed out when off or offline (red when it failed)
   return (
-    <button type="button" className="sync" onClick={onOpen} aria-label={`Sync: ${s.text}. Open vault and settings`}>
-      <span className={`dot ${dotClass(s)}`} />
-      <span role="status">{s.text}</span>
+    <button type="button" className={`sync-cloud ${cls || "off"}`} onClick={onOpen} aria-label={`Sync: ${s.text}. Open vault and settings`} title={s.text}>
+      {cls === "err" || !cls ? <IconCloudOff /> : <IconCloud />}
+      {(cls === "busy" || cls === "pending") && <span className={`dot ${cls}`} />}
+      <span role="status" className="visually-hidden">{s.text}</span>
     </button>
   );
 }

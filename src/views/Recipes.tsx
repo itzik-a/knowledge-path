@@ -68,7 +68,7 @@ export function Recipes() {
         <div className="head-actions">
           <SelectButton sel={sel} />
           {!sel.on && <button type="button" className="btn sm" onClick={() => openSheet({ kind: "recipeAsk" })}><IconSpark /> Ask Claude</button>}
-          {!sel.on && <button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "capture", init: { mode: "recipe" } })}><IconPlus /> New recipe</button>}
+          {!sel.on && <button type="button" className="btn sm" onClick={() => openSheet({ kind: "capture", init: { mode: "recipe" } })}><IconPlus /> New recipe</button>}
         </div>
       </div>
 

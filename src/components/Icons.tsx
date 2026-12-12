@@ -260,3 +260,13 @@ export const IconFolder = (p: P) => (
 export const IconSort = (p: P) => (
   <svg {...base({ width: 20, height: 20, ...p })}><path d="M8 4.5v15M4.5 8 8 4.5 11.5 8M16 19.5v-15M12.5 16l3.5 3.5 3.5-3.5" /></svg>
 );
+export const IconCloud = (p: P) => (
+  <svg {...base({ width: 20, height: 20, ...p })}><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.6 4.5 4.5 0 0 0 7 18.5Z" /></svg>
+);
+export const IconCloudOff = (p: P) => (
+  <svg {...base({ width: 20, height: 20, ...p })}><path d="M9 6.3A6 6 0 0 1 18.1 10.55a4 4 0 0 1 1.9 7.1M16 18.5H7a4.5 4.5 0 0 1-.4-8.9M3.5 3.5l17 17" /></svg>
+);
+/** Bear's "new note": a page with a pencil over its corner */
+export const IconCompose = (p: P) => (
+  <svg {...base({ width: 20, height: 20, ...p })}><path d="M11 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V13" /><path d="M10 14v-2.6l7.7-7.7a1.8 1.8 0 0 1 2.6 2.6L12.6 14Z" /></svg>
+);
