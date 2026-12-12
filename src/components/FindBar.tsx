@@ -8,7 +8,8 @@ import { clearMarks, fallbackTerms, FIND_EVENT, findRanges, firstFromScreen, mar
 import { readHash } from "../lib/route";
 import { IconChevronDown, IconClose, IconSearch } from "./Icons";
 
-const root = () => document.querySelector("main.main");
+/** The note column when a note is open beside the Notes list (views/NotesView.tsx), else the page. */
+const root = () => document.querySelector(".note-col") ?? document.querySelector("main.main");
 /** How much of the top of the screen the sticky bars cover (the iPhone's top bar, and the find bar itself). */
 function topClear(bar: HTMLElement | null): number {
   const top = document.querySelector(".topbar")?.getBoundingClientRect();

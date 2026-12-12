@@ -1157,13 +1157,43 @@ a.crumb.eyebrow { display: inline-flex; align-items: center; min-height: 44px; m
   border: 0; border-radius: 999px; background: var(--surface-2); color: var(--ink); font: 600 .95rem var(--font); cursor: pointer;
 }
 .notes-pick svg { flex: none; color: var(--muted); }
-.note-lines .item-row.nlist-row { display: flex; align-items: flex-start; gap: 12px; min-height: 0; padding: 10px 0; }
+.nlist-rows .item-row.nlist-row { display: flex; align-items: flex-start; gap: 12px; min-height: 0; padding: 10px 0; }
 .nl-main { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .nl-top { display: flex; align-items: baseline; gap: 2px; min-width: 0; }
 .nl-title { font-weight: 640; line-height: 1.3; }
 .nl-top .inline-icon { flex: none; align-self: center; }
 .nl-date { flex: none; margin-inline-start: auto; padding-inline-start: 10px; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .nl-text { font-size: .88rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+/* the note beside the list (from 900 px of main area): sticky sections and list, each scrolling by itself; the note
+   column is the page */
+/* the bottom padding stays the page's own (select mode and the reading dock add to it) */
+.main:has(> .notes-view.has-pane) { max-width: none; padding-top: 0; padding-left: 0; padding-right: env(safe-area-inset-right); }
+.notes-view.has-pane { grid-template-columns: 320px minmax(0, 1fr); gap: 0; align-items: start; }
+.notes-view.has-pane.has-nav { grid-template-columns: 210px 320px minmax(0, 1fr); }
+.notes-view.has-pane.list-hidden { grid-template-columns: minmax(0, 1fr); }
+.has-pane .notes-nav { height: 100dvh; max-height: none; padding: 16px 8px 24px; border-inline-end: 1px solid var(--line); }
+.has-pane .notes-list-col {
+  position: sticky; top: 0; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  padding: 16px 14px 24px; border-inline-end: 1px solid var(--line);
+}
+html.selecting .has-pane .notes-list-col, html.listening .has-pane .notes-list-col, html.listening .has-pane .notes-nav { padding-bottom: 110px; }
+/* the floating bars over the note, not the list: the reading and timer docks centred on the note column, the
+   keyboard bar starting at it */
+body:has(.notes-view.has-pane:not(.list-hidden)) { --beside: 320px; }
+body:has(.notes-view.has-pane.has-nav) { --beside: 530px; }
+@media (min-width: 768px) {
+  body:has(.notes-view.has-pane:not(.list-hidden)) :is(.listen-dock, .timer-dock) { left: calc(50% + (var(--sidebar-w) + var(--beside)) / 2); }
+  body:has(.notes-view.has-pane:not(.list-hidden)) .kb-bar { --kb-side: calc(232px + var(--beside)); }
+  body:has(.shell.side-slim):has(.notes-view.has-pane:not(.list-hidden)) .kb-bar { --kb-side: calc(68px + var(--beside)); }
+}
+.nlist-rows .item-row.nlist-row[aria-current="page"] { margin-inline: -10px; padding-inline: 10px; border-radius: 10px; background: var(--accent-soft); }
+.nlist-rows > li:has(> [aria-current="page"]) + li, .nlist-rows > li:has(+ li > [aria-current="page"]) { border-color: transparent; }
+.note-col { display: grid; gap: 14px; align-content: start; min-width: 0; padding: 6px 24px 0; }
+.note-col > * { width: 100%; max-width: 760px; justify-self: center; min-width: 0; }
+.note-col > .back { display: none; } /* the list beside it is the way back */
+.note-col-bar { display: flex; align-items: center; margin-bottom: -8px; }
+.note-col-empty { display: grid; justify-items: center; align-content: center; gap: 10px; min-height: 70dvh; color: var(--muted); }
+.note-col-empty .btn { justify-self: center; }
 
 /* search dialog */
 .search-dlg { margin: 0 auto auto; border-radius: 0 0 24px 24px; max-height: 85dvh; animation: drop .2s ease-out; }

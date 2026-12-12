@@ -1,7 +1,11 @@
 /* #notes, organised like Bear (PLAN.md §31): sections (Notes, Today, Todo, Untagged, Locked, Other), tags as a tree,
    folders, and one list of rows with the note's text under its title. From 700 px of main area the sections are a
-   column on the left; narrower, a button above the list opens them as a sheet. The logic is shared/notelist.ts. */
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+   column on the left; narrower, a button above the list opens them as a sheet. From 900 px (`pane`) a note opens in a
+   third column beside the list: App renders this view for `#doc/<a note>` too, so the address stays the note's own.
+   The note column is the page (it scrolls with the window, so the note page's floating Done, folding and Listen work
+   as on its own page); the sections and the list are sticky columns that scroll by themselves. The logic is
+   shared/notelist.ts. */
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Doc } from "../../shared/index.ts";
 import {
   filterNotes, foldersOf, inSection, isListed, listDate, notesLayout, SECTIONS, sectionCounts, sectionLabel, sortNotes, tagTree, toSection,
@@ -9,14 +13,15 @@ import {
 } from "../../shared/notelist.ts";
 import { todayISO } from "../../shared/vault.ts";
 import {
-  IconCheck, IconCheckbox, IconChevronDown, IconClose, IconFolder, IconHash, IconLock, IconMore, IconNotes, IconPin, IconSearch, IconSort, IconSun,
+  IconCheck, IconCheckbox, IconChevronDown, IconClose, IconFolder, IconHash, IconLock, IconMore, IconNotes, IconPin, IconPlus, IconSearch, IconSidebar, IconSort, IconSun,
 } from "../components/Icons";
 import { SelectBar, useSelection, type Selection } from "../components/Select";
 import { Menu, Sheet, useLocalState } from "../components/ui";
-import { docHref } from "../lib/route";
+import { docHref, go } from "../lib/route";
 import { usePinnedTags } from "../state/tagpins";
 import { useIndex } from "../state/store";
-import { NotesHead } from "./Notes";
+import { DocPage } from "./DocPage";
+import { newNoteIn, NotesHead } from "./Notes";
 
 const onResize = (f: () => void) => { window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); };
 
@@ -34,8 +39,10 @@ interface NotesPrefs {
   /** tags whose sub-tags show */
   open: string[];
   folders: boolean;
+  /** beside a note: the sections and list hidden, for a wide note */
+  hideList: boolean;
 }
-const PREFS: NotesPrefs = { section: "notes", sort: "updated", open: [], folders: false };
+const PREFS: NotesPrefs = { section: "notes", sort: "updated", open: [], folders: false, hideList: false };
 
 export function useNotesPrefs() {
   const [raw, setRaw] = useLocalState<NotesPrefs>("knowledgePath.notesView", PREFS);
@@ -57,7 +64,7 @@ const EMPTY: Record<FixedSection, string> = {
   other: "No study paths, templates or app notes.",
 };
 
-export function NotesView({ nav, sectionsFirst = false }: { nav: boolean; sectionsFirst?: boolean }) {
+export function NotesView({ nav, pane = false, open, sectionsFirst = false }: { nav: boolean; pane?: boolean; open?: string; sectionsFirst?: boolean }) {
   const ix = useIndex();
   const [prefs, setPrefs] = useNotesPrefs();
   const section = toSection(prefs.section);
@@ -74,11 +81,22 @@ export function NotesView({ nav, sectionsFirst = false }: { nav: boolean; sectio
   const sections = <NotesNav listed={listed} section={section} today={today} prefs={prefs} setPrefs={setPrefs} pick={pick} />;
   const label = sectionLabel(section);
   const fixed = SECTIONS.some((s) => s.id === section);
+  const hidden = pane && !!open && prefs.hideList;
+
+  // the open note's row in sight (a note opened from elsewhere, or by Back), without moving the page
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!pane || !open) return;
+    const col = listRef.current, row = col?.querySelector<HTMLElement>(".nlist-row[aria-current]");
+    if (!col || !row) return;
+    const c = col.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (r.top < c.top + 160 || r.bottom > c.bottom) col.scrollTop += r.top - c.top - c.height / 3;
+  }, [pane, open, section]);
 
   return (
-    <div className={`notes-view${nav ? " has-nav" : ""}`}>
-      {nav && <aside className="notes-nav" aria-label="Sections">{sections}</aside>}
-      <div className="notes-list-col">
+    <div className={`notes-view${nav && !hidden ? " has-nav" : ""}${pane ? " has-pane" : ""}${hidden ? " list-hidden" : ""}`}>
+      {nav && !hidden && <aside className="notes-nav" aria-label="Sections">{sections}</aside>}
+      {!hidden && <div className="notes-list-col" ref={listRef}>
         <NotesHead tab="notes" sel={sel} newNote={section} />
         <div className="notes-bar">
           {nav
@@ -100,14 +118,31 @@ export function NotesView({ nav, sectionsFirst = false }: { nav: boolean; sectio
         </label>
         {shown.length ? (
           <ul className="card item-list nlist-rows">
-            {shown.map((d) => <NoteLine key={d.path} d={d} sort={prefs.sort} sel={sel} />)}
+            {shown.map((d) => <NoteLine key={d.path} d={d} sort={prefs.sort} sel={sel} current={d.path === open} />)}
           </ul>
         ) : (
           <div className="card empty">
             <p className="muted">{q.trim() ? "No note matches." : fixed ? EMPTY[section as FixedSection] : `Nothing in ${label}.`}</p>
           </div>
         )}
-      </div>
+      </div>}
+      {pane && (
+        <div className="note-col">
+          {open && (
+            <div className="note-col-bar">
+              <button type="button" className="icon-btn subtle" onClick={() => setPrefs({ hideList: !hidden })} aria-pressed={hidden}
+                aria-label={hidden ? "Show the notes list" : "Hide the notes list"} title={hidden ? "Show the notes list" : "Hide the notes list"}><IconSidebar /></button>
+            </div>
+          )}
+          {open ? <DocPage key={open} path={open} /> : (
+            <div className="note-col-empty">
+              <IconNotes width={40} height={40} />
+              <p className="muted">No note open</p>
+              <button type="button" className="btn sm" onClick={() => go(docHref(newNoteIn(section)))}><IconPlus /> New note</button>
+            </div>
+          )}
+        </div>
+      )}
       {sheet && <Sheet title="Show" onClose={() => setSheet(false)}>{sections}</Sheet>}
       <SelectBar sel={sel} />
     </div>

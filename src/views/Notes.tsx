@@ -16,15 +16,15 @@ import { useIndex } from "../state/store";
 import { GraphPage } from "./Graph";
 import { NotesView } from "./NotesView";
 
-export function Notes({ sub, nav }: { sub?: string; nav: boolean }) {
-  return sub === "journal" ? <Journal /> : sub === "graph" ? <GraphPage /> : <NotesView nav={nav} sectionsFirst={sub === "tags"} />;
+export function Notes({ sub, nav, pane }: { sub?: string; nav: boolean; pane: boolean }) {
+  return sub === "journal" ? <Journal /> : sub === "graph" ? <GraphPage /> : <NotesView nav={nav} pane={pane} sectionsFirst={sub === "tags"} />;
 }
 
 type NotesTab = "notes" | "journal" | "graph";
 const TAB_TITLE: Record<NotesTab, string> = { notes: "Notes", journal: "Journal", graph: "Graph" };
 
 /** A new note from the Notes list goes where it's looking: a tag's section gives it the tag, a folder's the folder. */
-function newNoteIn(section?: Section): string {
+export function newNoteIn(section?: Section): string {
   if (section?.startsWith("tag:")) return createNote({ title: "Untitled", fm: { tags: [section.slice(4)] } });
   if (section?.startsWith("folder:")) return createNote({ title: "Untitled", folder: section.slice(7) });
   return createNote({ title: "Untitled" });

@@ -66,7 +66,7 @@ import { Shopping, shoppingLeft } from "./views/Shopping";
 import { ShoppingSheet } from "./components/ShoppingSheet";
 import { SHOPPING_PATH } from "../shared/shopping.ts";
 import { Notes, TagPage } from "./views/Notes";
-import { useNotesLayout } from "./views/NotesView";
+import { NotesView, useNotesLayout } from "./views/NotesView";
 import { Anime } from "./views/Anime";
 import { Review, useDueCount } from "./views/Review";
 import { Topics } from "./views/Topics";
@@ -133,6 +133,9 @@ export function App() {
   // from 768 px: the sidebar narrowed to a rail of icons, or not (per device)
   const [sideSlim, setSideSlim] = useLocalState<boolean>("knowledgePath.sideSlim", false);
   const notesCols = useNotesLayout(sideSlim);
+  // wide enough, a note opens beside the Notes list (PLAN.md §31); one key for the list and its notes keeps the list as it was
+  const notePane = notesCols.pane && route.view === "doc" && !!route.sub && kindOf(route.sub) === "note";
+  const notesKeep = notePane || (notesCols.pane && route.view === "notes" && (!route.sub || route.sub === "tags"));
   const toggleSide = () => setSideSlim((c) => !c);
 
   // ⌘K search, ⌘\ the sidebar, N new, ? shortcuts
@@ -273,7 +276,7 @@ export function App() {
       </header>
 
       <main className={`main view-${route.view}${train ? ` tv-${train.view === "exercises" ? "catalog" : train.view || "today"}${train.rest ? " t-sub" : ""}` : ""}`}
-        key={train ? `train/${train.view}` : `${route.view}/${route.sub ?? ""}`}>
+        key={train ? `train/${train.view}` : notesKeep ? "notes-view" : `${route.view}/${route.sub ?? ""}`}>
         {run && (
           <a className="resume-bar" href={trainHref("play", run.workoutId)}>
             <span className="resume-dot" />
@@ -286,7 +289,7 @@ export function App() {
           : fin ? <Boundary><Suspense fallback={null}><Finance sub={route.sub} /></Suspense></Boundary>
           : route.view === "topics" ? <Topics sub={route.sub} />
           : route.view === "library" ? <Library />
-          : route.view === "notes" ? <Notes sub={route.sub} nav={notesCols.nav || notesCols.pane} />
+          : route.view === "notes" ? <Notes sub={route.sub} nav={notesCols.nav} pane={notesCols.pane} />
           : route.view === "inbox" ? <Inbox sub={route.sub} />
           : route.view === "habits" ? <Habits />
           : route.view === "recipes" ? <Recipes />
@@ -299,6 +302,7 @@ export function App() {
           : route.view === "reminders" ? <RemindersPage />
           : route.view === "ask" ? <Ask params={route.params} />
           : route.view === "tag" && route.sub ? <TagPage tag={route.sub} />
+          : notePane ? <NotesView nav={notesCols.nav} pane open={route.sub} />
           : route.view === "doc" && route.sub ? <DocPage path={route.sub} />
           : <Home />}
       </main>

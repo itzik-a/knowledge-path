@@ -193,6 +193,45 @@ export const SCREENS: Screen[] = [
   { id: "ask", name: "Ask the vault", hash: "#ask" },
 
   // ── pages of things ────────────────────────────────────────
+  // the note beside the Notes list (PLAN.md §31): the Mac and the iPad in landscape
+  { id: "note-beside", name: "A note beside the Notes list", hash: doc("Notes/Meeting notes.md"), on: ["mac", "tablet"], steps: async ({ p, fail }) => {
+    const wide = await p.eval<boolean>(`innerWidth >= 1100`);
+    const there = await p.eval<boolean>(`!!document.querySelector(".note-col .note-card-main") && !!document.querySelector(".notes-list-col")`);
+    if (wide !== there) return fail(wide ? "The note isn't beside the list" : "The note is beside the list on a narrow screen");
+    if (!wide) return;
+    if (!(await p.eval<boolean>(`document.querySelector(".nlist-row[aria-current]")?.textContent.includes("Meeting notes")`))) fail("The open note's row isn't marked");
+    // another note from the list: the list stays (same element, same scroll), the note changes
+    await p.eval(`document.querySelector(".notes-list-col").dataset.mark = "1"`);
+    if (!(await p.tapText("Remind me", ".notes-list-col"))) return fail("No Remind me row in the list");
+    await sleep(600);
+    if (!(await p.eval<boolean>(`location.hash.includes("Remind")`))) fail("Tapping a row didn't open its note");
+    if (!(await p.eval<boolean>(`document.querySelector(".notes-list-col")?.dataset.mark === "1"`))) fail("The list was built again when another note opened");
+    if (!(await p.eval<boolean>(`document.querySelector(".note-col h1, .note-col .title-input")?.value === "Remind me" || document.querySelector(".note-col")?.textContent.includes("Check the plan")`))) fail("The note column doesn't show the note tapped");
+  } },
+  { id: "notes-pane-empty", name: "Notes with no note open (wide)", hash: "#notes", on: ["mac"], steps: async ({ p, fail }) => {
+    if (!(await p.eval<boolean>(`!!document.querySelector(".note-col-empty")`))) fail("No \"No note open\" in the third column");
+  } },
+  { id: "note-list-hidden", name: "A note with the Notes list hidden", hash: doc("Notes/Long note.md"), on: ["mac"], steps: async ({ p, fail }) => {
+    if (!(await p.tap(`.note-col-bar button`))) return fail("No button to hide the list");
+    await sleep(400);
+    if (await p.eval<boolean>(`!!document.querySelector(".notes-list-col")`)) fail("The list still shows");
+    if (!(await p.eval<boolean>(`!!document.querySelector(".note-col .note-card-main")`))) fail("The note went with the list");
+    await p.tap(`.note-col-bar button`);
+    await sleep(400);
+    if (!(await p.eval<boolean>(`!!document.querySelector(".notes-list-col")`))) fail("Show the list didn't bring it back");
+    await p.tap(`.note-col-bar button`);
+    await sleep(400);
+  } },
+  { id: "note-beside-find", name: "Find on page beside the list finds only in the note", hash: doc("Notes/Long note.md"), on: ["mac"], steps: async ({ p, fail }) => {
+    await p.key("f", 4);
+    await sleep(400);
+    if (!(await p.eval<boolean>(`!!document.querySelector(".find-bar input")`))) return fail("⌘F didn't open Find on page");
+    // words only in another note's row (Meeting notes), never in this one
+    await p.type("Recent notes on Home");
+    await sleep(600);
+    const n = await p.eval<string>(`document.querySelector(".find-count")?.textContent ?? ""`);
+    if (n !== "None") fail(`Find counted words in the list's rows: "${n}"`);
+  } },
   { id: "note-long", name: "A long note (reading)", hash: doc("Notes/Long note.md"), bottom: true, core: true },
   { id: "note-he", name: "A Hebrew note", hash: doc("Notes/מחשבות על הרגלים.md") },
   { id: "note-locked", name: "A locked note", hash: doc("Notes/Locked thoughts.md") },
