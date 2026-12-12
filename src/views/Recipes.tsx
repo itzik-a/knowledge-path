@@ -11,7 +11,7 @@ import { unlockAudio } from "../lib/timers";
 import { Markdown } from "../components/Markdown";
 import { NoteBody } from "../components/NoteBody";
 import { RecipeSheet } from "../components/RecipeSheet";
-import { Menu, Seg, useSessionState } from "../components/ui";
+import { Menu, useSessionState } from "../components/ui";
 import { medDate } from "../lib/dates";
 import { back } from "../lib/route";
 import { openSheet } from "../lib/sheets";
@@ -31,6 +31,7 @@ const RecipeNutritionCard = lazyPart(() => import("../components/nutrition/cards
 export const recipesOf = (ix: Index) => [...ix.docs.values()].filter((d) => d.kind === "recipe");
 
 type Sort = "recent" | "az" | "cooked";
+const RECIPE_SORTS: { id: Sort; label: string }[] = [{ id: "recent", label: "Recent" }, { id: "az", label: "A–Z" }, { id: "cooked", label: "Most cooked" }];
 const lastCooked = (d: Doc) => d.cooking?.cooked[0] ?? "";
 
 export function Recipes() {
@@ -67,8 +68,8 @@ export function Recipes() {
         </div>
         <div className="head-actions">
           <SelectButton sel={sel} />
-          {!sel.on && <button type="button" className="btn sm" onClick={() => openSheet({ kind: "recipeAsk" })}><IconSpark /> Ask Claude</button>}
-          {!sel.on && <button type="button" className="btn sm" onClick={() => openSheet({ kind: "capture", init: { mode: "recipe" } })}><IconPlus /> New recipe</button>}
+          {!sel.on && <button type="button" className="icon-btn subtle" title="Ask Claude for a recipe" aria-label="Ask Claude for a recipe" onClick={() => openSheet({ kind: "recipeAsk" })}><IconSpark /></button>}
+          {!sel.on && <button type="button" className="icon-btn subtle" title="New recipe" aria-label="New recipe" onClick={() => openSheet({ kind: "capture", init: { mode: "recipe" } })}><IconPlus /></button>}
         </div>
       </div>
 
@@ -85,7 +86,7 @@ export function Recipes() {
               <IconSearch />
               <input className="text-input" type="search" dir="auto" placeholder="A name or an ingredient" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search recipes" />
             </label>
-            <Seg<Sort> label="Sort" value={sort} onChange={setSort} options={[{ id: "recent", label: "Recent" }, { id: "az", label: "A–Z" }, { id: "cooked", label: "Most cooked" }]} />
+            <Menu label="Sort" text={RECIPE_SORTS.find((x) => x.id === sort)?.label} items={RECIPE_SORTS.map((x) => ({ label: x.label, checked: sort === x.id, run: () => setSort(x.id) }))} />
           </div>
           {tags.length > 0 && (
             <div className="chips" role="group" aria-label="Tags">

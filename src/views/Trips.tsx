@@ -44,7 +44,7 @@ export function Trips() {
           {all.length > 0 && <p className="muted">{[upcoming.length + now.length ? `${upcoming.length + now.length} coming up` : "", ideas.length ? `${ideas.length} ${ideas.length === 1 ? "idea" : "ideas"}` : ""].filter(Boolean).join(" · ") || `${all.length} past`}</p>}
         </div>
         <div className="head-actions">
-          {all.length > 0 && <button type="button" className="btn sm" onClick={add}><IconPlus /> New trip</button>}
+          {all.length > 0 && <button type="button" className="icon-btn subtle" title="New trip" aria-label="New trip" onClick={add}><IconPlus /></button>}
         </div>
       </div>
       {all.length === 0 ? (

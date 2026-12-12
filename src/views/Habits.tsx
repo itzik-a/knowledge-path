@@ -32,7 +32,7 @@ export function Habits() {
           <h1 className="display">Habits</h1>
           {active.length > 0 && <p className="muted">{done} of {active.length} done today</p>}
         </div>
-        <button type="button" className="btn sm" onClick={() => openSheet({ kind: "habit" })}><IconPlus /> New habit</button>
+        <div className="head-actions"><button type="button" className="icon-btn subtle" title="New habit" aria-label="New habit" onClick={() => openSheet({ kind: "habit" })}><IconPlus /></button></div>
       </div>
 
       {active.length ? (

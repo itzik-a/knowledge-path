@@ -7,7 +7,7 @@ import { PersonAvatar, PersonRow } from "../components/bits";
 import { IconClose, IconPlus, IconSearch } from "../components/Icons";
 import { TimelineBars } from "../components/Timeline";
 import { SelectBar, SelectButton, useSelection } from "../components/Select";
-import { Seg, Select, useSessionState } from "../components/ui";
+import { Menu, Seg, useSessionState } from "../components/ui";
 import { docHref, go } from "../lib/route";
 import { createPerson } from "../state/actions";
 import { useIndex } from "../state/store";
@@ -43,7 +43,7 @@ export function People() {
         </div>
         <div className="head-actions">
           {view === "list" && <SelectButton sel={sel} />}
-          {!sel.on && <button type="button" className="btn sm" onClick={add}><IconPlus /> Person</button>}
+          {!sel.on && <button type="button" className="icon-btn subtle" title="New person" aria-label="New person" onClick={add}><IconPlus /></button>}
         </div>
       </div>
       {total > 0 && (
@@ -53,11 +53,18 @@ export function People() {
             <input type="search" dir="auto" placeholder="Find by name or role" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find by name or role" />
             {q && <button type="button" className="search-clear" onClick={() => setQ("")} aria-label="Clear"><IconClose /></button>}
           </label>
-          <div className="form-row">
-            <Select<string> value={topic} onChange={setTopic} label="Topic" options={[{ id: "", label: "Every topic" }, ...ix.topicOrder.map((id) => { const t = ix.topics.get(id)!; return { id, label: `${"  ".repeat(t.depth)}${t.name}` }; })]} />
-            {view === "list" && <Select<Sort> value={sort} onChange={setSort} label="Sort" options={[{ id: "era", label: "By era" }, { id: "name", label: "By name" }]} />}
+          <div className="filter-bar">
+            <Menu label="Topic" start className={topic ? "on" : undefined} text={ix.topics.get(topic)?.name ?? "Every topic"} items={[
+              { label: "Every topic", checked: !topic, run: () => setTopic("") },
+              ...ix.topicOrder.map((id) => { const t = ix.topics.get(id)!; return { label: `${"\u2003".repeat(t.depth)}${t.name}`, checked: topic === id, run: () => setTopic(id) }; }),
+            ]} />
+            {view === "list" && <Menu label="Sort" start text={sort === "era" ? "By era" : "By name"} items={[
+              { label: "By era", checked: sort === "era", run: () => setSort("era") },
+              { label: "By name", checked: sort === "name", run: () => setSort("name") },
+            ]} />}
+            <span className="grow" />
+            <Seg<View> label="Show" value={view} onChange={(v) => { sel.stop(); setView(v); }} options={[{ id: "list", label: "List" }, { id: "timeline", label: "Timeline" }]} />
           </div>
-          <Seg<View> label="Show" value={view} onChange={(v) => { sel.stop(); setView(v); }} options={[{ id: "list", label: "List" }, { id: "timeline", label: "Timeline" }]} />
         </section>
       )}
       {!rows.length ? (

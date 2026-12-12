@@ -46,7 +46,7 @@ export function Shopping() {
 
       <form className="card shop-add" onSubmit={add}>
         <input className="text-input" dir="auto" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add something: milk, 2 lemons…" aria-label="Add to the list" enterKeyHint="done" />
-        <button type="submit" className="btn primary sm" disabled={!text.trim()}><IconPlus /> Add</button>
+        <button type="submit" className="btn sm" disabled={!text.trim()}><IconPlus /> Add</button>
       </form>
 
       {editing && d ? (

@@ -3018,3 +3018,15 @@ body:has(.main.flat) { background: var(--surface); }
 .main.flat .inbox-item { gap: 6px; }
 .feed-select-bar .text-btn { min-width: 44px; min-height: 44px; }
 .run-list details > summary { min-height: 44px; }
+/* Anime's sections as plain tabs, like the Inbox's */
+.main.flat .seg.anime-tabs { display: flex; gap: 2px; padding: 0; border-radius: 0; background: none; border-bottom: 1px solid var(--line); }
+.main.flat .seg.anime-tabs button { flex: none; min-height: 44px; padding: 0 10px; border-radius: 0; border-bottom: 2px solid transparent; box-shadow: none; background: none; font-weight: 550; }
+.main.flat .seg.anime-tabs button:first-child { padding-inline-start: 0; }
+.main.flat .seg.anime-tabs button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--ink); box-shadow: none; background: none; }
+/* the recipes' search well beside the sort menu */
+.main.flat .recipe-tools .text-input { background: var(--surface-2); }
+/* recipes: the picture rounded, the name under it, no card's frame */
+.main.flat .recipe-grid { gap: 20px 14px; }
+.main.flat .recipe-card { background: none; box-shadow: none; border-radius: 0; overflow: visible; }
+.main.flat .recipe-card > img, .main.flat .recipe-card .recipe-ph { border-radius: 10px; }
+.main.flat .recipe-card-text { padding: 8px 2px 0; }
