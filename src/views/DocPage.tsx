@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { kbBarBottom, listenDockTop, onKbBar, onListenDock } from "../lib/kbbar";
 import { useNarrow } from "../lib/narrow";
 import { resolve, topicIdOf, type Doc, type Index } from "../../shared/index.ts";
-import { currentStage, journalDate, journalPath, kindOf, parseHighlights, parseStages, parseSteps, STATUSES, todayISO, type Highlight, type Status, type Step } from "../../shared/vault.ts";
+import { currentStage, extractTags, journalDate, journalPath, kindOf, parseHighlights, parseStages, parseSteps, STATUSES, todayISO, type Highlight, type Status, type Step } from "../../shared/vault.ts";
 import { DocDates, DocRow, PersonAvatar, Progress, QuoteText, STATUS_LABEL, TYPE_EMOJI, TYPE_LABEL, TopicPicker } from "../components/bits";
 import { IconBook, IconCheck, IconPlus, IconSpark, IconRecipe, IconBack, IconEdit, IconExternal, IconLock, IconMore, IconPin, IconUnlock, IconNext, IconQuote, IconRead, IconSketch, IconGraph, IconCards, IconPaperclip, IconSearch, IconListen, IconTrash } from "../components/Icons";
 import { Markdown } from "../components/Markdown";
@@ -117,9 +117,12 @@ export function LinkedFrom({ ix, path, skip, title = "Linked from" }: { ix: Inde
   );
 }
 
+/** Tags from the note's properties (`tags:`): those written in the text are already pills there, as in Bear. */
 function Tags({ d }: { d: Doc }) {
-  if (!d.tags.length) return null;
-  return <div className="chips">{d.tags.map((t) => <a key={t} className="hashtag-chip" href={tagHref(t)}>#{t}</a>)}</div>;
+  const inText = new Set(extractTags(d.body, {}));
+  const tags = d.tags.filter((t) => !inText.has(t));
+  if (!tags.length) return null;
+  return <div className="chips">{tags.map((t) => <a key={t} className="hashtag-chip" href={tagHref(t)}>#{t}</a>)}</div>;
 }
 
 function Topics({ ix, d }: { ix: Index; d: Doc }) {

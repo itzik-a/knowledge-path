@@ -745,9 +745,9 @@ const theme = EditorView.baseTheme({
   ".cm-lp-link, .cm-lp-wl": { color: "var(--accent)", textDecoration: "none", cursor: "pointer" },
   ".cm-lp-open": { cursor: "text" },
   ".cm-lp-missing": { opacity: ".6", textDecoration: "underline dashed", textUnderlineOffset: "3px" },
-  // Bear's tags: a grey rounded box, the text in the ink
+  // Bear's tags: a grey pill, the text in the ink
   ".cm-lp-tag": {
-    color: "var(--ink)", background: "color-mix(in srgb, var(--ink) 8%, transparent)", borderRadius: "5px", padding: "1px 5px", cursor: "pointer",
+    color: "var(--ink)", background: "color-mix(in srgb, var(--ink) 8%, transparent)", borderRadius: "999px", padding: "1px 8px", cursor: "pointer",
     boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone", fontSize: ".92em",
   },
   ".cm-lp-code": { background: "var(--surface-2)", borderRadius: "4px", padding: "1px 3px" },
