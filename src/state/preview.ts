@@ -1,6 +1,7 @@
 /* The launcher's and ⌘K's preview pane (PLAN.md §28): the chosen row's page, rendered where the vault is (the main
    window answers the launcher's `kp:launch-preview`). A note's text (its first PREVIEW_CHARS), a saved link's
    summary and my notes, a recipe, a person's life line, a topic's overview; a locked note shows only that it's locked. */
+import { tripDates } from "../../shared/trips.ts";
 import { resolve, type Index } from "../../shared/index.ts";
 import type { LaunchPreview } from "../../shared/launch.ts";
 import { lifeText } from "../../shared/people.ts";
@@ -57,6 +58,7 @@ export function previewOf(ix: Index, id: string): LaunchPreview | null {
   const meta = d.person ? [lifeText(d.person), d.person.role].filter(Boolean).join(" · ")
     : d.kind === "journal" && d.date ? `Journal · ${shortDate(d.date)}`
     : d.kind === "recipe" && d.recipe ? [d.recipe.servings ? `Serves ${d.recipe.servings}` : "", d.cooking?.minutes ? `${d.cooking.minutes} min` : ""].filter(Boolean).join(" · ") || "Recipe"
+    : d.kind === "trip" && d.trip ? ["Trip", tripDates(d.trip), d.trip.cities.join(", ")].filter(Boolean).join(" · ")
     : d.kind === "chapter" && d.chapter ? "Chapter"
     : d.updated ? `Updated ${shortDate(d.updated.slice(0, 10))}` : d.created ? `Created ${shortDate(d.created)}` : undefined;
   return { title: d.title, meta, html: render(ix, d.body, d.path) };

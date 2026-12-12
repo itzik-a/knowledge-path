@@ -1,0 +1,137 @@
+/* A trip's changes (PLAN.md §34; shared/trips.ts has the format). Each finds its place by line and key, so a note
+   changed since (another device, an edit as text) is never edited in the wrong place; each is one write, and the
+   ones that move or remove something offer Undo. */
+import { useMemo } from "react";
+import type { Doc, Index } from "../../shared/index.ts";
+import {
+  addBooking, addDay, addPacking, addPlace, fillDays, movePlace, NEW_TRIP_BODY, parseTrip, placeAt, placeKey, removeBooking, removeDay,
+  removeLine, removePlace, renumberDays, setDayTitle, setLeg, setPacked, tripOf, updateBooking, updatePlace,
+  type BookingFields, type NewPlace, type Place, type PlacePatch, type Trip, type TripInfo,
+} from "../../shared/trips.ts";
+import { basename, FOLDER, safeName, setBody, setFrontmatter, splitFrontmatter, todayISO, uniquePath } from "../../shared/vault.ts";
+import { isSealed } from "../../shared/private.ts";
+import { showToast } from "../lib/toast";
+import { readFile, taken, writeFile } from "./store";
+import { retitle } from "./actions";
+
+export const tripsOf = (ix: Index) => [...ix.docs.values()].filter((d) => d.kind === "trip");
+
+/** The trip's note read (places, days, bookings, packing). */
+export function useTrip(d: Doc): Trip {
+  return useMemo(() => parseTrip(d.body), [d.body]);
+}
+
+/** Change a trip's body; with a toast, offer Undo (the note as it was). A locked trip this device can't read is left alone. */
+function change(path: string, fn: (body: string, info: TripInfo) => string, toast?: string): boolean {
+  const before = readFile(path);
+  if (before == null || isSealed(before)) return false;
+  const { fm, body } = splitFrontmatter(before);
+  const next = fn(body, tripOf(fm));
+  if (next === body) return false;
+  writeFile(path, setBody(before, next));
+  if (toast) showToast(toast, { label: "Undo", run: () => writeFile(path, before) });
+  return true;
+}
+
+export interface TripFields {
+  title: string;
+  start?: string;
+  end?: string;
+  cities: string[];
+  with: string[];
+  status?: TripInfo["status"];
+}
+
+const fmOf = (f: Omit<TripFields, "title">) => ({
+  status: f.status, start: f.start || undefined, end: f.start ? f.end || f.start : undefined,
+  cities: f.cities.length ? f.cities : undefined, with: f.with.length ? f.with : undefined,
+});
+
+/** A new trip (Trips/<title>.md) with its sections, and a day for each day from start to end. */
+export function createTrip(f: TripFields): string {
+  const title = f.title.trim() || "A trip";
+  const path = uniquePath(FOLDER.trips, title, taken);
+  const fm = { title: safeName(title) !== title ? title : undefined, ...fmOf(f), created: todayISO() };
+  writeFile(path, setFrontmatter("", fm) + fillDays(NEW_TRIP_BODY, fm.start, fm.end));
+  return path;
+}
+
+/** The trip's details: its dates (the days get their new dates, and days are added to fill the trip), cities, who
+    with, idea / planned / done, and its name. Returns its path now (a new name renames the file). */
+export function setTripDetails(path: string, f: TripFields): string {
+  const c = readFile(path);
+  if (c == null || isSealed(c)) return path;
+  const was = tripOf(splitFrontmatter(c).fm);
+  const fm = fmOf(f);
+  let next = setFrontmatter(c, fm);
+  if (was.start !== fm.start || was.end !== fm.end) {
+    const body = splitFrontmatter(next).body;
+    next = setBody(next, fillDays(renumberDays(body, fm.start), fm.start, fm.end));
+  }
+  if (next !== c) writeFile(path, next);
+  const title = f.title.trim();
+  const now = splitFrontmatter(c).fm.title;
+  return title && title !== (typeof now === "string" && now.trim() ? now.trim() : basename(path)) ? retitle(path, title) : path;
+}
+
+// ── Places ────────────────────────────────────────────────────
+
+const where = (day: number | null) => (day == null ? "Places" : `Day ${day}`);
+
+/** Add a place to Places (`day` null) or a day; `leg`: the way from it to the next stop. One write, with Undo. */
+export function addTripPlace(path: string, p: NewPlace, day: number | null = null, leg = ""): boolean {
+  const ok = change(path, (b) => {
+    const out = addPlace(b, p, day);
+    if (out === b || !leg.trim()) return out;
+    const t = parseTrip(out);
+    const added = (day == null ? t.places : t.days.find((x) => x.n === day)?.places ?? []).find((x) => x.key === placeKey(p.name));
+    return added ? setLeg(out, added.line, leg, added.key) : out;
+  }, `Added ${p.name} to ${where(day)}`);
+  if (!ok) showToast(`${p.name} is already in ${where(day)}`);
+  return ok;
+}
+
+/** A place's sheet saved: its fields, the leg from it and the day it's on, in one write (Undo when it moved). */
+export function saveTripPlace(path: string, p: Place, patch: PlacePatch, leg: string, day: number | null) {
+  const name = patch.name ?? p.name;
+  change(path, (b) => {
+    let out = updatePlace(b, p.line, patch, p.key);
+    const key = placeKey(name);
+    let q = placeAt(out, p.line, key);
+    if (!q) return out;
+    if ((q.leg?.text ?? "") !== leg.trim()) { out = setLeg(out, q.line, leg, key); q = placeAt(out, q.line, key); }
+    if (q && q.day !== day) out = movePlace(out, q.line, day, undefined, key);
+    return out;
+  }, p.day !== day ? `Moved ${name} to ${where(day)}` : undefined);
+}
+
+export const editTripPlace = (path: string, p: Place, patch: PlacePatch) => change(path, (b) => updatePlace(b, p.line, patch, p.key));
+
+export const tickTripPlace = (path: string, p: Place) => change(path, (b) => updatePlace(b, p.line, { done: !p.done }, p.key));
+
+export function moveTripPlace(path: string, p: Place, day: number | null, index?: number, quiet = false) {
+  const same = p.day === day;
+  change(path, (b) => movePlace(b, p.line, day, index, p.key), quiet || same ? undefined : `Moved ${p.name} to ${where(day)}`);
+}
+
+export const removeTripPlace = (path: string, p: Place) => change(path, (b) => removePlace(b, p.line, p.key), `Removed ${p.name}`);
+
+export const setTripLeg = (path: string, p: Place, text: string) => change(path, (b) => setLeg(b, p.line, text, p.key));
+
+// ── Days ──────────────────────────────────────────────────────
+
+export const addTripDay = (path: string) => change(path, (b, t) => addDay(b, t.start));
+export const removeTripDay = (path: string, n: number) => change(path, (b, t) => removeDay(b, n, t.start), `Removed day ${n}: its places are back in Places`);
+export const nameTripDay = (path: string, n: number, title: string) => change(path, (b, t) => setDayTitle(b, n, title, t.start));
+
+// ── Packing ───────────────────────────────────────────────────
+
+export const addTripPacking = (path: string, items: string[]) => change(path, (b) => addPacking(b, items));
+export const packTripItem = (path: string, line: number, done: boolean) => change(path, (b) => setPacked(b, line, done));
+export const removeTripLine = (path: string, line: number, what: string) => change(path, (b) => removeLine(b, line), `Removed ${what}`);
+
+// ── Bookings ──────────────────────────────────────────────────
+
+export const addTripBooking = (path: string, b: BookingFields) => change(path, (x) => addBooking(x, b), "Booking added");
+export const editTripBooking = (path: string, line: number, b: BookingFields) => change(path, (x) => updateBooking(x, line, b));
+export const removeTripBooking = (path: string, line: number) => change(path, (x) => removeBooking(x, line), "Booking removed");

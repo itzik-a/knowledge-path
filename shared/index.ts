@@ -4,10 +4,11 @@
 import { periodOf, type Period } from "./periods.ts";
 import {
   basename, dirname, excerpt, extractLinks, extractTags, firstLine, FOLDER, journalDate, kindOf, refTarget, resourceOf,
-  slug, splitFrontmatter, strList, type Kind, type Link, type Resource,
+  slug, splitFrontmatter, strList, todayISO, type Kind, type Link, type Resource,
 } from "./vault.ts";
 import { habitOf, parseLog, parseStamp, type Habit, type LogEntry } from "./habits.ts";
 import { parseRecipe, recipeOf, summarize, type Recipe, type RecipeSummary } from "./recipes.ts";
+import { parseTrip, summarizeTrip, tripOf, type TripInfo, type TripSummary } from "./trips.ts";
 import { isLockedName, sealedPayload } from "./private.ts";
 import { chapterOf, type ChapterInfo } from "./books.ts";
 import { remindOf, type NoteRemind } from "./reminders.ts";
@@ -33,6 +34,10 @@ export interface Doc {
   recipe?: Recipe;
   /** a recipe's ingredient names, the days it was cooked (newest first) and its total time */
   cooking?: RecipeSummary;
+  /** a trip's dates, cities and who with (Trips/…) */
+  trip?: TripInfo;
+  /** what a trip's note adds up to: places, days planned, bookings (the next from today), packing */
+  tripSum?: TripSummary;
   /** a person's life dates, other names and role (People/…) */
   person?: Person;
   /** `aliases:` (Obsidian's other names for a note): a [[link]] to one opens this file */
@@ -124,10 +129,12 @@ export function parseDoc(path: string, content: string, mtime = 0): Doc {
     log: kind === "habit" ? parseLog(body) : undefined,
     recipe: kind === "recipe" ? recipeOf(fm) : undefined,
     cooking: kind === "recipe" ? summarize(recipeOf(fm), body) : undefined,
+    trip: kind === "trip" ? tripOf(fm) : undefined,
+    tripSum: kind === "trip" ? summarizeTrip(body, todayISO()) : undefined,
     chapter: kind === "chapter" ? chapterOf(fm) : undefined,
     person: kind === "person" ? personOf(fm) : undefined,
     aliases: kind === "hub" ? [] : aliasesOf(fm),
-    excerpt: kind === "hub" ? "" : excerpt(kind === "habit" ? body.replace(/^##\s+log\s*$[\s\S]*/im, "") : kind === "recipe" ? parseRecipe(body).intro : body),
+    excerpt: kind === "hub" ? "" : excerpt(kind === "habit" ? body.replace(/^##\s+log\s*$[\s\S]*/im, "") : kind === "recipe" ? parseRecipe(body).intro : kind === "trip" ? parseTrip(body).intro : body),
   };
 }
 

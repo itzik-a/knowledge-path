@@ -148,6 +148,62 @@ export function fixtureFiles(): Record<string, string> {
   put("People/Bessel van der Kolk.md", { born: 1943, role: "Psychiatrist", topics: L("פסיכולוגיה") }, "");
   put("People/אריסטו.md", { born: "384 BC", died: "322 BC", role: "פילוסוף", topics: L("Philosophy"), aliases: ["Aristotle"] }, "תלמידו של אפלטון ומורהו של אלכסנדר.");
 
+  // ── trips (PLAN.md §34) ─────────────────────────────────────
+  put("Trips/Lisbon.md", { start: dayISO(12), end: dayISO(15), cities: ["Lisbon", "Sintra"], with: ["Ana"], created: dayISO(-20) }, `Four days by the sea.
+
+## Bookings
+- ✈️ ${dayISO(12)} 06:10 → 10:05 · TLV → LIS · TP 1234 · ref K7XQ2P · €310 · [booking](https://example.com/b)
+- 🏠 ${dayISO(12)} → ${dayISO(16)} · [Hotel Lis](geo:38.7155,-9.1406) · ref 4471-889 · €520 — check-in 15:00
+- 🎟️ ${dayISO(13)} 09:30 · Jerónimos Monastery tickets · €24
+
+## Places
+- [ ] [Time Out Market](geo:38.7069,-9.1459) tag:eat · the croquettes
+- [ ] LX Factory tag:shop · Sunday market
+- [ ] [מסעדה של חברים](geo:38.7101,-9.1427) tag:eat
+
+## Day 1 · Belém
+- [ ] 09:30 [Jerónimos Monastery](geo:38.6979,-9.2068) tag:see · 2 h · €12 · closed Mondays
+  - 🚶 12 min · 900 m
+- [ ] [Belém Tower](geo:38.6916,-9.2160) tag:see
+  - 🚋 tram 15E to Cais do Sodré · 25 min · €3
+- [ ] [Pastéis de Belém](geo:38.6975,-9.2032) tag:eat
+
+## Day 2 · Sintra
+- [ ] [Pena Palace](geo:38.7876,-9.3906) tag:see · book ahead
+
+## Day 3
+
+## Day 4
+
+## Packing
+- [ ] Adapter
+- [x] Passport
+- [ ] Sunscreen
+`);
+  put("Trips/Rome weekend.md", { start: dayISO(-1), end: dayISO(1), cities: ["Rome"], created: dayISO(-40) }, `## Bookings
+- 🏠 ${dayISO(-1)} → ${dayISO(1)} · [Hotel Roma](geo:41.9,12.49) · ref R-22
+
+## Places
+- [ ] Villa Borghese tag:do
+
+## Day 1 · Centro
+- [x] [Pantheon](geo:41.8986,12.4769) tag:see
+- [x] [Trevi Fountain](geo:41.9009,12.4833) tag:see
+
+## Day 2 · Vatican
+- [x] 09:00 [Vatican Museums](geo:41.9065,12.4536) tag:see · tickets in Bookings
+  - 🚶 15 min
+- [ ] [St. Peter's Basilica](geo:41.9022,12.4539) tag:see
+- [ ] 20:00 Trattoria da Enzo tag:eat
+
+## Day 3
+
+## Packing
+- [x] Passport
+`);
+  put("Trips/Japan someday.md", { cities: ["Tokyo", "Kyoto"], created: dayISO(-60) }, "## Places\n- [ ] Fushimi Inari tag:see\n- [ ] Tsukiji Outer Market tag:eat\n");
+  put("Trips/Paris 2025.md", { start: "2025-04-10", end: "2025-04-13", cities: ["Paris"], created: "2025-03-01" }, "## Places\n- [x] [Louvre](geo:48.8606,2.3376) tag:see\n");
+
   // ── recipes ─────────────────────────────────────────────────
   put("Recipes/Shakshuka.md", { servings: 4, prep: 10, cook: 25, tags: ["dinner", "vegetarian"], rating: 5, added: dayISO(-50) }, `A weeknight classic.
 

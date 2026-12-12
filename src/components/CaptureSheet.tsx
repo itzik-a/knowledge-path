@@ -143,9 +143,9 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
   return (
     <Sheet title="Add" onClose={onClose}>
       <form ref={form} className="form-grid" onSubmit={save}>
-        <Seg<Mode | "habit"> className="full" label="What to add" value={mode}
-          onChange={(m) => { if (m === "habit") { openSheet({ kind: "habit", topics }); return; } setMode(m); setErr(""); }}
-          options={[{ id: "note", label: "Note" }, { id: "link", label: "Link" }, { id: "recipe", label: "Recipe" }, { id: "habit", label: "Habit" }, { id: "reminder", label: "Reminder" }]} />
+        <Seg<Mode | "habit" | "trip"> className="full" label="What to add" value={mode}
+          onChange={(m) => { if (m === "habit") { openSheet({ kind: "habit", topics }); return; } if (m === "trip") { openSheet({ kind: "trip" }); return; } setMode(m); setErr(""); }}
+          options={[{ id: "note", label: "Note" }, { id: "link", label: "Link" }, { id: "recipe", label: "Recipe" }, { id: "habit", label: "Habit" }, { id: "trip", label: "Trip" }, { id: "reminder", label: "Reminder" }]} />
         {mode === "reminder" ? (
           <>
             <Field label="Remind me to">

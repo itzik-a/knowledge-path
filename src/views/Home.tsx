@@ -35,6 +35,10 @@ import { finHref } from "../finance/nav";
 import { IconWallet } from "../finance/components/Icons";
 import { IconWorkouts } from "../workout/components/Icons";
 import { RoadmapNextRow, roadmapsUnderWay } from "../components/Roadmap";
+import { dayDate, parseTrip, placeKind, tripPhase } from "../../shared/trips.ts";
+import { nextBookingText, TripRow } from "../components/trips";
+import { tripsOf } from "../state/trips";
+import { IconTrip } from "../components/Icons";
 
 // Training's card is loaded with Training's code (src/workout/HomeCard.tsx)
 const TrainHomeCard = lazyPart(() => import("../workout/HomeCard"));
@@ -133,6 +137,48 @@ function AnimeCard({ fold }: { fold: Fold }) {
         <p className="muted small">Nothing on the go.{want.length ? <> Next on your list: <a className="link" href="#anime/want" dir="auto">{want[0].title}</a>.</> : null}</p>
       )}
       {watching.length > 5 && <a className="link small" href="#anime">and {watching.length - 5} more</a>}
+    </HomeCard>
+  );
+}
+
+/** The trip under way or coming up next (PLAN.md §34): how far off, what's planned, the next booking; during the
+    trip, today's stops. No trips at all: a link to plan one. */
+function TripsCard({ fold }: { fold: Fold }) {
+  const ix = useIndex();
+  const today = todayISO();
+  const all = tripsOf(ix);
+  if (!all.length) {
+    return (
+      <a className="card journal-card" href="#trips">
+        <span className="journal-icon"><IconTrip /></span>
+        <span className="grow"><b>Plan a trip</b><span className="muted small">The places you want to see, a day for each, your bookings and what to pack.</span></span>
+        <span className="chev">›</span>
+      </a>
+    );
+  }
+  const live = all.filter((d) => ["now", "upcoming"].includes(tripPhase(d.trip!, today)))
+    .sort((a, b) => (a.trip!.start ?? "").localeCompare(b.trip!.start ?? ""));
+  const d = live[0];
+  const ideas = all.filter((x) => tripPhase(x.trip!, today) === "idea").length;
+  const next = d ? nextBookingText(d.tripSum, today) : "";
+  const todayStops = d && tripPhase(d.trip!, today) === "now"
+    ? parseTrip(d.body).days.find((x) => dayDate(d.trip!.start, x.n) === today)?.places ?? [] : [];
+  return (
+    <HomeCard id="trips" fold={fold} title={<span className="habit-card-title"><IconTrip width={18} height={18} /> Trips</span>}
+      count={live.length > 1 ? `${live.length} coming up` : undefined} link={<a className="link" href="#trips">All</a>}>
+      {d ? (
+        <>
+          <ul className="item-list trip-list"><TripRow d={d} /></ul>
+          {next && <p className="small trip-next" dir="auto">Next: {next}</p>}
+          {todayStops.length > 0 && (
+            <ul className="trip-today">
+              {todayStops.slice(0, 5).map((p) => <li key={p.line} className={p.done ? "done" : undefined}><span aria-hidden="true">{placeKind(p.kind).icon}</span> {p.time && <span className="muted tabnum">{p.time} </span>}<bdi>{p.name}</bdi></li>)}
+            </ul>
+          )}
+        </>
+      ) : (
+        <p className="muted small">No trip coming up.{ideas ? <> <a className="link" href="#trips">{ideas} {ideas === 1 ? "idea" : "ideas"}</a> waiting for dates.</> : null}</p>
+      )}
     </HomeCard>
   );
 }
@@ -284,6 +330,7 @@ export function Home() {
     ),
     cards: <CardsCard key="cards" fold={fold} />,
     anime: <AnimeCard key="anime" fold={fold} />,
+    trips: <TripsCard key="trips" fold={fold} />,
     feed: feedWaiting.length > 0 && (
       <HomeCard id="feed" fold={fold} count={feedWaiting.length} title="Feed to review" link={<a className="link" href="#inbox/feed">Review</a>}>
         <ul className="feed-peek">

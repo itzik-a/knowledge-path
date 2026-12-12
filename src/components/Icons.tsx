@@ -281,3 +281,15 @@ export const IconStats = (p: P) => (
 export const IconBacklink = (p: P) => (
   <svg {...base({ width: 20, height: 20, ...p })}><path d="M9.5 6.5 5 11l4.5 4.5" /><path d="M5 11h9a5 5 0 0 1 5 5v1.5" /></svg>
 );
+/** Trips (PLAN.md §34): a suitcase. */
+export const IconTrip = (p: P) => (
+  <svg {...base({ width: 20, height: 20, ...p })}><rect x="4" y="7.5" width="16" height="12" rx="2" /><path d="M9 7.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5.5v2M9 7.5v12M15 7.5v12" /></svg>
+);
+/** A folded map. */
+export const IconMap = (p: P) => (
+  <svg {...base({ width: 20, height: 20, ...p })}><path d="M9 5 4 7v12l5-2 6 2 5-2V5l-5 2-6-2Z" /><path d="M9 5v12M15 7v12" /></svg>
+);
+/** Directions: a turn arrow in a diamond. */
+export const IconDirections = (p: P) => (
+  <svg {...base({ width: 20, height: 20, ...p })}><path d="M12 3.2 20.8 12 12 20.8 3.2 12Z" /><path d="M10 14v-2.5a1.5 1.5 0 0 1 1.5-1.5H15M13.2 8.2 15 10l-1.8 1.8" /></svg>
+);

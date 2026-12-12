@@ -2799,7 +2799,7 @@ html.mac-overlay .topbar { padding-inline-start: 84px; }
 .stop-text { display: grid; gap: 1px; min-width: 0; }
 .stop-name { overflow-wrap: anywhere; }
 .stop.done .stop-label { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line); }
-.stop-time { margin-inline-end: 6px; color: var(--muted); font-size: .88rem; }
+.stop-time { margin-inline-end: 6px; font-variant-numeric: tabular-nums; color: var(--muted); font-size: .88rem; }
 .stop-kind { flex: none; width: 28px; text-align: center; font-size: 1.05rem; }
 .stop-n { flex: none; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font-size: .76rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .leg { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 0 0 6px 34px; border: 0; background: none; color: var(--muted); font: inherit; text-align: start; cursor: pointer; }
@@ -2807,6 +2807,9 @@ html.mac-overlay .topbar { padding-inline-start: 84px; }
 @media (pointer: coarse) { .leg { min-height: 44px; padding-bottom: 4px; } }
 .leg-rail { flex: none; width: 2px; align-self: stretch; min-height: 18px; margin-inline-start: 24px; border-radius: 1px; background: var(--line); }
 .mode-chips .chip { min-width: 44px; justify-content: center; }
+.mode-chips { gap: 6px 4px; }
+.place-geo { margin: -8px 0 0; text-align: start; font-variant-numeric: tabular-nums; }
+.form-row.place-when { grid-template-columns: minmax(0, 1fr) 128px; }
 .bookings { list-style: none; margin: 0; padding: 0; display: grid; }
 .booking { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .bookings > .booking:first-child { border-top: 0; }
@@ -2830,3 +2833,4 @@ html.mac-overlay .topbar { padding-inline-start: 84px; }
 .check-row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .trip-today { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: .9rem; }
 .trip-today li.done { color: var(--muted); text-decoration: line-through; }
+.tabnum { font-variant-numeric: tabular-nums; }

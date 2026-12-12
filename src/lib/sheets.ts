@@ -63,7 +63,15 @@ export type SheetReq =
   /** Make flashcards with Claude from a page (for a study path, a stage) (components/CardDraft.tsx) */
   | { kind: "makeCards"; path: string; stage?: number }
   /** Make a roadmap for a topic: the questions (components/Roadmap.tsx) */
-  | { kind: "roadmap"; topic: string };
+  | { kind: "roadmap"; topic: string }
+  /** a trip's details, or a new trip (components/TripSheets.tsx, PLAN.md §34) */
+  | { kind: "trip"; path?: string }
+  /** add a place to a trip (`day`: null = not on a day yet), or edit one (`line` + `key`) */
+  | { kind: "place"; path: string; day?: number | null; line?: number; key?: string }
+  /** name a trip's day */
+  | { kind: "tripDay"; path: string; day: number }
+  /** add a booking to a trip, or edit one (`line`) */
+  | { kind: "booking"; path: string; line?: number };
 
 let cur: SheetReq | null = null;
 const ls = new Set<() => void>();

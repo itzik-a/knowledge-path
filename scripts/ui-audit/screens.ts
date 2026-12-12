@@ -293,6 +293,28 @@ export const SCREENS: Screen[] = [
   { id: "person", name: "A person", hash: doc("People/Matthew Walker.md"), bottom: true },
   { id: "person-he", name: "A person (BC, Hebrew)", hash: doc("People/אריסטו.md") },
   { id: "recipe", name: "A recipe", hash: doc("Recipes/Shakshuka.md"), bottom: true, core: true },
+  { id: "trips", name: "Trips", hash: "#trips", bottom: true },
+  { id: "trip", name: "A trip: the plan", hash: doc("Trips/Lisbon.md"), bottom: true, core: true, steps: async ({ p }) => { await p.tapText("Plan", ".trip-tabs"); await sleep(300); } },
+  { id: "trip-now", name: "A trip under way (today marked)", hash: doc("Trips/Rome weekend.md"), bottom: true },
+  { id: "trip-bookings", name: "A trip: bookings", hash: doc("Trips/Lisbon.md"), steps: async ({ p, fail }) => { if (!(await p.tapText("Bookings · 3"))) fail("No Bookings tab"); await sleep(400); } },
+  { id: "trip-packing", name: "A trip: packing", hash: doc("Trips/Lisbon.md"), steps: async ({ p, fail }) => { if (!(await p.tapText("Packing · 1/3"))) fail("No Packing tab"); await sleep(400); } },
+  { id: "trip-tick", name: "A trip: tick a place, then move one to a day", hash: doc("Trips/Lisbon.md"), steps: async ({ p, fail }) => {
+    await p.eval(`__audit.hideToast()`);
+    await p.tapText("Plan", ".trip-tabs");
+    await sleep(300);
+    await p.eval(`document.querySelector(".trip-day .stop-box")?.scrollIntoView({ block: "center" })`);
+    await sleep(200);
+    if (!(await p.tap(`.trip-day .stop-box`))) return fail("No box on a stop");
+    await sleep(300);
+    if (!(await p.eval<string | undefined>(`__audit.read("Trips/Lisbon.md")`))?.includes("- [x] 09:30 [Jerónimos Monastery]")) fail("Ticking didn't write the box");
+    await p.eval(`document.querySelector(".trip-pool .menu .icon-btn")?.click()`);
+    await sleep(300);
+    await p.eval(`[...document.querySelectorAll(".menu-list button")].find((b) => b.textContent.startsWith("To day 3"))?.click()`);
+    await sleep(500);
+    const t = await p.eval<string | undefined>(`__audit.read("Trips/Lisbon.md")`);
+    if (!t?.includes("## Day 3\n- [ ] [Time Out Market]")) fail("Moving a place to day 3 didn't write it there");
+    await p.eval(`__audit.hideToast()`);
+  } },
   { id: "recipe-he", name: "A Hebrew recipe", hash: doc("Recipes/עוגת שוקולד.md") },
   { id: "habit", name: "A habit", hash: doc("Habits/Meditation.md"), bottom: true },
   { id: "habit-fast", name: "A running fast", hash: doc("Habits/Fast.md") },
@@ -570,6 +592,20 @@ export const SCREENS: Screen[] = [
   { id: "sh-claude-key", name: "Claude key", hash: "#home", steps: sheet({ kind: "claudeKey" }) },
   { id: "sh-mentions", name: "Find links in this note", hash: doc("Notes/Long note.md"), steps: sheet({ kind: "mentions", path: "Notes/Long note.md" }) },
   { id: "sh-recipe-ask", name: "Ask Claude for a recipe", hash: "#recipes", steps: sheet({ kind: "recipeAsk" }) },
+  { id: "sh-trip-new", name: "New trip", hash: "#trips", steps: sheet({ kind: "trip" }) },
+  { id: "sh-trip", name: "Trip details", hash: doc("Trips/Lisbon.md"), steps: sheet({ kind: "trip", path: "Trips/Lisbon.md" }) },
+  { id: "sh-place-add", name: "Add a place to a day", hash: doc("Trips/Lisbon.md"), steps: sheet({ kind: "place", path: "Trips/Lisbon.md", day: 1 }) },
+  { id: "sh-place", name: "A place on a day", hash: doc("Trips/Lisbon.md"), steps: async (c) => {
+    await c.p.eval(`__audit.hideToast()`);
+    await c.p.tapText("Plan", ".trip-tabs");
+    await sleep(300);
+    await c.p.eval(`document.querySelector(".trip-day .stop-open")?.scrollIntoView({ block: "center" })`);
+    await sleep(200);
+    if (!(await c.p.tap(`.trip-day .stop-open`))) return c.fail("No stop to open");
+    await sleep(600);
+  } },
+  { id: "sh-trip-day", name: "Name a day", hash: doc("Trips/Lisbon.md"), steps: sheet({ kind: "tripDay", path: "Trips/Lisbon.md", day: 3 }) },
+  { id: "sh-booking-add", name: "Add a booking", hash: doc("Trips/Lisbon.md"), steps: sheet({ kind: "booking", path: "Trips/Lisbon.md" }) },
   { id: "roadmap-made", name: "Make the roadmap from the draft (one stage left out)", hash: "#topics/Longevity", bottom: true, steps: async ({ p, fail }) => {
     await p.eval(`document.querySelector(".explore-tabs")?.scrollIntoView({ block: "center" })`);
     await sleep(300);

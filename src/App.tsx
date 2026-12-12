@@ -19,7 +19,7 @@ import { PeriodSheet } from "./components/PeriodSheet";
 import { RemindSheet } from "./components/NoteRemind";
 import { AnimeAddSheet, AnimeSheet } from "./components/AnimeSheet";
 import { AnimeImportSheet } from "./components/AnimeImport";
-import { IconBell, IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconSpark, IconTopics, IconNutrition, IconTv } from "./components/Icons";
+import { IconBell, IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconSpark, IconTopics, IconNutrition, IconTrip, IconTv } from "./components/Icons";
 import { SearchDialog } from "./components/SearchDialog";
 import type { WordStart } from "./components/WordView";
 import { Toast } from "./components/Toast";
@@ -30,6 +30,7 @@ import { ExplainSheet } from "./components/Explain";
 import { RecipeAskSheet } from "./components/RecipeAskSheet";
 import { CardDraftSheet } from "./components/CardDraft";
 import { RoadmapSheet } from "./components/Roadmap";
+import { BookingSheet, PlaceSheet, TripDaySheet, TripSheet } from "./components/TripSheets";
 
 // loaded on first use (main.tsx fetches the small ones once the app is idle); lazyPart reloads onto a new
 // version when an app left open since an older one asks for a file the deploy removed (src/lib/lazy.ts)
@@ -61,6 +62,7 @@ import { Home } from "./views/Home";
 import { Inbox } from "./views/Inbox";
 import { Library } from "./views/Library";
 import { Recipes } from "./views/Recipes";
+import { Trips } from "./views/Trips";
 import { Paths } from "./views/Paths";
 import { People } from "./views/People";
 import { Shopping, shoppingLeft } from "./views/Shopping";
@@ -90,12 +92,12 @@ const TABS: { id: Tab; label: string; Icon: ComponentType<SVGProps<SVGSVGElement
 function tabOf(r: Route): Tab {
   if (r.view === "doc" && r.sub) {
     const k = kindOf(r.sub);
-    return k === "resource" || k === "chapter" ? "library" : k === "path" || k === "person" ? "topics" : k === "habit" || k === "recipe" ? "home" : "notes";
+    return k === "resource" || k === "chapter" ? "library" : k === "path" || k === "person" ? "topics" : k === "habit" || k === "recipe" || k === "trip" ? "home" : "notes";
   }
   if (r.view === "tag") return "notes";
   if (r.view === "inbox") return "library";
   if (r.view === "paths" || r.view === "people") return "topics";
-  return r.view === "capture" || r.view === "train" || r.view === "finance" || r.view === "habits" || r.view === "recipes" || r.view === "shopping" || r.view === "anime" || r.view === "nutrition" || r.view === "review" || r.view === "reminders" || r.view === "ask" ? "home" : (r.view as Tab);
+  return r.view === "capture" || r.view === "train" || r.view === "finance" || r.view === "habits" || r.view === "recipes" || r.view === "trips" || r.view === "shopping" || r.view === "anime" || r.view === "nutrition" || r.view === "review" || r.view === "reminders" || r.view === "ask" ? "home" : (r.view as Tab);
 }
 
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -164,6 +166,7 @@ export function App() {
   const habitsOpen = route.view === "habits" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "habit");
   const graphOpen = route.view === "notes" && route.sub === "graph";
   const recipesOpen = route.view === "recipes" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "recipe");
+  const tripsOpen = route.view === "trips" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "trip");
   const pathsOpen = route.view === "paths" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "path");
   const train = route.view === "train" ? trainRoute(route.sub) : null;
   const fin = route.view === "finance" ? finRoute(route.sub) : null;
@@ -222,7 +225,7 @@ export function App() {
               <Fragment key={id}>
                 <a href={`#${id}`} title={sideSlim ? label : undefined}
                   onClick={id === "notes" && sideNotes ? () => setNotesPrefs({ section: "notes" }) : undefined}
-                  aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && route.view !== "anime" && !habitsOpen && !recipesOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" && route.view !== "reminders" && route.view !== "ask" && !train && !fin
+                  aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && route.view !== "anime" && !habitsOpen && !recipesOpen && !tripsOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" && route.view !== "reminders" && route.view !== "ask" && !train && !fin
                     && !(id === "notes" && sideNotes && notesList && notesSection !== "notes") ? "page" : undefined}><Icon /><span>{label}</span></a>
                 {id === "notes" && sideNotes && <SideNotes onList={notesList} />}
               </Fragment>
@@ -239,6 +242,7 @@ export function App() {
               { key: "reminders", on: route.view === "reminders", count: toClear, link: <a href="#reminders" aria-current={route.view === "reminders" ? "page" : undefined}><IconBell /><span>Reminders</span>{toClear > 0 && <span className="badge">{toClear}</span>}</a> },
               { key: "habits", on: habitsOpen, link: <a href="#habits" aria-current={habitsOpen ? "page" : undefined}><IconHabit /><span>Habits</span></a> },
               { key: "recipes", on: recipesOpen, link: <a href="#recipes" aria-current={recipesOpen ? "page" : undefined}><IconRecipe /><span>Recipes</span></a> },
+              { key: "trips", on: tripsOpen, link: <a href="#trips" aria-current={tripsOpen ? "page" : undefined}><IconTrip /><span>Trips</span></a> },
               { key: "shopping", on: route.view === "shopping", link: <a href="#shopping" aria-current={route.view === "shopping" ? "page" : undefined}><IconCart /><span>Shopping list</span>{toBuy > 0 && <span className="badge">{toBuy}</span>}</a> },
               { key: "nutrition", on: route.view === "nutrition", link: <a href="#nutrition" aria-current={route.view === "nutrition" ? "page" : undefined}><IconNutrition /><span>Nutrition</span></a> },
               { key: "anime", on: route.view === "anime", link: <a href="#anime" aria-current={route.view === "anime" ? "page" : undefined}><IconTv /><span>Anime</span></a> },
@@ -308,6 +312,7 @@ export function App() {
           : route.view === "inbox" ? <Inbox sub={route.sub} />
           : route.view === "habits" ? <Habits />
           : route.view === "recipes" ? <Recipes />
+          : route.view === "trips" ? <Trips />
           : route.view === "paths" ? <Paths />
           : route.view === "people" ? <People />
           : route.view === "shopping" ? <Shopping />
@@ -349,6 +354,10 @@ export function App() {
       {sheet?.kind === "anime" && <AnimeSheet key={sheet.key + (sheet.finish ? ":finish" : "")} showKey={sheet.key} finish={sheet.finish} onClose={closeSheetReq} />}
       {sheet?.kind === "animeAdd" && <AnimeAddSheet status={sheet.status} onClose={closeSheetReq} />}
       {sheet?.kind === "animeImport" && <AnimeImportSheet onClose={closeSheetReq} />}
+      {sheet?.kind === "trip" && <TripSheet key={sheet.path ?? "new"} path={sheet.path} onClose={closeSheetReq} />}
+      {sheet?.kind === "place" && <PlaceSheet key={`${sheet.path}:${sheet.line ?? "new"}:${sheet.key ?? ""}`} path={sheet.path} line={sheet.line} keyOf={sheet.key} day={sheet.day} onClose={closeSheetReq} />}
+      {sheet?.kind === "tripDay" && <TripDaySheet key={`${sheet.path}:${sheet.day}`} path={sheet.path} day={sheet.day} onClose={closeSheetReq} />}
+      {sheet?.kind === "booking" && <BookingSheet key={`${sheet.path}:${sheet.line ?? "new"}`} path={sheet.path} line={sheet.line} onClose={closeSheetReq} />}
       <Boundary quiet onClose={closeSheetReq} key={sheet ? `${sheet.kind}:${"path" in sheet ? sheet.path ?? "" : ""}` : "none"}>
         <Suspense fallback={null}>
           {sheet?.kind === "cook" && <CookMode key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}

@@ -39,6 +39,7 @@ import { canMakeCards } from "../../shared/cardmaker.ts";
 import { amountText, habitIcon } from "../components/habits";
 import { HabitPage } from "./Habits";
 import { RecipePage } from "./Recipes";
+import { TripPage } from "./Trips";
 import { LockedBody } from "../components/PrivateNotes";
 import { getPassphrase } from "../lib/passphrase";
 import { setPrivate } from "../state/privacy";
@@ -73,6 +74,7 @@ function DocView({ path }: { path: string }) {
   if (d.kind === "path") return <PathPage d={d} ix={ix} />;
   if (d.kind === "habit") return <HabitPage d={d} ix={ix} />;
   if (d.kind === "recipe") return <RecipePage d={d} ix={ix} />;
+  if (d.kind === "trip") return <TripPage d={d} ix={ix} />;
   if (d.kind === "chapter") return <ChapterPage d={d} ix={ix} />;
   if (d.kind === "person") return <PersonPage d={d} ix={ix} />;
   return <NotePage d={d} ix={ix} />;
@@ -149,7 +151,7 @@ function PrivateButton({ path, on }: { path: string; on: boolean }) {
 }
 
 /** Lock or unlock (the ⋯ menu's item; the top bar's padlock while a note is locked). */
-async function togglePrivate(path: string, on: boolean) {
+export async function togglePrivate(path: string, on: boolean) {
   if (on) {
     if (await confirmAsk({ title: "Unlock this note?", body: "Its text goes to the vault unencrypted, readable by anyone who can open the repo.", ok: "Unlock" })) void setPrivate(path, false);
   } else if (!getPassphrase()) openSheet({ kind: "private", then: path });

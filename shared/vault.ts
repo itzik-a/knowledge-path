@@ -8,6 +8,7 @@
      Paths/<title>.md                                        a study path (a checklist of [[links]])
      Habits/<name>.md                                        a habit and its log (see habits.ts)
      Recipes/<name>.md                                       a recipe: ingredients, steps, the days cooked (see recipes.ts)
+     Trips/<name>.md                                         a trip: bookings, places, days, packing (see trips.ts)
      People/<name>.md                                        a person: life dates, other names, a note about them (see people.ts)
      Books/<book>/<NN chapter>.md                            a chapter of a book imported from rsarchive.org (see books.ts)
      anything else .md                                       a note
@@ -16,9 +17,9 @@
    or when it has the topic's tag (#stoicism or #philosophy/stoicism). */
 import { Document, isMap, parse, parseDocument, type Scalar } from "yaml";
 
-export type Kind = "topic" | "resource" | "journal" | "path" | "habit" | "recipe" | "person" | "chapter" | "food" | "note" | "hub";
+export type Kind = "topic" | "resource" | "journal" | "path" | "habit" | "recipe" | "trip" | "person" | "chapter" | "food" | "note" | "hub";
 
-export const FOLDER = { topics: "Topics", resources: "Resources", journal: "Journal", paths: "Paths", habits: "Habits", recipes: "Recipes", people: "People", books: "Books", notes: "Notes", nutrition: "Nutrition" } as const;
+export const FOLDER = { topics: "Topics", resources: "Resources", journal: "Journal", paths: "Paths", habits: "Habits", recipes: "Recipes", trips: "Trips", people: "People", books: "Books", notes: "Notes", nutrition: "Nutrition" } as const;
 export const HUB = ".hub";
 
 /** Paths the app keeps in step with the vault: notes, and SVG drawings (text, so they sync like notes).
@@ -37,6 +38,7 @@ export function kindOf(path: string): Kind {
   if (top === FOLDER.paths) return "path";
   if (top === FOLDER.habits && path.split("/").length === 2) return "habit";
   if (top === FOLDER.recipes && path.split("/").length === 2) return "recipe";
+  if (top === FOLDER.trips && path.split("/").length === 2) return "trip";
   if (top === FOLDER.people && path.split("/").length === 2) return "person";
   if (top === FOLDER.books && path.split("/").length === 3) return "chapter";
   if (top === FOLDER.journal && JOURNAL_RE.test(basename(path))) return "journal";

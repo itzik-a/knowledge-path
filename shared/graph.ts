@@ -62,7 +62,7 @@ function shown(kind: NodeKind, s: GraphShow): boolean {
     case "person": return s.people !== false;
     case "journal": return s.journal;
     case "chapter": return s.chapters;
-    case "habit": case "recipe": case "path": return s.other;
+    case "habit": case "recipe": case "trip": case "path": return s.other;
     case "tag": return s.tags;
     case "missing": return s.missing;
     case "food": return false; // the food log is private (locked) and links nothing
@@ -178,4 +178,4 @@ export function buildGraph(ix: Index, q: GraphQuery): Graph {
   return { nodes: live, edges: edges.map(([a, b]) => [re.get(a)!, re.get(b)!]) };
 }
 
-export const KIND_ORDER: NodeKind[] = ["note", "topic", "resource", "person", "journal", "chapter", "path", "habit", "recipe", "tag", "missing"];
+export const KIND_ORDER: NodeKind[] = ["note", "topic", "resource", "person", "journal", "chapter", "path", "habit", "recipe", "trip", "tag", "missing"];

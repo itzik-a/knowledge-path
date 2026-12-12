@@ -50,6 +50,7 @@ const PAGES: { id: string; title: string; icon: string; href?: string; keys?: st
   { id: "people", title: "People", icon: "👤", href: "#people", keys: "authors timeline" },
   { id: "habits", title: "Habits", icon: "🔁", href: "#habits" },
   { id: "recipes", title: "Recipes", icon: "🍲", href: "#recipes", keys: "cook cooking" },
+  { id: "trips", title: "Trips", icon: "🧳", href: "#trips", keys: "travel holiday vacation plan" },
   { id: "shopping", title: "Shopping list", icon: "🛒", href: "#shopping", keys: "groceries buy" },
   { id: "anime", title: "Anime", icon: "📺", href: "#anime", keys: "shows watching" },
   { id: "nutrition", title: "Nutrition", icon: "🥗", href: "#nutrition", keys: "food log protein calories" },
@@ -88,7 +89,7 @@ function noteUse(id: string) {
 // ── rows ─────────────────────────────────────────────────────────────────────
 
 const docIcon = (d: Doc) => d.resource ? TYPE_EMOJI[d.resource.type] : d.kind === "journal" ? "📓" : d.kind === "path" ? "🧭"
-  : d.kind === "habit" ? d.habit?.icon ?? "🔁" : d.kind === "recipe" ? "🍲" : d.kind === "person" ? "👤" : d.kind === "chapter" ? "📖" : "📝";
+  : d.kind === "habit" ? d.habit?.icon ?? "🔁" : d.kind === "recipe" ? "🍲" : d.kind === "trip" ? "🧳" : d.kind === "person" ? "👤" : d.kind === "chapter" ? "📖" : "📝";
 
 function docItem(ix: Index, d: Doc, q: string, ctx: LaunchCtx): LaunchItem {
   const url = d.resource?.url;

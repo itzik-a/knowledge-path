@@ -163,7 +163,7 @@ export function ResourceRow({ d, ix, showTopics = true, sel }: { d: Doc; ix: Ind
 /** The little picture for an item: its type for a saved link, else its kind (a habit's own icon). */
 export function docEmoji(d: Doc): string {
   if (d.kind === "resource") return TYPE_EMOJI[d.resource!.type];
-  return d.kind === "journal" ? "📓" : d.kind === "path" ? "🧭" : d.kind === "habit" ? d.habit?.icon ?? "🔁" : d.kind === "recipe" ? "🍲" : d.kind === "person" ? "👤" : d.kind === "chapter" ? "📖" : "📝";
+  return d.kind === "journal" ? "📓" : d.kind === "path" ? "🧭" : d.kind === "habit" ? d.habit?.icon ?? "🔁" : d.kind === "recipe" ? "🍲" : d.kind === "trip" ? "🧳" : d.kind === "person" ? "👤" : d.kind === "chapter" ? "📖" : "📝";
 }
 
 /** A row's date: "Updated today 22:39", else "Added 27 Nov 2026" / "Created 25 Nov 2026". */
@@ -187,7 +187,7 @@ export const docLabel = (d: Doc) => (d.kind === "journal" && d.date ? shortDate(
 
 export function NoteRow({ d, ix, showTopics = true, sel }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection }) {
   const label = docLabel(d);
-  const when = d.kind === "journal" ? "Journal" : d.kind === "path" ? "Study path" : d.kind === "habit" ? "Habit" : d.kind === "recipe" ? "Recipe" : rowDate(d, "Created");
+  const when = d.kind === "journal" ? "Journal" : d.kind === "path" ? "Study path" : d.kind === "habit" ? "Habit" : d.kind === "recipe" ? "Recipe" : d.kind === "trip" ? "Trip" : rowDate(d, "Created");
   return (
     <li>
       <RowShell path={d.path} sel={sel}>
