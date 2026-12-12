@@ -28,6 +28,7 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 20. [Home, appearance and settings](#20-home-appearance-and-settings)
 21. [Reminders](#21-reminders)
 22. [The Mac app](#22-the-mac-app)
+23. [Trips](#23-trips)
 
 ---
 
@@ -262,3 +263,13 @@ Always from the device, with its own key; the vault's GitHub Action never calls 
 - **Bear's window**: no title bar; the window's buttons sit over the top of the sidebar and the window drags by the sidebar, the list's head and the note's top bar.
 - **Small**: about 10 MB, drawn by the same engine as the iPhone and iPad (WebKit).
 
+## 23. Trips
+
+- **Planning a trip**: sidebar → More → Trips, or + → Trip: a name, the dates (optional; an idea has none), the cities and who's coming. Each day of the trip gets its own section. The trip is one Markdown note in `Trips/`, readable and editable in Obsidian, and the Trips page lists the trips under way, coming up, ideas and past ones.
+- **Places**: + Place searches for a place by name, near the trip's places or its first city (place names in English), or takes a pasted Google Maps, Apple Maps or OpenStreetMap link (short `maps.app.goo.gl` links too in the Mac app); a long-press (or right-click) on the map drops a pin and names it from what's there. Each place has a kind (see, eat, drink, shop, do, stay), an optional time and a note, and stays in **Places** until it's put on a day.
+- **The plan**: the places not on a day yet, then each day with its stops in order: drag a stop to another day or another place in the day on the Mac and iPad with a mouse, or use its ⋯ (Move up / down, To day N, Back to Places). Tick a stop when you've been. Name a day ("Belém"), add or remove days.
+- **Getting there**: under each stop, how you get to the next one (🚶 12 min, 🚋 tram 15E…), how far it is with a walking time, and a **Directions** button that opens Google Maps (walking when it's close, public transport when not, or the way the leg says). **Order the day** (the day's ⋯) puts its stops in the shortest order from where you're staying; stops with a time keep their place, and Undo puts it back. **How do I get there?** (a stop's ⋯) and **Plan the legs with Claude** (a day's ⋯) ask Claude, only when you tap Ask Claude, from this device with its own key: it searches the web for lines, times and fares, and you check and change its answer before Save writes the legs.
+- **The map**: every place with a location, numbered and coloured by day, with each day's route as a line; chips show all, the unplanned places, or one day; a tap on a pin shows its card (open it, Directions, Google Maps); "where I am" on request. Beside the plan on a wide screen, a tab on the iPhone. Map tiles you've seen stay on the device for offline use.
+- **Bookings**: flights, trains, buses, ferries, cars, stays, tickets and tables, in time order: when, what, the reference (a tap copies it), the price, the link. The next one shows at the top of the trip and on Home. **Remind me** in a booking's sheet (the evening before, 3 or 1 hours before, or a time you choose) sends a push reminder; it follows the booking if its date or time changes. When you add the trip's first reference, the app offers to **lock** the trip so it's stored encrypted.
+- **Packing**: a checklist; add several at once with commas.
+- **Home**: a Trips card with the next trip, its next booking and today's stops while a trip is under way.

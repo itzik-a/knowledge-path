@@ -1073,7 +1073,7 @@ All seven milestones are built (126–132). What changed while building:
 - **Rules** were already a hairline; nothing changed there.
 - **The Mac window** needs the app built again (`npm run mac:build`); the page only makes room for the traffic lights when the new build tells it to (`html.mac-overlay`), so an older build that loads the site looks as before. Still to check by hand: dragging the window, double-click to zoom, the lights over a narrowed sidebar.
 
-## 34. Planning a trip (planned 2026-12-12)
+## 34. Planning a trip (planned and built 2026-12-12)
 
 **Asked by the user**: for now only planning a trip, not documenting it (§8 waits): the places I want to visit, a map, and how to get to each one. **Decided with the user**: directions open Google Maps (no Apple Maps, no setting); links plus Claude on tap are enough for getting around (no routes drawn in the app); place names in English; bookings (flights, stays, the rest) are part of the trip. The note is the same `Trips/` note §8 describes, so a planned trip can later become the record of it.
 
@@ -1137,6 +1137,8 @@ MapLibre GL with **OpenFreeMap** tiles (free, no key), loaded on first use throu
 136. **Getting there**: leg distances and estimates, Google Maps directions, Order the day, Claude's "How do I get there?" and "Plan the legs".
 137. **Bookings**: the booking sheet (add, edit, by kind), copy a ref, lock offered, booking reminders by push, the next booking on Home.
 138. **Docs** (FEATURES.md, CLAUDE.md, this plan's status), the UI audit, deploy.
+
+Status 2026-12-12: 133–138 built, one commit each. Changed while building: Claude's legs don't go through `/ask` but a sheet of their own (`components/LegsSheet.tsx`, the device's key, web search; its answer is checked and edited before Save); booking reminders are `alerts:` in the trip's frontmatter, not in the booking line, so a locked trip's reminders read the same on a device without the passphrase (the push sync removes what a device doesn't work out). Checked: typecheck, the tests (trips, geo, ordering, legs, alerts), the UI audit's trip screens on every device and theme (the map with WebGL in headless Chrome). Still to check on the devices: drag and drop, long-press to drop a pin, the real tiles and where I am, short Google links in the Mac app (needs a rebuild, `npm run mac:build`), a booking reminder arriving.
 
 ### Ideas noted (not in 133–138)
 - **Places from a saved link**: "Lisbon's 20 best cafés" → Claude lists its places (on tap) → I tick which go into the trip.
