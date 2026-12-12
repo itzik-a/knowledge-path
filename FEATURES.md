@@ -56,7 +56,9 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 
 ## 3. Notes, the journal and the editor
 
-- **Notes** by folder, a **Journal** with a calendar (one file per day), a **Tags** tab (every tag with its count and page) and the **Graph** tab.
+- **Notes**, organised like Bear: sections (**Notes**, **Today** (made or changed today), **Todo** (a task left to tick), **Untagged**, **Locked**, **Other** (study paths, templates and the app's own notes)), then **tags as a tree** (`#philosophy/stoics` under `#philosophy`, pinned tags first) and, folded, folders. One list of rows: the title, the date ("11:40", "Tue", "3 Dec") and two lines of the note's text, pinned notes first; sorted by updated, created or title; a filter for the section. The sections are a column on the left on the Mac and iPad, a button above the list on the iPhone. New note in a tag's section gets that tag, in a folder's that folder. Remembered per device.
+- **A note beside the list** on the Mac and the iPad in landscape (like Bear): the note opens in a third column and the list stays where it was; links, Back and ⌘K open notes there too. A button above the note hides the list for a wide note. ⌘F finds in the note only.
+- A **Journal** with a calendar (one file per day) and the **Graph** tab. A tag's page (`#tag`) lists everything with it, saved links too.
 - **Live preview**, like Obsidian's: while writing, Markdown's marks are hidden except on the line the cursor is on, so headings, **bold**, *italic*, ~~struck~~, `code`, ==highlights==, links and `[[links]]` read formatted; lists get bullets, `- [ ]` a box that ticks with a tap, quotes a side bar, callouts their kind, `---` a rule. ⌘-click opens a link. The Aa panel's **Editor** switch turns it off (Markdown as written), per device.
 - **The editor** (CodeMirror): per-line direction, `[[` and `#` completion (aliases too), Markdown shortcuts (⌘B ⌘I ⌘K, ⌘↩ toggles a task, ⌘⌥1–3 headings, ⌥↑/⌥↓ moves list items), wrap-on-type for `*` `_` `=` `~` `` ` ``.
 - **Slash commands**: `/todo`, `/h1`–`/h3`, lists, quotes, callouts, tables, code, dividers, `/footnote`, `/today` `/yesterday` `/tomorrow`, `/sketch`, `/dictate`, `/ask`, `/shortcuts`, and one per template.
@@ -220,7 +222,7 @@ Always from the device, with its own key; the vault's GitHub Action never calls 
 - **A quick expense**: `spent 45 coffee`, `paid $12 lunch`, `₪45 coffee` or `שילמתי 30 קפה` → Add an expense: the amount and ₪ / $, what for, the day (⌘← ⌘→), the category guessed (the last expense with the same note, else a word like coffee → Eating out) and changeable (↑ ↓ or a tap); ↩ adds it to Finance, ⌘Z takes it back. When Finance is locked its PIN is asked right there; opened that way, Finance locks again 5 minutes after the last quick expense.
 - **Claude on the clipboard**: `clip` lists Fix spelling and grammar, Translate (Hebrew ↔ English), Summarise, Explain; `clip what does this mean?` asks your own question. Claude answers only when you pick one (Haiku by default, this device's key); ↩ copies the answer, ⌘S keeps the text and the answer as a note, ⌘↩ asks again. In the launcher they show when there's text on the clipboard.
 - **Preview** beside the rows (the Mac launcher, and ⌘K on a wide screen with a mouse): the chosen page's text, a saved link's summary and notes, a recipe's ingredients, a person, a topic's overview; a locked note shows only that it's locked. ⌘P hides or shows it.
-- **Pins**: pin any item and tags; they show on Home, in the sidebar and at the top of Notes.
+- **Pins**: pin any item and tags; they show on Home, in the sidebar, at the top of every Notes section (notes) and first among Notes' tags (tags).
 - **Select mode** in the Library, Notes, Journal, Recipes and the Inbox: delete, set status, add or remove a topic, make a study path, pin, lock, move to a folder, copy as links, all with one Undo.
 - **Undo** toasts after every change; deletions always ask first.
 
