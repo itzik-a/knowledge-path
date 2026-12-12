@@ -554,7 +554,7 @@ const theme = EditorView.baseTheme({
     background: "var(--accent)", boxSizing: "border-box",
   },
   ".cm-lp-bullet.hollow::before": { background: "transparent", border: "1.5px solid var(--accent)" },
-  ".cm-lp-num": { color: "var(--accent)", fontVariantNumeric: "tabular-nums" },
+  ".cm-lp-num, .cm-lp-num *": { color: "var(--accent) !important", fontVariantNumeric: "tabular-nums" },
   ".cm-lp-task": {
     display: "inline-block", width: "1.05em", height: "1.05em", margin: "0 .45em 0 .05em", verticalAlign: "-.15em",
     border: "1.5px solid var(--muted)", borderRadius: "5px", cursor: "pointer", boxSizing: "border-box",

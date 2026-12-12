@@ -42,7 +42,6 @@ const style = HighlightStyle.define([
   { tag: t.quote, color: "var(--muted)", fontStyle: "italic" },
   { tag: t.monospace, fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace", fontSize: ".9em" },
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: "var(--muted)" },
-  { tag: t.list, color: "var(--muted)" },
 ]);
 
 const theme = EditorView.theme({
