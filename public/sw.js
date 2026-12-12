@@ -3,8 +3,12 @@
      launch; falls back to the cached copy if offline or slow (3 s).
    - Same-origin files (hashed JS/CSS, icons): cache first. Hashed names
      change on every build, so a cached file is never stale.
+   - Map tiles from OpenFreeMap (a trip's map, PLAN.md §34): network first, the copy kept for when there's no
+     network (on a trip), at most MAP_MAX of them, the oldest dropped first.
    - Anything else (the GitHub API, YouTube, images on other sites) is not touched. */
 const CACHE = "knowledge-path-v1";
+const MAP_CACHE = "knowledge-path-map";
+const MAP_MAX = 6000;
 const PAGE = new URL("./", self.registration.scope).href;
 
 /* On install, cache the current page and the files it references, so the
@@ -27,7 +31,7 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+    for (const k of await caches.keys()) if (k !== CACHE && k !== MAP_CACHE) await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -55,8 +59,30 @@ async function asset(req) {
   return res;
 }
 
+let mapPuts = 0;
+async function mapTile(req) {
+  const cache = await caches.open(MAP_CACHE);
+  try {
+    const res = await fetch(req);
+    if (res.ok) {
+      await cache.put(req, res.clone());
+      // now and then, drop the oldest beyond the limit (keys come oldest first)
+      if (++mapPuts % 200 === 0) {
+        const keys = await cache.keys();
+        for (const k of keys.slice(0, Math.max(0, keys.length - MAP_MAX))) await cache.delete(k);
+      }
+    }
+    return res;
+  } catch (err) {
+    const hit = await cache.match(req);
+    if (hit) return hit;
+    throw err;
+  }
+}
+
 self.addEventListener("fetch", (e) => {
   const req = e.request;
+  if (req.method === "GET" && new URL(req.url).hostname === "tiles.openfreemap.org") { e.respondWith(mapTile(req)); return; }
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
   e.respondWith(req.mode === "navigate" ? page(req) : asset(req));
 });

@@ -1,6 +1,9 @@
 /* #trips: trips under way, coming up, ideas, and past ones folded; and one trip's page (#doc/Trips/<name>.md, PLAN.md
    §34): its bookings, the places not on a day yet, the days with their stops and legs, and packing. */
-import { useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
+import { Suspense, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
+import { lazyPart } from "../lib/lazy";
+import { Boundary } from "../components/Boundary";
+import type { MapDay } from "../components/TripMap";
 import type { Doc, Index } from "../../shared/index.ts";
 import { bookingAt, dayDate, daysBetween, shortDay, tripDates, tripLength, tripPhase, type Day, type Place, type Trip } from "../../shared/trips.ts";
 import { todayISO } from "../../shared/vault.ts";
@@ -18,6 +21,9 @@ import {
 } from "../state/trips";
 import { DocTags, LinkedFrom, TitleInput, togglePrivate } from "./DocPage";
 import { ReminderLine, remindItem } from "../components/NoteRemind";
+
+// the map is MapLibre: loaded only when a map is shown (src/lib/lazy.ts)
+const TripMap = lazyPart(() => import("../components/TripMap"));
 
 const byStart = (a: Doc, b: Doc) => (a.trip!.start ?? "").localeCompare(b.trip!.start ?? "") || a.title.localeCompare(b.title);
 
@@ -68,12 +74,16 @@ function TripList({ title, trips }: { title: string; trips: Doc[] }) {
   );
 }
 
-type Tab = "plan" | "bookings" | "packing";
+type Tab = "plan" | "map" | "bookings" | "packing";
 
 export function TripPage({ d, ix }: { d: Doc; ix: Index }) {
   const t = d.trip!;
   const trip = useTrip(d);
-  const [tab, setTab] = useSessionState<Tab>(`knowledgePath.trip.tab.${d.path}`, "plan");
+  const [tabRaw, setTab] = useSessionState<Tab>(`knowledgePath.trip.tab.${d.path}`, "plan");
+  const [mapDay, setMapDay] = useSessionState<MapDay>(`knowledgePath.trip.mapDay.${d.path}`, "all");
+  // wide enough, the map sits beside the plan instead of being a tab
+  const wide = useMedia("(min-width: 1280px)");
+  const tab: Tab = wide && tabRaw === "map" ? "plan" : tabRaw;
   const [editing, setEditing] = useState(false);
   const today = todayISO();
   const phase = tripPhase(t, today);
@@ -130,17 +140,37 @@ export function TripPage({ d, ix }: { d: Doc; ix: Index }) {
             {trip.intro && <section className="card"><p className="small" dir="auto">{trip.intro}</p></section>}
             <Seg<Tab> className="trip-tabs" label="Show" value={tab} onChange={setTab} options={[
               { id: "plan", label: "Plan" },
+              ...(wide ? [] : [{ id: "map" as const, label: "Map" }]),
               { id: "bookings", label: trip.bookings.length ? `Bookings · ${trip.bookings.length}` : "Bookings" },
               { id: "packing", label: trip.packing.length ? `Packing · ${packed}/${trip.packing.length}` : "Packing" },
             ]} />
-            {tab === "plan" ? <PlanTab d={d} trip={trip} />
-              : tab === "bookings" ? <BookingsTab d={d} trip={trip} />
-              : <PackingTab d={d} trip={trip} />}
+            {(() => {
+              const body = tab === "plan" ? <PlanTab d={d} trip={trip} />
+                : tab === "map" ? <MapPart d={d} trip={trip} show={mapDay} onShow={setMapDay} />
+                : tab === "bookings" ? <BookingsTab d={d} trip={trip} />
+                : <PackingTab d={d} trip={trip} />;
+              return wide ? (
+                <div className="trip-cols">
+                  <div className="trip-col">{body}</div>
+                  <aside className="trip-map-col"><MapPart d={d} trip={trip} show={mapDay} onShow={setMapDay} /></aside>
+                </div>
+              ) : body;
+            })()}
           </>
         )}
       <LinkedFrom ix={ix} path={d.path} />
       <DocTags d={d} />
     </>
+  );
+}
+
+function MapPart({ d, trip, show, onShow }: { d: Doc; trip: Trip; show: MapDay; onShow: (v: MapDay) => void }) {
+  return (
+    <Boundary quiet>
+      <Suspense fallback={<div className="trip-map loading" />}>
+        <TripMap path={d.path} trip={trip} show={show} onShow={onShow} />
+      </Suspense>
+    </Boundary>
   );
 }
 

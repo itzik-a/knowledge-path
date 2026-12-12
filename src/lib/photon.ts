@@ -53,6 +53,15 @@ export async function searchPlaces(q: string, near?: LatLng, signal?: AbortSigna
   return (j.features ?? []).map(hitOf).filter((h): h is PlaceHit => !!h && !seen.has(h.id) && !!seen.add(h.id));
 }
 
+/** What's at a dropped pin: the nearest named place, for the name. */
+export async function placeAt(at: LatLng): Promise<PlaceHit | undefined> {
+  const p = new URLSearchParams({ lat: String(at.lat), lon: String(at.lng), lang: "en", limit: "1" });
+  const r = await fetch(`https://photon.komoot.io/reverse?${p}`);
+  if (!r.ok) return undefined;
+  const f = ((await r.json()) as { features?: Feature[] }).features?.[0];
+  return f ? hitOf(f) : undefined;
+}
+
 /** Where a city is, for searching near it before the trip has any places with a location (kept for the session). */
 export async function cityCenter(city: string): Promise<LatLng | undefined> {
   const key = `knowledgePath.city.${city.toLowerCase()}`;

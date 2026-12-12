@@ -46,6 +46,9 @@ const PHOTON = { type: "FeatureCollection", features: [
 /** The body for a request the audit answers, else undefined (it fails offline). */
 export function mockFor(url: string): string | undefined {
   if (url.startsWith("https://photon.komoot.io/api/")) return JSON.stringify(PHOTON);
+  if (url.startsWith("https://photon.komoot.io/reverse")) return JSON.stringify({ type: "FeatureCollection", features: PHOTON.features.slice(0, 1) });
+  // the trip map's style: a plain background (no tiles), so the markers and day lines are drawn and checked
+  if (url.startsWith("https://tiles.openfreemap.org/styles/")) return JSON.stringify({ version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": "#e9e6df" } }] });
   const tts = /^https:\/\/texttospeech\.googleapis\.com\/v1\/voices\?languageCode=([\w-]+)/.exec(url);
   if (tts) return JSON.stringify({ voices: GOOGLE_VOICES.filter((v) => v.languageCodes.includes(tts[1])) });
   if (url.startsWith("https://api.frankfurter.dev/v1/latest")) {

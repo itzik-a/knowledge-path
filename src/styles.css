@@ -2851,3 +2851,33 @@ html.mac-overlay .topbar { padding-inline-start: 84px; }
 .place-hits .hit-name { overflow-wrap: anywhere; }
 .place-geo .link { position: relative; }
 @media (pointer: coarse) { .place-geo .link::after { content: ""; position: absolute; inset: -7px -4px; } }
+/* the trip's map (components/TripMap.tsx) */
+.trip-map { display: grid; gap: 8px; }
+.trip-map.loading { min-height: 60vh; border-radius: var(--radius); background: var(--surface-2); }
+.map-days { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.map-days::-webkit-scrollbar { display: none; }
+.map-days .chip { flex: none; }
+.day-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.map-box { position: relative; height: 62vh; min-height: 320px; border-radius: var(--radius); overflow: hidden; background: var(--surface-2); }
+.map-canvas { position: absolute; inset: 0; }
+.map-note { position: absolute; left: 12px; right: 12px; top: 12px; margin: 0; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--surface); box-shadow: 0 2px 10px rgba(0, 0, 0, .12); }
+.map-card { position: absolute; left: 10px; right: 10px; bottom: 10px; display: grid; gap: 6px; padding: 12px 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
+.map-card p { margin: 0; }
+.map-card-head { display: flex; align-items: center; gap: 8px; }
+.map-pin { width: 28px; height: 28px; padding: 0; border: 2px solid var(--surface); border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  background: var(--surface); color: var(--ink); font: 700 .8rem var(--font); line-height: 1; box-shadow: 0 1px 5px rgba(0, 0, 0, .35); }
+/* a day's stop: its number in ink on the surface, the day's colour as a ring (text never wears a series colour) */
+.map-pin.day { border: 3px solid var(--pin); width: 30px; height: 30px; }
+.map-pin.pool, .map-pin.stay { font-size: .95rem; }
+.map-pin.done { opacity: .55; }
+@media (pointer: coarse) {
+  .map-pin { position: relative; }
+  .map-pin::after { content: ""; position: absolute; inset: -12px; }
+  .trip-map .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+}
+.trip-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.trip-col { display: grid; gap: 14px; min-width: 0; }
+.trip-map-col { position: sticky; top: 16px; }
+.trip-map-col .map-box { height: calc(100vh - 110px); }
+@media (min-width: 1280px) { .main:has(.trip-cols) { max-width: 1320px; } }
+.maplibregl-ctrl-attrib { font-size: 10px; }

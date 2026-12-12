@@ -67,7 +67,7 @@ export type SheetReq =
   /** a trip's details, or a new trip (components/TripSheets.tsx, PLAN.md §34) */
   | { kind: "trip"; path?: string }
   /** add a place to a trip (`day`: null = not on a day yet), or edit one (`line` + `key`) */
-  | { kind: "place"; path: string; day?: number | null; line?: number; key?: string }
+  | { kind: "place"; path: string; day?: number | null; line?: number; key?: string; at?: { lat: number; lng: number } }
   /** name a trip's day */
   | { kind: "tripDay"; path: string; day: number }
   /** add a booking to a trip, or edit one (`line`) */

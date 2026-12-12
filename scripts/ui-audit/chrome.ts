@@ -59,8 +59,10 @@ export class Page {
       // nothing leaves this Mac: every web request fails as if offline (the app runs from file://), except the
       // made-up answers in mocks.ts
       const { requestId: id, request } = m.params as { requestId: string; request: { url: string } };
-      const body = mockFor(request.url);
-      if (body != null) {
+      const body = process.env.AUDIT_MAPS === "live" && request.url.startsWith("https://tiles.openfreemap.org/") ? null : mockFor(request.url);
+      // AUDIT_MAPS=live: OpenFreeMap's real style and tiles, to look at the trip map by eye
+      if (body === null) void this.send("Fetch.continueRequest", { requestId: id }).catch(() => {});
+      else if (body != null) {
         void this.send("Fetch.fulfillRequest", {
           requestId: id, responseCode: 200, body: Buffer.from(body).toString("base64"),
           responseHeaders: [{ name: "Content-Type", value: "application/json" }, { name: "Access-Control-Allow-Origin", value: "*" }],
@@ -75,7 +77,7 @@ export class Page {
 
   static async open(device: Device, profileDir: string): Promise<Page> {
     const proc = spawn(CHROME, ["--headless=new", "--remote-debugging-pipe", "--allow-file-access-from-files", "--hide-scrollbars",
-      "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio",
+      "--disable-gpu", "--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--mute-audio",
       `--user-data-dir=${profileDir}`, "about:blank"], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
     const p = new Page(proc, device);
     const t = await p.send("Target.createTarget", { url: "about:blank" }, false);

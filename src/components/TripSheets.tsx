@@ -2,7 +2,7 @@
    the way to the next stop), a day's name, and a booking. */
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { centerOf, placeUrl, readMapLink, type LatLng } from "../../shared/geo.ts";
-import { cityCenter, searchPlaces, type PlaceHit } from "../lib/photon";
+import { cityCenter, placeAt, searchPlaces, type PlaceHit } from "../lib/photon";
 import { followMapLink, inMacApp } from "../lib/native";
 import {
   BOOKING_KINDS, bookingKind, dayDate, hasGeo, MODES, parseTrip, placeKind, PLACE_KINDS, shortDay,
@@ -111,6 +111,19 @@ export function PlaceSheet({ path, line, keyOf, day: startDay, at, onClose }: {
   const [hint, setHint] = useState("");
   const form = useRef<HTMLFormElement>(null);
   const near = useTripCenter(all, d?.trip?.cities ?? []);
+  // a dropped pin: the nearest named place's name and kind, when the name is still empty
+  useEffect(() => {
+    if (!at) return;
+    let live = true;
+    placeAt(at).then((h) => {
+      if (!live || !h) return;
+      setName((n) => n || h.name);
+      if (h.kind !== "other") setKind((k) => (kindSetRef.current ? k : h.kind));
+    }, () => { /* name it by hand */ });
+    return () => { live = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const kindSetRef = useRef(kindSet);
+  kindSetRef.current = kindSet;
   if (!d) return null;
   const start = d.trip?.start;
   const dayOptions = [{ id: "", label: "Not on a day yet" }, ...trip.days.map((x) => ({ id: String(x.n), label: [`Day ${x.n}`, dayDate(start, x.n) ? shortDay(dayDate(start, x.n)!) : "", x.title].filter(Boolean).join(" · ") }))];

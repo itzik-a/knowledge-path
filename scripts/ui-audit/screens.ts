@@ -296,6 +296,22 @@ export const SCREENS: Screen[] = [
   { id: "trips", name: "Trips", hash: "#trips", bottom: true },
   { id: "trip", name: "A trip: the plan", hash: doc("Trips/Lisbon.md"), bottom: true, core: true, steps: async ({ p }) => { await p.tapText("Plan", ".trip-tabs"); await sleep(300); } },
   { id: "trip-now", name: "A trip under way (today marked)", hash: doc("Trips/Rome weekend.md"), bottom: true },
+  { id: "trip-map", name: "A trip: the map (a tab, or beside the plan)", hash: doc("Trips/Lisbon.md"), steps: async ({ p, fail }) => {
+    if (p.device.width < 1280 && !(await p.tapText("Map", ".trip-tabs"))) return fail("No Map tab");
+    await sleep(2500);
+    // 2 places, 4 stops on days 1–2 and the stay have a location (LX Factory has none)
+    if ((await p.eval<number>(`document.querySelectorAll(".map-pin").length`)) !== 7) fail("The map doesn't show the trip's places");
+  } },
+  { id: "trip-map-day", name: "A trip's map: one day, a marker's card", hash: doc("Trips/Lisbon.md"), steps: async ({ p, fail }) => {
+    if (p.device.width < 1280) await p.tapText("Map", ".trip-tabs");
+    await sleep(2000);
+    if (!(await p.tapText("Day 1", ".map-days"))) return fail("No Day 1 chip");
+    await sleep(600);
+    if ((await p.eval<number>(`document.querySelectorAll(".map-pin").length`)) !== 4) fail("Day 1 should show its 3 stops and the stay");
+    await p.eval(`document.querySelector(".map-pin.day")?.click()`);
+    await sleep(400);
+    if (!(await p.eval<boolean>(`!!document.querySelector(".map-card")`))) fail("A marker's card didn't open");
+  } },
   { id: "trip-bookings", name: "A trip: bookings", hash: doc("Trips/Lisbon.md"), steps: async ({ p, fail }) => { if (!(await p.tapText("Bookings · 3"))) fail("No Bookings tab"); await sleep(400); } },
   { id: "trip-packing", name: "A trip: packing", hash: doc("Trips/Lisbon.md"), steps: async ({ p, fail }) => { if (!(await p.tapText("Packing · 1/3"))) fail("No Packing tab"); await sleep(400); } },
   { id: "trip-tick", name: "A trip: tick a place, then move one to a day", hash: doc("Trips/Lisbon.md"), steps: async ({ p, fail }) => {
