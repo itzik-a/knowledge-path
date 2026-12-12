@@ -965,3 +965,18 @@ RSUs are an investment of their own kind, made of **grants**: the company's tick
 ### Status 2026-12-11
 
 108–115 built, one commit each. **Changed from the plan while building**: rates are loaded by `src/lib/answers.ts` (no `src/lib/rates.ts`); the wrong-layout row is handled by the views themselves (`layout:<text>` sets the field), so there's no `LaunchResult.query`; the expense messages are one pair, `kp:fin` (op `state` / `unlock` / `add`) and `kp:fin-answer`, not `kp:fin-state` / `kp:fin-unlock` / `kp:fin-add`; the clipboard's are `kp:clip-ask` / `kp:clip-chunk` / `kp:clip-done` / `kp:clip-stop`; the launcher shows the preview from 800 px wide and ⌘K from 1000 px with a mouse or trackpad (not 900). **Checked**: typecheck and the tests (64 files, 661 tests; new: calc 15, time zones 8, layout 5, expense 6, clipboard 6); `cargo check`; the UI audit's new screens in every theme (answers with the rates mocked, the layout row, the clipboard rows, the expense view locked, open and added to Finance, the preview pane on the Mac). The audit found the expense view's foot (its Add button) hidden on touch screens, the chosen category not marked, and ₪ / $ under 44 px: fixed. **Not checked here**: the launcher window itself and the Scratchpad window (only in the real app), a real Claude answer on the clipboard, a real PIN. The Scratchpad, the wider launcher and the second shortcut need the new Mac build; the rest reaches the app with the deploy.
+
+## 29. Google voices for Listen and Say it (planned and built 2026-12-12)
+
+**Asked by the user**: Google's Chirp voices in the hub as in Language Path, **with an on/off switch**. **Decided**: the same engine as Language Path (`src/lib/cloudTts.ts`, ported), the user's own Google Cloud key on each device; off by default, switched on per device; the device's voice whenever it's off or Google fails.
+
+- **Where**: Listen (articles, chapters, notes, journal, people, summaries) and Say it (the word view, word cards in #review). Locked notes and Finance have no Listen, so they're never sent.
+- **How**: clips in IndexedDB (a paragraph is paid for once per voice), pieces of ≤ 1200 characters for Google (fewer requests, sentences flow), the next one fetched while one plays; speed changes the playing clip at once.
+- **Settings**: Vault & settings → Voices (switch, key, Test, characters sent this month, Clear saved clips, links to the API and pricing); the Aa panel has the switch too and, while on, Google voice pickers for English and Hebrew ("Best" by default).
+
+### Milestones
+116. **Google voices**: `src/lib/cloudTts.ts` with `tests/cloudTts.test.ts`; Listen and Say it through it with the fallback; `components/GoogleVoices.tsx`, the Voices settings page, the Aa panel's rows; the audit's mock and screens; docs; deploy.
+
+### Status 2026-12-12
+116 built. **Checked**: typecheck, the tests (67 files, 680), the UI audit's `sh-settings-voices` and `aa-google` on the iPhone, iPad and Mac (Google's voice lists mocked; the Aa panel's findings are the ones `aa` already had). **Not checked here** (needs the user): a real key, Chirp's Hebrew voice (Test lists the best voice per language), playing on the iPhone (the first tap unlocks the clip player), the Mac app's launcher Say it.
+

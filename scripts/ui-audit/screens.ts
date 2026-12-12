@@ -233,6 +233,14 @@ export const SCREENS: Screen[] = [
   { id: "aa", name: "The Aa panel", hash: doc("Notes/Long note.md"), steps: async ({ p, fail }) => { if (!(await p.tap(".main .aa-btn, .topbar .aa-btn, .aa-btn"))) fail("No Aa button"); await sleep(500); } },
   { id: "listen-read", name: "Reading aloud, scrolled (floating Edit)", hash: doc("Notes/Long note.md"), steps: async (c) => { await startListen(c); await c.p.eval(`scrollTo(0, 1400)`); await dockFree(c); } },
   { id: "listen-edit", name: "Reading aloud while editing", hash: doc("Notes/Long note.md"), steps: async (c) => { await startListen(c); await editNote(c); if (c.p.device.touch && c.p.device.width < 768) { await c.p.setViewport(c.p.device.height); await sleep(900); } await dockFree(c); } },
+  { id: "aa-google", name: "The Aa panel with Google voices on", hash: doc("Notes/Long note.md"), steps: async ({ p, fail }) => {
+    await p.eval(`(() => { localStorage.setItem("knowledgePath.googleKey", "AIzaAudit"); localStorage.setItem("knowledgePath.google", JSON.stringify({ on: true, voice: {} }));
+      dispatchEvent(new StorageEvent("storage", { key: "knowledgePath.googleKey", newValue: "AIzaAudit" })); dispatchEvent(new StorageEvent("storage", { key: "knowledgePath.google" })); })()`);
+    if (!(await p.tap(".main .aa-btn, .topbar .aa-btn, .aa-btn"))) fail("No Aa button");
+    await sleep(800);
+    const text = await p.eval<string>(`document.querySelector(".read-panel")?.textContent ?? ""`);
+    if (!text.includes("Leda · Chirp 3 HD") || !text.includes("Achernar · Chirp 3 HD")) fail("The Google voices aren't in the Aa panel");
+  } },
   { id: "aa-tap-out", name: "Tap outside the Aa panel", hash: "#notes", steps: tapOut(".aa-btn", ".read-panel") },
   { id: "menu-tap-out", name: "Tap outside a ••• menu", hash: "#topics/Longevity", steps: tapOut(".main .menu > button", ".menu-list") },
   { id: "feed-entry", name: "Feed, an entry opened", hash: "#inbox/feed", steps: async ({ p }) => { await p.tap(".main article, .main .entry-card, .main .card"); await sleep(500); } },
@@ -321,7 +329,7 @@ export const SCREENS: Screen[] = [
   { id: "scratchpad", name: "The Scratchpad note", hash: "#doc/Scratchpad.md" },
   { id: "sh-search-web", name: "Search, a site's keyword", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("yt stoicism lecture"); await sleep(800); } },
   { id: "sh-settings", name: "Vault & settings", hash: "#home", steps: sheet({ kind: "data" }), core: true },
-  ...["vault", "claude", "reminders", "appearance", "home", "notes", "search", "capture", "more"].map((s): Screen => ({ id: `sh-settings-${s}`, name: `Settings → ${s}`, hash: "#home", steps: sheet({ kind: "data", section: s }) })),
+  ...["vault", "claude", "voices", "reminders", "appearance", "home", "notes", "search", "capture", "more"].map((s): Screen => ({ id: `sh-settings-${s}`, name: `Settings → ${s}`, hash: "#home", steps: sheet({ kind: "data", section: s }) })),
   { id: "sh-topic", name: "New topic", hash: "#topics", steps: sheet({ kind: "topic" }) },
   { id: "sh-topic-edit", name: "Edit a topic", hash: "#topics/Longevity", steps: sheet({ kind: "topic", id: "Longevity" }) },
   { id: "sh-habit", name: "Edit a habit", hash: "#habits", steps: sheet({ kind: "habit", path: "Habits/Read.md" }) },

@@ -2,6 +2,8 @@
    and locked notes, Claude (this device's key, the models, filling in saved links), appearance, Home, checklists,
    search and the launcher, saving from other apps, backup and more. `openSheet({ kind: "data", section })` opens a page straight away. */
 import { ClaudeSection } from "./ClaudeKey";
+import { GoogleVoicesSection } from "./GoogleVoices";
+import { useGoogleChars, useGoogleKey, useGoogleOn } from "../lib/cloudTts";
 import { RemindersSection } from "./Reminders";
 import { usePushConfig } from "../lib/push";
 import { confirmAsk } from "../lib/confirm";
@@ -16,7 +18,7 @@ import { removeSuggestions, suggestionCount } from "../state/actions";
 import { clearAll } from "../state/db";
 import { allRecords, readFile, useIndex, useVault, writeFiles } from "../state/store";
 import { DEFAULT_REPO, TOKEN_URL, checkRepo, connect, disconnect, getConfig, syncNow, useSyncStatus, type RepoCheck, type SyncStatus } from "../state/sync";
-import { IconBack, IconBell, IconCheckbox, IconDownload, IconExternal, IconGrip, IconHome, IconLaptop, IconLink, IconNext, IconRefresh, IconSearch, IconSliders, IconSpark } from "./Icons";
+import { IconListen, IconBack, IconBell, IconCheckbox, IconDownload, IconExternal, IconGrip, IconHome, IconLaptop, IconLink, IconNext, IconRefresh, IconSearch, IconSliders, IconSpark } from "./Icons";
 import { MacSection } from "./MacSettings";
 import { inMacApp } from "../lib/native";
 import { AccentPicker, THEMES, ThemePicker } from "./ThemePicker";
@@ -38,10 +40,11 @@ export function DataPill({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-type Page = "vault" | "claude" | "reminders" | "appearance" | "home" | "notes" | "search" | "capture" | "mac" | "more";
+type Page = "vault" | "claude" | "voices" | "reminders" | "appearance" | "home" | "notes" | "search" | "capture" | "mac" | "more";
 const PAGES: { id: Page; label: string; icon: (p: { width?: number; height?: number }) => ReactNode }[] = [
   { id: "vault", label: "Vault & sync", icon: IconRefresh },
   { id: "claude", label: "Claude", icon: IconSpark },
+  { id: "voices", label: "Voices", icon: IconListen },
   { id: "reminders", label: "Reminders", icon: IconBell },
   { id: "appearance", label: "Appearance", icon: IconSliders },
   { id: "home", label: "Home", icon: IconHome },
@@ -80,6 +83,7 @@ export function DataSheet({ onClose, section }: { onClose: () => void; section?:
               </section>
             </>}
             {page === "claude" && <><ClaudeSection /><EnricherSection /></>}
+            {page === "voices" && <GoogleVoicesSection />}
             {page === "reminders" && <RemindersSection />}
             {page === "appearance" && (
               <section className="dlg-section" aria-labelledby="theme-title">
@@ -119,12 +123,16 @@ function SettingsMenu({ onPick }: { onPick: (p: Page) => void }) {
   const sink = useSinkChecked();
   const push = usePushConfig();
   const web = useWebSearch();
+  const gKey = useGoogleKey();
+  const gOn = useGoogleOn();
+  const gChars = useGoogleChars();
   const shown = order.filter((id) => !hidden.includes(id)).length;
   const cfg = getConfig();
   const repo = cfg ? `${cfg.owner}/${cfg.repo}` : undefined;
   const sub: Record<Page, string> = {
     vault: repo ? `${sync.text} · ${repo}` : "Not connected: notes stay on this device",
     claude: key ? `Key on this device · ${usd(spent)} this month` : "No key on this device",
+    voices: !gKey ? "This device's own voices" : gOn ? `Google voices on · ${gChars.toLocaleString()} characters this month` : "Google voices off: this device's own",
     reminders: !push ? "Not set up on this device" : push.device ? `On here · ${push.name ?? "this device"}` : "Off on this device",
     appearance: `${THEMES.find((t) => t.id === theme)?.label ?? "System"} · ${ACCENTS.find((a) => a.id === accent)?.name ?? "Plum"}`,
     home: `${shown} of ${order.length} cards shown`,

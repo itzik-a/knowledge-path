@@ -7,7 +7,9 @@ import { createPortal } from "react-dom";
 import { ALIGNS, EDITOR_MODES, FONTS, SIZES, SPACINGS, WIDTHS, isDefaultReading, resetReading, setReading, useReading } from "../lib/reading";
 import { setTheme, useTheme } from "../lib/theme";
 import { THEMES } from "./ThemePicker";
-import { Select, Seg, useMedia } from "./ui";
+import { Select, Seg, Switch, useMedia } from "./ui";
+import { GoogleVoicePick } from "./GoogleVoices";
+import { setGooglePrefs, useGoogleKey, useGoogleOn } from "../lib/cloudTts";
 import { canListen, RATES, setListenPrefs, setListenRate, useListenPrefs, useVoices, voicesFor } from "../lib/listen";
 import type { SpeechLang } from "../../shared/speech.ts";
 import { swallowClick } from "../lib/backdrop";
@@ -116,11 +118,19 @@ function ReadingPanel({ anchor, onClose }: { anchor: React.RefObject<HTMLButtonE
   );
 }
 
-/** Listen's speed and a voice for each language (this device's voices). */
+/** Listen's speed and a voice for each language (this device's voices, or Google's while they're on). */
 function ListenRows() {
   const prefs = useListenPrefs();
+  const gKey = useGoogleKey();
+  const gOn = useGoogleOn();
   useVoices();
   const voiceRow = (lang: SpeechLang, label: string) => {
+    if (gOn) return (
+      <div className="read-row">
+        <span className="eyebrow">{label}</span>
+        <GoogleVoicePick tag={lang === "he" ? "he-IL" : "en-US"} label={label} />
+      </div>
+    );
     const vs = voicesFor(lang);
     if (!vs.length) return null;
     return (
@@ -137,6 +147,12 @@ function ListenRows() {
         <span className="eyebrow">Listen speed</span>
         <Seg<string> value={String(prefs.rate)} options={RATES.map((r) => ({ id: String(r), label: `${r}×` }))} onChange={(v) => setListenRate(Number(v))} label="Listen speed" />
       </div>
+      {gKey && (
+        <div className="read-row">
+          <span className="eyebrow">Google voices</span>
+          <Switch on={gOn} onChange={(on) => setGooglePrefs({ on })} label="Google voices" />
+        </div>
+      )}
       {voiceRow("en", "English voice")}
       {voiceRow("he", "Hebrew voice")}
     </>

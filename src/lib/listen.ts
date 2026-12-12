@@ -1,5 +1,6 @@
 /* Listen (PLAN.md §16, milestone 58): the browser's own speech reads a page aloud, a paragraph at a time, so it's free,
-   works offline and sends nothing anywhere. One session at a time, kept here (not in React), so it goes on while I move
+   works offline and sends nothing anywhere; with Google voices switched on (PLAN.md §29, src/lib/cloudTts.ts) each piece
+   is a Google clip instead, the next one fetched while one plays, and any failure reads on with the device's voice. One session at a time, kept here (not in React), so it goes on while I move
    around the app; the dock (components/Listen.tsx) shows it. The paragraphs are read from the page's rendered text
    (`collectBlocks`): each block's own text, in order; the one being read is marked with the CSS Custom Highlight API
    (`::highlight(kp-listen)`), so the page's DOM never changes. Where I stopped is kept per file per device
@@ -7,6 +8,8 @@
    Pausing cancels the speech and starts the paragraph's piece again on resume: speechSynthesis.pause() is unreliable. */
 import { useSyncExternalStore } from "react";
 import { speechChunks, speechLang, speechText, type SpeechLang } from "../../shared/speech.ts";
+import { googleOn, playCloud, prefetchCloud, setCloudRate, stopCloud } from "./cloudTts";
+import { showToast } from "./toast";
 
 export interface Block { text: string; lang: SpeechLang }
 export interface ListenState {
@@ -36,6 +39,12 @@ let els: HTMLElement[] = [];
 let nodes: Text[][] = [];
 let chunk = 0;
 let gen = 0;
+/** Google failed in this reading: the device's voice for the rest of it */
+let cloudFailed = false;
+/** Google takes longer pieces (up to 5000 bytes a request): fewer requests, and sentences flow */
+const CLOUD_PIECE = 1200;
+const useCloud = () => googleOn() && !cloudFailed;
+const piecesOf = (text: string) => speechChunks(text, useCloud() ? CLOUD_PIECE : 220);
 const listeners = new Set<() => void>();
 const emit = () => { listeners.forEach((l) => l()); };
 
@@ -134,11 +143,26 @@ function speak() {
   if (!s || !state) return;
   const my = ++gen;
   if (s.speaking || s.pending) s.cancel();
+  stopCloud();
   const block = state.blocks[state.i];
   if (!block) return finish();
-  const pieces = speechChunks(block.text);
+  const pieces = piecesOf(block.text);
   const voiceId = prefs.voice[block.lang];
   const voice = voiceId ? voicesFor(block.lang).find((v) => v.voiceURI === voiceId) : undefined;
+  const next = () => { if (my !== gen) return; chunk++; say(); };
+  const onDevice = (text: string) => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = voice?.lang ?? LANG_TAG[block.lang];
+    if (voice) u.voice = voice;
+    u.rate = state!.rate;
+    u.onend = next;
+    u.onerror = (e) => {
+      if (my !== gen || e.error === "interrupted" || e.error === "canceled") return;
+      if (e.error === "not-allowed") { pauseListen(); return; } // iOS: speech needs a tap to start again
+      next();
+    };
+    s.speak(u);
+  };
   const say = () => {
     if (my !== gen || !state) return;
     if (chunk >= pieces.length) {
@@ -149,17 +173,18 @@ function speak() {
       emit(); mark();
       return speak();
     }
-    const u = new SpeechSynthesisUtterance(pieces[chunk]);
-    u.lang = voice?.lang ?? LANG_TAG[block.lang];
-    if (voice) u.voice = voice;
-    u.rate = state.rate;
-    u.onend = () => { if (my !== gen) return; chunk++; say(); };
-    u.onerror = (e) => {
-      if (my !== gen || e.error === "interrupted" || e.error === "canceled") return;
-      if (e.error === "not-allowed") { pauseListen(); return; } // iOS: speech needs a tap to start again
-      chunk++; say();
-    };
-    s.speak(u);
+    const text = pieces[chunk];
+    if (!useCloud()) return onDevice(text);
+    // the next piece while this one plays
+    const after = pieces[chunk + 1] ?? (state.blocks[state.i + 1] && piecesOf(state.blocks[state.i + 1].text)[0]);
+    const afterLang = pieces[chunk + 1] ? block.lang : state.blocks[state.i + 1]?.lang;
+    if (after && afterLang) prefetchCloud(after, LANG_TAG[afterLang]);
+    playCloud(text, LANG_TAG[block.lang], state.rate).then((ended) => { if (ended) next(); }, (e: unknown) => {
+      if (my !== gen) return;
+      cloudFailed = true;
+      showToast(`Google's voice didn't work (${e instanceof Error ? e.message : "no answer"}): reading with this device's voice`);
+      onDevice(text);
+    });
   };
   say();
 }
@@ -177,6 +202,7 @@ export function startListen(opts: { key: string; title: string; href: string; ro
   els = got.els;
   nodes = got.nodes;
   chunk = 0;
+  cloudFailed = false;
   const i = Math.min(opts.from ?? placeOf(opts.key, got.blocks.length) ?? 0, got.blocks.length - 1);
   state = { key: opts.key, title: opts.title, href: opts.href, blocks: got.blocks, i, playing: true, rate: prefs.rate };
   emit(); mark(); speak();
@@ -197,6 +223,7 @@ export function pauseListen() {
   if (!state) return;
   gen++;
   synth()?.cancel();
+  stopCloud();
   state = { ...state, playing: false };
   savePlace(state.key, state.i, state.blocks.length);
   emit();
@@ -226,13 +253,16 @@ export function setListenRate(rate: number) {
   if (!state) return;
   state = { ...state, rate };
   emit();
-  if (state.playing) speak(); // the piece again, at the new speed
+  if (!state.playing) return;
+  if (useCloud()) setCloudRate(rate); // a clip changes speed as it plays
+  else speak(); // the piece again, at the new speed
 }
 
 /** Stop reading (and remember where, unless it got to the end). */
 export function stopListen(keepPlace = true) {
   gen++;
   synth()?.cancel();
+  stopCloud();
   if (keepPlace && state && state.i > 0) savePlace(state.key, state.i, state.blocks.length);
   state = null;
   els = [];

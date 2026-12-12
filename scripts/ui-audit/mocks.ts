@@ -1,5 +1,6 @@
 /* Made-up answers for the few web APIs a screen needs (everything else fails as if offline): Wiktionary's
-   definitions for the word view (PLAN.md §27), and frankfurter.dev's rates for the launcher's currency answers (§28).
+   definitions for the word view (PLAN.md §27), frankfurter.dev's rates for the launcher's currency answers (§28) and
+   Google's voice lists (§29).
    Shaped like the real ones, trimmed. */
 
 const a = (w: string) => `<a rel="mw:WikiLink" href="/wiki/${w}" title="${w}">${w}</a>`;
@@ -26,8 +27,19 @@ const WIKTIONARY: Record<string, unknown> = {
   },
 };
 
+/** Google Text-to-Speech's voice lists (PLAN.md §29), trimmed. */
+const GOOGLE_VOICES = [
+  { name: "en-US-Chirp3-HD-Leda", languageCodes: ["en-US"], ssmlGender: "FEMALE" },
+  { name: "en-US-Chirp3-HD-Charon", languageCodes: ["en-US"], ssmlGender: "MALE" },
+  { name: "en-US-Wavenet-F", languageCodes: ["en-US"], ssmlGender: "FEMALE" },
+  { name: "he-IL-Chirp3-HD-Achernar", languageCodes: ["he-IL"], ssmlGender: "FEMALE" },
+  { name: "he-IL-Wavenet-A", languageCodes: ["he-IL"], ssmlGender: "FEMALE" },
+];
+
 /** The body for a request the audit answers, else undefined (it fails offline). */
 export function mockFor(url: string): string | undefined {
+  const tts = /^https:\/\/texttospeech\.googleapis\.com\/v1\/voices\?languageCode=([\w-]+)/.exec(url);
+  if (tts) return JSON.stringify({ voices: GOOGLE_VOICES.filter((v) => v.languageCodes.includes(tts[1])) });
   if (url.startsWith("https://api.frankfurter.dev/v1/latest")) {
     return JSON.stringify({ amount: 1, base: "EUR", date: "2026-12-10", rates: { USD: 1.0512, ILS: 3.8721, GBP: 0.8334, JPY: 162.41, CHF: 0.9402 } });
   }
