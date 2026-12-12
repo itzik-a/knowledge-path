@@ -874,7 +874,12 @@ a.chip { color: var(--ink); }
 .prose a { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); text-underline-offset: 2px; }
 .prose a.wikilink { text-decoration: none; background: var(--accent-soft); border-radius: 5px; padding: 0 4px; font-weight: 550; }
 .prose a.wikilink.missing { background: transparent; color: var(--muted); text-decoration: underline dashed; }
-.prose a.hashtag { text-decoration: none; font-weight: 550; }
+/* Bear's tags: a grey rounded box, the text in the ink */
+.prose a.hashtag { text-decoration: none; color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); border-radius: 5px; padding: 1px 5px; font-size: .92em; }
+/* a link written [text](url "preview"): a card, as in the editor */
+.prose a.link-card { display: inline-flex; flex-direction: column; width: min(320px, 100%); margin: .25em 0; vertical-align: bottom; border-radius: 12px; overflow: hidden; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line), 0 1px 3px rgba(0, 0, 0, .06); text-decoration: none; color: var(--ink); font-weight: 560; line-height: 1.35; padding: 10px 12px; }
+.prose a.link-card img { order: -1; display: block; width: calc(100% + 24px); margin: -10px -12px 10px; aspect-ratio: 1.91; object-fit: cover; background: var(--surface-2); }
+.prose a.link-card::after { content: attr(data-host); font-size: .82em; font-weight: 400; color: var(--muted); }
 .task-box { width: 20px; height: 20px; margin: 0 6px 0 0; vertical-align: -4px; accent-color: var(--accent); cursor: pointer; }
 .embed-chip { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--surface-2); font-size: .88rem; }
 .hashtag-chip { display: inline-flex; align-items: center; min-height: 30px; padding: 2px 10px; border-radius: 999px; background: var(--surface-2); font-size: .84rem; font-weight: 600; }

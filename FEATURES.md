@@ -68,7 +68,8 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 - **Slash commands**: `/todo`, `/h1`–`/h3`, lists, quotes, callouts, tables, code, dividers, `/footnote`, `/today` `/yesterday` `/tomorrow`, `/sketch`, `/dictate`, `/ask`, `/shortcuts`, and one per template.
 - **Keyboard bar** above the iPhone/iPad on-screen keyboard: a floating rounded bar, like Apple Notes', that scrolls sideways and also shows the completion menu. On the iPad it sits over the page, beside the sidebar.
 - **Find and replace** (⌘F); the outline and the word count with reading time are in the ⓘ panel (a word count stays under other editors).
-- **Bear's small touches in the editor**: code blocks as a box with their ``` lines hidden until you're inside, a small ↗ after web links, light task boxes, and with a mouse a heading's fold arrow in the left margin.
+- **Bear's small touches in the editor**: code blocks as a box with their ``` lines hidden until you're inside, light task boxes, grey tags, links in the accent colour without an underline, and with a mouse a heading's fold arrow in the left margin.
+- **Edit Link**, like Bear's: the pencil after a web link opens a small panel with the link's text and address and **Show preview**, which draws the link as a card (the picture and site of your saved link with that address, else its text and site). The Markdown stays a plain link that Obsidian reads (`[text](url "preview")`).
 - **Paste a URL over text** to make a link; a bare URL offers "Save as link".
 - **Dictation** through the browser's speech recognition (Hebrew when the line is Hebrew).
 - **Templates** in `Templates/` with `{{title}}`, `{{date}}`, `{{time}}` and formatted dates; built-in starters are offered.

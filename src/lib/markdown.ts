@@ -22,6 +22,8 @@ export interface MdEnv {
   depth?: number;
   /** The note being shown, so it never embeds itself. */
   self?: string;
+  /** A web address's picture and site from the vault's saved link with it, for a preview card. */
+  linkInfo?: (url: string) => { image?: string; site?: string } | undefined;
 }
 
 /** The part of a body under a heading (to the next heading of the same level or higher); undefined if there's none. */
@@ -241,6 +243,18 @@ md.renderer.rules.link_open = (tokens, idx, opts, env, self) => {
   // a link whose text is only a number is a citation (Ask the vault's answers): a small chip
   const text = tokens[idx + 1], close = tokens[idx + 2];
   if (text?.type === "text" && close?.type === "link_close" && /^\d{1,2}$/.test(text.content)) tokens[idx].attrJoin("class", "cite");
+  // `[text](url "preview")`: a card, as the editor draws it (its picture from the vault's saved link with that address)
+  if (/^https?:\/\//i.test(href) && /^preview$/i.test(String(tokens[idx].attrGet("title") ?? ""))) {
+    const t = tokens[idx];
+    t.attrs = (t.attrs ?? []).filter(([k]) => k !== "title");
+    t.attrJoin("class", "link-card");
+    const info = (env as unknown as MdEnv | undefined)?.linkInfo?.(href);
+    let host = href;
+    try { host = new URL(href).hostname.replace(/^www\./, ""); } catch { /* keep it */ }
+    t.attrSet("data-host", info?.site || host);
+    const img = info?.image && /^https:\/\//i.test(info.image) ? `<img src="${esc(info.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : "";
+    return defaultLink(tokens, idx, opts, env, self) + img;
+  }
   return defaultLink(tokens, idx, opts, env, self);
 };
 

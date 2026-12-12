@@ -342,6 +342,8 @@ export const SCREENS: Screen[] = [
     if (!(await p.waitFor(`document.querySelector(".cm-content")`, 8000))) return fail("The note didn't open in the editor");
     await sleep(300);
     const last = `[...document.querySelectorAll(".cm-line")].find((l) => l.textContent === "The last line.")`;
+    await p.eval(`scrollTo(0, document.documentElement.scrollHeight)`); // the editor draws only the lines near the screen
+    await sleep(400);
     const at = await p.eval<[number, number] | null>(`(() => { const l = ${last}; if (!l) return null; l.scrollIntoView({ block: "center" }); const r = l.getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]; })()`);
     if (!at) return fail("The note's last line isn't in the editor");
     await p.tapAt(at[0], at[1]);
@@ -360,6 +362,53 @@ export const SCREENS: Screen[] = [
     if (/\*\*|\[\[|==/.test(raw2)) fail("After ticking, the marks show again: " + raw2.slice(0, 120));
     await p.eval(`document.querySelector(".cm-line")?.scrollIntoView({ block: "start" })`);
     await sleep(300);
+  } },
+  { id: "edit-link", name: "Live preview: a link's pencil opens Edit Link; Show preview makes it a card", hash: doc("Notes/Live preview.md"), steps: async (c) => {
+    const { p, fail } = c;
+    if (!(await p.waitFor(`document.querySelector(".cm-lp-linkedit")`, 8000))) return fail("No pencil after the web link");
+    if (!(await p.eval<boolean>(`document.querySelector(".cm-lp-card .cm-lp-card-h")?.textContent === "Lifespan.io"`))) fail("The preview card doesn't name the saved link's site");
+    const cards = await p.eval<number>(`document.querySelectorAll(".cm-lp-card").length`);
+    const at = await p.eval<[number, number] | null>(`(() => { const b = [...document.querySelectorAll(".cm-lp-linkedit")].find((e) => !e.closest(".cm-lp-card")); if (!b) return null; b.scrollIntoView({ block: "center" }); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    if (!at) return fail("No pencil on a plain link");
+    await sleep(200);
+    await p.tapAt(at[0], at[1]);
+    await sleep(400);
+    if (!(await p.eval<boolean>(`!!document.querySelector(".cm-lp-linkpop")`))) return fail("The pencil didn't open Edit Link");
+    const vals = await p.eval<string[]>(`[...document.querySelectorAll(".cm-lp-linkpop .text-input")].map((i) => i.value)`);
+    if (vals[0] !== "link" || vals[1] !== "https://example.com") fail("Edit Link shows " + JSON.stringify(vals));
+    await p.eval(`document.querySelector(".cm-lp-linkpop input[type=checkbox]").click()`);
+    await p.tapText("Done", ".cm-lp-linkpop");
+    await sleep(500);
+    if (await p.eval<boolean>(`!!document.querySelector(".cm-lp-linkpop")`)) fail("Done didn't close Edit Link");
+    await p.eval(`document.activeElement?.blur?.()`);
+    await sleep(400);
+    const after = await p.eval<number>(`document.querySelectorAll(".cm-lp-card").length`);
+    if (after !== cards + 1) fail(`Show preview didn't make the link a card (${cards} → ${after})`);
+    await p.eval(`document.querySelector(".cm-lp-card")?.scrollIntoView({ block: "center" })`);
+    await sleep(300);
+    // and back: the card's pencil, Show preview off, Done (so the screens after this one find the note as it was)
+    const pen = await p.eval<[number, number] | null>(`(() => { const b = document.querySelector(".cm-lp-card .cm-lp-linkedit"); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    if (!pen) return fail("The card has no pencil");
+    await p.tapAt(pen[0], pen[1]);
+    await sleep(400);
+    if (!(await p.eval<boolean>(`document.querySelector(".cm-lp-linkpop input[type=checkbox]")?.checked === true`))) return fail("Edit Link on a card doesn't say Show preview");
+    await p.eval(`document.querySelector(".cm-lp-linkpop input[type=checkbox]").click()`);
+    await p.tapText("Done", ".cm-lp-linkpop");
+    await sleep(400);
+    await p.eval(`document.activeElement?.blur?.()`);
+    await sleep(400);
+    const back = await p.eval<number>(`document.querySelectorAll(".cm-lp-card").length`);
+    if (back !== cards) fail(`Turning Show preview off didn't make the card a link again (${back} cards)`);
+  } },
+  { id: "edit-link-pop", name: "Live preview: Edit Link open", hash: doc("Notes/Live preview.md"), steps: async (c) => {
+    const { p, fail } = c;
+    if (!(await p.waitFor(`document.querySelector(".cm-lp-linkedit")`, 8000))) return fail("No pencil after the web link");
+    const at = await p.eval<[number, number] | null>(`(() => { const b = [...document.querySelectorAll(".cm-lp-linkedit")].find((e) => !e.closest(".cm-lp-card")); if (!b) return null; b.scrollIntoView({ block: "center" }); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    if (!at) return fail("No pencil on a plain link");
+    await sleep(200);
+    await p.tapAt(at[0], at[1]);
+    await sleep(500);
+    if (!(await p.eval<boolean>(`!!document.querySelector(".cm-lp-linkpop")`))) fail("The pencil didn't open Edit Link");
   } },
   { id: "edit-live-heading", name: "Live preview: a heading's level menu", hash: doc("Notes/Live preview.md"), steps: async (c) => {
     const { p, fail } = c;

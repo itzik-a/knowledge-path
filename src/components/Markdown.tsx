@@ -6,6 +6,7 @@ import { FileEmbed } from "./Attachments";
 import { resolve } from "../../shared/index.ts";
 import { isLockedName } from "../../shared/private.ts";
 import { renderMarkdown, sectionOf } from "../lib/markdown";
+import { linkInfoOf } from "../lib/linkinfo";
 import { docHref, go } from "../lib/route";
 import { openSheet } from "../lib/sheets";
 import { findSketch } from "../state/sketches";
@@ -27,6 +28,7 @@ export function Markdown({ body, from, onToggle, className, empty }: { body: str
       return text == null ? undefined : { path: d.path, title: d.title, body: text };
     },
     self: from,
+    linkInfo: (url) => linkInfoOf(ix, url),
   }), [body, ix, from]);
   // locked files: each embed's place in the HTML gets its card (decrypted on this device only)
   const [files, setFiles] = useState<HTMLElement[]>([]);

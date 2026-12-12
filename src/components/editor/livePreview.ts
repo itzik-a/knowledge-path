@@ -8,7 +8,10 @@
      Backspace at an item's start moves it out a level, or makes it text at the top level.
    - **bold**, *italic*, ~~struck~~, `code`, ==highlight==, [text](url), [[Note]]: the marks show only while the cursor
      is inside that span; elsewhere the styling alone. A link to a note that doesn't exist yet is dimmed.
-   - A tap on a link or a #tag opens it (unless the cursor is already in it: then it's being edited).
+   - A tap on a link or a #tag opens it (unless the cursor is already in it: then it's being edited). Bear's links: the
+     accent colour, no underline, and after a web link a pencil that opens Edit Link (its text, its address, Show
+     preview). A link with the title "preview" (`[text](url "preview")`, still a plain link in Obsidian) is drawn as a
+     card: the saved link's picture when the vault has that address, its text and its site.
    - Quotes: a bar down the side instead of `>`; a callout's `[!tip]` becomes its kind, the title bold.
    - `---` a rule; fenced code on a tinted ground.
    - Hidden marks are atomic (the cursor steps over them), and the cursor never lands before a line's hidden prefix
@@ -19,6 +22,7 @@ import { Decoration, EditorView, keymap, ViewPlugin, WidgetType, type Decoration
 import type { SyntaxNode } from "@lezer/common";
 import { TAG_RE, toggleStep } from "../../../shared/vault.ts";
 import { calloutFamily } from "../../lib/markdown";
+import type { LinkInfo } from "../../lib/linkinfo";
 
 export type PreviewHost = {
   /** opens a [[link]]'s target */
@@ -29,6 +33,8 @@ export type PreviewHost = {
   exists: (target: string) => boolean;
   /** whether a ticked box sinks below the unticked ones, as in the reading view (notes, journal, topics) */
   sink?: () => boolean;
+  /** a web address's picture and site, from the vault's saved link with that address (a link's preview card) */
+  linkInfo?: (url: string) => LinkInfo | undefined;
 };
 
 const hideDeco = Decoration.replace({});
@@ -66,6 +72,61 @@ class Label extends WidgetType {
   eq(o: Label) { return o.text === this.text && o.cls === this.cls; }
   toDOM() { const s = document.createElement("span"); s.className = this.cls; s.textContent = this.text; return s; }
 }
+
+/** The pencil after a web link: a tap opens Edit Link for the link at [from, to]. */
+class LinkEdit extends WidgetType {
+  readonly from: number;
+  readonly to: number;
+  constructor(from: number, to: number) { super(); this.from = from; this.to = to; }
+  eq(o: LinkEdit) { return o.from === this.from && o.to === this.to; }
+  toDOM() {
+    const s = document.createElement("span");
+    s.className = "cm-lp-linkedit";
+    s.dataset.from = String(this.from);
+    s.dataset.to = String(this.to);
+    s.setAttribute("role", "button");
+    s.setAttribute("aria-label", "Edit link");
+    return s;
+  }
+  ignoreEvent() { return false; }
+}
+
+/** A link with "preview" as its title: a card (the saved link's picture, the text, the site) with the pencil. */
+class LinkCard extends WidgetType {
+  readonly text: string;
+  readonly href: string;
+  readonly from: number;
+  readonly to: number;
+  readonly info: LinkInfo | undefined;
+  constructor(text: string, href: string, from: number, to: number, info?: LinkInfo) { super(); this.text = text; this.href = href; this.from = from; this.to = to; this.info = info; }
+  eq(o: LinkCard) { return o.text === this.text && o.href === this.href && o.from === this.from && o.to === this.to && o.info?.image === this.info?.image && o.info?.site === this.info?.site; }
+  toDOM() {
+    const card = document.createElement("span");
+    card.className = "cm-lp-card";
+    card.dataset.lpHref = this.href;
+    card.setAttribute("role", "link");
+    if (this.info?.image) {
+      const img = document.createElement("img");
+      img.src = this.info.image;
+      img.alt = "";
+      img.loading = "lazy";
+      img.referrerPolicy = "no-referrer";
+      img.onerror = () => img.remove();
+      card.append(img);
+    }
+    const t = document.createElement("span");
+    t.className = "cm-lp-card-t";
+    t.dir = "auto";
+    t.textContent = this.text || this.href;
+    const h = document.createElement("span");
+    h.className = "cm-lp-card-h";
+    h.textContent = this.info?.site || hostOf(this.href);
+    card.append(t, h, new LinkEdit(this.from, this.to).toDOM());
+    return card;
+  }
+  ignoreEvent() { return false; }
+}
+const hostOf = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; } };
 
 /** The heading's level in the margin; a tap opens the level menu. */
 class Badge extends WidgetType {
@@ -180,12 +241,19 @@ function build(view: EditorView, host: PreviewHost): { deco: DecorationSet; atom
           // only [text](url): `[[Note]]` and a callout's `[!tip]` parse as bare brackets
           if (!paren || !close || marks[0].from !== n.from) return false;
           const url = n.node.getChild("URL");
+          const href = url ? doc.sliceString(url.from, url.to) : "";
+          const web = /^https?:\/\//i.test(href);
           const editing = near(n.from, n.to);
+          const title = n.node.getChild("LinkTitle");
+          if (web && !editing && title && /^.preview.$/i.test(doc.sliceString(title.from, title.to))) {
+            replace(new LinkCard(doc.sliceString(n.from + 1, close.from), href, n.from, n.to, host.linkInfo?.(href)), n.from, n.to);
+            return false;
+          }
           if (close.from > n.from + 1) out.push(mark(`cm-lp-link${editing ? " cm-lp-open" : ""}`, url ? { "data-lp-href": doc.sliceString(url.from, url.to) } : undefined).range(n.from + 1, close.from));
           if (!editing) {
             hide(n.from, n.from + 1); hide(close.from, n.to);
-            // a small mark after a web link, as Bear has
-            if (url && /^https?:/i.test(doc.sliceString(url.from, url.to))) out.push(Decoration.widget({ widget: new Label("", "cm-lp-ext"), side: -1 }).range(close.from));
+            // Bear's pencil after a web link: Edit Link
+            if (web) out.push(Decoration.widget({ widget: new LinkEdit(n.from, n.to), side: -1 }).range(close.from));
           }
           return false;
         }
@@ -398,6 +466,93 @@ function openHeadingMenu(view: EditorView, badge: HTMLElement) {
   menus.set(view, () => { menu.remove(); document.removeEventListener("mousedown", away, true); document.removeEventListener("touchstart", away, true); document.removeEventListener("keydown", key, true); });
 }
 const menus = new WeakMap<EditorView, () => void>();
+
+const LINK = /^\[((?:\\.|[^\]\\])*)\]\(\s*(<[^>]*>|[^\s)]+)(?:\s+"([^"]*)")?\s*\)$/;
+const unescapeText = (t: string) => t.replace(/\\([\[\]\\])/g, "$1");
+const escapeText = (t: string) => t.replace(/\s*\n\s*/g, " ").replace(/([\[\]\\])/g, "\\$1");
+
+/** Bear's Edit Link: the link's text and address and Show preview, under the pencil; Done (or ↩) writes the link back
+    as `[text](url)` or `[text](url "preview")`, an empty address leaves the text alone. Esc, Cancel or a tap outside
+    changes nothing. */
+export function openLinkEditor(view: EditorView, pencil: HTMLElement) {
+  closeHeadingMenu(view);
+  const from = Number(pencil.dataset.from), to = Number(pencil.dataset.to);
+  const src = view.state.sliceDoc(from, to);
+  const m = LINK.exec(src);
+  if (!m) return;
+  const pop = document.createElement("div");
+  pop.className = "cm-lp-linkpop";
+  pop.setAttribute("role", "dialog");
+  pop.setAttribute("aria-label", "Edit link");
+  const head = document.createElement("div");
+  head.className = "cm-lp-linkpop-head";
+  head.textContent = "Edit Link";
+  const field = (value: string, label: string, type: string) => {
+    const i = document.createElement("input");
+    i.type = type;
+    i.className = "text-input";
+    i.value = value;
+    i.dir = "auto";
+    i.setAttribute("aria-label", label);
+    i.spellcheck = false;
+    return i;
+  };
+  const text = field(unescapeText(m[1]), "Link text", "text");
+  const url = field(m[2].replace(/^<|>$/g, ""), "Address", "url");
+  const foot = document.createElement("div");
+  foot.className = "cm-lp-linkpop-foot";
+  const label = document.createElement("label");
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = (m[3] ?? "").toLowerCase() === "preview";
+  label.append(box, document.createTextNode(" Show preview"));
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "btn sm";
+  cancel.textContent = "Cancel";
+  const done = document.createElement("button");
+  done.type = "button";
+  done.className = "btn sm primary";
+  done.textContent = "Done";
+  foot.append(label, cancel, done);
+  pop.append(head, text, url, foot);
+
+  const close = () => { closeHeadingMenu(view); if (matchMedia("(pointer: fine)").matches) view.focus(); };
+  const save = () => {
+    // the link must still be where it was (the popover closes on any change to the note, so it is)
+    if (view.state.sliceDoc(from, to) !== src) return close();
+    const t = text.value.trim(), u = url.value.trim().replace(/\s/g, "%20");
+    const insert = u ? `[${escapeText(t || u)}](${u}${box.checked ? ' "preview"' : ""})` : escapeText(t);
+    closeHeadingMenu(view);
+    view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: "input.link" });
+    if (matchMedia("(pointer: fine)").matches) view.focus();
+  };
+  done.addEventListener("click", save);
+  cancel.addEventListener("click", close);
+  pop.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); save(); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
+  });
+  // its own taps stay its own (not the editor's, which would move the cursor and close it)
+  for (const ev of ["mousedown", "touchstart"]) pop.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+
+  const box0 = view.dom.getBoundingClientRect(), r = pencil.getBoundingClientRect();
+  view.dom.append(pop);
+  // under the pencil, centred on it, kept 8px inside the screen; above it when there's no room below
+  const w = pop.offsetWidth, h = pop.offsetHeight, vw = document.documentElement.clientWidth;
+  const left = Math.min(Math.max(r.left + r.width / 2 - w / 2, 8), vw - w - 8);
+  const below = r.bottom + 10 + h <= (visualViewport?.height ?? innerHeight) - 8;
+  pop.style.left = `${left - box0.left}px`;
+  pop.style.top = `${(below ? r.bottom + 10 : r.top - 10 - h) - box0.top}px`;
+  pop.style.setProperty("--arrow", `${r.left + r.width / 2 - left}px`);
+  pop.classList.toggle("above", !below);
+  text.focus({ preventScroll: true });
+  text.select();
+
+  const away = (e: Event) => { if (!pop.contains(e.target as Node)) closeHeadingMenu(view); };
+  setTimeout(() => { document.addEventListener("mousedown", away, true); document.addEventListener("touchstart", away, true); });
+  menus.set(view, () => { pop.remove(); document.removeEventListener("mousedown", away, true); document.removeEventListener("touchstart", away, true); });
+}
 function closeHeadingMenu(view: EditorView) { menus.get(view)?.(); menus.delete(view); }
 
 /** Backspace at the start of a heading's text makes it text; at a list item's, moves it out a level (to the parent
@@ -502,6 +657,8 @@ export function livePreview(host: PreviewHost) {
       if (e.touches.length > 1) { this.press = null; return; }
       const t = e.touches[0];
       // a link or tag: followed on a tap that didn't move (touchend), so a swipe that starts on one still scrolls
+      const pencil = el.closest?.<HTMLElement>(".cm-lp-linkedit");
+      if (pencil) { e.preventDefault(); this.press = null; openLinkEditor(this.view, pencil); return; }
       this.press = el.closest?.("[data-lp-target], [data-lp-href], [data-lp-tag]") ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
       const badge = el.closest?.<HTMLElement>(".cm-lp-hbadge");
       if (badge) { e.preventDefault(); openHeadingMenu(this.view, badge); return; }
@@ -542,6 +699,8 @@ export function livePreview(host: PreviewHost) {
       const el = e.target as HTMLElement;
       const badge = el.closest<HTMLElement>(".cm-lp-hbadge");
       if (badge) { e.preventDefault(); openHeadingMenu(view, badge); return true; }
+      const pencil = el.closest<HTMLElement>(".cm-lp-linkedit");
+      if (pencil) { e.preventDefault(); openLinkEditor(view, pencil); return true; }
       const box = el.closest<HTMLElement>(".cm-lp-task");
       if (box) {
         // tick the box without moving the cursor
@@ -582,11 +741,13 @@ const theme = EditorView.baseTheme({
     borderColor: "var(--accent)",
   },
   ".cm-lp-done": { color: "var(--muted)", textDecoration: "line-through", textDecorationColor: "color-mix(in srgb, var(--muted) 60%, transparent)" },
-  ".cm-lp-link, .cm-lp-wl": { color: "var(--accent)", textDecoration: "underline", textDecorationColor: "color-mix(in srgb, var(--accent) 40%, transparent)", textUnderlineOffset: "2px", cursor: "pointer" },
+  // Bear's links: the accent colour, no underline
+  ".cm-lp-link, .cm-lp-wl": { color: "var(--accent)", textDecoration: "none", cursor: "pointer" },
   ".cm-lp-open": { cursor: "text" },
-  ".cm-lp-missing": { opacity: ".6", textDecorationStyle: "dashed" },
+  ".cm-lp-missing": { opacity: ".6", textDecoration: "underline dashed", textUnderlineOffset: "3px" },
+  // Bear's tags: a grey rounded box, the text in the ink
   ".cm-lp-tag": {
-    color: "var(--accent)", background: "var(--accent-soft)", borderRadius: "999px", padding: "1px 7px", cursor: "pointer",
+    color: "var(--ink)", background: "color-mix(in srgb, var(--ink) 8%, transparent)", borderRadius: "5px", padding: "1px 5px", cursor: "pointer",
     boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone", fontSize: ".92em",
   },
   ".cm-lp-code": { background: "var(--surface-2)", borderRadius: "4px", padding: "1px 3px" },
@@ -596,12 +757,40 @@ const theme = EditorView.baseTheme({
   // a hidden fence: a slim strip of the box, the opening one with the language at its end
   ".cm-lp-fence": { fontSize: ".7em", lineHeight: "1.3", textAlign: "end" },
   ".cm-lp-lang": { color: "var(--muted)", fontFamily: "var(--font)", letterSpacing: ".02em" },
-  ".cm-lp-ext": {
-    display: "inline-block", width: ".62em", height: ".62em", marginInlineStart: ".12em", verticalAlign: ".28em", background: "var(--muted)", opacity: ".8",
-    mask: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3 1.5h5.5V7M8.5 1.5 1.5 8.5' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") center/contain no-repeat",
-    WebkitMask: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3 1.5h5.5V7M8.5 1.5 1.5 8.5' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") center/contain no-repeat",
+  // the pencil after a web link (Edit Link)
+  ".cm-lp-linkedit": {
+    position: "relative", display: "inline-block", width: ".8em", height: ".8em", marginInlineStart: ".22em", verticalAlign: "-.02em",
+    background: "var(--accent)", opacity: ".75", cursor: "pointer",
+    mask: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M10.8 2.7a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3L5.6 12.9 2.5 13.5l.6-3.1z M9.5 4l2.5 2.5' fill='none' stroke='black' stroke-width='1.3' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E\") center/contain no-repeat", WebkitMask: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M10.8 2.7a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3L5.6 12.9 2.5 13.5l.6-3.1z M9.5 4l2.5 2.5' fill='none' stroke='black' stroke-width='1.3' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E\") center/contain no-repeat",
   },
-  ".cm-line[dir=rtl] .cm-lp-ext": { transform: "scaleX(-1)" },
+  ".cm-lp-linkedit:hover": { opacity: "1" },
+  ".cm-lp-linkedit::after": { content: '""', position: "absolute", inset: "-10px -8px" },
+  // a link's preview card
+  ".cm-lp-card": {
+    position: "relative", display: "inline-flex", flexDirection: "column", width: "min(320px, 100%)", margin: ".25em 0", verticalAlign: "bottom",
+    borderRadius: "12px", overflow: "hidden", background: "var(--surface)", boxShadow: "inset 0 0 0 1px var(--line), 0 1px 3px rgba(0, 0, 0, .06)",
+    cursor: "pointer", lineHeight: "1.35", whiteSpace: "normal",
+  },
+  ".cm-lp-card img": { display: "block", width: "100%", aspectRatio: "1.91", objectFit: "cover", background: "var(--surface-2)" },
+  ".cm-lp-card-t": { padding: "10px 12px 2px", fontWeight: "560", color: "var(--ink)", overflowWrap: "anywhere" },
+  ".cm-lp-card-h": { padding: "0 34px 10px 12px", fontSize: ".82em", color: "var(--muted)" },
+  ".cm-lp-card .cm-lp-linkedit": { position: "absolute", insetInlineEnd: "12px", bottom: "12px", background: "var(--muted)" },
+  // Edit Link
+  ".cm-lp-linkpop": {
+    position: "absolute", zIndex: "30", width: "min(320px, calc(100vw - 16px))", display: "grid", gap: "10px", padding: "14px",
+    borderRadius: "14px", background: "var(--raised)", boxShadow: "var(--shadow-lg), inset 0 0 0 1px var(--line)", font: "14px/1.3 var(--font)",
+    color: "var(--ink)", cursor: "auto", whiteSpace: "normal",
+  },
+  ".cm-lp-linkpop::before": {
+    content: '""', position: "absolute", top: "-6px", left: "calc(var(--arrow, 50%) - 6px)", width: "12px", height: "12px", rotate: "45deg",
+    background: "var(--raised)", boxShadow: "-1px -1px 0 0 var(--line)",
+  },
+  ".cm-lp-linkpop.above::before": { top: "auto", bottom: "-6px", boxShadow: "1px 1px 0 0 var(--line)" },
+  ".cm-lp-linkpop-head": { textAlign: "center", fontWeight: "650" },
+  ".cm-lp-linkpop .text-input": { width: "100%", minHeight: "36px", font: "inherit" },
+  ".cm-lp-linkpop-foot": { display: "flex", alignItems: "center", gap: "8px", marginTop: "2px" },
+  ".cm-lp-linkpop-foot label": { flex: "1", display: "flex", alignItems: "center", gap: "6px", minHeight: "36px", cursor: "pointer", color: "var(--muted)" },
+  ".cm-lp-linkpop-foot input": { width: "16px", height: "16px", margin: "0", accentColor: "var(--accent)" },
   ".cm-lp-hl": { background: "var(--mark)", color: "var(--mark-ink)", borderRadius: "3px", padding: "0 1px" },
   ".cm-lp-hl-open": { padding: "0" },
   ".cm-lp-hl-eq": { color: "color-mix(in srgb, var(--mark-ink) 45%, var(--mark))" },

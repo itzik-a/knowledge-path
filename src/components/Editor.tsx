@@ -27,6 +27,7 @@ import { listenMark } from "./editor/listenMark";
 import { createNote } from "../state/actions";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getIndex } from "../state/store";
+import { linkInfoOf } from "../lib/linkinfo";
 import { slashSource } from "./editor/slash";
 import { keys, wrapOnType } from "./editor/commands";
 import { pasteLinks } from "./editor/paste";
@@ -137,6 +138,7 @@ const previewHost = (path?: string): PreviewHost => ({
   openTag: (tag) => go(tagHref(tag)),
   exists: (target) => { const name = target.split("#")[0].trim(); return !name || !!resolve(getIndex(), name, path); },
   sink: () => !!path && ["note", "journal", "topic"].includes(kindOf(path)) && sinkCheckedOn(),
+  linkInfo: (url) => linkInfoOf(getIndex(), url),
 });
 
 /** ⌘F / "Find on page" while a note is being edited: the editor's own find and replace (src/lib/find.ts). */

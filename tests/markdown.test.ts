@@ -16,6 +16,16 @@ describe("reading view markdown", () => {
     expect(renderMarkdown("> [!tip]\n> Text", env)).toContain("</span>Tip</span>");
     expect(renderMarkdown("> just a quote", env)).not.toContain("callout");
   });
+  it("draws a link titled \"preview\" as a card, with the saved link's picture when the vault has one", () => {
+    const h = renderMarkdown('[Bear Pro](https://www.bear.app/faq/ "preview")', env);
+    expect(h).toContain('class="link-card"');
+    expect(h).toContain('data-host="bear.app"');
+    expect(h).not.toContain('title="preview"');
+    const withPic = renderMarkdown('[Bear Pro](https://bear.app/faq/ "preview")', { ...env, linkInfo: () => ({ image: "https://bear.app/og.png", site: "Bear" }) });
+    expect(withPic).toContain('<img src="https://bear.app/og.png"');
+    expect(withPic).toContain('data-host="Bear"');
+    expect(renderMarkdown("[Bear](https://bear.app/)", env)).not.toContain("link-card");
+  });
 });
 
 describe("note embeds", () => {
