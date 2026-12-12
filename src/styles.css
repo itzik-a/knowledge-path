@@ -1232,7 +1232,7 @@ body:has(.notes-view.has-pane.has-nav) { --beside: 530px; }
 .note-col-bar { display: flex; align-items: center; margin-bottom: -8px; }
 .note-col-empty { display: grid; justify-items: center; align-content: center; gap: 10px; min-height: 70dvh; color: var(--muted); }
 .note-col-empty .btn { justify-self: center; }
-.note-col-logo { width: 88px; height: 88px; border-radius: 20px; margin-bottom: 4px; }
+.note-col-logo { width: 128px; height: auto; aspect-ratio: 48 / 45; color: color-mix(in srgb, var(--ink) 22%, transparent); margin-bottom: 8px; }
 
 /* search dialog */
 .search-dlg { margin: 0 auto auto; border-radius: 0 0 24px 24px; max-height: 85dvh; animation: drop .2s ease-out; }

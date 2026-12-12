@@ -20,7 +20,6 @@ import { Menu, Sheet, useMedia } from "../components/ui";
 import { docHref, go } from "../lib/route";
 import { PanesContext, usePanes } from "../lib/panes";
 import { usePinnedTags } from "../state/tagpins";
-import { logoOf, useAccent } from "../state/appearance";
 import { readFile, useIndex } from "../state/store";
 import { findSketch } from "../state/sketches";
 import { parseSketch, sketchEmbeds, sketchMarkup } from "../../shared/sketch.ts";
@@ -80,7 +79,6 @@ const EMPTY: Record<FixedSection, string> = {
 
 export function NotesView({ nav, pane = false, open, sectionsFirst = false }: { nav: boolean; pane?: boolean; open?: string; sectionsFirst?: boolean }) {
   const ix = useIndex();
-  const accent = useAccent();
   const [prefs, setPrefs] = useNotesPrefs();
   const section = toSection(prefs.section);
   const [q, setQ] = useState("");
@@ -169,7 +167,12 @@ export function NotesView({ nav, pane = false, open, sectionsFirst = false }: { 
           {/* the note's ⋯ menu shows or hides the list (lib/panes.ts) */}
           {open ? <PanesContext.Provider value={colPanes}><DocPage key={open} path={open} /></PanesContext.Provider> : (
             <div className="note-col-empty">
-              <img className="note-col-logo" src={logoOf(accent)} alt="" width={88} height={88} />
+              <svg className="note-col-logo" viewBox="8 6 48 45" aria-hidden="true">
+                {/* the app icon's open book and spark, without its square */}
+                <path d="M10 22c7-2.6 14-2.2 22 2v25c-8-4.2-15-4.6-22-2Z" fill="currentColor" opacity=".9" />
+                <path d="M54 22c-7-2.6-14-2.2-22 2v25c8-4.2 15-4.6 22-2Z" fill="currentColor" opacity=".6" />
+                <path d="M32 7.5l1.9 5.1 5.1 1.9-5.1 1.9L32 21.5l-1.9-5.1-5.1-1.9 5.1-1.9Z" fill="currentColor" />
+              </svg>
               <p className="muted">No note open</p>
               <button type="button" className="btn sm" onClick={() => go(docHref(newNoteIn(section)))}><IconPlus /> New note</button>
             </div>
