@@ -1181,3 +1181,17 @@ All seven milestones are built (139–145), one commit each except 139–141, wh
 - **A topic's word count** stays under its overview (a topic page has no ⓘ).
 - **The iPhone's bars** were already glass with quiet icons; only the tab names got lighter.
 - Checked: the full UI audit (13 devices and themes, 1404 screens), 143 findings against 231 before, no new kind. Left as they were (older than this plan): the Training card's "Week plan" link and a recipe's stars are under 44 px on the iPhone.
+
+## 36. Training and Finance like Bear (planned 2026-12-12)
+
+**Asked by the user**: give Training and Finance the look §35 gave the rest of the app. The same decisions hold: no cards on a page (sheets keep theirs), emoji bare, a page's accent buttons soft, quiet heads.
+
+- **The plain surface** for `#train` and `#finance` too (`.main.flat` on every view). The workout player stays as it is (full screen, its own big controls).
+- **Training**: workouts, routines, the exercises' groups, a workout's blocks in the builder and history as rows with hairlines, not a box each; the selected routine and the next in a rotation marked by an accent strip at the start, like the open note in Notes; the week strip, set logs and charts as they are.
+- **Finance**: its cards (`FinCard`) as sections with a small grey heading (folding and Arrange as before); the examples banner as a quiet line; the tiles (income, expenses…) and charts as they are; the bar's Lock and sync quiet.
+- **Heads**: New, Add, Templates, Send to Garmin as quiet buttons or icons.
+
+### Milestones
+146. **Training**.
+147. **Finance**.
+148. Every device and theme checked; docs (FEATURES.md, CLAUDE.md, this plan's status), the UI audit, deploy.

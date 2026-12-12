@@ -631,3 +631,29 @@ html.playing body { padding-bottom: 0; }
 .train .train-home-row .eyebrow a { color: inherit; }
 .train .train-home-row .done-mark { width: 20px; height: 20px; }
 .train .train-sub { font-size: .95rem; font-weight: 650; margin-top: 6px; }
+
+/* ---------- Like Bear (PLAN.md §36) ----------
+   On the page's plain surface: lists are rows with hairlines (not a box each), a superset or circuit is marked by an
+   accent strip down its start, the routine you follow and a rotation's next workout by the same strip, heads quiet. */
+.train .workout-list, .train .blocks, .train .group-items { gap: 0; }
+.train .workout-list > li + li, .train .blocks > li + li, .train .group-items > li + li { border-top: 1px solid var(--line); }
+.train .workout-card, .train .item-card { border-radius: 0; background: none; box-shadow: none; }
+:where(:root[data-theme="dark"]) .train .item-card { box-shadow: none; }
+.train .workout-card { padding-block: 8px; }
+.train .item-card { padding-block: 6px; }
+/* a row being dragged lifts off the page */
+.train .workout-list > li.is-dragging, .train .blocks > li.is-dragging .item-card, .train .blocks > li.is-dragging .group-card,
+.train .group-items > li.is-dragging .item-card { background: var(--surface); border-radius: 10px; box-shadow: var(--shadow-lg); }
+.train .blocks > li.drop-before::before { top: -2px; }
+.train .group-card { padding: 4px 0 4px 12px; border-radius: 0; background: none; border-inline-start: 3px solid var(--accent); margin-block: 6px; }
+.train .group-card.drop-target { background: var(--accent-soft); }
+.train .routine-card.active, .train .rot-row.next { box-shadow: none; border-inline-start: 3px solid var(--accent); padding-inline-start: 10px; }
+/* heads: Send to Garmin, Templates and the rest as quiet words */
+.train .page-head .row-btns { gap: 2px; }
+.train .page-head .row-btns .btn:not(.primary) { box-shadow: none; background: none; color: var(--muted); padding-inline: 10px; }
+.train .page-head .row-btns .btn:not(.primary):hover { background: var(--side-hover); color: var(--ink); }
+/* search and the filters' panel: Bear's grey well */
+.train .search { background: var(--surface-2); box-shadow: none; }
+.train .search:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+.train .filters { background: var(--surface-2); box-shadow: none; }
+:where(:root[data-theme="dark"]) .train .filters { box-shadow: none; }

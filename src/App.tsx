@@ -295,7 +295,7 @@ export function App() {
         </div>
       </header>
 
-      <main className={`main view-${route.view}${route.view === "train" || route.view === "finance" ? "" : " flat"}${train ? ` tv-${train.view === "exercises" ? "catalog" : train.view || "today"}${train.rest ? " t-sub" : ""}` : ""}`}
+      <main className={`main view-${route.view} flat${train ? ` tv-${train.view === "exercises" ? "catalog" : train.view || "today"}${train.rest ? " t-sub" : ""}` : ""}`}
         key={train ? `train/${train.view}` : notesKeep ? "notes-view" : `${route.view}/${route.sub ?? ""}`}>
         {run && (
           <a className="resume-bar" href={trainHref("play", run.workoutId)}>
