@@ -20,6 +20,7 @@ import { Menu, Sheet, useMedia } from "../components/ui";
 import { docHref, go } from "../lib/route";
 import { PanesContext, usePanes } from "../lib/panes";
 import { usePinnedTags } from "../state/tagpins";
+import { logoOf, useAccent } from "../state/appearance";
 import { readFile, useIndex } from "../state/store";
 import { findSketch } from "../state/sketches";
 import { parseSketch, sketchEmbeds, sketchMarkup } from "../../shared/sketch.ts";
@@ -79,6 +80,7 @@ const EMPTY: Record<FixedSection, string> = {
 
 export function NotesView({ nav, pane = false, open, sectionsFirst = false }: { nav: boolean; pane?: boolean; open?: string; sectionsFirst?: boolean }) {
   const ix = useIndex();
+  const accent = useAccent();
   const [prefs, setPrefs] = useNotesPrefs();
   const section = toSection(prefs.section);
   const [q, setQ] = useState("");
@@ -167,7 +169,7 @@ export function NotesView({ nav, pane = false, open, sectionsFirst = false }: { 
           {/* the note's ⋯ menu shows or hides the list (lib/panes.ts) */}
           {open ? <PanesContext.Provider value={colPanes}><DocPage key={open} path={open} /></PanesContext.Provider> : (
             <div className="note-col-empty">
-              <IconNotes width={40} height={40} />
+              <img className="note-col-logo" src={logoOf(accent)} alt="" width={88} height={88} />
               <p className="muted">No note open</p>
               <button type="button" className="btn sm" onClick={() => go(docHref(newNoteIn(section)))}><IconPlus /> New note</button>
             </div>
