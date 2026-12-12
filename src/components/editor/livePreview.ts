@@ -17,7 +17,7 @@ import { syntaxTree } from "@codemirror/language";
 import { EditorSelection, EditorState, Prec, RangeSet, type Range, type Transaction } from "@codemirror/state";
 import { Decoration, EditorView, keymap, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
-import { TAG_RE } from "../../../shared/vault.ts";
+import { TAG_RE, toggleStep } from "../../../shared/vault.ts";
 import { calloutFamily } from "../../lib/markdown";
 
 export type PreviewHost = {
@@ -27,6 +27,8 @@ export type PreviewHost = {
   openTag: (tag: string) => void;
   /** whether a [[link]]'s target is a page (else it's dimmed) */
   exists: (target: string) => boolean;
+  /** whether a ticked box sinks below the unticked ones, as in the reading view (notes, journal, topics) */
+  sink?: () => boolean;
 };
 
 const hideDeco = Decoration.replace({});
@@ -310,11 +312,25 @@ function follow(el: HTMLElement, host: PreviewHost): boolean {
   return false;
 }
 
-/** Tick or untick the box at `at` (the character between `[` and `]`). */
-function tick(view: EditorView, box: HTMLElement) {
-  const at = Number(box.dataset.at);
+/** Tick or untick the box at `at` (the character between `[` and `]`); where ticked items sink, the item moves (with
+    its sub-items) as `toggleStep` moves it in the reading view, as one change. */
+export function tick(view: EditorView, box: HTMLElement | number, sink = false) {
+  const at = typeof box === "number" ? box : Number(box.dataset.at);
   const ch = view.state.sliceDoc(at, at + 1);
-  if (ch === " " || ch.toLowerCase() === "x") view.dispatch({ changes: { from: at, to: at + 1, insert: ch === " " ? "x" : " " }, userEvent: "input.task" });
+  if (ch !== " " && ch.toLowerCase() !== "x") return;
+  if (sink) {
+    const doc = view.state.doc.toString();
+    const next = toggleStep(doc, view.state.doc.lineAt(at).number - 1, true);
+    if (next !== doc) {
+      let a = 0;
+      while (a < doc.length && a < next.length && doc[a] === next[a]) a++;
+      let b = 0;
+      while (b < doc.length - a && b < next.length - a && doc[doc.length - 1 - b] === next[next.length - 1 - b]) b++;
+      view.dispatch({ changes: { from: a, to: doc.length - b, insert: next.slice(a, next.length - b) }, userEvent: "input.task" });
+      return;
+    }
+  }
+  view.dispatch({ changes: { from: at, to: at + 1, insert: ch === " " ? "x" : " " }, userEvent: "input.task" });
 }
 
 const HEADING = /^(\s{0,3})(#{1,6})(?:[ \t]+|$)/;
@@ -475,7 +491,7 @@ export function livePreview(host: PreviewHost) {
       const box = el.closest?.<HTMLElement>(".cm-lp-task");
       if (!box) return;
       e.preventDefault();
-      tick(this.view, box);
+      tick(this.view, box, host.sink?.());
     };
     touchEnd = (e: TouchEvent) => {
       const p = this.press;
@@ -512,7 +528,7 @@ export function livePreview(host: PreviewHost) {
       const box = el.closest<HTMLElement>(".cm-lp-task");
       if (box) {
         // tick the box without moving the cursor
-        tick(view, box);
+        tick(view, box, host.sink?.());
         e.preventDefault();
         return true;
       }

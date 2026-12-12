@@ -923,7 +923,7 @@ a.chip { color: var(--ink); }
 .chapter-nav-card .eyebrow svg { width: 14px; height: 14px; }
 .chapter-nav-label { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; line-height: 1.3; }
 .hl-float { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabbar-h) + 16px + env(safe-area-inset-bottom)); box-shadow: var(--shadow-lg); }
-@media (min-width: 768px) { .hl-float { bottom: 28px; } }
+@media (min-width: 768px) { .hl-float { bottom: 28px; left: calc(50% + var(--sidebar-w, 0px) / 2); } }
 /* Explain and Highlight together over selected text (not .sel-actions: that's the drawing sheet's lasso menu) */
 .text-actions { display: flex; gap: 8px; box-shadow: none; }
 .text-actions .btn { box-shadow: var(--shadow-lg); white-space: nowrap; }
@@ -1183,7 +1183,7 @@ html.selecting .has-pane .notes-list-col, html.listening .has-pane .notes-list-c
 body:has(.notes-view.has-pane:not(.list-hidden)) { --beside: 320px; }
 body:has(.notes-view.has-pane.has-nav) { --beside: 530px; }
 @media (min-width: 768px) {
-  body:has(.notes-view.has-pane:not(.list-hidden)) :is(.listen-dock, .timer-dock) { left: calc(50% + (var(--sidebar-w) + var(--beside)) / 2); }
+  body:has(.notes-view.has-pane:not(.list-hidden)) :is(.listen-dock, .timer-dock, .hl-float) { left: calc(50% + (var(--sidebar-w) + var(--beside)) / 2); }
   body:has(.notes-view.has-pane:not(.list-hidden)) .kb-bar { --kb-side: calc(232px + var(--beside)); }
   body:has(.shell.side-slim):has(.notes-view.has-pane:not(.list-hidden)) .kb-bar { --kb-side: calc(68px + var(--beside)); }
 }

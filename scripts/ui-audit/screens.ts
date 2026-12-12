@@ -327,6 +327,33 @@ export const SCREENS: Screen[] = [
     const ph = await p.eval<boolean>(`(() => { const b = document.querySelector(".cm-fold-ph"); return !!b && b.getBoundingClientRect().width > 0; })()`);
     if (!ph) fail("No … where the section is folded");
   } },
+  { id: "edit-explain", name: "Selecting text in the editor offers Claude", hash: doc("Notes/Long note.md"), steps: async (c) => {
+    const { p, fail } = c;
+    if (!(await p.waitFor(`document.querySelector(".cm-content")`, 8000))) return fail("The note didn't open in the editor");
+    await sleep(400);
+    const ok = await p.eval<boolean>(`(() => {
+      const l = [...document.querySelectorAll(".cm-line")].find((x) => x.textContent.startsWith("A long note"));
+      const t = l && document.createTreeWalker(l, NodeFilter.SHOW_TEXT).nextNode();
+      if (!t) return false;
+      document.querySelector(".cm-content").focus();
+      getSelection().setBaseAndExtent(t, 2, t, 11);
+      return true;
+    })()`);
+    if (!ok) return fail("No text to select in the editor");
+    await sleep(700);
+    if (!(await p.waitFor(`document.querySelector(".text-actions button")`, 2000))) fail("Selecting text in the editor doesn't offer Claude");
+  } },
+  { id: "edit-sink", name: "Ticking a box in the editor sinks it", hash: doc("Notes/Long note.md"), steps: async (c) => {
+    const { p, fail } = c;
+    if (!(await p.waitFor(`document.querySelector(".cm-lp-task")`, 8000))) return fail("No boxes in the editor");
+    await sleep(300);
+    const box = await p.eval<[number, number] | null>(`(() => { const l = [...document.querySelectorAll(".cm-line")].find((x) => x.textContent === "Try a cooler room"); const b = l?.querySelector(".cm-lp-task"); if (!b) return null; b.scrollIntoView({ block: "center" }); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    if (!box) return fail("No “Try a cooler room” box");
+    await p.tapAt(box[0], box[1]);
+    await sleep(500);
+    const order = await p.eval<string[]>(`[...document.querySelectorAll(".cm-line")].map((l) => l.textContent).filter((t) => ["Try a cooler room", "No coffee after 14:00", "Morning walk"].includes(t))`);
+    if (order.join("|") !== "No coffee after 14:00|Try a cooler room|Morning walk") fail("The ticked box didn't sink: " + order.join(" · "));
+  } },
   { id: "edit-note-scrolled", name: "Editing, scrolled down", hash: doc("Notes/Long note.md"), steps: async (c) => { await editNote(c); await c.p.eval(`(document.querySelector(".cm-scroller")?.scrollHeight > innerHeight ? document.querySelector(".cm-scroller") : document.scrollingElement).scrollBy(0, 900)`); await sleep(800); } },
   { id: "select-library", name: "Library, two selected", hash: "#library", steps: selectTwo, bottom: true },
   { id: "select-inbox", name: "Inbox, two selected", hash: "#inbox", steps: selectTwo, bottom: true },

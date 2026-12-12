@@ -3,7 +3,7 @@ import { EditorSelection, EditorState, type TransactionSpec } from "@codemirror/
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { ensureSyntaxTree } from "@codemirror/language";
 import type { EditorView } from "@codemirror/view";
-import { backspaceMarkup, hiddenPrefix, keepOutOfPrefix, setHeading } from "../src/components/editor/livePreview.ts";
+import { backspaceMarkup, hiddenPrefix, keepOutOfPrefix, setHeading, tick } from "../src/components/editor/livePreview.ts";
 
 /** Enough of an EditorView: state and dispatch, with "|" in `doc` as the cursor. */
 function fake(doc: string) {
@@ -56,5 +56,14 @@ describe("live preview", () => {
     expect(shown(v)).toBe("Intro\n## |Title");
     v.dispatch({ selection: EditorSelection.cursor(6) }); // ← from the text's start: to the line above
     expect(shown(v)).toBe("Intro|\n## Title");
+  });
+  it("ticking a box sinks it below the unticked ones where that's on, else ticks it in place", () => {
+    const doc = "- [ ] a|\n- [ ] b\n  - sub\n- [ ] c\n- [x] done";
+    const v = fake(doc);
+    tick(v, 3, true);
+    expect(v.state.doc.toString()).toBe("- [ ] b\n  - sub\n- [ ] c\n- [x] a\n- [x] done");
+    const w = fake(doc);
+    tick(w, 3, false);
+    expect(w.state.doc.toString()).toBe("- [x] a\n- [ ] b\n  - sub\n- [ ] c\n- [x] done");
   });
 });

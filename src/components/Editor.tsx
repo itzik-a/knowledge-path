@@ -17,6 +17,8 @@ import { EditorView, keymap, placeholder as ph } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { getReading, useReading } from "../lib/reading";
 import { resolve } from "../../shared/index.ts";
+import { kindOf } from "../../shared/vault.ts";
+import { sinkCheckedOn } from "../state/settings";
 import { docHref, go, tagHref } from "../lib/route";
 import { headingSizes, livePreview, type PreviewHost } from "./editor/livePreview";
 import { folding } from "./editor/folding";
@@ -133,6 +135,7 @@ const previewHost = (path?: string): PreviewHost => ({
   openLink: openLinkFrom(path),
   openTag: (tag) => go(tagHref(tag)),
   exists: (target) => { const name = target.split("#")[0].trim(); return !name || !!resolve(getIndex(), name, path); },
+  sink: () => !!path && ["note", "journal", "topic"].includes(kindOf(path)) && sinkCheckedOn(),
 });
 
 /** ⌘F / "Find on page" while a note is being edited: the editor's own find and replace (src/lib/find.ts). */

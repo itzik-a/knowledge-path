@@ -1,6 +1,6 @@
 /* One file's page: a resource, a note, a journal entry, a study path, a habit, a recipe or a book's chapter (#doc/<path>). */
 import { confirmAsk } from "../lib/confirm";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { topLineInEditor } from "../lib/insert";
 import { kbBarBottom, listenDockTop, onKbBar, onListenDock } from "../lib/kbbar";
@@ -445,8 +445,10 @@ function useHighlighter(onHighlight: ((quote: string, block?: string) => void) |
     return { text, block: at?.closest("[data-block]")?.getAttribute("data-block") ?? undefined, around: explain ? aroundOf(s) : "" };
   });
   const clean = (t: string) => t.replace(/^\[\d[\w.]*\]\s*/, "");
+  // while the editor's keyboard bar shows, just above it (lib/kbbar.ts: the bar's bottom; its last row is 48px)
+  const kb = useSyncExternalStore(onKbBar, kbBarBottom);
   const button = sel && (onHighlight || explain) ? (
-    <div className="hl-float text-actions">
+    <div className="hl-float text-actions" style={kb == null ? undefined : { top: 0, bottom: "auto", transform: `translate(-50%, ${kb - 48 - 12 - 46}px)` }}>
       {explain && (
         <button type="button" className={`btn ${onHighlight ? "" : "primary"}`} {...buttonProps((v) => openSheet({ kind: "explain", target: { ...explain, quote: clean(v.text), around: v.around } }))}>
           <IconSpark /> Claude

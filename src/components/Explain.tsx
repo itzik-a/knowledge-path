@@ -14,6 +14,15 @@ import { Sheet, closeSheet } from "./ui";
 /** The paragraphs around a selection (the one it's in, and one either side), for Claude's context. */
 export function aroundOf(s: Selection, max = 2400): string {
   const node = s.anchorNode instanceof Element ? s.anchorNode : s.anchorNode?.parentElement;
+  // in the editor a paragraph is a line: the lines around it, up to a blank one each way
+  const cm = node?.closest<HTMLElement>(".cm-line");
+  if (cm) {
+    const lines = [cm.innerText];
+    for (let x = cm.previousElementSibling as HTMLElement | null; x?.classList.contains("cm-line") && x.innerText.trim(); x = x.previousElementSibling as HTMLElement | null) lines.unshift(x.innerText);
+    for (let x = cm.nextElementSibling as HTMLElement | null; x?.classList.contains("cm-line") && x.innerText.trim(); x = x.nextElementSibling as HTMLElement | null) lines.push(x.innerText);
+    const text = lines.join("\n").trim();
+    return text.length > max ? text.slice(0, max) + "…" : text;
+  }
   const el = node?.closest<HTMLElement>("p, li, blockquote, h1, h2, h3, h4, td, .textLayer, [data-page]");
   if (!el) return "";
   const parts = [el.previousElementSibling, el, el.nextElementSibling].map((x) => (x as HTMLElement | null)?.innerText?.trim() ?? "").filter(Boolean);
