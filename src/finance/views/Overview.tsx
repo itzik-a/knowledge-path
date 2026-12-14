@@ -1,4 +1,4 @@
-/* Overview (#overview): net worth now and over time, this month's money, what's coming up to pay (purchases in payments, recurring expenses), and where it's heading. */
+/* Overview (#overview): net worth now and over time, this month's money (expenses split into recurring and one-off), what's coming up to pay (purchases in payments, recurring expenses), and where it's heading. */
 import { useMemo, useState } from "react";
 import { ExamplesNote } from "../components/ExamplesNote";
 import { ArrangeButton, FinCard, Ordered } from "../components/FinCards";
@@ -15,7 +15,7 @@ import { runAll, sum } from "../lib/projection";
 import { liveLoans, liveSources, liveTxns, monthsApart } from "../state/actions";
 import { useLive } from "../state/market";
 import { useAppState, type AppState } from "../state/store";
-import { FLOW_COLOR } from "./CashFlow";
+import { ExpenseSplit, FLOW_COLOR } from "./CashFlow";
 import { WITHOUT_COLOR, WITH_COLOR } from "./Projection";
 
 export function Overview() {
@@ -148,6 +148,7 @@ function ThisMonth({ s }: { s: AppState }) {
         <div><dt><i className="key-rect" style={{ background: FLOW_COLOR.invest }} />Invested</dt><dd>{fmt(m.invest, D)}</dd></div>
         <div><dt>Left over</dt><dd className={m.net >= 0 ? "pos" : "neg"}>{fmt(m.net, D, { sign: true })}</dd></div>
       </dl>
+      {m.recurring > 0 && <ExpenseSplit s={s} sum={m} />}
       <p className="muted small">
         {m.rate != null ? <>Saved <b className={m.rate >= 0 ? "pos" : "neg"}>{Math.round(m.rate * 100)}%</b> of income so far. </> : "No income recorded yet this month. "}
         {prev.expense > 0 && <>Spent {fmt(m.expense, D)} in {day} {day === 1 ? "day" : "days"}, against {fmt(prev.expense, D)} in all of {monthLabel(addMonths(ym, -1)).split(" ")[0]}.</>}

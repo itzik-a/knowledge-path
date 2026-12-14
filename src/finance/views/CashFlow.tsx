@@ -1,5 +1,5 @@
-/* Cash flow (#cashflow): a month's income, expenses and money invested; transactions by day or by category;
-   the last 12 months; search across everything; recurring items and categories. */
+/* Cash flow (#cashflow): a month's income, expenses and money invested; transactions by day or by category, or the
+   expenses split into recurring and one-off; the last 12 months; search across everything; recurring items and categories. */
 import { useMemo, useState } from "react";
 import { BarChart } from "../components/BarChart";
 import { CategoriesSheet } from "../components/CategoriesSheet";
@@ -8,20 +8,24 @@ import { IconBack, IconClose, IconNext, IconPlus, IconRepeat, IconSearch } from 
 import { RecurringSheet } from "../components/RecurringSheet";
 import { KIND_LABEL, TxnSheet } from "../components/TxnSheet";
 import { Seg, useSessionState } from "../components/ui";
-import { addMonths, dayLabel, monthLabel, thisMonth } from "../lib/dates";
-import { byCategory, monthSum } from "../lib/finance";
+import { addMonths, dayLabel, monthLabel, shortDate, thisMonth } from "../lib/dates";
+import { byCategory, monthSum, recurringIn, recurringMonthly, recurringNotIn, type MonthSum } from "../lib/finance";
 import { convert, fmt } from "../lib/money";
-import { liveRecurring, liveTxns } from "../state/actions";
+import { everyLabel, liveRecurring, liveTxns, nextDue } from "../state/actions";
 import { useAppState, type AppState } from "../state/store";
-import type { Txn, TxnKind } from "../types";
+import type { Recurring, Txn, TxnKind } from "../types";
 
 export const FLOW_COLOR: Record<TxnKind, string> = { income: "var(--s1)", expense: "var(--s2)", invest: "var(--s3)" };
+/** Expenses split: recurring (recurring items and loan payments) and one-off (the expense colour). */
+export const SPLIT_COLOR = { recurring: "var(--s7)", oneoff: FLOW_COLOR.expense };
+
+type FlowTab = "days" | "categories" | "recurring";
 
 export function CashFlow() {
   const s = useAppState();
   const now = thisMonth();
   const [month, setMonth] = useSessionState("knowledgePath.finance.month", now);
-  const [tab, setTab] = useSessionState<"days" | "categories">("knowledgePath.finance.flowTab", "days");
+  const [tab, setTab] = useSessionState<FlowTab>("knowledgePath.finance.flowTab", "days");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<Txn | "new" | null>(null);
   const [sheet, setSheet] = useState<"recurring" | "categories" | null>(null);
@@ -68,12 +72,14 @@ export function CashFlow() {
             )}
           </section>
 
-          <Trend s={s} ym={ym} onPick={setMonth} />
+          <Trend s={s} ym={ym} onPick={setMonth} split={tab === "recurring"} />
 
           <div className="row-between">
-            <Seg label="Show" value={tab} onChange={setTab} options={[{ id: "days", label: "By day" }, { id: "categories", label: "By category" }]} />
+            <Seg label="Show" value={tab} onChange={setTab} options={[{ id: "days", label: "By day" }, { id: "categories", label: "By category" }, { id: "recurring", label: "Recurring" }]} />
           </div>
-          {tab === "days" ? <Days s={s} ym={ym} onOpen={setOpen} onAdd={() => setOpen("new")} /> : <Categories s={s} ym={ym} />}
+          {tab === "days" ? <Days s={s} ym={ym} onOpen={setOpen} onAdd={() => setOpen("new")} />
+            : tab === "categories" ? <Categories s={s} ym={ym} />
+            : <RecurringSplit s={s} ym={ym} sum={sum} />}
         </>
       )}
 
@@ -89,7 +95,8 @@ export function CashFlow() {
   );
 }
 
-function Trend({ s, ym, onPick }: { s: AppState; ym: string; onPick: (ym: string) => void }) {
+/** The last 12 months: income, expenses and invested; or with `split`, the expenses as recurring and one-off. */
+function Trend({ s, ym, onPick, split }: { s: AppState; ym: string; onPick: (ym: string) => void; split?: boolean }) {
   const D = s.settings.display;
   const now = thisMonth();
   // 12 months ending at the picked month (or later, up to this month, so the picked one isn't always last).
@@ -100,14 +107,20 @@ function Trend({ s, ym, onPick }: { s: AppState; ym: string; onPick: (ym: string
   if (!sums.some((x) => x.income || x.expense || x.invest)) return null;
   const kinds: TxnKind[] = ["income", "expense", "invest"];
   const shown = kinds.filter((k) => sums.some((x) => x[k] > 0));
+  const series = split
+    ? [
+      { id: "recurring", label: "Recurring", color: SPLIT_COLOR.recurring, values: sums.map((x) => x.recurring) },
+      { id: "oneoff", label: "One-off", color: SPLIT_COLOR.oneoff, values: sums.map((x) => Math.max(0, x.expense - x.recurring)) },
+    ]
+    : shown.map((k) => ({ id: k, label: KIND_LABEL[k] === "Expense" ? "Expenses" : KIND_LABEL[k], color: FLOW_COLOR[k], values: sums.map((x) => x[k]) }));
   return (
     <section className="card" aria-labelledby="trend-title">
-      <h2 id="trend-title">Last 12 months</h2>
+      <h2 id="trend-title">{split ? "Expenses, last 12 months" : "Last 12 months"}</h2>
       <BarChart
-        title="Income, expenses and invested by month"
+        title={split ? "Recurring and one-off expenses by month" : "Income, expenses and invested by month"}
         labels={months.map((m) => monthLabel(m, true).slice(0, 3))}
         tipLabels={months.map((m) => monthLabel(m))}
-        series={shown.map((k) => ({ id: k, label: KIND_LABEL[k] === "Expense" ? "Expenses" : KIND_LABEL[k], color: FLOW_COLOR[k], values: sums.map((x) => x[k]) }))}
+        series={series}
         format={(v) => fmt(v, D)} tick={(v) => fmt(v, D, { compact: true })}
         current={months.indexOf(ym)} onPick={(i) => onPick(months[i])}
       />
@@ -196,6 +209,125 @@ function Categories({ s, ym }: { s: AppState; ym: string }) {
           </section>
         );
       })}
+    </>
+  );
+}
+
+/** A month's expenses as one bar, recurring then one-off, with each amount and its share. */
+export function ExpenseSplit({ s, sum }: { s: AppState; sum: MonthSum }) {
+  const D = s.settings.display;
+  if (!(sum.expense > 0)) return null;
+  const rec = sum.recurring, one = Math.max(0, sum.expense - rec);
+  const pct = (v: number) => `${Math.round((v / sum.expense) * 100)}%`;
+  return (
+    <div className="split">
+      <div className="split-bar" role="img" aria-label={`Expenses: ${fmt(rec, D)} recurring (${pct(rec)}), ${fmt(one, D)} one-off (${pct(one)})`}>
+        {rec > 0 && <span style={{ flexGrow: rec, background: SPLIT_COLOR.recurring }} />}
+        {one > 0 && <span style={{ flexGrow: one, background: SPLIT_COLOR.oneoff }} />}
+      </div>
+      <div className="split-keys" aria-hidden="true">
+        <span><i className="key-rect" style={{ background: SPLIT_COLOR.recurring }} />Recurring <b>{fmt(rec, D)}</b> <span className="muted">{pct(rec)}</span></span>
+        <span><i className="key-rect" style={{ background: SPLIT_COLOR.oneoff }} />One-off <b>{fmt(one, D)}</b> <span className="muted">{pct(one)}</span></span>
+      </div>
+    </div>
+  );
+}
+
+/** The Recurring tab: the month's expenses split into recurring and one-off, each recurring item or loan with what it
+    cost this month, the recurring items not due this month, and the one-off spending by category. */
+function RecurringSplit({ s, ym, sum }: { s: AppState; ym: string; sum: MonthSum }) {
+  const D = s.settings.display;
+  const [open, setOpen] = useState<Recurring | null>(null);
+  const rows = useMemo(() => recurringIn(s, ym), [s, ym]);
+  const notIn = useMemo(() => recurringNotIn(s, ym), [s, ym]);
+  const oneoff = useMemo(() => byCategory(s, ym, "expense", "oneoff"), [s, ym]);
+  const avg = useMemo(() => recurringMonthly(s), [s]);
+  const name = monthLabel(ym).split(" ")[0];
+  const oneTotal = oneoff.reduce((a, r) => a + r.total, 0);
+  const oneMax = oneoff[0]?.total ?? 0;
+  const cat = (id: string) => s.categories.find((x) => x.id === id);
+
+  return (
+    <>
+      <section className="card" aria-labelledby="split-title">
+        <div className="card-head"><h2 id="split-title">Recurring and one-off</h2><b className="small">{fmt(sum.expense, D)}</b></div>
+        {sum.expense > 0 ? <ExpenseSplit s={s} sum={sum} /> : <p className="muted">No expenses in {monthLabel(ym)} yet.</p>}
+        {avg > 0 && <p className="muted small">Recurring costs come to about <b>{fmt(avg, D)}</b> in an average month now (a bill every few months or once a year counts its share).</p>}
+      </section>
+
+      {(rows.length > 0 || notIn.length > 0) && (
+        <section className="card" aria-labelledby="rec-title">
+          <div className="card-head"><h2 id="rec-title">Recurring in {name}</h2><b className="small">{fmt(sum.recurring, D)}</b></div>
+          {rows.length > 0 && (
+            <ul className="txn-list">
+              {rows.map((r) => {
+                const c = cat(r.categoryId);
+                const title = r.kind === "loan" ? r.loan?.name ?? r.note : r.item?.note ?? r.note;
+                const what = r.kind === "loan" ? "Loan payment" : r.item ? everyLabel(r.item) : "Recurring (deleted)";
+                const onOpen = r.kind === "loan" ? (r.loan ? () => { location.hash = `#finance/investments/loan/${r.id}`; } : undefined)
+                  : r.item ? () => setOpen(r.item!) : undefined;
+                return (
+                  <li key={r.key}>
+                    <button type="button" className="txn-row" onClick={onOpen} disabled={!onOpen}>
+                      <span className="txn-emoji" aria-hidden="true">{c?.emoji ?? "•"}</span>
+                      <span className="txn-main">
+                        <span className="txn-title" dir="auto">{title || c?.name || "Payment"}</span>
+                        <span className="muted small">{what} · {c?.name ?? "No category"}{r.count > 1 ? ` · ${r.count} payments` : ""}</span>
+                      </span>
+                      <span className="txn-amt expense">−{fmt(r.total, D, { cents: r.total % 1 !== 0 })}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {notIn.length > 0 && (
+            <>
+              <h3 className="form-h">Not due in {name}</h3>
+              <ul className="txn-list">
+                {notIn.map((r) => {
+                  const c = cat(r.categoryId);
+                  const next = nextDue(r);
+                  return (
+                    <li key={r.id}>
+                      <button type="button" className="txn-row" onClick={() => setOpen(r)}>
+                        <span className="txn-emoji" aria-hidden="true">{c?.emoji ?? "•"}</span>
+                        <span className="txn-main">
+                          <span className="txn-title" dir="auto">{r.note || c?.name || "Payment"}</span>
+                          <span className="muted small">{everyLabel(r)}{next ? ` · next ${shortDate(next)}` : ""}</span>
+                        </span>
+                        <span className="txn-amt muted">{fmt(r.amount, r.currency, { cents: r.amount % 1 !== 0 })}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
+
+      {oneoff.length > 0 && (
+        <section className="card" aria-labelledby="oneoff-title">
+          <div className="card-head"><h2 id="oneoff-title">One-off in {name}</h2><b className="small">{fmt(oneTotal, D)}</b></div>
+          <ul className="cat-bars">
+            {oneoff.map((r) => {
+              const c = cat(r.categoryId);
+              return (
+                <li key={r.categoryId}>
+                  <div className="cat-bar-head">
+                    <span><span aria-hidden="true">{c?.emoji ?? "•"}</span> {c?.name ?? "No category"} <span className="muted small">· {r.count}</span></span>
+                    <span><b>{fmt(r.total, D)}</b> <span className="muted small">{Math.round((r.total / oneTotal) * 100)}%</span></span>
+                  </div>
+                  <div className="cat-bar-track"><div className="cat-bar" style={{ width: `${Math.max(1.5, (r.total / oneMax) * 100)}%`, background: SPLIT_COLOR.oneoff }} /></div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {open && <TxnSheet recurring={open} onClose={() => setOpen(null)} />}
     </>
   );
 }

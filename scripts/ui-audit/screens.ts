@@ -786,6 +786,15 @@ export const SCREENS: Screen[] = [
   { id: "fin-locked", name: "Finance, locked (PIN pad)", hash: "#finance" },
   { id: "fin", name: "Finance → Overview", hash: "#finance", finance: true, bottom: true },
   { id: "fin-cashflow", name: "Finance → Cash flow", hash: "#finance/cashflow", finance: true, bottom: true },
+  {
+    id: "fin-cashflow-recurring", name: "Finance → Cash flow, recurring and one-off", hash: "#finance/cashflow", finance: true, bottom: true,
+    steps: async (c) => {
+      const ok = await c.p.eval<boolean>(`(() => { const b = [...document.querySelectorAll(".seg button")].find((x) => x.textContent === "Recurring"); b?.click(); return !!b; })()`);
+      if (!ok) return c.fail("No Recurring tab");
+      await sleep(500);
+      if (!(await c.p.eval<boolean>(`!!document.querySelector(".fin .split-bar")`))) c.fail("No recurring / one-off bar");
+    },
+  },
   { id: "fin-investments", name: "Finance → Investments", hash: "#finance/investments", finance: true },
   { id: "fin-projection", name: "Finance → Projection", hash: "#finance/projection", finance: true },
   { id: "fin-settings", name: "Finance → Settings", hash: "#finance/settings", finance: true, bottom: true },

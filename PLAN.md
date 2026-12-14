@@ -1199,3 +1199,15 @@ All seven milestones are built (139–145), one commit each except 139–141, wh
 
 ### Status 2026-12-12
 All three built. Training: its lists are rows with hairlines, a superset or circuit, the routine followed and the next in a rotation have an accent strip, the head buttons are quiet and the search and filters are grey wells; the player is unchanged. Finance: its cards are sections through §35's card rule, the examples note is a quiet line and the ghost buttons have no ring; tiles and charts are unchanged. The full UI audit (13 variants, 1404 screens) found 143 findings, the same as after §35, all older ones (small tap targets such as Week plan, recipe stars, the Projection's 1y, the token links, drag handles; the fin-folded flow's "No Upcoming payments card").
+
+## 37. Recurring expenses on their own (planned and built 2026-12-14)
+
+**Asked by the user**: besides all expenses on Overview and Cash flow, a split view for recurring expenses.
+
+- **What counts as recurring**: a transaction made by a recurring item or a loan's monthly payment. A purchase in payments is one-off (one purchase, split up); recurring income isn't an expense.
+- **Cash flow** gets a third tab, **Recurring**: the month's expenses as one bar, recurring then one-off, with amounts and shares; what recurring costs come to in an average month now (a bill every few months or once a year counts its share, loans their next payment); each recurring item or loan with what it cost that month (a row opens it); the items not due that month with their next date; the one-off spending by category. While the tab is open, the 12-month chart shows recurring against one-off expenses.
+- **Overview**: This month shows the same split bar under its tiles when there are recurring expenses.
+- Recurring is violet (`--s7`), one-off keeps the expense orange.
+
+### Status 2026-12-14
+Built (one milestone): tests in `tests/finance-split.test.ts`, the audit screen `fin-cashflow-recurring` (no findings on the iPhone, iPad and Mac in light and dark). Not yet tried on the devices.

@@ -1,5 +1,5 @@
 /* Reading the state: balances, net worth, month sums. Pure functions of AppState. */
-import { dueIn, liveLoans, liveRecurring, liveSnapshots, liveSources, liveTxns, nextDue } from "../state/actions";
+import { dueIn, liveLoans, liveRecurring, liveSnapshots, liveSources, liveTxns, monthsApart, nextDue } from "../state/actions";
 import type { AppState, Currency, Loan, Recurring, Snapshot, Source, SourceKind, Txn, TxnKind } from "../types";
 import { addMonths, monthDiff, monthEnd, monthOf, thisMonth, todayStr } from "./dates";
 import { balanceOn, loanStatus, schedule, type LoanRow } from "./loan";
@@ -121,20 +121,81 @@ export function netWorthSeries(s: AppState, maxMonths = 120, live?: LiveMap): { 
   return { months, recorded, bySource, debts };
 }
 
-export interface MonthSum { income: number; expense: number; invest: number; net: number; rate: number | null }
+/** A recurring payment: made by a recurring item, or a loan's monthly payment. (A purchase in payments is one-off.) */
+export const isRecurringTxn = (t: Pick<Txn, "recurringId" | "loanId">) => !!(t.recurringId || t.loanId);
+
+export interface MonthSum {
+  income: number; expense: number; invest: number; net: number; rate: number | null;
+  /** the part of `expense` that's recurring (isRecurringTxn); the rest is one-off */
+  recurring: number;
+}
 
 /** A month's totals in the display currency. net = income − expenses − invested; rate = (income − expenses) / income. */
 export function monthSum(s: AppState, ym: string): MonthSum {
   const sum: Record<TxnKind, number> = { income: 0, expense: 0, invest: 0 };
-  for (const t of liveTxns(s)) if (t.date.startsWith(ym)) sum[t.kind] += toDisplay(s, t.amount, t.currency);
-  return { ...sum, net: sum.income - sum.expense - sum.invest, rate: sum.income > 0 ? (sum.income - sum.expense) / sum.income : null };
+  let recurring = 0;
+  for (const t of liveTxns(s)) {
+    if (!t.date.startsWith(ym)) continue;
+    const v = toDisplay(s, t.amount, t.currency);
+    sum[t.kind] += v;
+    if (t.kind === "expense" && isRecurringTxn(t)) recurring += v;
+  }
+  return { ...sum, recurring, net: sum.income - sum.expense - sum.invest, rate: sum.income > 0 ? (sum.income - sum.expense) / sum.income : null };
 }
 
-/** Spending per category in a month (display currency), largest first. */
-export function byCategory(s: AppState, ym: string, kind: TxnKind = "expense"): { categoryId: string; total: number; count: number }[] {
+/** A month's recurring expenses, one row per recurring item or loan (display currency), largest first; `item` /
+    `loan` is undefined when it has since been deleted. */
+export type RecurringRow =
+  | { key: string; kind: "recurring"; id: string; item?: Recurring; categoryId: string; note?: string; total: number; count: number }
+  | { key: string; kind: "loan"; id: string; loan?: Loan; categoryId: string; note?: string; total: number; count: number };
+
+export function recurringIn(s: AppState, ym: string): RecurringRow[] {
+  const m = new Map<string, RecurringRow>();
+  for (const t of liveTxns(s)) {
+    if (t.kind !== "expense" || !t.date.startsWith(ym) || !isRecurringTxn(t)) continue;
+    const key = t.recurringId ? `r:${t.recurringId}` : `l:${t.loanId}`;
+    let row = m.get(key);
+    if (!row) {
+      row = t.recurringId
+        ? { key, kind: "recurring", id: t.recurringId, item: liveRecurring(s).find((r) => r.id === t.recurringId), categoryId: t.categoryId, note: t.note, total: 0, count: 0 }
+        : { key, kind: "loan", id: t.loanId!, loan: liveLoans(s).find((l) => l.id === t.loanId), categoryId: t.categoryId, note: t.note, total: 0, count: 0 };
+      m.set(key, row);
+    }
+    row.total += toDisplay(s, t.amount, t.currency);
+    row.count++;
+  }
+  return [...m.values()].sort((a, b) => b.total - a.total);
+}
+
+/** Recurring expense items live in a month (started by its end, not ended before it) that made no payment in it,
+    e.g. a yearly bill in another month. */
+export function recurringNotIn(s: AppState, ym: string): Recurring[] {
+  const paid = new Set(recurringIn(s, ym).filter((r) => r.kind === "recurring").map((r) => r.id));
+  return liveRecurring(s).filter((r) => r.kind === "expense" && !paid.has(r.id) && r.start <= monthEnd(ym) && (!r.end || r.end >= `${ym}-01`));
+}
+
+/** What the recurring expenses cost in an average month now (display currency): each active item's amount spread
+    over its months apart (a yearly bill counts a twelfth), plus each loan's next payment. */
+export function recurringMonthly(s: AppState, today = todayStr()): number {
+  let total = 0;
+  for (const r of liveRecurring(s)) {
+    if (r.kind !== "expense" || (r.end && r.end < today)) continue;
+    total += toDisplay(s, r.amount, r.currency) / monthsApart(r);
+  }
+  for (const l of liveLoans(s)) {
+    const next = loanStatus(l, s.settings.prime, today).next;
+    if (next) total += toDisplay(s, next.payment, l.currency);
+  }
+  return total;
+}
+
+/** Spending per category in a month (display currency), largest first. `only`: just the recurring or the one-off
+    transactions. */
+export function byCategory(s: AppState, ym: string, kind: TxnKind = "expense", only?: "recurring" | "oneoff"): { categoryId: string; total: number; count: number }[] {
   const m = new Map<string, { total: number; count: number }>();
   for (const t of liveTxns(s)) {
     if (t.kind !== kind || !t.date.startsWith(ym)) continue;
+    if (only && isRecurringTxn(t) !== (only === "recurring")) continue;
     const x = m.get(t.categoryId) ?? { total: 0, count: 0 };
     x.total += toDisplay(s, t.amount, t.currency);
     x.count++;
