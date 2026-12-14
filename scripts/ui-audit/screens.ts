@@ -198,6 +198,14 @@ export const SCREENS: Screen[] = [
   } },
   { id: "tag", name: "A tag", hash: "#tag/dev" },
   { id: "graph", name: "Graph", hash: "#notes/graph", steps: async () => { await sleep(1500); } },
+  { id: "graph-settings", name: "Graph settings", hash: "#notes/graph", steps: async (c) => {
+    await sleep(800);
+    await c.p.eval(`document.querySelector('.graph-bar button[aria-label="Graph settings"]')?.click()`);
+    await sleep(400);
+    // .main.flat takes padding off cards; the floating panel must keep its own, or its switches touch its edge
+    const inset = await c.p.eval<number>(`(() => { const s = document.querySelector(".graph-settings"), w = s?.querySelector(".switch, [role=switch]"); if (!s || !w) return -1; return s.getBoundingClientRect().right - w.getBoundingClientRect().right; })()`);
+    if (inset < 8) c.fail(`The graph settings' switches are ${inset}px from the panel's edge`);
+  } },
   { id: "inbox", name: "Inbox", hash: "#inbox", bottom: true },
   { id: "feed", name: "Inbox → Feed", hash: "#inbox/feed", bottom: true },
   { id: "feed-settings", name: "Feed settings", hash: "#inbox/feed/settings", bottom: true },

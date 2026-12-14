@@ -2011,8 +2011,10 @@ kbd {
 .graph-sel .muted { flex: none; }
 .graph-sel-open { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font-weight: 600; font-size: .9rem; }
 .graph-empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; pointer-events: none; }
+/* a panel floating over the graph, not a card on the page: it keeps the padding and corners .main.flat takes off cards */
 .graph-settings {
   position: absolute; top: 64px; right: 10px; bottom: 10px; width: min(340px, calc(100% - 20px));
+  padding: 18px; border-radius: var(--radius);
   overflow-y: auto; overscroll-behavior: contain; align-content: start; box-shadow: var(--shadow-lg); background: var(--raised);
 }
 :where(:root[data-theme="dark"]) .graph-settings { box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--line); }
