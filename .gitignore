@@ -11,3 +11,6 @@ watch/source/Secrets.mc
 
 # the UI audit (scripts/ui-audit): its build, screenshots and reports
 .ui-audit
+
+# TypeScript build cache, rewritten by every build
+*.tsbuildinfo
