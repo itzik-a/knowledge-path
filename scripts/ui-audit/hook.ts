@@ -21,6 +21,7 @@ import { fixtureFiles, fixtureFeed } from "./fixture";
 import { attachFiles } from "../../src/state/attachments";
 import { createNote } from "../../src/state/actions";
 import { lockDevice } from "../../src/state/privacy";
+import { kindleMessage } from "../../src/state/books";
 
 type Audit = {
   ready: () => boolean;
@@ -49,6 +50,8 @@ type Audit = {
   files: () => Promise<{ note: string; files: string[] }>;
   /** Forget the passphrase on this device (locked notes and files show locked). */
   lockDevice: () => Promise<void>;
+  /** Books: a Kindle sync read and waiting to be brought in (Settings → Books shows its preview) */
+  booksPreview: () => void;
   /** Training's first workout and routine, for their pages' routes */
   trainIds: () => { workout?: string; routine?: string };
 };
@@ -61,6 +64,17 @@ const audit: Audit = {
     await flush();
   },
   sheet: (r) => openSheet(r),
+  booksPreview() {
+    kindleMessage("done", JSON.stringify({
+      items: [
+        { asin: "B0AUDIT001", title: "Why We Sleep: Unlocking the Power of Sleep and Dreams", authors: ["Walker, Matthew:"], percentageRead: 23, resourceType: "EBOOK" },
+        { asin: "B0AUDIT002", title: "The Overstory", authors: ["Powers, Richard:"], percentageRead: 61, resourceType: "EBOOK" },
+        { asin: "B0AUDIT003", title: "Never Opened", authors: ["Some One:"], percentageRead: 0, resourceType: "EBOOK" },
+        { asin: "B0AUDIT004", title: "A Sample", authors: ["Some One:"], percentageRead: 3, resourceType: "EBOOK_SAMPLE" },
+      ],
+      notes: [{ asin: "B0AUDIT002", items: [{ quote: "The best time to plant a tree was twenty years ago.", where: "Yellow highlight | Location: 312" }] }],
+    }));
+  },
   theme: (t) => setTheme(t),
   hideToast: () => hideToast(),
   training() {

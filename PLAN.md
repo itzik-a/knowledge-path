@@ -94,7 +94,7 @@ Status 2026-11-21: 1–8 built. Checked: phone and desktop widths, light and dar
 - Ask my notes (questions over the vault): planned in §16 (milestones 61–62).
 - ~~"Save to hub" from feed-path entries.~~ Done differently: Feed Path was merged in (§10), and Keep saves an entry.
 - Images (`![[…]]` embeds) shown inline: planned in §16 (milestone 68).
-- Kindle / Readwise highlight import: planned in §16 (milestone 72).
+- Kindle / Readwise highlight import: planned in §16 (milestone 72); Kindle and Apple Books highlights built with §38 (2026-12-16).
 - ~~A timeline view for History (resources and notes by period).~~ Built 2026-12-11: a Timeline tab on every topic page, by a new `period:` field (the user's choice over working it out from the subtopic).
 - ~~A richer editor: live preview (templates, slash commands and the keyboard bar shipped 2026-11-25).~~ Built 2026-12-11.
 - Sketches, later: ~~resize or recolour a lasso selection, a partial (pixel) eraser~~ (§18), Pencil double-tap to switch tools (not reachable from a web page), handwriting search.
@@ -653,12 +653,12 @@ Status 2026-12-03: 65 built (asked by the user). More → **Make flashcards with
 - 62: answered: `Notes/Asked/`.
 - 64: is whisper in the Action worth it, or are published transcripts enough for the shows I listen to?
 - 68: images in the vault (≤ ~600 KB each after shrinking) are fine, or keep them device-only like big PDFs?
-- 72: which Kindle way do I actually have: a Kindle device (My Clippings), the app (notebook page), or both?
+- 72: answered 2026-12-15: the Kindle app on the iPad, no Kindle device, so the notebook page (built in §38); My Clippings is dropped.
 
 ### Follow-ups
 - Multiple-choice and matching quiz cards.
 - A Chrome extension for "What do I have?" without a click.
-- Apple Books highlights (a Mac script).
+- ~~Apple Books highlights (a Mac script).~~ Built in §38 (the Mac app reads them).
 - Better voices for Listen through a TTS service (costs, and the text leaves the device).
 - EPUB images kept in `Images/`.
 
@@ -1211,3 +1211,34 @@ All three built. Training: its lists are rows with hairlines, a superset or circ
 
 ### Status 2026-12-14
 Built (one milestone): tests in `tests/finance-split.test.ts`, the audit screen `fin-cashflow-recurring` (no findings on the iPhone, iPad and Mac in light and dark). Not yet tried on the devices.
+
+## 38. Books from Apple Books and Kindle (planned and built 2026-12-16)
+
+**Asked by the user**: my book collection and how far I am in each, from what Kindle and Apple Books know. I read Kindle in the app on the iPad (no Kindle device); Books' iCloud sync is on.
+
+**What can be had** (2026-12-15): neither has an export. *Apple Books* keeps its library on the Mac in SQLite (`~/Library/Containers/com.apple.iBooksX/Data/Documents/BKLibrary/BKLibrary-*.sqlite`, table `ZBKLIBRARYASSET`: title, author, `ZREADINGPROGRESS` 0–1, `ZISFINISHED`, dates in Core Data seconds, sample, content type) and highlights in `AEAnnotation/AEAnnotation*.sqlite` (`ZAEANNOTATION`); with iCloud sync on, the iPad's reading is there too. Unofficial but stable for years (readstor reads the same). *Kindle*: the web reader (read.amazon.com) loads the library as JSON (`/kindle-library/search`, 50 a page, `percentageRead` per book, which one report calls unreliable: it's Amazon's figure as last synced) and the notebook page has the highlights; Amazon's data request takes days and has no progress; My Clippings needs a device.
+
+**Decisions** (the user went with the recommendations): books are ordinary saved links (`type: book`), found again by `kindle: <ASIN>` / `applebooks: <asset id>`, else by title and author (`titleKey`: no subtitle, edition or leading article; any of the author's names or surname), so a book saved by hand is linked, not copied. A sync sets `progress`, moves `status` only forward (saved → in progress → done; a status set by hand is never undone), fills `started` / `finished` / `author` / `image` only where missing, and removes nothing. **Books never opened stay out** unless the switch brings them in (as Saved); samples, PDFs and audiobooks never come. Highlights come by default (a switch), into `## Highlights` with `loc. 1234` / `p. 56` / the chapter as the comment and my note under it, repeats skipped. **Sync on a button and when the Mac app starts** (each source synced before, quietly, after the first vault sync; a toast with Undo when something changed). **Kindle through a Mac app window** with its own Amazon login, the bookmarklet as the fallback in a browser. Nothing goes to Claude; Open Library sees a title and an author when a cover is missing.
+
+### How
+- `shared/bookimport.ts` (DOM- and Node-free, `tests/bookimport.test.ts`): `SourceBook`, the readers (`readKindleItems`, `readAppleRows`, `readAppleAnnotations`, `readKindleNotebook`, `kindleWhere`, `cleanAuthor` ("Aurelius, Marcus:" → "Marcus Aurelius"), `coreDataDate`), matching (`titleKey`, `authorKeys`, `planBooks` → create / update / same / samples / unread / matched, `bookPatch`, `statusFrom`), `withHighlights`.
+- `shared/kindle-script.ts` (`tests/kindle-script.test.ts` against a stand-in read.amazon.com): `kindleReader(send, want)`, self-contained and turned into text: the library page by page, then `/notebook`'s books and each one's annotation pages; messages progress / signin / error / done. `kindleScript` (the Mac window: sends with `kindle_data`), `kindleBookmarklet` (opens `#books/kindle` inside the click, waits for its "kindle-ready", posts each message to the app's origin).
+- The Mac app (src-tauri): `apple_books` (copies the two databases with their -wal / -shm to a temp folder, reads them with `/usr/bin/sqlite3 -json`, a column this version of Books lacks reads as NULL; errors `permission` / `missing`), `kindle_open` (a `kindle` window on read.amazon.* only, hidden until Amazon wants a sign-in; each finished page load is told to the main window as `kp:kindle-page`), `kindle_run` (evaluates the script there; can show or hide it), `kindle_close`, and `kindle_data`, the one command the Kindle page may call (`capabilities/kindle.json`: the `kindle` window, read.amazon.* only), which hands what it read to the main window as `kp:kindle-data`.
+- `src/state/books.ts`: per source a sync state (reading / signin / ready / done / error), `previewOf`, `applySync` (one `writeFiles`, one Undo that removes the new files and puts the changed ones back), `fillCovers` (Open Library for books coming in without one; misses remembered a month per device), `syncApple`, `syncKindle` (runs the script when the window reaches `/kindle-library`, shows it on Amazon's sign-in unless quiet; 90 s quiet / 10 min timeout), `kindleMessage` (also fed by #books/kindle), `startBooks` (Mac app start). Settings: `books: { unread?, highlights? }` in `.hub/settings.json`; per device `knowledgePath.books` (`auto`, `last` per source).
+- UI: `views/Books.tsx` (`#books`, `#books/want`, `#books/read`; `#books/kindle` takes the bookmarklet's messages and shows its preview), `components/BooksSync.tsx` (Vault & settings → **Books**: each source with when it last synced, Sync now, the preview (new, to update, highlights; left out) with Bring them in / Not now; the switches; the bookmarklet outside the Mac app), Home's **Reading** card (books in progress; In progress leaves them out while it shows), the sidebar's More and the Library's book button, the launcher's Books page.
+
+### Milestones (150–154)
+150. **The format and the shelf**: `shared/bookimport.ts` with tests; `#books`; Home's Reading card.
+151. **Apple Books**: the Mac app's `apple_books`; Sync Apple Books; covers from Open Library.
+152. **Kindle**: the reading script with tests, the Kindle window and its capability, the bookmarklet and `#books/kindle`.
+153. **Highlights**: Apple Books' annotations and Kindle's notebook into `## Highlights` (milestone 72's Kindle part, the Apple Books follow-up).
+154. **Docs and checks**: FEATURES.md, CLAUDE.md, this plan's status; the UI audit's screens; a Mac app build; deploy.
+
+### Status 2026-12-16
+150–154 built. Checked: tests (`tests/bookimport.test.ts`, `tests/kindle-script.test.ts`), the Rust side compiles, the UI audit's new screens (`books`, `books-want`, `books-read`, `books-kindle`, `books-kindle-in`: a Kindle preview brought in and the files checked, `sh-settings-books`, `sh-settings-books-preview`) on the iPhone, iPad and Mac with no new findings but a text link under 44 px. **Not yet tried for real**: neither source has been read on this Mac (macOS holds a shell's read of Books' folder behind its "data from other apps" prompt, so the Apple Books schema beyond readstor's columns is from community write-ups, and every column but the id and title is optional); Amazon's library JSON and notebook pages are undocumented, so the first real Kindle sync is the test (the preview shows what it found before anything is written).
+
+### Follow-ups
+- A book's page: "Open in Kindle / Books" links (kindle://book?action=open&asin=…, ibooks://assetid/…).
+- Kindle covers are Amazon's image links; Apple Books' own cached covers (on the Mac) instead of Open Library.
+- Reading time and sessions from Amazon's data request, if ever wanted.
+

@@ -1,0 +1,25 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "kindle",
+  "description": "Kindle's web reader in its own window (PLAN.md \u00a738): the reading script the main window runs there may hand what it read back to the app, and nothing else.",
+  "windows": [
+    "kindle"
+  ],
+  "remote": {
+    "urls": [
+      "https://read.amazon.com/*",
+      "https://read.amazon.co.uk/*",
+      "https://read.amazon.de/*",
+      "https://read.amazon.ca/*",
+      "https://read.amazon.com.au/*",
+      "https://read.amazon.in/*",
+      "https://read.amazon.co.jp/*",
+      "https://read.amazon.fr/*",
+      "https://read.amazon.es/*",
+      "https://read.amazon.it/*"
+    ]
+  },
+  "permissions": [
+    "allow-kindle-data"
+  ]
+}

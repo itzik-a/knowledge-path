@@ -64,6 +64,16 @@ export const setBrowserLink = async (on: boolean) => (await mac()).invoke<void>(
 export const tryBrowserLink = async () => (await mac()).invoke<string | null>("try_browser_link");
 /** A short Google Maps link followed to the full one (an app build from PLAN.md §34 on; older ones throw). */
 export const followMapLink = async (url: string) => (await mac()).invoke<string | null>("follow_map_link", { url });
+/** Apple Books' library and highlights on this Mac as rows (PLAN.md §38; an app built before it throws). Rejects
+    with "permission" when macOS said no, "missing" when there's no Apple Books library. */
+export const appleBooks = async () => (await mac()).invoke<{ books: unknown[]; notes: unknown[] }>("apple_books");
+/** The Kindle window (read.amazon.com, its own Amazon login): open it, run the reading script there, close it. */
+export const kindleOpen = async (url?: string, show = true) => (await mac()).invoke<void>("kindle_open", { url: url ?? null, show });
+export const kindleRun = async (script: string, show?: boolean) => (await mac()).invoke<void>("kindle_run", { script, show: show ?? null });
+export const kindleClose = async () => (await mac()).invoke<void>("kindle_close");
+/** Pages the Kindle window finished loading, and what its script sends back. */
+export const onKindlePage = async (run: (url: string) => void) => (await mac()).listen<string>("kp:kindle-page", run);
+export const onKindleData = async (run: (d: { kind: string; payload: string }) => void) => (await mac()).listen<{ kind: string; payload: string }>("kp:kindle-data", run);
 export const autostartOn = async () => (await mac()).invoke<boolean>("plugin:autostart|is_enabled");
 export const setAutostart = async (on: boolean) => (await mac()).invoke<void>(on ? "plugin:autostart|enable" : "plugin:autostart|disable");
 

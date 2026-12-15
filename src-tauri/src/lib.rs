@@ -472,6 +472,149 @@ async fn follow_map_link(url: String) -> Option<String> {
   }).await.ok().flatten()
 }
 
+// ── books (PLAN.md §38) ──────────────────────────────────────
+
+/// Apple Books' databases: `~/Library/Containers/com.apple.iBooksX/Data/Documents/<name>/<name>*.sqlite` (the
+/// largest when there are several). macOS asks once whether Knowledge Hub may read another app's data.
+fn apple_db(name: &str) -> Result<Option<PathBuf>, String> {
+  let home = std::env::var("HOME").map_err(|_| "missing".to_string())?;
+  let dir = PathBuf::from(home).join("Library/Containers/com.apple.iBooksX/Data/Documents").join(name);
+  let rd = match fs::read_dir(&dir) {
+    Ok(rd) => rd,
+    Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => return Err("permission".into()),
+    Err(_) => return Ok(None),
+  };
+  let mut best: Option<(u64, PathBuf)> = None;
+  for e in rd.flatten() {
+    let n = e.file_name().to_string_lossy().to_string();
+    if !n.starts_with(name) || !n.ends_with(".sqlite") { continue; }
+    let size = e.metadata().map(|m| m.len()).unwrap_or(0);
+    if best.as_ref().map_or(true, |(s, _)| size > *s) { best = Some((size, e.path())); }
+  }
+  Ok(best.map(|(_, p)| p))
+}
+
+/// A copy of a database with its -wal and -shm beside it, so Books' own files are never opened.
+fn copy_db(src: &PathBuf, into: &PathBuf) -> Result<PathBuf, String> {
+  let name = src.file_name().ok_or("missing")?;
+  let to = into.join(name);
+  fs::copy(src, &to).map_err(|e| if e.kind() == std::io::ErrorKind::PermissionDenied { "permission".to_string() } else { e.to_string() })?;
+  for ext in ["-wal", "-shm"] {
+    let mut s = src.clone().into_os_string(); s.push(ext);
+    let mut t = to.clone().into_os_string(); t.push(ext);
+    let _ = fs::copy(PathBuf::from(s), PathBuf::from(t));
+  }
+  Ok(to)
+}
+
+fn sqlite_json(db: &PathBuf, sql: &str) -> Result<serde_json::Value, String> {
+  let out = Command::new("/usr/bin/sqlite3").arg("-json").arg(db).arg(sql).output().map_err(|e| e.to_string())?;
+  if !out.status.success() { return Err(String::from_utf8_lossy(&out.stderr).trim().to_string()); }
+  let s = String::from_utf8_lossy(&out.stdout);
+  if s.trim().is_empty() { return Ok(serde_json::Value::Array(vec![])); }
+  serde_json::from_str(&s).map_err(|e| e.to_string())
+}
+
+/// SELECT the wanted columns under plain names; a column this version of Books doesn't have reads as NULL.
+fn select(db: &PathBuf, table: &str, cols: &[(&str, &str)], rest: impl Fn(&dyn Fn(&str) -> bool) -> String) -> Result<serde_json::Value, String> {
+  let info = sqlite_json(db, &format!("PRAGMA table_info({table})"))?;
+  let have: Vec<String> = info.as_array().map(|a| a.iter().filter_map(|c| c.get("name")?.as_str().map(String::from)).collect()).unwrap_or_default();
+  if have.is_empty() { return Err(format!("no table {table}")); }
+  let has = |c: &str| have.iter().any(|h| h == c);
+  let list: Vec<String> = cols.iter().map(|(alias, col)| if has(col) { format!("{col} AS {alias}") } else { format!("NULL AS {alias}") }).collect();
+  sqlite_json(db, &format!("SELECT {} FROM {table} {}", list.join(", "), rest(&has)))
+}
+
+/// The Apple Books library and highlights on this Mac, as rows for `readAppleRows` / `readAppleAnnotations`
+/// (shared/bookimport.ts). Errors: "permission" (macOS said no), "missing" (no Apple Books library here).
+#[tauri::command]
+async fn apple_books() -> Result<serde_json::Value, String> {
+  tauri::async_runtime::spawn_blocking(|| {
+    let lib = apple_db("BKLibrary")?.ok_or("missing")?;
+    let tmp = std::env::temp_dir().join(format!("kh-books-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp);
+    fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    let run = || -> Result<serde_json::Value, String> {
+      let db = copy_db(&lib, &tmp)?;
+      let books = select(&db, "ZBKLIBRARYASSET", &[
+        ("id", "ZASSETID"), ("title", "ZTITLE"), ("author", "ZAUTHOR"), ("progress", "ZREADINGPROGRESS"), ("finished", "ZISFINISHED"),
+        ("finishedAt", "ZDATEFINISHED"), ("lastOpened", "ZLASTOPENDATE"), ("created", "ZCREATIONDATE"), ("purchased", "ZPURCHASEDATE"),
+        ("sample", "ZISSAMPLE"), ("kind", "ZCONTENTTYPE"), ("storeId", "ZSTOREID"),
+      ], |_| "WHERE ZTITLE IS NOT NULL AND ZASSETID IS NOT NULL".into())?;
+      let notes = match apple_db("AEAnnotation") {
+        Ok(Some(src)) => {
+          let db = copy_db(&src, &tmp)?;
+          select(&db, "ZAEANNOTATION", &[
+            ("book", "ZANNOTATIONASSETID"), ("quote", "ZANNOTATIONSELECTEDTEXT"), ("note", "ZANNOTATIONNOTE"),
+            ("chapter", "ZFUTUREPROOFING5"), ("created", "ZANNOTATIONCREATIONDATE"),
+          ], |has| format!(
+            "WHERE ZANNOTATIONSELECTEDTEXT IS NOT NULL AND length(ZANNOTATIONSELECTEDTEXT) > 0{} ORDER BY ZANNOTATIONASSETID, {}",
+            if has("ZANNOTATIONDELETED") { " AND ZANNOTATIONDELETED = 0" } else { "" },
+            if has("ZPLLOCATIONRANGESTART") { "ZPLLOCATIONRANGESTART" } else { "ZANNOTATIONCREATIONDATE" },
+          )).unwrap_or_else(|_| serde_json::Value::Array(vec![]))
+        }
+        _ => serde_json::Value::Array(vec![]),
+      };
+      Ok(serde_json::json!({ "books": books, "notes": notes }))
+    };
+    let r = run();
+    let _ = fs::remove_dir_all(&tmp);
+    r
+  }).await.map_err(|e| e.to_string())?
+}
+
+/// Kindle's web reader, where its library and notebook can be read with my Amazon login (kept in this window's
+/// cookies). The main window runs the reading script in it (`kindle_run`); the script sends what it found back
+/// with `kindle_data`, the only command that page may call (capabilities/kindle.json).
+fn kindle_url(url: Option<String>) -> Option<Url> {
+  let u = Url::parse(url.as_deref().unwrap_or("https://read.amazon.com/kindle-library")).ok()?;
+  let host = u.host_str()?.to_string();
+  (u.scheme() == "https" && host.starts_with("read.amazon.")).then_some(u)
+}
+
+#[tauri::command]
+fn kindle_open(app: AppHandle, url: Option<String>, show: Option<bool>) -> Result<(), String> {
+  let u = kindle_url(url).ok_or("not a Kindle page")?;
+  let w = match app.get_webview_window("kindle") {
+    Some(w) => { let _ = w.navigate(u); w }
+    None => {
+      let h = app.clone();
+      WebviewWindowBuilder::new(&app, "kindle", WebviewUrl::External(u))
+        .title("Kindle · sign in to Amazon")
+        .inner_size(1000.0, 760.0)
+        .visible(show.unwrap_or(true))
+        .on_page_load(move |_w, p| {
+          if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) {
+            if let Some(m) = h.get_webview_window("main") { let _ = m.emit("kp:kindle-page", p.url().to_string()); }
+          }
+        })
+        .build().map_err(|e| e.to_string())?
+    }
+  };
+  if show.unwrap_or(true) { let _ = w.show(); let _ = w.set_focus(); }
+  Ok(())
+}
+
+#[tauri::command]
+fn kindle_run(app: AppHandle, script: String, show: Option<bool>) -> Result<(), String> {
+  let w = app.get_webview_window("kindle").ok_or("closed")?;
+  if let Some(s) = show { let _ = if s { w.show() } else { w.hide() }; }
+  w.eval(&script).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn kindle_close(app: AppHandle) {
+  if let Some(w) = app.get_webview_window("kindle") { let _ = w.close(); }
+}
+
+/// From the Kindle window's page: what the script read, handed to the main window.
+#[tauri::command]
+fn kindle_data(app: AppHandle, kind: String, payload: String) -> Result<(), String> {
+  if payload.len() > 40_000_000 { return Err("too big".into()); }
+  let m = app.get_webview_window("main").ok_or("no main window")?;
+  m.emit("kp:kindle-data", serde_json::json!({ "kind": kind, "payload": payload })).map_err(|e| e.to_string())
+}
+
 /// The menu bar menu's live lines: flashcards due, a running fast.
 #[tauri::command]
 fn tray_status(app: AppHandle, cards: u32, fast: Option<String>) {
@@ -604,7 +747,7 @@ pub fn run() {
     .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
     .invoke_handler(tauri::generate_handler![
       mac_info, set_shortcut, set_browser_link, try_browser_link, tray_status, capture_take, capture_done, capture_open_app, quit_now, mac_log,
-      scratch_show, scratch_hide, open_take, follow_map_link
+      scratch_show, scratch_hide, open_take, follow_map_link, apple_books, kindle_open, kindle_run, kindle_close, kindle_data
     ])
     .setup(|app| {
       let h = app.handle().clone();

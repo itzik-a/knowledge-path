@@ -216,6 +216,20 @@ export const SCREENS: Screen[] = [
   { id: "recipes", name: "Recipes", hash: "#recipes", bottom: true },
   { id: "shopping", name: "Shopping list", hash: "#shopping", bottom: true },
   { id: "anime", name: "Anime", hash: "#anime" },
+  { id: "books", name: "Books → Reading", hash: "#books" },
+  { id: "books-want", name: "Books → Want to read", hash: "#books/want" },
+  { id: "books-read", name: "Books → Read", hash: "#books/read", bottom: true },
+  { id: "books-kindle-in", name: "Books, the Kindle preview brought in", hash: "#books/kindle", steps: async ({ p, fail }) => {
+    await p.eval(`__audit.booksPreview()`); await sleep(600);
+    if (!(await p.tapText("Bring them in"))) fail("No Bring them in button");
+    await sleep(600);
+    const made = await p.eval(`__audit.read("Resources/The Overstory.md") ?? ""`) as string;
+    if (!/kindle: B0AUDIT002/.test(made) || !/progress: 61/.test(made) || !/> The best time to plant a tree/.test(made)) fail("The Overstory wasn't written as expected: " + made.slice(0, 300));
+    const sleepBook = await p.eval(`__audit.read("Resources/Why We Sleep.md") ?? ""`) as string;
+    if (!/kindle: B0AUDIT001/.test(sleepBook) || !/status: in-progress/.test(sleepBook)) fail("Why We Sleep wasn't linked: " + sleepBook.slice(0, 300));
+    if (await p.eval(`!!__audit.read("Resources/Never Opened.md")`)) fail("A book never opened came in");
+  } },
+  { id: "books-kindle", name: "Books, from the Kindle bookmarklet (a preview)", hash: "#books/kindle", steps: async ({ p }) => { await p.eval(`__audit.booksPreview()`); await sleep(600); } },
   { id: "nutrition", name: "Nutrition (today)", hash: "#nutrition", bottom: true },
   { id: "nutrition-week", name: "Nutrition (7 days)", hash: "#nutrition", steps: async ({ p, fail }) => { if (!(await p.tapText("7 days"))) fail("No 7 days switch"); await sleep(500); } },
   { id: "review", name: "Flashcards", hash: "#review", core: true },
@@ -638,7 +652,8 @@ export const SCREENS: Screen[] = [
   { id: "scratchpad", name: "The Scratchpad note", hash: "#doc/Scratchpad.md" },
   { id: "sh-search-web", name: "Search, a site's keyword", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("yt stoicism lecture"); await sleep(800); } },
   { id: "sh-settings", name: "Vault & settings", hash: "#home", steps: sheet({ kind: "data" }), core: true },
-  ...["vault", "claude", "voices", "reminders", "appearance", "home", "search", "more"].map((s): Screen => ({ id: `sh-settings-${s}`, name: `Settings → ${s}`, hash: "#home", steps: sheet({ kind: "data", section: s }) })),
+  { id: "sh-settings-books-preview", name: "Settings → Books, a Kindle sync to bring in", hash: "#home", steps: async (c) => { await c.p.eval(`__audit.booksPreview()`); await sheet({ kind: "data", section: "books" })(c); } },
+  ...["vault", "claude", "voices", "reminders", "books", "appearance", "home", "search", "more"].map((s): Screen => ({ id: `sh-settings-${s}`, name: `Settings → ${s}`, hash: "#home", steps: sheet({ kind: "data", section: s }) })),
   { id: "sh-topic", name: "New topic", hash: "#topics", steps: sheet({ kind: "topic" }) },
   { id: "sh-topic-edit", name: "Edit a topic", hash: "#topics/Longevity", steps: sheet({ kind: "topic", id: "Longevity" }) },
   { id: "sh-habit", name: "Edit a habit", hash: "#habits", steps: sheet({ kind: "habit", path: "Habits/Read.md" }) },

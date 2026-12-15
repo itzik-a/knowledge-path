@@ -53,6 +53,7 @@ const PAGES: { id: string; title: string; icon: string; href?: string; keys?: st
   { id: "trips", title: "Trips", icon: "🧳", href: "#trips", keys: "travel holiday vacation plan" },
   { id: "shopping", title: "Shopping list", icon: "🛒", href: "#shopping", keys: "groceries buy" },
   { id: "anime", title: "Anime", icon: "📺", href: "#anime", keys: "shows watching" },
+  { id: "books", title: "Books", icon: "📚", href: "#books", keys: "reading kindle apple books shelf" },
   { id: "nutrition", title: "Nutrition", icon: "🥗", href: "#nutrition", keys: "food log protein calories" },
   { id: "review", title: "Flashcards", icon: "🃏", href: "#review", keys: "cards review study" },
   { id: "reminders", title: "Reminders", icon: "⏰", href: "#reminders" },

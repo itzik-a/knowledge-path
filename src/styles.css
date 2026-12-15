@@ -2459,6 +2459,18 @@ button.life { width: 100%; padding: 0; border: 0; background: none; font: inheri
 .anime-home { list-style: none; margin: 0; padding: 0; display: grid; }
 .anime-row .anime-main { gap: 12px; }
 
+/* ---------- Books (views/Books.tsx, components/BooksSync.tsx; PLAN.md §38): the anime list's covers and rows ---------- */
+a.anime-main, a.anime-open { text-decoration: none; color: var(--ink); }
+.anime-row a.anime-main { padding: 2px 0; }
+.book-cover.none { background: var(--accent-soft, var(--surface-2)); color: var(--accent); font-family: var(--font-serif, inherit); }
+.anime-open .book-next { justify-self: start; }
+.books-source { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
+.books-source:first-of-type { border-top: 0; }
+.books-source .btn { flex: none; }
+.books-preview { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.books-preview ul { margin: 0; padding-inline-start: 18px; display: grid; gap: 2px; }
+.books-preview .btn-row { margin: 0; }
+
 /* ---------- Nutrition (views/Nutrition.tsx, components/nutrition/) ---------- */
 .nut-head .month-nav h1 { flex: 1; text-align: center; font-size: 1.5rem; }
 .nut-note { display: grid; gap: 10px; border: 1px solid var(--line); }

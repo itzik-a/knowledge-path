@@ -55,7 +55,7 @@ export function fixtureFiles(): Record<string, string> {
 
   // ── saved links ─────────────────────────────────────────────
   put("Resources/The Body Keeps the Score.md", {
-    type: "book", author: "Bessel van der Kolk", year: "2014", status: "in-progress", progress: 40, rating: 4,
+    type: "book", author: "Bessel van der Kolk", year: "2014", status: "in-progress", progress: 40, rating: 4, kindle: "B00G3L1C2K",
     topics: L("פסיכולוגיה"), added: dayISO(-30), updated: stamp(-1, "21:10"),
     summary: "How trauma reshapes the body and the brain, and the therapies that help people recover.",
   }, `My notes: the chapters on the body's memory are the strongest.
@@ -67,6 +67,10 @@ export function fixtureFiles(): Record<string, string> {
 > — p. 208
 
 > Being able to feel safe with other people is probably the single most important aspect of mental health.`);
+  // books from Apple Books (PLAN.md §38): one being read, one finished last year, one this year
+  put("Resources/Siddhartha.md", { type: "book", author: "Hermann Hesse", status: "in-progress", progress: 72, applebooks: "AUDIT-APPLE-1", added: dayISO(-40), updated: stamp(-2, "22:40") }, "");
+  put("Resources/The Stranger.md", { type: "book", author: "Albert Camus", status: "done", progress: 100, applebooks: "AUDIT-APPLE-2", finished: "2025-08-14", added: dayISO(-200), rating: 4 }, "");
+  put("Resources/Meditations.md", { type: "book", author: "Marcus Aurelius", status: "done", kindle: "B00AUDITMED", finished: dayISO(-20), added: dayISO(-90) }, "");
   put("Resources/Why We Sleep.md", { type: "book", author: "Matthew Walker", year: "2017", status: "next", topics: L("Sleep"), added: dayISO(-12),
     summary: "The science of sleep and dreams, and the case for treating sleep as the foundation of health." }, "");
   put("Resources/Huberman Lab - Sleep Toolkit.md", { title: "Huberman Lab: Sleep Toolkit", type: "video", url: "https://www.youtube.com/watch?v=h2aWYjSA1Jc",

@@ -19,7 +19,7 @@ import { PeriodSheet } from "./components/PeriodSheet";
 import { RemindSheet } from "./components/NoteRemind";
 import { AnimeAddSheet, AnimeSheet } from "./components/AnimeSheet";
 import { AnimeImportSheet } from "./components/AnimeImport";
-import { IconBell, IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconSpark, IconTopics, IconNutrition, IconTrip, IconTv } from "./components/Icons";
+import { IconBell, IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconSpark, IconTopics, IconNutrition, IconTrip, IconTv, IconBook } from "./components/Icons";
 import { SearchDialog } from "./components/SearchDialog";
 import type { WordStart } from "./components/WordView";
 import { Toast } from "./components/Toast";
@@ -72,6 +72,7 @@ import { SHOPPING_PATH } from "../shared/shopping.ts";
 import { Notes, TagPage } from "./views/Notes";
 import { NotesView, setNotesPrefs, SideNotes, useNotesLayout, useNotesPrefs } from "./views/NotesView";
 import { Anime } from "./views/Anime";
+import { Books } from "./views/Books";
 import { Review, useDueCount } from "./views/Review";
 import { Topics } from "./views/Topics";
 import { Ask } from "./views/Ask";
@@ -96,7 +97,7 @@ function tabOf(r: Route): Tab {
     return k === "resource" || k === "chapter" ? "library" : k === "path" || k === "person" ? "topics" : k === "habit" || k === "recipe" || k === "trip" ? "home" : "notes";
   }
   if (r.view === "tag") return "notes";
-  if (r.view === "inbox") return "library";
+  if (r.view === "inbox" || r.view === "books") return "library";
   if (r.view === "paths" || r.view === "people") return "topics";
   return r.view === "capture" || r.view === "train" || r.view === "finance" || r.view === "habits" || r.view === "recipes" || r.view === "trips" || r.view === "shopping" || r.view === "anime" || r.view === "nutrition" || r.view === "review" || r.view === "reminders" || r.view === "ask" ? "home" : (r.view as Tab);
 }
@@ -226,7 +227,7 @@ export function App() {
               <Fragment key={id}>
                 <a href={`#${id}`} title={sideSlim ? label : undefined}
                   onClick={id === "notes" && sideNotes ? () => setNotesPrefs({ section: "notes" }) : undefined}
-                  aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && route.view !== "anime" && !habitsOpen && !recipesOpen && !tripsOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" && route.view !== "reminders" && route.view !== "ask" && !train && !fin
+                  aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && route.view !== "anime" && route.view !== "books" && !habitsOpen && !recipesOpen && !tripsOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" && route.view !== "reminders" && route.view !== "ask" && !train && !fin
                     && !(id === "notes" && sideNotes && notesList && notesSection !== "notes") ? "page" : undefined}><Icon /><span>{label}</span></a>
                 {id === "notes" && sideNotes && <SideNotes onList={notesList} />}
               </Fragment>
@@ -246,6 +247,7 @@ export function App() {
               { key: "trips", on: tripsOpen, link: <a href="#trips" aria-current={tripsOpen ? "page" : undefined}><IconTrip /><span>Trips</span></a> },
               { key: "shopping", on: route.view === "shopping", link: <a href="#shopping" aria-current={route.view === "shopping" ? "page" : undefined}><IconCart /><span>Shopping list</span>{toBuy > 0 && <span className="badge">{toBuy}</span>}</a> },
               { key: "nutrition", on: route.view === "nutrition", link: <a href="#nutrition" aria-current={route.view === "nutrition" ? "page" : undefined}><IconNutrition /><span>Nutrition</span></a> },
+              { key: "books", on: route.view === "books", link: <a href="#books" aria-current={route.view === "books" ? "page" : undefined}><IconBook /><span>Books</span></a> },
               { key: "anime", on: route.view === "anime", link: <a href="#anime" aria-current={route.view === "anime" ? "page" : undefined}><IconTv /><span>Anime</span></a> },
             ]} />
           {(pinned.length > 0 || pinnedTags.length > 0) && (
@@ -318,6 +320,7 @@ export function App() {
           : route.view === "people" ? <People />
           : route.view === "shopping" ? <Shopping />
           : route.view === "anime" ? <Anime sub={route.sub} />
+          : route.view === "books" ? <Books sub={route.sub} />
           : route.view === "nutrition" ? <Boundary><Suspense fallback={null}><Nutrition sub={route.sub} /></Suspense></Boundary>
           : route.view === "review" ? <Review of={route.params.get("of") ?? undefined} />
           : route.view === "reminders" ? <RemindersPage />
