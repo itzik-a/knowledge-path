@@ -1,9 +1,10 @@
 /* #topics: every topic. #topics/<id>: one topic: its overview, subtopics, and everything in it. */
+import { LineIcon } from "../components/LineIcons";
 import { useMemo } from "react";
 import { itemsIn, subtree, type Doc, type Index, type Topic } from "../../shared/index.ts";
 import { peopleIn } from "../../shared/people.ts";
 import type { Status } from "../../shared/vault.ts";
-import { Breadcrumb, DocRow, PersonRow, STATUS_LABEL, topicColor } from "../components/bits";
+import { Breadcrumb, DocRow, PersonRow, STATUS_LABEL, topicIcon } from "../components/bits";
 import { Explore } from "../components/Explore";
 import { RoadmapNow } from "../components/Roadmap";
 import { TopicTimeline, timelineCount } from "../components/TopicTimeline";
@@ -53,7 +54,7 @@ function TopicRow({ t, ix }: { t: Topic; ix: Index }) {
   return (
     <li className="topic-li">
       <a className="item-row topic-row" href={topicHref(t.id)}>
-        <span className="thumb emoji" aria-hidden="true">{t.icon ?? "•"}</span>
+        <span className="thumb glyph" aria-hidden="true"><LineIcon name={topicIcon(t)} size={22} /></span>
         <span className="item-main">
           <span className="item-title" dir="auto">{t.name}</span>
           {t.description && <span className="item-meta clamp" dir="auto">{t.description}</span>}
@@ -128,9 +129,9 @@ function TopicPage({ t, ix }: { t: Topic; ix: Index }) {
   return (
     <>
       <Breadcrumb ix={ix} id={t.id} />
-      <section className="card topic-head" style={{ ["--tc" as string]: topicColor(t) }}>
+      <section className="card topic-head">
         <div className="note-head">
-          <span className="topic-icon big" aria-hidden="true">{t.icon ?? "•"}</span>
+          <span className="page-glyph" aria-hidden="true"><LineIcon name={topicIcon(t)} size={30} /></span>
           <div className="grow">
             <h1 className="display" dir="auto">{t.name}</h1>
             {t.description && <p className="muted" dir="auto">{t.description}</p>}

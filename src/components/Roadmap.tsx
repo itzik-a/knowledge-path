@@ -13,7 +13,8 @@ import { openSheet } from "../lib/sheets";
 import { stopJob, useJob, wordsSoFar } from "../state/claudeJobs";
 import { askRoadmap, discardDraft, makeTheRoadmap, readRoadmap, roadmapJob, tickPathStep, useRoadmap } from "../state/roadmap";
 import { useIndex } from "../state/store";
-import { PathRow, TYPE_EMOJI } from "./bits";
+import { PathRow, TYPE_ICON } from "./bits";
+import { LineIcon } from "./LineIcons";
 import { IconExternal, IconPath, IconSpark } from "./Icons";
 import { Field, Seg, Sheet, closeSheet } from "./ui";
 
@@ -189,7 +190,7 @@ function DraftStepRow({ s, ix, on, onFlip }: { s: DraftStep; ix: Index; on: bool
     <li className={on ? undefined : "off"}>
       <label className="step-check"><input type="checkbox" className="task-box" checked={on} onChange={onFlip} aria-label={`Keep: ${s.title}`} /></label>
       <span className="item-main">
-        <span className="item-title" dir="auto">{s.kind === "task" ? "✏️ " : type ? `${TYPE_EMOJI[type]} ` : ""}{hd?.title ?? s.title}</span>
+        <span className="item-title" dir="auto">{s.kind === "task" ? <LineIcon name="pen" size={15} className="inline-glyph" /> : type ? <LineIcon name={TYPE_ICON[type]} size={15} className="inline-glyph" /> : null}{hd?.title ?? s.title}</span>
         <span className="item-meta" dir="auto">{meta}{s.url && !hd ? ` · ${hostOf(s.url)}` : ""}</span>
         {s.what && <span className="small" dir="auto">{s.what}</span>}
         {s.about && !hd && <span className="muted small" dir="auto">{s.about}</span>}
@@ -231,7 +232,7 @@ export function RoadmapNow({ t, ix }: { t: Topic; ix: Index }) {
             <div className="roadmap-next">
               <label className="step-check"><input type="checkbox" className="task-box" checked={false} onChange={() => tickPathStep(d.path, r.next!.line)} aria-label={`Done: ${label}`} /></label>
               <span className="step-main">
-                {td ? <a href={docHref(td.path)} className="step-link" dir="auto">{td.resource && <span aria-hidden="true">{TYPE_EMOJI[td.resource.type]} </span>}{td.title}</a> : <span dir="auto">{label}</span>}
+                {td ? <a href={docHref(td.path)} className="step-link" dir="auto">{td.resource && <LineIcon name={TYPE_ICON[td.resource.type]} size={15} className="inline-glyph" />}{td.title}</a> : <span dir="auto">{label}</span>}
                 {rest && <span className="muted small" dir="auto"> {rest}</span>}
               </span>
             </div>

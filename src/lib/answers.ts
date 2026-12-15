@@ -39,7 +39,7 @@ export function loadRates(): Promise<Stored | null> {
   return fetching;
 }
 
-const ICON = { calc: "🧮", unit: "📏", money: "💱", time: "🕐" } as const;
+const ICON = { calc: "sigma", unit: "ruler", money: "coin", time: "clock" } as const;
 
 function row(kind: keyof typeof ICON, a: Answer): LaunchItem {
   return {

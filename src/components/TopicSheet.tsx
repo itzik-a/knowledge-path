@@ -1,10 +1,13 @@
-/* Add or edit a topic: name, icon, colour (top-level topics; subtopics share their parent's), a one-line description. */
+/* Add or edit a topic: name, icon (a line icon, PLAN.md §39), a one-line description. A new top-level topic still gets a
+   colour of its own (the graph colours by topic), no longer chosen here. */
 import { confirmAsk } from "../lib/confirm";
 import { useRef, useState, type FormEvent } from "react";
 import { topicHref, go } from "../lib/route";
 import { createTopic, removeTopic, updateTopic } from "../state/actions";
 import { useIndex } from "../state/store";
 import { Field, Select, Sheet, closeSheet } from "./ui";
+import { IconButton, IconPicker } from "./LineIcons";
+import { iconOf, TOPIC_PICKS } from "../../shared/icons.ts";
 
 export function TopicSheet({ id, parent, onClose }: { id?: string; parent?: string; onClose: () => void }) {
   const ix = useIndex();
@@ -14,8 +17,9 @@ export function TopicSheet({ id, parent, onClose }: { id?: string; parent?: stri
   const own = t ? ix.docs.get(t.path)?.fm : undefined;
   const [icon, setIcon] = useState(typeof own?.icon === "string" ? own.icon : "");
   const used = new Set([...ix.topics.values()].filter((x) => !x.parent && x.id !== id).map((x) => x.color));
-  const [color, setColor] = useState<number>(t?.color ?? ([1, 2, 3, 4, 5, 6, 7, 8].find((c) => !used.has(c)) ?? 1));
+  const color = t?.color ?? ([1, 2, 3, 4, 5, 6, 7, 8].find((c) => !used.has(c)) ?? 1);
   const [desc, setDesc] = useState(t?.description ?? "");
+  const [picking, setPicking] = useState(false);
   const [err, setErr] = useState("");
   const form = useRef<HTMLFormElement>(null);
   const top = !(t ? t.parent : under);
@@ -36,27 +40,18 @@ export function TopicSheet({ id, parent, onClose }: { id?: string; parent?: stri
       <form ref={form} className="form-grid" onSubmit={save}>
         <div className="form-row icon-row">
           <Field label="Icon">
-            <input className="text-input emoji-input" value={icon} onChange={(e) => setIcon([...e.target.value].slice(-2).join(""))} placeholder={t?.icon ?? "🔭"} aria-label="Icon (an emoji)" />
+            <IconButton name={iconOf(icon) ?? iconOf(t?.icon) ?? "hash"} open={picking} onToggle={() => setPicking((x) => !x)} />
           </Field>
           <Field label="Name">
             <input className="text-input" dir="auto" data-autofocus value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} placeholder="e.g. Psychology" />
           </Field>
         </div>
+        {picking && <IconPicker value={iconOf(icon) ?? iconOf(t?.icon) ?? "hash"} picks={TOPIC_PICKS} onPick={(n) => { setIcon(n); setPicking(false); }} />}
         {!t && (
           <Field label="Inside">
             <Select<string> value={under} onChange={setUnder} label="Inside"
               options={[{ id: "", label: "Nothing (a top-level topic)" }, ...ix.topicOrder.map((x) => { const tt = ix.topics.get(x)!; return { id: x, label: `${"  ".repeat(tt.depth)}${tt.name}` }; })]} />
           </Field>
-        )}
-        {top && (
-          <div className="field">
-            <span className="field-label">Colour</span>
-            <div className="colors" role="radiogroup" aria-label="Colour">
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((c) => (
-                <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={`Colour ${c}`} style={{ background: `var(--s${c})` }} onClick={() => setColor(c)} />
-              ))}
-            </div>
-          </div>
         )}
         <Field label="In one line">
           <input className="text-input" dir="auto" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="What it covers" />

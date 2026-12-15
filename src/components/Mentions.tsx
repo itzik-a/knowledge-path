@@ -7,7 +7,8 @@ import { docHref } from "../lib/route";
 import { search } from "../lib/search";
 import { linkMentionIn, linkMentionsEverywhere, linkNamesInNote } from "../state/mentions";
 import { readFile, useIndex } from "../state/store";
-import { DocRow, docEmoji } from "./bits";
+import { DocRow, docIcon } from "./bits";
+import { LineIcon } from "./LineIcons";
 import { IconLink } from "./Icons";
 import { Sheet, closeSheet } from "./ui";
 
@@ -52,7 +53,7 @@ export function UnlinkedMentions({ ix, path }: { ix: Index; path: string }) {
         {shown.map(({ doc, mentions }) => (
           <li key={doc.path} className="mention-row">
             <a className="mention-main" href={docHref(doc.path)}>
-              <span className="mention-title" dir="auto"><span aria-hidden="true">{docEmoji(doc)} </span>{doc.title}{mentions.length > 1 && <span className="muted small"> · {mentions.length} times</span>}</span>
+              <span className="mention-title" dir="auto"><LineIcon name={docIcon(doc)} size={15} className="inline-glyph" />{doc.title}{mentions.length > 1 && <span className="muted small"> · {mentions.length} times</span>}</span>
               <Context body={doc.body} m={mentions[0]} />
             </a>
             <button type="button" className="btn sm" onClick={() => linkMentionIn(doc.path, path)}>Link</button>
@@ -67,7 +68,7 @@ export function UnlinkedMentions({ ix, path }: { ix: Index; path: string }) {
             {articles.slice(0, all ? undefined : SHOWN).map(({ doc, text, m }) => (
               <li key={doc.path} className="mention-row">
                 <a className="mention-main" href={docHref(doc.path)}>
-                  <span className="mention-title" dir="auto"><span aria-hidden="true">{docEmoji(doc)} </span>{doc.title}</span>
+                  <span className="mention-title" dir="auto"><LineIcon name={docIcon(doc)} size={15} className="inline-glyph" />{doc.title}</span>
                   <Context body={text} m={m} />
                 </a>
               </li>
@@ -142,7 +143,7 @@ export function MentionsSheet({ path, onClose }: { path: string; onClose: () => 
                   return (
                     <li key={`${m.start}-${m.target}`} className="mention-row">
                       <span className="mention-main">
-                        <span className="mention-title" dir="auto"><span aria-hidden="true">{t ? docEmoji(t) : "📄"} </span>{t?.title ?? m.name}</span>
+                        <span className="mention-title" dir="auto"><LineIcon name={t ? docIcon(t) : "file"} size={15} className="inline-glyph" />{t?.title ?? m.name}</span>
                         <Context body={d.body} m={m} len={90} />
                       </span>
                       <button type="button" className="btn sm" onClick={() => linkNamesInNote(path, m.start)}>Link</button>

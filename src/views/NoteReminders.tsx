@@ -3,7 +3,8 @@
 import { useMemo } from "react";
 import type { Doc, Index } from "../../shared/index.ts";
 import { nextRemind, occurrence, rang } from "../../shared/reminders.ts";
-import { docEmoji, docLabel } from "../components/bits";
+import { docIcon, docLabel } from "../components/bits";
+import { LineIcon } from "../components/LineIcons";
 import { IconPlus } from "../components/Icons";
 import { PushHint, repeatText } from "../components/NoteRemind";
 import { remindWhen } from "../lib/dates";
@@ -35,7 +36,7 @@ function Row({ r }: { r: RemindRow }) {
   return (
     <li className="remind-row">
       <a className="item-row" href={docHref(d.path)}>
-        <span className="thumb emoji" aria-hidden="true">{docEmoji(d)}</span>
+        <span className="thumb glyph" aria-hidden="true"><LineIcon name={docIcon(d)} /></span>
         <span className="item-main">
           <span className="item-title" dir="auto">{docLabel(d)}</span>
           <span className="item-meta">

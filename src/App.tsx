@@ -4,7 +4,8 @@ import { lazyPart, reopenSheet } from "./lib/lazy";
 import { Boundary } from "./components/Boundary";
 import { inbox, pinnedDocs } from "../shared/index.ts";
 import { kindOf } from "../shared/vault.ts";
-import { docEmoji, docLabel } from "./components/bits";
+import { docIcon, docLabel } from "./components/bits";
+import { LineIcon } from "./components/LineIcons";
 import { CaptureSheet } from "./components/CaptureSheet";
 import { ConfirmDialog } from "./components/Confirm";
 import { useLocalState, useMedia } from "./components/ui";
@@ -254,7 +255,7 @@ export function App() {
             <SideSection id="pinned" title="Pinned" count={pinned.length + pinnedTags.length} fold={sideFold}>
               {pinned.map((d) => (
                 <a key={d.path} href={docHref(d.path)} aria-current={route.view === "doc" && route.sub === d.path ? "page" : undefined}>
-                  <span className="side-emoji" aria-hidden="true">{docEmoji(d)}</span><span className="clamp1" dir="auto">{docLabel(d)}</span>
+                  <span className="side-emoji" aria-hidden="true"><LineIcon name={docIcon(d)} size={17} /></span><span className="clamp1" dir="auto">{docLabel(d)}</span>
                 </a>
               ))}
               {pinnedTags.map((tag) => (

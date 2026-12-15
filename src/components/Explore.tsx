@@ -13,7 +13,8 @@ import { createResource } from "../state/actions";
 import { stopJob, useJob, wordsSoFar } from "../state/claudeJobs";
 import { askExplore, exploreJob } from "../state/explore";
 import { readFile, useVault } from "../state/store";
-import { TYPE_EMOJI } from "./bits";
+import { TYPE_ICON } from "./bits";
+import { LineIcon } from "./LineIcons";
 import { IconPlus, IconSpark } from "./Icons";
 import { RoadmapTab } from "./Roadmap";
 import { roadmapJob, useRoadmap } from "../state/roadmap";
@@ -106,7 +107,7 @@ function ExploreMap({ t, ix }: { t: Topic; ix: Index }) {
                       const saved = have.has(r.title.toLowerCase());
                       return (
                         <li key={r.title}>
-                          <span className="thumb emoji sm" aria-hidden="true">{TYPE_EMOJI[r.type]}</span>
+                          <span className="thumb glyph sm" aria-hidden="true"><LineIcon name={TYPE_ICON[r.type]} size={18} /></span>
                           <span className="item-main">
                             <span className="item-title" dir="auto">{r.title}</span>
                             <span className="item-meta" dir="auto">{r.author} · {r.level}</span>

@@ -657,6 +657,18 @@ export const SCREENS: Screen[] = [
   { id: "sh-topic", name: "New topic", hash: "#topics", steps: sheet({ kind: "topic" }) },
   { id: "sh-topic-edit", name: "Edit a topic", hash: "#topics/Longevity", steps: sheet({ kind: "topic", id: "Longevity" }) },
   { id: "sh-habit", name: "Edit a habit", hash: "#habits", steps: sheet({ kind: "habit", path: "Habits/Read.md" }) },
+  { id: "sh-topic-icons", name: "Edit a topic, its icons open (PLAN.md §39)", hash: "#topics/Longevity", steps: async (c) => {
+    await sheet({ kind: "topic", id: "Longevity" })(c);
+    if (!(await c.p.tap("dialog[open] .icon-choose"))) c.fail("no icon button");
+    await sleep(300);
+    if (!(await c.p.eval(`!!document.querySelector("dialog[open] .icon-grid [aria-checked=true][aria-label=dna]")`))) c.fail("Longevity's 🧬 isn't the dna icon");
+  } },
+  { id: "sh-habit-icons", name: "Edit a habit, its icons open", hash: "#habits", steps: async (c) => {
+    await sheet({ kind: "habit", path: "Habits/Meditation.md" })(c);
+    if (!(await c.p.tap("dialog[open] .icon-choose"))) c.fail("no icon button");
+    await sleep(300);
+    if (!(await c.p.eval(`!!document.querySelector("dialog[open] .icon-grid [aria-checked=true][aria-label=lotus]")`))) c.fail("Meditation's 🧘 isn't the lotus icon");
+  } },
   { id: "sh-shortcuts", name: "Shortcuts", hash: "#home", steps: sheet({ kind: "shortcuts" }) },
   { id: "sh-settings-claude-models", name: "Settings → Claude, the models open", hash: "#home", steps: async (c) => {
     await sheet({ kind: "data", section: "claude" })(c);

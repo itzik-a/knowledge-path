@@ -1,6 +1,7 @@
 /* The Mac app's main window (src-tauri/, PLAN.md §7; the bridge is src/lib/native.ts): the app's menus (⌘N, ⌘K, ⌘,,
    Today's journal), the menu bar menu's live lines (flashcards due, a running fast), the sync told when the window
    hides, comes back and before quitting, and saving what the quick capture window sends. */
+import { iconText } from "../../shared/icons.ts";
 import { collectCards, reviewQueue } from "../../shared/cards.ts";
 import { fmtHours, hoursSince, timerAim } from "../../shared/habits.ts";
 import { resolve, type Index } from "../../shared/index.ts";
@@ -203,7 +204,7 @@ export async function startNative(): Promise<void> {
       if (!h?.timer || !h.started) continue;
       const done = hoursSince(h.started, new Date(now));
       const aim = timerAim(h);
-      fast = `${h.icon ? h.icon + " " : ""}${d.title} · ${fmtHours(done)}${aim ? ` of ${fmtHours(aim)}` : ""}`;
+      fast = `${iconText(h.icon) ? iconText(h.icon) + " " : ""}${d.title} · ${fmtHours(done)}${aim ? ` of ${fmtHours(aim)}` : ""}`;
       fastPath = d.path;
       break;
     }
@@ -227,7 +228,7 @@ function topicOptions(ix: Index): TopicOption[] {
   const all = [...ix.topics.values()];
   const walk = (ids: string[], depth: number) => {
     for (const t of ids.map((id) => ix.topics.get(id)).filter((x) => !!x).sort((a, b) => a.name.localeCompare(b.name))) {
-      out.push({ id: t.id, label: `${"   ".repeat(depth)}${t.icon ? t.icon + " " : ""}${t.name}` });
+      out.push({ id: t.id, label: `${"   ".repeat(depth)}${iconText(t.icon) ? iconText(t.icon) + " " : ""}${t.name}` });
       walk(t.children, depth + 1);
     }
   };

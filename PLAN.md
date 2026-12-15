@@ -1242,3 +1242,16 @@ Built (one milestone): tests in `tests/finance-split.test.ts`, the audit screen 
 - Kindle covers are Amazon's image links; Apple Books' own cached covers (on the Mac) instead of Open Library.
 - Reading time and sessions from Amazon's data request, if ever wanted.
 
+## 39. Black-and-white line icons (planned and built 2026-12-16)
+
+**Asked by the user**: a more muted, minimal look for topics' and icons' colours, along the lines of Bear, maybe black-and-white icons; shown as examples first (grey emoji, line icons, line icons with a muted tint), then **line icons in black and white** chosen, for habits too, and the habit checks made subtle (they were 44 px circles filled with the accent).
+
+- **One set of line icons** (`shared/icons.ts` names and the emoji each stands for, `src/components/LineIcons.tsx` the drawings, in the sidebar icons' style). A topic's or habit's `icon:` holds a name (`icon: dna`); an emoji written before, or in Obsidian, maps to its nearest icon (`iconOf`); none is #, a habit's the repeat arrow (a timer for a timed one). Text with no pictures (push notifications, the Mac app's menus) gets an emoji back (`iconText`), so those keep working.
+- **Topics**: the icon in the list and beside the page title in the ink; topic chips and pickers show the topic's small grey icon where the coloured dot was. The topic sheet picks from a grid; the colour circles are gone. A topic keeps its `color:` (the graph colours by topic) and a new one still gets an unused one.
+- **Habits**: the same icons in the list, on the page and on Home, picked from a grid of habit-minded ones in the habit sheet. An emoji already set stays as written until another icon is picked.
+- **Kinds**: rows, the sidebar's pins, search and the launcher show line icons for a note, a journal day, a path, a saved link's type and so on, and the launcher's pages the sidebar's icons; an emoji with no icon (a site's keyword, a clipboard command) shows in grey.
+- **Habit checks**: a 24 px grey ring in the same 44 px tap target, filled grey with the check when done; the timer and session buttons the same size with a grey progress ring; the week strip's days 32 px, done ones grey; the small dots and the heatmap in greys.
+- Left as they were: the accent (links, the roadmap and Explore marks, bullets), trip places' and bookings' emoji (they're the file's format and the map's pins), Finance's category emoji.
+
+### Status 2026-12-16
+Built (milestone 155): tests in `tests/icons.test.ts`, audit screens `sh-topic-icons` and `sh-habit-icons`. Not yet tried on the devices.

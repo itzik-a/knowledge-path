@@ -13,7 +13,7 @@ import { linkNameOf } from "../../shared/mentions.ts";
 import { lifeText } from "../../shared/people.ts";
 import { isSealed } from "../../shared/private.ts";
 import { guessType, isHttpUrl, journalPath, setBody, splitFrontmatter, titleFromUrl, todayISO } from "../../shared/vault.ts";
-import { TYPE_EMOJI } from "../components/bits";
+import { docIcon, habitIconOf, topicIcon } from "../components/bits";
 import { shortDate } from "../lib/dates";
 import { inMacApp, openOutside } from "../lib/native";
 import { askHref, docHref, go, topicHref } from "../lib/route";
@@ -36,44 +36,44 @@ import { getIndex, readFile, removeFiles, writeFile } from "./store";
 // ── pages to go to ───────────────────────────────────────────────────────────
 
 const PAGES: { id: string; title: string; icon: string; href?: string; keys?: string }[] = [
-  { id: "home", title: "Home", icon: "🏠", href: "#home" },
-  { id: "inbox", title: "Inbox", icon: "📥", href: "#inbox", keys: "to file unfiled" },
-  { id: "feed", title: "Feed", icon: "📰", href: "#inbox/feed", keys: "news rss" },
-  { id: "library", title: "Library", icon: "📚", href: "#library", keys: "saved links resources reading" },
-  { id: "notes", title: "Notes", icon: "📝", href: "#notes" },
-  { id: "journal", title: "Today's journal", icon: "📓", keys: "diary day" },
-  { id: "journals", title: "Journal", icon: "🗓️", href: "#notes/journal", keys: "calendar days diary" },
-  { id: "tags", title: "Tags", icon: "#️⃣", href: "#notes/tags" },
-  { id: "graph", title: "Graph", icon: "🕸️", href: "#notes/graph", keys: "links map" },
-  { id: "topics", title: "Topics", icon: "🗂️", href: "#topics" },
-  { id: "paths", title: "Study paths", icon: "🧭", href: "#paths", keys: "roadmaps learning" },
-  { id: "people", title: "People", icon: "👤", href: "#people", keys: "authors timeline" },
-  { id: "habits", title: "Habits", icon: "🔁", href: "#habits" },
-  { id: "recipes", title: "Recipes", icon: "🍲", href: "#recipes", keys: "cook cooking" },
-  { id: "trips", title: "Trips", icon: "🧳", href: "#trips", keys: "travel holiday vacation plan" },
-  { id: "shopping", title: "Shopping list", icon: "🛒", href: "#shopping", keys: "groceries buy" },
-  { id: "anime", title: "Anime", icon: "📺", href: "#anime", keys: "shows watching" },
-  { id: "books", title: "Books", icon: "📚", href: "#books", keys: "reading kindle apple books shelf" },
-  { id: "nutrition", title: "Nutrition", icon: "🥗", href: "#nutrition", keys: "food log protein calories" },
-  { id: "review", title: "Flashcards", icon: "🃏", href: "#review", keys: "cards review study" },
-  { id: "reminders", title: "Reminders", icon: "⏰", href: "#reminders" },
-  { id: "ask", title: "Ask the vault", icon: "✦", href: "#ask", keys: "claude question" },
-  { id: "train", title: "Training", icon: "🏋️", href: "#train", keys: "workout exercise" },
-  { id: "finance", title: "Finance", icon: "💰", href: "#finance", keys: "money net worth" },
-  { id: "settings", title: "Settings", icon: "⚙️", keys: "vault preferences options" },
-  { id: "scratch", title: "Scratchpad", icon: "🗒️", keys: "scratch notes jot floating" },
+  { id: "home", title: "Home", icon: "home", href: "#home" },
+  { id: "inbox", title: "Inbox", icon: "inbox", href: "#inbox", keys: "to file unfiled" },
+  { id: "feed", title: "Feed", icon: "feed", href: "#inbox/feed", keys: "news rss" },
+  { id: "library", title: "Library", icon: "library", href: "#library", keys: "saved links resources reading" },
+  { id: "notes", title: "Notes", icon: "note", href: "#notes" },
+  { id: "journal", title: "Today's journal", icon: "journal", keys: "diary day" },
+  { id: "journals", title: "Journal", icon: "journal", href: "#notes/journal", keys: "calendar days diary" },
+  { id: "tags", title: "Tags", icon: "hash", href: "#notes/tags" },
+  { id: "graph", title: "Graph", icon: "graph", href: "#notes/graph", keys: "links map" },
+  { id: "topics", title: "Topics", icon: "topics", href: "#topics" },
+  { id: "paths", title: "Study paths", icon: "path", href: "#paths", keys: "roadmaps learning" },
+  { id: "people", title: "People", icon: "person", href: "#people", keys: "authors timeline" },
+  { id: "habits", title: "Habits", icon: "habit", href: "#habits" },
+  { id: "recipes", title: "Recipes", icon: "recipe", href: "#recipes", keys: "cook cooking" },
+  { id: "trips", title: "Trips", icon: "trip", href: "#trips", keys: "travel holiday vacation plan" },
+  { id: "shopping", title: "Shopping list", icon: "cart", href: "#shopping", keys: "groceries buy" },
+  { id: "anime", title: "Anime", icon: "tv", href: "#anime", keys: "shows watching" },
+  { id: "books", title: "Books", icon: "chapter", href: "#books", keys: "reading kindle apple books shelf" },
+  { id: "nutrition", title: "Nutrition", icon: "nutrition", href: "#nutrition", keys: "food log protein calories" },
+  { id: "review", title: "Flashcards", icon: "cards", href: "#review", keys: "cards review study" },
+  { id: "reminders", title: "Reminders", icon: "bell", href: "#reminders" },
+  { id: "ask", title: "Ask the vault", icon: "spark", href: "#ask", keys: "claude question" },
+  { id: "train", title: "Training", icon: "dumbbell", href: "#train", keys: "workout exercise" },
+  { id: "finance", title: "Finance", icon: "coin", href: "#finance", keys: "money net worth" },
+  { id: "settings", title: "Settings", icon: "settings", keys: "vault preferences options" },
+  { id: "scratch", title: "Scratchpad", icon: "note", keys: "scratch notes jot floating" },
 ];
 
 /** Things to make, and the word before the text that picks them ("buy milk"). */
 const MAKE: Record<Verb, { title: (arg: string) => string; icon: string; sub?: (arg: string) => string }> = {
-  note: { title: (a) => `New note “${titleAndBody(a).title}”`, icon: "📝" },
-  journal: { title: () => "Add to today's journal", icon: "📓", sub: (a) => a },
-  shop: { title: () => "Add to the shopping list", icon: "🛒", sub: (a) => shoppingItems(a).join(" · ") },
-  person: { title: (a) => `New person “${a}”`, icon: "👤" },
-  recipe: { title: (a) => `New recipe “${a}”`, icon: "🍲" },
-  reminder: { title: (a) => `Set a reminder: ${a}`, icon: "⏰" },
-  food: { title: () => "Log food", icon: "🥗", sub: (a) => a },
-  link: { title: (a) => `Save link: ${titleFromUrl(a)}`, icon: "🔗", sub: (a) => a },
+  note: { title: (a) => `New note “${titleAndBody(a).title}”`, icon: "note" },
+  journal: { title: () => "Add to today's journal", icon: "journal", sub: (a) => a },
+  shop: { title: () => "Add to the shopping list", icon: "cart", sub: (a) => shoppingItems(a).join(" · ") },
+  person: { title: (a) => `New person “${a}”`, icon: "person" },
+  recipe: { title: (a) => `New recipe “${a}”`, icon: "recipe" },
+  reminder: { title: (a) => `Set a reminder: ${a}`, icon: "bell" },
+  food: { title: () => "Log food", icon: "nutrition", sub: (a) => a },
+  link: { title: (a) => `Save link: ${titleFromUrl(a)}`, icon: "link", sub: (a) => a },
 };
 
 // ── recents (per device) ─────────────────────────────────────────────────────
@@ -88,9 +88,6 @@ function noteUse(id: string) {
 }
 
 // ── rows ─────────────────────────────────────────────────────────────────────
-
-const docIcon = (d: Doc) => d.resource ? TYPE_EMOJI[d.resource.type] : d.kind === "journal" ? "📓" : d.kind === "path" ? "🧭"
-  : d.kind === "habit" ? d.habit?.icon ?? "🔁" : d.kind === "recipe" ? "🍲" : d.kind === "trip" ? "🧳" : d.kind === "person" ? "👤" : d.kind === "chapter" ? "📖" : "📝";
 
 function docItem(ix: Index, d: Doc, q: string, ctx: LaunchCtx): LaunchItem {
   const url = d.resource?.url;
@@ -135,7 +132,7 @@ function doItems(ix: Index): (LaunchItem & { keys: string; due?: boolean })[] {
   for (const d of ix.docs.values()) {
     const h = d.habit;
     if (d.kind !== "habit" || !h || h.archived) continue;
-    const icon = h.icon ?? (h.timer ? "⏱️" : "🔁");
+    const icon = habitIconOf(h);
     if (h.timer) {
       const so = h.started ? hoursSince(h.started, new Date()) : 0;
       const aim = timerAim(h);
@@ -157,7 +154,7 @@ function doItems(ix: Index): (LaunchItem & { keys: string; due?: boolean })[] {
     for (const s of parseAnime(splitFrontmatter(anime).body).shows) {
       if (s.status !== "watching") continue;
       const n = nextEpisode(s);
-      out.push({ id: "anime:" + s.key, icon: "📺", title: `+1 ${s.title}`, sub: `Episode ${n}${s.total ? ` of ${s.total}` : ""}`, verb: "+1", keys: `${s.title} anime episode watched`, href: "#anime" });
+      out.push({ id: "anime:" + s.key, icon: "tv", title: `+1 ${s.title}`, sub: `Episode ${n}${s.total ? ` of ${s.total}` : ""}`, verb: "+1", keys: `${s.title} anime episode watched`, href: "#anime" });
     }
   }
   return out;
@@ -178,7 +175,7 @@ export function launchItems(ix: Index, q: string, ctx: LaunchCtx, limit = 30): L
   if (v && (v.verb !== "link" || isHttpUrl(v.arg))) add(makeItem(v.verb, v.arg));
   // a site's keyword first: "yt lofi"
   const w = parseWeb(s);
-  if (w) add({ id: "web:" + w.engine.id, icon: "🌐", title: `Search ${w.engine.name} for “${w.terms}”`, url: webUrl(w.engine, w.terms), verb: "Search" });
+  if (w) add({ id: "web:" + w.engine.id, icon: "globe", title: `Search ${w.engine.name} for “${w.terms}”`, url: webUrl(w.engine, w.terms), verb: "Search" });
   if (isHttpUrl(s)) add(makeItem("link", s));
   // "spent 45 coffee": an expense for Finance (PLAN.md §28)
   const ex = expenseQuery(s);
@@ -220,7 +217,7 @@ export function launchItems(ix: Index, q: string, ctx: LaunchCtx, limit = 30): L
   }
   const lower = words.toLowerCase();
   for (const t of ix.topicOrder.map((id) => ix.topics.get(id)!).filter((t) => t.name.toLowerCase().includes(lower)).slice(0, 5)) {
-    add({ id: "topic:" + t.id, icon: { color: t.color ? `var(--s${t.color})` : "var(--s-other)" }, title: t.name, sub: t.parent ? ix.topics.get(t.parent)?.name : "Topic", href: topicHref(t.id), verb: "Open" });
+    add({ id: "topic:" + t.id, icon: topicIcon(t), title: t.name, sub: t.parent ? ix.topics.get(t.parent)?.name : "Topic", href: topicHref(t.id), verb: "Open" });
   }
   for (const d of found) {
     if (d.kind === "topic") continue;
@@ -236,9 +233,9 @@ export function launchItems(ix: Index, q: string, ctx: LaunchCtx, limit = 30): L
     add(makeItem("shop", s));
   }
   if (!v && !w && !wq && lookupWorthy(s)) add(wordItem({ word: s }));
-  add({ id: "ask", icon: "✦", title: `Ask Claude: ${words}`, sub: "An answer from your vault, with sources", href: askHref(words), verb: "Ask" });
+  add({ id: "ask", icon: "spark", title: `Ask Claude: ${words}`, sub: "An answer from your vault, with sources", href: askHref(words), verb: "Ask" });
   const e = webSearchOf();
-  if (!w) add({ id: "web:" + e.id, icon: "🌐", title: `Search ${e.name} for “${s}”`, url: webUrl(e, s), verb: "Search" });
+  if (!w) add({ id: "web:" + e.id, icon: "globe", title: `Search ${e.name} for “${s}”`, url: webUrl(e, s), verb: "Search" });
   return out;
 }
 
@@ -247,7 +244,7 @@ function expenseItem(e: ExpenseQuery): LaunchItem {
   const amount = `${e.currency === "USD" ? "$" : "₪"}${e.amount.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
   const setUp = (() => { try { return !!localStorage.getItem("knowledgePath.finance.lock"); } catch { return false; } })();
   return {
-    id: "fin:expense", icon: "💸", title: `Add an expense: ${amount}${e.note ? ` · ${e.note}` : ""}`,
+    id: "fin:expense", icon: "coin", title: `Add an expense: ${amount}${e.note ? ` · ${e.note}` : ""}`,
     sub: setUp ? "Finance · choose the category, then ↩" : "Finance isn't set up on this device yet",
     arg: JSON.stringify(e), verb: "Add",
   };
@@ -255,7 +252,7 @@ function expenseItem(e: ExpenseQuery): LaunchItem {
 
 /** A Claude command on the clipboard; ⌘K and the launcher open the clip view themselves. */
 function clipItem(r: ClipReq, text: string | undefined): LaunchItem {
-  const icon = r.cmd === "ask" ? "✦" : CLIP_CMDS.find((c) => c.cmd === r.cmd)!.icon;
+  const icon = r.cmd === "ask" ? "spark" : CLIP_CMDS.find((c) => c.cmd === r.cmd)!.icon;
   const title = r.cmd === "translate" && text ? `Translate the clipboard into ${translateTo(text)}` : clipLabel(r);
   const shown = text ? text.replace(/\s+/g, " ").slice(0, 90) : "";
   return {
@@ -276,7 +273,7 @@ function layoutItem(alt: string, swapped: boolean): LaunchItem {
 /** The row that opens the word view (PLAN.md §27): ⌘K and the launcher open it themselves, with my languages. */
 function wordItem(r: WordReq): LaunchItem {
   return {
-    id: "word:look", icon: "📖",
+    id: "word:look", icon: "book",
     title: r.to ? `Translate “${r.word}” into ${langName(r.to)}` : `Look up “${r.word}”${r.lang ? ` (${langName(r.lang)})` : ""}`,
     sub: r.to ? "Wiktionary's meanings; More with Claude translates" : "Wiktionary's meanings, to keep as flashcards",
     arg: JSON.stringify({ ...r, langs: wordLangsOf() }), verb: "Look up",
@@ -295,7 +292,7 @@ function zeroItems(ix: Index, ctx: LaunchCtx, dos: (LaunchItem & { due?: boolean
   if (link) {
     const title = ctx.pageUrl ? ctx.pageTitle || titleFromUrl(link) : titleFromUrl(link);
     out.push({
-      id: "cap:link", icon: "🔗", title: `Save link: ${title}`, sub: `${link} · from ${ctx.pageUrl ? "the tab in front" : "the clipboard"}`, url: link, arg: link, verb: "Save",
+      id: "cap:link", icon: "link", title: `Save link: ${title}`, sub: `${link} · from ${ctx.pageUrl ? "the tab in front" : "the clipboard"}`, url: link, arg: link, verb: "Save",
       actions: [{ id: "save", label: "Save to the Inbox" }, { id: "form", label: "Choose a topic…" }],
     });
   }
@@ -320,7 +317,7 @@ const firstUrl = (s: string) => s.match(/https?:\/\/[^\s<>"]+/)?.[0];
 function fromId(ix: Index, id: string, ctx: LaunchCtx, dos: LaunchItem[]): LaunchItem | undefined {
   const [kind, rest] = [id.slice(0, id.indexOf(":")), id.slice(id.indexOf(":") + 1)];
   if (kind === "doc") { const d = ix.docs.get(rest); return d ? docItem(ix, d, "", ctx) : undefined; }
-  if (kind === "topic") { const t = ix.topics.get(rest); return t ? { id, icon: { color: t.color ? `var(--s${t.color})` : "var(--s-other)" }, title: t.name, sub: "Topic", href: topicHref(t.id), verb: "Open" } : undefined; }
+  if (kind === "topic") { const t = ix.topics.get(rest); return t ? { id, icon: topicIcon(t), title: t.name, sub: "Topic", href: topicHref(t.id), verb: "Open" } : undefined; }
   if (kind === "go") return pageItem(rest, ix);
   return dos.find((d) => d.id === id);
 }

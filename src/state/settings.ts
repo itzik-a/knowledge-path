@@ -103,7 +103,7 @@ export type HomeLayout = { order: string[]; hidden: string[] };
 export function homeCards(ix: Index): HomeCardInfo[] {
   const own = [...ix.docs.values()].filter((d) => d.kind === "habit" && d.habit?.card && !d.habit.archived)
     .sort((a, b) => a.title.localeCompare(b.title))
-    .map((d) => ({ id: `habit:${d.path}`, name: `${d.habit!.icon ?? "🔁"} ${d.title}` }));
+    .map((d) => ({ id: `habit:${d.path}`, name: d.title }));
   const at = HOME_CARDS.findIndex((c) => c.id === "habits") + 1;
   return [...HOME_CARDS.slice(0, at), ...own, ...HOME_CARDS.slice(at)];
 }

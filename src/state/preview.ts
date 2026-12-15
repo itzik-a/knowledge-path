@@ -36,7 +36,7 @@ export function previewOf(ix: Index, id: string): LaunchPreview | null {
     const parent = t.parent ? ix.topics.get(t.parent)?.name : undefined;
     const n = ix.itemsOf.get(t.id)?.length;
     return {
-      title: `${t.icon ? t.icon + " " : ""}${t.name}`,
+      title: t.name,
       meta: [parent ? `In ${parent}` : "Topic", t.children.length ? `${t.children.length} subtopic${t.children.length === 1 ? "" : "s"}` : "", n ? `${n} item${n === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · "),
       html: d?.body.trim() ? render(ix, d.body, d.path) : t.description ? render(ix, t.description, t.path) : "",
     };

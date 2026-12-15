@@ -1,5 +1,7 @@
 /* Habit pieces: the check button (a start / stop button for a timed habit), the amount form, the habit rows
    (Home and #habits), a timed habit's timer card, a minutes habit's session timer card and button, the last-7-days strip, the calendar heatmap and the log list. */
+import { LineIcon } from "./LineIcons";
+import { habitIconOf } from "./bits";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Doc } from "../../shared/index.ts";
 import { dayNum, dayStr, fmtAmount, fmtHours, goalLabel, habitStats, hoursSince, isMinutesHabit, parseHours, parseStamp, shiftDay, stampOf, stampTime, timerAim, weekOf, type HabitStats, type LogEntry } from "../../shared/habits.ts";
@@ -12,7 +14,7 @@ import { settleLeft, sitElapsed, sitLeft, useSit } from "../state/sit";
 import { discardTimer, endTimer, logHabit, setTimerStart, unlogHabit } from "../state/actions";
 import { IconCheck, IconClose, IconEdit, IconPlay, IconStop, IconTrash } from "./Icons";
 
-export const habitIcon = (d: Doc) => d.habit?.icon ?? "🔁";
+export const habitIcon = (d: Doc) => habitIconOf(d.habit);
 export const amountText = (d: Doc, n?: number) => (n == null ? "" : d.habit?.timer ? fmtHours(n) : `${fmtAmount(n)}${d.habit?.unit && d.habit.unit !== "times" ? ` ${d.habit.unit}` : n === 1 ? " time" : " times"}`);
 const dayLabel = (date: string, today: string) => (date === today ? "today" : date === shiftDay(today, -1) ? "yesterday" : shortDate(date));
 
@@ -257,7 +259,7 @@ export function HabitRow({ d, strip }: { d: Doc; strip?: boolean }) {
     <li className="habit-item">
       <div className="habit-row">
         <a className="habit-main" href={docHref(d.path)}>
-          <span className="thumb emoji" aria-hidden="true">{habitIcon(d)}</span>
+          <span className="thumb glyph" aria-hidden="true"><LineIcon name={habitIcon(d)} /></span>
           <span className="item-main">
             <span className="item-title" dir="auto">{d.title}</span>
             <span className="item-meta">{habitMeta(d, s, today, now)}</span>

@@ -11,17 +11,25 @@ import type { Selection } from "./Select";
 import { IconCheck, IconClose, IconLock, IconPin, IconPlus, IconSearch } from "./Icons";
 import { RecipeRow } from "./recipes";
 import { clozeParts } from "../../shared/cards.ts";
+import { iconOf, type IconName } from "../../shared/icons.ts";
+import { LineIcon } from "./LineIcons";
 
 export const TYPE_LABEL: Record<ResourceType, string> = { article: "Article", video: "Video", book: "Book", podcast: "Podcast", paper: "Paper", course: "Course", site: "Website", other: "Other" };
-export const TYPE_EMOJI: Record<ResourceType, string> = { article: "📄", video: "▶️", book: "📕", podcast: "🎧", paper: "📑", course: "🎓", site: "🌐", other: "📎" };
+export const TYPE_ICON: Record<ResourceType, IconName> = { article: "file", video: "video", book: "book", podcast: "headphones", paper: "file", course: "cap", site: "globe", other: "clip" };
 export const STATUS_LABEL: Record<Status, string> = { saved: "Saved", next: "Up next", "in-progress": "In progress", done: "Done" };
 
 export const topicColor = (t?: Topic) => (t?.color ? `var(--s${t.color})` : "var(--s-other)");
 
+/** A topic's line icon (PLAN.md §39): its `icon:` (a name, or an emoji mapped to one), else #. */
+export const topicIcon = (t?: Topic): IconName => iconOf(t?.icon) ?? "hash";
+
+/** The small grey icon before a topic's name in chips and pickers (its colour dot before §39). */
+export const TopicMark = ({ t }: { t?: Topic }) => <span className="topic-mark" aria-hidden="true"><LineIcon name={topicIcon(t)} size={13} /></span>;
+
 export function TopicChip({ t, small }: { t: Topic; small?: boolean }) {
   return (
     <a className={`topic-chip${small ? " sm" : ""}`} href={topicHref(t.id)}>
-      <span className="swatch sm" style={{ background: topicColor(t) }} />
+      <TopicMark t={t} />
       <span dir="auto">{t.name}</span>
     </a>
   );
@@ -32,7 +40,7 @@ export function TopicChips({ ix, path, max = 3 }: { ix: Index; path: string; max
   if (!ids.length) return null;
   return (
     <span className="topic-chips">
-      {ids.slice(0, max).map((id) => { const t = ix.topics.get(id); return t ? <span key={id} className="topic-mini"><span className="swatch sm" style={{ background: topicColor(t) }} /><span dir="auto">{t.name}</span></span> : null; })}
+      {ids.slice(0, max).map((id) => { const t = ix.topics.get(id); return t ? <span key={id} className="topic-mini"><TopicMark t={t} /><span dir="auto">{t.name}</span></span> : null; })}
       {ids.length > max && <span className="topic-mini">+{ids.length - max}</span>}
     </span>
   );
@@ -70,12 +78,12 @@ export function TopicPicker({ value, onChange, fixed = [], suggested = [] }: { v
       <div className="chips">
         {value.filter((id) => ix.topics.has(id)).map((id) => (
           <button key={id} type="button" className="chip on" onClick={() => remove(id)} aria-label={`Remove ${ix.topics.get(id)!.name}`}>
-            <span className="swatch sm" style={{ background: topicColor(ix.topics.get(id)) }} /> <span dir="auto">{ix.topics.get(id)!.name}</span> <IconClose width={12} height={12} />
+            <TopicMark t={ix.topics.get(id)} /> <span dir="auto">{ix.topics.get(id)!.name}</span> <IconClose width={12} height={12} />
           </button>
         ))}
         {fixed.filter((id) => !sel.has(id) && ix.topics.has(id)).map((id) => (
           <span key={id} className="chip fixed" title="Linked or tagged in the text">
-            <span className="swatch sm" style={{ background: topicColor(ix.topics.get(id)) }} /> <span dir="auto">{ix.topics.get(id)!.name}</span>
+            <TopicMark t={ix.topics.get(id)} /> <span dir="auto">{ix.topics.get(id)!.name}</span>
           </span>
         ))}
         {sugg.map((id) => (
@@ -97,8 +105,8 @@ export function TopicPicker({ value, onChange, fixed = [], suggested = [] }: { v
             {options.map((t) => (
               <li key={t.id}>
                 <button type="button" aria-pressed={sel.has(t.id)} style={{ paddingLeft: 10 + (q ? 0 : t.depth * 18) }} onClick={() => toggle(t.id)}>
-                  <span className="swatch sm" style={{ background: topicColor(t) }} />
-                  <span dir="auto" className="grow">{t.icon && !t.parent ? `${t.icon} ` : ""}{t.name}</span>
+                  <TopicMark t={t} />
+                  <span dir="auto" className="grow">{t.name}</span>
                   {sel.has(t.id) && <IconCheck />}
                 </button>
               </li>
@@ -162,10 +170,13 @@ export function ResourceRow({ d, ix, showTopics = true, sel }: { d: Doc; ix: Ind
 }
 
 /** The little picture for an item: its type for a saved link, else its kind (a habit's own icon). */
-export function docEmoji(d: Doc): string {
-  if (d.kind === "resource") return TYPE_EMOJI[d.resource!.type];
-  return d.kind === "journal" ? "📓" : d.kind === "path" ? "🧭" : d.kind === "habit" ? d.habit?.icon ?? "🔁" : d.kind === "recipe" ? "🍲" : d.kind === "trip" ? "🧳" : d.kind === "person" ? "👤" : d.kind === "chapter" ? "📖" : "📝";
+export function docIcon(d: Doc): IconName {
+  if (d.kind === "resource") return TYPE_ICON[d.resource!.type];
+  return d.kind === "journal" ? "journal" : d.kind === "path" ? "path" : d.kind === "habit" ? habitIconOf(d.habit) : d.kind === "recipe" ? "recipe" : d.kind === "trip" ? "trip" : d.kind === "person" ? "person" : d.kind === "chapter" ? "chapter" : "note";
 }
+
+/** A habit's line icon: its `icon:`, else a timer or the repeat arrow. */
+export const habitIconOf = (h?: { icon?: string; timer?: boolean }): IconName => iconOf(h?.icon) ?? (h?.timer ? "timer" : "habit");
 
 /** A row's date: "Updated today 22:39", else "Added 27 Nov 2026" / "Created 25 Nov 2026". */
 const rowDate = (d: Doc, made: string) => (d.updated ? `Updated ${whenText(d.updated)}` : d.created ? `${made} ${whenText(d.created)}` : undefined);
@@ -193,7 +204,7 @@ export function NoteRow({ d, ix, showTopics = true, sel }: { d: Doc; ix: Index; 
     <li>
       <RowShell path={d.path} sel={sel}>
         {/* a plain note has no picture (PLAN.md §33: no 📝 tile on every row); journal days, paths, recipes… keep theirs */}
-        {d.kind !== "note" && <span className="thumb emoji" aria-hidden="true">{docEmoji(d)}</span>}
+        {d.kind !== "note" && <span className="thumb glyph" aria-hidden="true"><LineIcon name={docIcon(d)} /></span>}
         <span className="item-main">
           <span className="item-title" dir="auto">{label}{d.private && <IconLock className="inline-icon" role="img" aria-label="Locked" aria-hidden={false} />}{d.pinned && <IconPin className="inline-icon pin-mark" role="img" aria-label="Pinned" aria-hidden={false} />}</span>
           {d.excerpt && <span className="item-meta clamp" dir="auto">{d.excerpt}</span>}

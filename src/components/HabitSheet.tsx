@@ -11,6 +11,8 @@ import { createHabit, setBodyOf, updateHabit } from "../state/actions";
 import { readFile, useIndex } from "../state/store";
 import { TopicPicker } from "./bits";
 import { Field, Seg, Sheet, Stepper, Switch, closeSheet } from "./ui";
+import { IconButton, IconPicker } from "./LineIcons";
+import { HABIT_PICKS, iconOf } from "../../shared/icons.ts";
 
 export function HabitSheet({ path, topics: startTopics, onClose }: { path?: string; topics?: string[]; onClose: () => void }) {
   const ix = useIndex();
@@ -26,6 +28,9 @@ export function HabitSheet({ path, topics: startTopics, onClose }: { path?: stri
   const [topics, setTopics] = useState<string[]>(startTopics ?? []);
   const [desc, setDesc] = useState(d ? habitIntro(d.body) : "");
   const [card, setCard] = useState(!!h?.card);
+  const [picking, setPicking] = useState(false);
+  // the icon shown: the one picked or written (an emoji from before is kept as it is until another is picked)
+  const shown = iconOf(icon) ?? (mode === "timer" ? "timer" : "habit");
   const [remind, setRemind] = useState(h?.remind ?? "");
   const push = usePushConfig();
   const [err, setErr] = useState("");
@@ -56,12 +61,13 @@ export function HabitSheet({ path, topics: startTopics, onClose }: { path?: stri
       <form ref={form} className="form-grid" onSubmit={save}>
         <div className="form-row icon-row">
           <Field label="Icon">
-            <input className="text-input emoji-input" value={icon} onChange={(e) => setIcon([...e.target.value].slice(-2).join(""))} placeholder="🔁" aria-label="Icon (an emoji)" />
+            <IconButton name={shown} open={picking} onToggle={() => setPicking((x) => !x)} />
           </Field>
           <Field label="Name">
             <input className="text-input" dir="auto" data-autofocus={!d || undefined} value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} placeholder="e.g. Meditate" />
           </Field>
         </div>
+        {picking && <IconPicker value={shown} picks={HABIT_PICKS} onPick={(n) => { setIcon(n); setPicking(false); }} />}
         <div className="field">
           <span className="field-label">How often</span>
           <Seg<"day" | "week" | "any"> label="How often" value={per} onChange={setPer} options={[{ id: "day", label: "Every day" }, { id: "week", label: "Times a week" }, { id: "any", label: "Whenever" }]} />

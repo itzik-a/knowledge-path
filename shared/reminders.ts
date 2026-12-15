@@ -8,6 +8,7 @@
 
    Reminders on notes (PLAN.md §20): `remind: 2026-12-08T09:00` and an optional `repeat:` on any page but a habit.
    Flashcards have none, and nothing goes on the app's icon (2026-12-12: the count in the app is enough). */
+import { iconText } from "./icons.ts";
 import { fmtHours, parseStamp, stampOf, stampTime, timerAim, weekOf, type Habit, type LogEntry } from "./habits.ts";
 import { todayISO } from "./vault.ts";
 
@@ -65,7 +66,7 @@ export function daysFrom(now: number, n: number): string[] {
   return Array.from({ length: n }, (_, i) => todayISO(new Date(t.getFullYear(), t.getMonth(), t.getDate() + i)));
 }
 
-const iconed = (h: Habit, title: string) => (h.icon ? `${h.icon} ${title}` : title);
+const iconed = (h: Habit, title: string) => (iconText(h.icon) ? `${iconText(h.icon)} ${title}` : title);
 
 /** A habit with a `remind:` time, on each day ahead it's still due: a daily one when the day isn't logged; an N-a-week one
     when that week hasn't reached N and the day isn't logged; never a "whenever" or archived habit. */

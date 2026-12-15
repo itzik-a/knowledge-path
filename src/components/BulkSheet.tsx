@@ -5,7 +5,7 @@ import { STATUSES, type Status } from "../../shared/vault.ts";
 import { bulkMove, bulkStatus, bulkToPath, bulkTopic, noteFolders } from "../state/bulk";
 import { useIndex } from "../state/store";
 import { docHref, go } from "../lib/route";
-import { STATUS_LABEL } from "./bits";
+import { STATUS_LABEL, TopicMark } from "./bits";
 import { Field, Sheet } from "./ui";
 
 export type BulkMode = "status" | "topic-add" | "topic-remove" | "path" | "folder";
@@ -38,7 +38,7 @@ export function BulkSheet({ mode, paths, onDone, onClose }: { mode: BulkMode; pa
             const t = ix.topics.get(id)!;
             return (
               <button key={id} type="button" className="bulk-choice" style={{ paddingInlineStart: 14 + t.depth * 18 }} onClick={() => finish(bulkTopic(paths, id, add))}>
-                {t.icon && <span aria-hidden="true">{t.icon} </span>}<span dir="auto">{t.name}</span>
+                <TopicMark t={t} /><span dir="auto">{t.name}</span>
               </button>
             );
           })}

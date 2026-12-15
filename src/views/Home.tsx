@@ -1,4 +1,5 @@
 /* #home: what I pinned, the notes I changed last, today's journal entry, what I'm in the middle of, what's next, and a highlight to revisit. */
+import { LineIcon } from "../components/LineIcons";
 import { Fragment, Suspense, useMemo, useState, type ReactNode } from "react";
 import { byRecentlyUpdated, pinnedDocs, type Doc } from "../../shared/index.ts";
 import { isTemplatePath } from "../../shared/templates.ts";
@@ -86,7 +87,7 @@ function HabitCard({ d, fold }: { d: Doc; fold: Fold }) {
   const h = d.habit!;
   const now = useNow(h.started ? 30000 : 0);
   const [asking, setAsking] = useState(false);
-  const title = <span className="habit-card-title"><span aria-hidden="true">{habitIcon(d)}</span> <span dir="auto">{d.title}</span></span>;
+  const title = <span className="habit-card-title"><LineIcon name={habitIcon(d)} size={18} className="inline-glyph" /> <span dir="auto">{d.title}</span></span>;
   const meta = habitMeta(d, statsOf(d, today), today, now);
   return (
     <HomeCard id={`habit:${d.path}`} fold={fold} title={title} count={h.timer && h.started && fold.closed.includes(`habit:${d.path}`) ? meta.split(" · ")[0] : undefined}

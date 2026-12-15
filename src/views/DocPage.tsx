@@ -1,4 +1,5 @@
 /* One file's page: a resource, a note, a journal entry, a study path, a habit, a recipe or a book's chapter (#doc/<path>). */
+import { LineIcon } from "../components/LineIcons";
 import { confirmAsk } from "../lib/confirm";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -6,7 +7,7 @@ import { kbBarBottom, listenDockTop, onKbBar, onListenDock } from "../lib/kbbar"
 import { useNarrow } from "../lib/narrow";
 import { resolve, topicIdOf, type Doc, type Index } from "../../shared/index.ts";
 import { currentStage, extractTags, journalDate, onlyTags, journalPath, kindOf, parseHighlights, parseStages, parseSteps, STATUSES, todayISO, type Highlight, type Status, type Step } from "../../shared/vault.ts";
-import { DocDates, DocRow, PersonAvatar, Progress, QuoteText, STATUS_LABEL, TYPE_EMOJI, TYPE_LABEL, TopicPicker } from "../components/bits";
+import { DocDates, DocRow, PersonAvatar, Progress, QuoteText, STATUS_LABEL, TYPE_ICON, TYPE_LABEL, TopicPicker } from "../components/bits";
 import { IconBook, IconCheck, IconPlus, IconSpark, IconRecipe, IconBack, IconEdit, IconExternal, IconLock, IconMore, IconPin, IconUnlock, IconNext, IconQuote, IconRead, IconSketch, IconGraph, IconCards, IconPaperclip, IconSearch, IconListen, IconTrash } from "../components/Icons";
 import { Markdown } from "../components/Markdown";
 import { NoteBody } from "../components/NoteBody";
@@ -361,7 +362,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
       <Back fallback="#library" />
       <section className="card res-head">
         <div className={`res-top${d.title.length > 40 ? " res-long" : ""}`}>
-          {r.image && !video ? <img className="res-image" src={r.image} alt="" referrerPolicy="no-referrer" /> : <span className="res-emoji" aria-hidden="true">{TYPE_EMOJI[r.type]}</span>}
+          {r.image && !video ? <img className="res-image" src={r.image} alt="" referrerPolicy="no-referrer" /> : <span className="res-emoji" aria-hidden="true"><LineIcon name={TYPE_ICON[r.type]} size={30} /></span>}
           <div className="res-title">
             <span className="eyebrow">{TYPE_LABEL[r.type]}{r.site ? ` · ${r.site}` : ""}</span>
             <h1 className="display" dir="auto">{d.title}</h1>
@@ -951,7 +952,7 @@ function HabitsThatDay({ ix, date }: { ix: Index; date: string }) {
     <div className="chips habits-day" aria-label="Habits logged this day">
       {done.map(({ h, e }) => (
         <a key={h.path} className="chip" href={docHref(h.path)}>
-          <span aria-hidden="true">{habitIcon(h)}</span> <span dir="auto">{h.title}</span>{e.amount != null && <span className="muted">{amountText(h, e.amount)}</span>}
+          <LineIcon name={habitIcon(h)} size={16} className="inline-glyph" /> <span dir="auto">{h.title}</span>{e.amount != null && <span className="muted">{amountText(h, e.amount)}</span>}
         </a>
       ))}
     </div>
@@ -1051,7 +1052,7 @@ function StepList({ d, ix, steps }: { d: Doc; ix: Index; steps: Step[] }) {
             <div className="step-main">
               {td ? (
                 <a href={docHref(td.path)} className="step-link" dir="auto">
-                  {td.resource && <span aria-hidden="true">{TYPE_EMOJI[td.resource.type]} </span>}{td.title}
+                  {td.resource && <LineIcon name={TYPE_ICON[td.resource.type]} size={15} className="inline-glyph" />}{td.title}
                   {td.resource && td.resource.status !== "saved" && <span className="muted small"> · {STATUS_LABEL[td.resource.status]}</span>}
                 </a>
               ) : s.link ? <span dir="auto">{s.link}</span> : null}

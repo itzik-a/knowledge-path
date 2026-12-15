@@ -1,5 +1,6 @@
 /* #habits: every habit with today's check and the last 7 days; and one habit's page (#doc/Habits/<name>.md):
    streaks, the last 7 days to tap, the calendar, the log, its description and topics. */
+import { LineIcon } from "../components/LineIcons";
 import { useMemo, useState } from "react";
 import type { Doc, Index } from "../../shared/index.ts";
 import { fmtHours, goalLabel, habitIntro, isMinutesHabit } from "../../shared/habits.ts";
@@ -75,7 +76,7 @@ export function HabitPage({ d, ix }: { d: Doc; ix: Index }) {
       <button type="button" className="back link-row" onClick={() => back("#habits")}><IconBack /> Habits</button>
       <section className="card">
         <div className="note-head">
-          <span className="topic-icon big" aria-hidden="true">{habitIcon(d)}</span>
+          <span className="page-glyph" aria-hidden="true"><LineIcon name={habitIcon(d)} size={30} /></span>
           <div className="grow">
             <span className="eyebrow">{goalLabel(h.goal)}{h.timer ? " · timed" : h.unit && h.unit !== "times" ? ` · in ${h.unit}` : ""}{h.remind && h.goal.per !== "any" && !h.archived ? ` · reminder ${h.remind}` : ""}{h.archived ? " · Archived" : ""}</span>
             <h1 className="display" dir="auto">{d.title}</h1>

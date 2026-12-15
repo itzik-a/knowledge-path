@@ -1,8 +1,9 @@
 /* One row of ⌘K and the Mac app's launcher (PLAN.md §26). No store here: the launcher window has none. */
+import { Glyph } from "./LineIcons";
 import type { LaunchIcon, LaunchItem } from "../../shared/launch.ts";
 
 export function LaunchIconView({ icon }: { icon: LaunchIcon }) {
-  return typeof icon === "string" ? <span aria-hidden="true">{icon}</span> : <span className="swatch" style={{ background: icon.color }} />;
+  return typeof icon === "string" ? <span aria-hidden="true"><Glyph value={icon} size={19} /></span> : <span className="swatch" style={{ background: icon.color }} />;
 }
 
 export function LaunchRow({ item, i, sel, onPick, onHover, prefix }: {

@@ -47,7 +47,7 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 
 ## 2. Topics, the Library and the Inbox
 
-- **Topics**: nestable subjects (folders make subtopics), each with an icon, a colour and an overview note. A topic page gathers its subtopics, saved links by status, notes, journal entries that mention it, study paths, recipes, people and **Explore** (Claude's suggestions of what to read next).
+- **Topics**: nestable subjects (folders make subtopics), each with a black-and-white line icon (picked from a grid, like Bear's) and an overview note. A topic page gathers its subtopics, saved links by status, notes, journal entries that mention it, study paths, recipes, people and **Explore** (Claude's suggestions of what to read next).
 - **A topic's Timeline** (a tab on every topic page, made for History): saved links and notes placed by the years they're *about* (`period:`, e.g. `1789–1799`, `27 BC–476`, `5th century BC`, `1960s`, `1948–present`), people by their lives, and subtopics with a period as bands behind them (Ancient, Medieval, Modern…), on one axis whose long empty stretches are squeezed. What has no period yet is listed below it, a tap away from the **Period** sheet (also in the More menu of saved links, notes and topics, and as a line under their title).
 - An item belongs to a topic through its `topics:` property, a link to the topic's note, or the topic's tag, so journal entries and loose notes get filed just by linking.
 - **Saved links (resources)**: articles, videos, books, podcasts, papers, courses, sites. Each has status (saved · up next · in progress · done), progress, rating, author, topics, summary, my notes and highlights.
@@ -145,7 +145,7 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 
 ## 11. Habits and timers
 
-- **Habits**: daily, N times a week, or whenever; with an optional amount and unit; streaks, this week, the last 30 days, a heatmap and a log.
+- **Habits**: daily, N times a week, or whenever; with an optional amount and unit; streaks, this week, the last 30 days, a heatmap and a log. Each has a line icon (meditation, reading, a pill, a walk…), and the checks are small grey rings that fill grey once done.
 - **Timed habits** (e.g. a fast): Start asks for a length (12–48 h, other, open-ended; now or earlier), a ring shows progress, End logs the hours.
 - **Meditation-style session timer** for habits counted in minutes: full-screen, settling time, singing-bowl bells (they ring even with the iPhone's silent switch on), pause, end and log; the screen stays on and sessions add up through the day.
 - A habit can have **its own card on Home**.
