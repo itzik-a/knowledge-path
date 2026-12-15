@@ -10,7 +10,7 @@ import { Seg } from "../components/ui";
 import { medDate } from "../lib/dates";
 import { docHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
-import { kindleMessage } from "../state/books";
+import { kindleMessage, setBookPref, useBookPrefs } from "../state/books";
 import { useIndex } from "../state/store";
 
 type Tab = "reading" | "want" | "read";
@@ -27,6 +27,9 @@ export function bookFrom(d: Doc): string | undefined {
   const s = (Object.keys(ID_KEY) as BookSource[]).filter((k) => d.fm[ID_KEY[k]] != null && d.fm[ID_KEY[k]] !== "");
   return s.length ? s.map((k) => SOURCE_NAME[k]).join(" · ") : undefined;
 }
+
+/** A book that came from Kindle or Apple Books (its id key is set), not one saved by hand or from a study path. */
+export const isSyncedBook = (d: Doc) => bookFrom(d) != null;
 
 export function BookCover({ d, className }: { d: Doc; className?: string }) {
   const cls = `anime-cover book-cover${className ? " " + className : ""}`;
@@ -59,7 +62,10 @@ const yearOf = (d: Doc) => (d.resource?.finished ?? "").slice(0, 4) || "";
 export function Books({ sub }: { sub?: string }) {
   const ix = useIndex();
   const tab: Tab = sub === "want" ? "want" : sub === "read" ? "read" : "reading";
-  const books = useMemo(() => [...ix.docs.values()].filter(isBook), [ix]);
+  const { only } = useBookPrefs();
+  const all = useMemo(() => [...ix.docs.values()].filter(isBook), [ix]);
+  const synced = useMemo(() => all.filter(isSyncedBook), [all]);
+  const books = only ? synced : all;
   const reading = useMemo(() => books.filter((d) => d.resource!.status === "in-progress").sort(byRecentlyUpdated), [books]);
   const want = useMemo(() => books.filter((d) => d.resource!.status === "next" || d.resource!.status === "saved")
     .sort((a, b) => (a.resource!.status === "next" ? 0 : 1) - (b.resource!.status === "next" ? 0 : 1) || (b.resource!.added ?? "").localeCompare(a.resource!.added ?? "")), [books]);
@@ -105,10 +111,25 @@ export function Books({ sub }: { sub?: string }) {
         </section>
       )}
 
+      {(only || (synced.length > 0 && synced.length < all.length)) && (
+        <div className="chips books-from" role="group" aria-label="Which books">
+          <button type="button" className="chip" aria-pressed={!only} onClick={() => setBookPref("only", false)}>All books <span className="count">{all.length}</span></button>
+          <button type="button" className="chip" aria-pressed={only} onClick={() => setBookPref("only", true)}>Kindle &amp; Apple Books <span className="count">{synced.length}</span></button>
+        </div>
+      )}
+
       <Seg<Tab> label="Shelf" className="full anime-tabs" value={tab} onChange={(id) => location.replace(TABS.find((t) => t.id === id)!.href)}
         options={TABS.map((t) => ({ id: t.id, label: <>{t.label}{count[t.id] ? <span className="seg-count"> {count[t.id]}</span> : null}</> }))} />
 
-      {!books.length ? (
+      {!books.length && only && all.length ? (
+        <section className="card empty">
+          <p className="muted">No books from Kindle or Apple Books yet. Sync them, or show all your books.</p>
+          <div className="btn-row">
+            <button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "data", section: "books" })}>Sync Apple Books or Kindle</button>
+            <button type="button" className="btn ghost sm" onClick={() => setBookPref("only", false)}>Show all books</button>
+          </div>
+        </section>
+      ) : !books.length ? (
         <section className="card empty">
           <p className="muted">Books you save, and the ones you read in Apple Books or Kindle, show here with how far along you are.</p>
           <div className="btn-row">
@@ -132,7 +153,9 @@ export function Books({ sub }: { sub?: string }) {
               </li>
             ))}
           </ul>
-        ) : <section className="card empty"><p className="muted">Books you'd like to read go here; set one to Up next to put it first.</p></section>
+        ) : <section className="card empty"><p className="muted">{only
+          ? "Books from Kindle and Apple Books you haven't started come in only when “Books you haven't started” is on in Vault & settings → Books."
+          : "Books you'd like to read go here; set one to Up next to put it first."}</p></section>
       ) : read.length ? (
         <ReadList books={read} />
       ) : <section className="card empty"><p className="muted">Books you've finished go here, by the year.</p></section>}

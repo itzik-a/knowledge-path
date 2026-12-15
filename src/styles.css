@@ -2488,6 +2488,7 @@ a.anime-main, a.anime-open { text-decoration: none; color: var(--ink); }
 .anime-row a.anime-main { padding: 2px 0; }
 .book-cover.none { background: var(--accent-soft, var(--surface-2)); color: var(--accent); font-family: var(--font-serif, inherit); }
 .anime-open .book-next { justify-self: start; }
+.books-from { margin: 0 0 14px; }
 .books-source { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
 .books-source:first-of-type { border-top: 0; }
 .books-source .btn { flex: none; }

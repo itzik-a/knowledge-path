@@ -1242,6 +1242,8 @@ Built (one milestone): tests in `tests/finance-split.test.ts`, the audit screen 
 - Kindle covers are Amazon's image links; Apple Books' own cached covers (on the Mac) instead of Open Library.
 - Reading time and sessions from Amazon's data request, if ever wanted.
 
+**2026-12-16, later**: the shelf can show only books from Kindle and Apple Books (`only` in the `books` setting; chips All books / Kindle & Apple Books, shown once both kinds exist). Home's Reading card follows it; other books in progress stay in In progress. Audit screen `books-only`.
+
 ## 39. Black-and-white line icons (planned and built 2026-12-16)
 
 **Asked by the user**: a more muted, minimal look for topics' and icons' colours, along the lines of Bear, maybe black-and-white icons; shown as examples first (grey emoji, line icons, line icons with a muted tint), then **line icons in black and white** chosen, for habits too, and the habit checks made subtle (they were 44 px circles filled with the accent).

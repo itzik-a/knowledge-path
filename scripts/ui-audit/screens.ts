@@ -229,6 +229,13 @@ export const SCREENS: Screen[] = [
     if (!/kindle: B0AUDIT001/.test(sleepBook) || !/status: in-progress/.test(sleepBook)) fail("Why We Sleep wasn't linked: " + sleepBook.slice(0, 300));
     if (await p.eval(`!!__audit.read("Resources/Never Opened.md")`)) fail("A book never opened came in");
   } },
+  { id: "books-only", name: "Books → Want to read, Kindle & Apple Books only", hash: "#books/want", steps: async ({ p, fail }) => {
+    if (!(await p.tapText("Kindle & Apple Books"))) return fail("No Kindle & Apple Books chip");
+    await sleep(400);
+    const names = await p.eval(`[...document.querySelectorAll(".anime-title")].map((e) => e.textContent).join("|")`) as string;
+    if (/Rome in Seven Sieges/.test(names)) fail("The filter still shows books saved by hand: " + names);
+    if (!(await p.eval(`!!document.querySelector(".card.empty")`))) fail("No empty state with the filter on");
+  } },
   { id: "books-kindle", name: "Books, from the Kindle bookmarklet (a preview)", hash: "#books/kindle", steps: async ({ p }) => { await p.eval(`__audit.booksPreview()`); await sleep(600); } },
   { id: "nutrition", name: "Nutrition (today)", hash: "#nutrition", bottom: true },
   { id: "nutrition-week", name: "Nutrition (7 days)", hash: "#nutrition", steps: async ({ p, fail }) => { if (!(await p.tapText("7 days"))) fail("No 7 days switch"); await sleep(500); } },

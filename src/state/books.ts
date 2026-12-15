@@ -17,23 +17,30 @@ import { kindleScript } from "../../shared/kindle-script.ts";
 import { FOLDER, safeName, setBody, setFrontmatter, splitFrontmatter, todayISO, uniquePath } from "../../shared/vault.ts";
 import { appleBooks, inMacApp, kindleClose, kindleOpen, kindleRun, onKindleData, onKindlePage } from "../lib/native";
 import { showToast } from "../lib/toast";
-import { changeSetting, readSettings, useSettings } from "./settings";
+import { changeSetting, readSettings, useSettings, writeSetting } from "./settings";
 import { getIndex, readFile, removeFiles, taken, writeFiles } from "./store";
 import { syncNow, whenIdle } from "./sync";
 
 // ── settings ──────────────────────────────────────────────────
 
-export interface BookPrefs { unread: boolean; highlights: boolean }
+/** `only`: the Books page and Home's Reading card show only books from Kindle and Apple Books. */
+export interface BookPrefs { unread: boolean; highlights: boolean; only: boolean }
 export function bookPrefsOf(s = readSettings()): BookPrefs {
   const v = (s.books && typeof s.books === "object" ? s.books : {}) as Record<string, unknown>;
-  return { unread: v.unread === true, highlights: v.highlights !== false };
+  return { unread: v.unread === true, highlights: v.highlights !== false, only: v.only === true };
 }
 export const useBookPrefs = () => bookPrefsOf(useSettings());
+const PREF_SAID: Record<Exclude<keyof BookPrefs, "only">, [string, string]> = {
+  unread: ["Books you haven't started come in too", "Only books you've started come in"],
+  highlights: ["Highlights come in with the books", "Highlights stay out"],
+};
 export function setBookPref(k: keyof BookPrefs, on: boolean) {
   const next = { ...bookPrefsOf(), [k]: on };
-  const v = { ...(next.unread ? { unread: true } : {}), ...(next.highlights ? {} : { highlights: false }) };
-  changeSetting("books", Object.keys(v).length ? v : undefined,
-    k === "unread" ? (on ? "Books you haven't started come in too" : "Only books you've started come in") : on ? "Highlights come in with the books" : "Highlights stay out");
+  const v = { ...(next.unread ? { unread: true } : {}), ...(next.highlights ? {} : { highlights: false }), ...(next.only ? { only: true } : {}) };
+  const value = Object.keys(v).length ? v : undefined;
+  // the shelf's filter shows its change on the page itself: no toast
+  if (k === "only") writeSetting("books", value);
+  else changeSetting("books", value, PREF_SAID[k][on ? 0 : 1]);
 }
 
 const LOCAL = "knowledgePath.books";

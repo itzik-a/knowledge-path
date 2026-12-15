@@ -40,7 +40,8 @@ import { dayDate, parseTrip, placeKind, tripPhase } from "../../shared/trips.ts"
 import { nextBookingText, TripRow } from "../components/trips";
 import { tripsOf } from "../state/trips";
 import { IconTrip, IconBook } from "../components/Icons";
-import { isBook, ReadingRow } from "./Books";
+import { isBook, isSyncedBook, ReadingRow } from "./Books";
+import { useBookPrefs } from "../state/books";
 
 // Training's card is loaded with Training's code (src/workout/HomeCard.tsx)
 const TrainHomeCard = lazyPart(() => import("../workout/HomeCard"));
@@ -209,14 +210,17 @@ export function Home() {
   const [introDone, setIntroDone] = useLocalState("knowledgePath.introDone", false);
   const [closed, setClosed] = useLocalState<string[]>("knowledgePath.homeFolded", []);
   const layout = useHomeLayout(useMemo(() => homeCards(ix), [ix]));
+  const bookPrefs = useBookPrefs();
   const fold: Fold = { closed, toggle: (id) => setClosed((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id])) };
 
   const resources = useMemo(() => [...ix.docs.values()].filter((d) => d.kind === "resource"), [ix]);
   const inProgress = resources.filter((d) => d.resource!.status === "in-progress").sort((a, b) => b.mtime - a.mtime);
   // books I'm reading have their own card (PLAN.md §38); In progress keeps them only while that card is hidden
-  const reading = inProgress.filter(isBook).sort(byRecentlyUpdated);
+  // with the shelf set to Kindle & Apple Books only, the card is too; other books stay in In progress
+  const onShelf = (d: Doc) => isBook(d) && (!bookPrefs.only || isSyncedBook(d));
+  const reading = inProgress.filter(onShelf).sort(byRecentlyUpdated);
   const readingCard = reading.length > 0 && !layout.hidden.includes("reading");
-  const now = readingCard ? inProgress.filter((d) => !isBook(d)) : inProgress;
+  const now = readingCard ? inProgress.filter((d) => !onShelf(d)) : inProgress;
   // roadmaps under way, with their next step
   const underWay = useMemo(() => roadmapsUnderWay(ix), [ix]);
   const next = resources.filter((d) => d.resource!.status === "next").sort((a, b) => b.mtime - a.mtime);
