@@ -3166,3 +3166,16 @@ button.write-tick { border: 1px solid var(--line); background: none; padding: 0;
 .write-source-list .chip { display: inline-flex; align-items: center; gap: 2px; }
 .write-panel .write-tick:not(.on) { background: var(--surface); }
 .write-check-sum .progress { margin-top: 0; }
+.write-stage-what { margin: -2px 0 0; }
+.write-goal-line { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; font: inherit; padding: 2px 0; cursor: pointer; }
+.write-goal-set { justify-self: start; }
+.write-words-bar { flex: 1; max-width: 220px; margin-top: 0; }
+.write-essay-tools { flex-wrap: wrap; }
+.write-outline ol { margin: 4px 0 0; padding-left: 1.4em; display: grid; gap: 4px; }
+.write-long { color: var(--danger); }
+.write-compare { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+.write-diff { max-height: 50vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px; border-radius: 10px; background: var(--surface); line-height: 1.6; }
+.write-diff ins { text-decoration: none; background: var(--good-soft); color: var(--ink); border-radius: 3px; }
+.write-diff del { color: var(--danger); text-decoration: line-through; opacity: .8; }
+.write-add { color: var(--good); font-weight: 600; }
+.write-del { color: var(--danger); font-weight: 600; }

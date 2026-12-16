@@ -1,6 +1,7 @@
 /* Learning to write (PLAN.md §41): the course's settings (`writing` in .hub/settings.json), lessons written into the
    vault when first opened, and new writing pieces. The course itself is shared/writing.ts. */
 import { isSealed } from "../../shared/private.ts";
+import { ESSAY_STAGES, essayId, snapDir, snapPath, snapStamp, stagePatch, type EssayStage } from "../../shared/essay.ts";
 import { droppedLine, findSeedLine, grownLine, seedTitle, type Seed } from "../../shared/seeds.ts";
 import { journalPath, setBody, setFrontmatter, splitFrontmatter, todayISO } from "../../shared/vault.ts";
 import { COURSE_DIR, ESSAYS_DIR, INSIGHTS_DIR, lessonById, lessonPath, writingPrefsOf, type EssayForm, type WritingPrefs } from "../../shared/writing.ts";
@@ -8,7 +9,7 @@ import { createNote } from "./actions";
 import { docHref, go } from "../lib/route";
 import { showToast } from "../lib/toast";
 import { readSettings, useSettings, writeSetting } from "./settings";
-import { getIndex, readFile, removeFile, writeFile } from "./store";
+import { allRecords, getIndex, readFile, removeFile, writeFile } from "./store";
 
 export const useWritingPrefs = () => writingPrefsOf(useSettings());
 export const writingPrefs = () => writingPrefsOf(readSettings());
@@ -131,6 +132,63 @@ export function removeSource(path: string, link: string) {
 /** Open the book: the sources show as links; `checked:` the day. */
 export const checkAgainstSources = (path: string) => patchUndo(path, { checked: todayISO() });
 export const closeTheBook = (path: string) => patchUndo(path, { checked: undefined });
+
+// ── essays ──────────────────────────────────────────────────
+export function setEssayStage(path: string, stage: EssayStage) {
+  const c = readFile(path);
+  if (c == null) return;
+  writeFile(path, setFrontmatter(c, stagePatch(splitFrontmatter(c).fm, stage, todayISO())));
+  const name = ESSAY_STAGES.find((x) => x.id === stage)!.name;
+  showToast(stage === "done" ? "Finished. Well done" : `Stage: ${name.toLowerCase()}`, { label: "Undo", run: () => writeFile(path, c) });
+}
+export const setEssayGoal = (path: string, goal: string) => patchUndo(path, { goal: goal.trim() || undefined });
+export const setEssayTarget = (path: string, target: number) => patchUndo(path, { target });
+
+const localStamp = (d = new Date()) => {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+};
+
+/** The snapshots of an essay, newest first. */
+export function snapshotsOf(fm: Record<string, unknown>): { path: string; stamp: string }[] {
+  const id = essayId(fm);
+  if (!id) return [];
+  const dir = snapDir(id);
+  return allRecords().filter((r) => !r.deleted && r.path.startsWith(dir)).flatMap((r) => { const stamp = snapStamp(r.path); return stamp ? [{ path: r.path, stamp }] : []; })
+    .sort((a, b) => b.stamp.localeCompare(a.stamp));
+}
+
+/** Keep a copy of the essay's text as it is now (never a locked one: the copy would be in the clear). */
+export function saveSnapshot(path: string): boolean {
+  const c = readFile(path);
+  if (c == null) return false;
+  const { fm, body } = splitFrontmatter(c);
+  if (fm.private) { showToast("Locked pieces have no snapshots"); return false; }
+  let id = essayId(fm);
+  if (!id) {
+    id = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, "0")).join("");
+    writeFile(path, setFrontmatter(c, { id }));
+  }
+  const at = snapPath(id, localStamp());
+  writeFile(at, body);
+  showToast("Snapshot kept", { label: "Undo", run: () => removeFile(at) });
+  return true;
+}
+
+/** Put a snapshot's text back as the essay's body (Undo puts today's back). */
+export function restoreSnapshot(path: string, snap: string) {
+  const c = readFile(path), text = readFile(snap);
+  if (c == null || text == null) return;
+  writeFile(path, setBody(c, text));
+  showToast("Snapshot restored", { label: "Undo", run: () => writeFile(path, c) });
+}
+
+export function deleteSnapshot(snap: string) {
+  const text = readFile(snap);
+  if (text == null) return;
+  removeFile(snap);
+  showToast("Snapshot deleted", { label: "Undo", run: () => writeFile(snap, text) });
+}
 
 // ── seeds ───────────────────────────────────────────────────
 const linkName = (path: string) => path.split("/").pop()!.replace(/\.md$/i, "");
