@@ -3134,3 +3134,10 @@ body:has(.main.flat) { background: var(--surface); }
 .write-bar { display: grid; gap: 8px; margin: 6px 0 2px; }
 .write-bar .eyebrow { text-decoration: none; }
 .write-bar .btn-row { flex-wrap: wrap; }
+.reflect { display: grid; gap: 6px; margin: 4px 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+.reflect-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.reflect-row .chips { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.reflect-row .chip { cursor: pointer; }
+.reflect-hint { margin: 0; }
+.reflect-name { display: grid; gap: 6px; }
+.reflect-name .text-input { flex: 1; min-width: 8em; }

@@ -41,6 +41,7 @@ import { pageOf, pdfOf } from "../../shared/pdfs.ts";
 import type { CardMap } from "../../shared/cards.ts";
 import { pieceOf } from "../../shared/writing.ts";
 import { WritingPanel } from "../components/writing/WritingPanel";
+import { ReflectCard } from "../components/writing/Reflect";
 import { canMakeCards } from "../../shared/cardmaker.ts";
 import { amountText, habitIcon } from "../components/habits";
 import { HabitPage } from "./Habits";
@@ -984,6 +985,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
           </div>
         </div>
         <HabitsThatDay ix={ix} date={date} />
+        {!sealed && <ReflectCard path={path} date={date} />}
         <div className="body-wrap">
           {sealed ? <LockedBody /> : <ExplainOnSelect off={!d} target={{ path, title: longDate(date) }}><NoteBody key={path} path={path} body={body} autoFocus={!body.trim()} wordCount={false} formatBar
             placeholder="How was today? What did you read, think, notice? [[Stoicism]] puts this entry under that topic." /></ExplainOnSelect>}

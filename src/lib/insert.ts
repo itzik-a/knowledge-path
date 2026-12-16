@@ -1,6 +1,9 @@
 /* The note editor that's open, so something outside it can reach it: a new sketch put in at the cursor, the outline
    moving the cursor to a heading. */
-type Insert = (text: string) => void;
+/** `end`: after the last line instead of at the cursor; `focus`: focus the editor after. "¦" in the text is where the
+    cursor goes. */
+export interface InsertOpts { end?: boolean; focus?: boolean }
+type Insert = (text: string, o?: InsertOpts) => void;
 type Goto = (line: number) => void;
 
 const open = new Map<string, Insert>();
@@ -16,10 +19,10 @@ export function registerGoto(path: string, goto: Goto | null) {
 }
 
 /** Put text in the open editor of this note, on its own line at the cursor. False if it isn't open. */
-export function insertInEditor(path: string, text: string): boolean {
+export function insertInEditor(path: string, text: string, o?: InsertOpts): boolean {
   const f = open.get(path);
   if (!f) return false;
-  f(text);
+  f(text, o);
   return true;
 }
 

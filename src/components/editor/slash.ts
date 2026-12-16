@@ -12,6 +12,8 @@ import { openSheet } from "../../lib/sheets";
 import { getIndex } from "../../state/store";
 import { templateText, templatesOf } from "../../state/templates";
 import { toggleDictation } from "./dictation";
+import { TRIGGERS, reflectBlock, seedLine } from "../../../shared/reflect.ts";
+import { writingPrefs } from "../../state/writing";
 
 export interface SlashCtx { path?: string; title?: string }
 export interface SlashCommand {
@@ -19,7 +21,7 @@ export interface SlashCommand {
   names: string[];
   title: string;
   hint: string;
-  group: "Blocks" | "Text" | "Dates" | "Insert" | "Claude";
+  group: "Blocks" | "Text" | "Dates" | "Insert" | "Writing" | "Claude";
   run: (view: EditorView, from: number, to: number, ctx: SlashCtx) => void;
 }
 
@@ -105,6 +107,11 @@ export const SLASH: SlashCommand[] = [
   { names: ["date"], title: "Date", hint: "today, as text", group: "Dates", run: (v, f, t) => snippet(formatDate(new Date(), "D MMMM YYYY"))(v, f, t) },
   { names: ["time"], title: "Time", hint: "now, e.g. 14:30", group: "Dates", run: (v, f, t) => snippet(time())(v, f, t) },
   { names: ["now"], title: "Date and time", hint: "[[today]] 14:30", group: "Dates", run: (v, f, t) => snippet(`${dayLink(todayISO())} ${time()}`)(v, f, t) },
+  { names: ["reflect", "freewrite", "what"], title: "Reflect", hint: "What? So what? Now what?", group: "Writing", run: (v, f, t) => snippet(reflectBlock("freewrite"), true)(v, f, t) },
+  { names: ["dig"], title: "Dig", hint: "a moment that bothered you, from a step back", group: "Writing", run: (v, f, t) => snippet(reflectBlock("dig", writingPrefs()), true)(v, f, t) },
+  { names: ["savour", "savor"], title: "Savour", hint: "a good moment, replayed", group: "Writing", run: (v, f, t) => snippet(reflectBlock("savour"), true)(v, f, t) },
+  { names: ["seed"], title: "Seed", hint: "#seed: might be true beyond today", group: "Writing", run: linePrefix(seedLine().replace(" ¦", " ")) },
+  ...TRIGGERS.map((tr): SlashCommand => ({ names: [`seed-${tr.id}`], title: `Seed: ${tr.name}`, hint: tr.what, group: "Writing", run: linePrefix(seedLine(tr.id).replace(" ¦", " ")) })),
   { names: ["shortcuts", "help", "keys"], title: "Shortcuts", hint: "every key and slash command", group: "Insert",
     run: (v, from, to) => { v.dispatch({ changes: { from, to } }); openSheet({ kind: "shortcuts" }); } },
   { names: ["ask", "claude"], title: "Ask Claude", hint: "a question about this note, answered in it", group: "Claude",
@@ -116,7 +123,7 @@ export const SLASH: SlashCommand[] = [
 /** More commands from elsewhere (dictation, /ask): added once at start by the module that has them. */
 export function addSlash(...c: SlashCommand[]) { for (const x of c) if (!SLASH.some((y) => y.names[0] === x.names[0])) SLASH.push(x); }
 
-const GROUPS = ["Blocks", "Text", "Insert", "Dates", "Templates", "Claude"];
+const GROUPS = ["Blocks", "Text", "Insert", "Dates", "Writing", "Templates", "Claude"];
 const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
 
 /** The editor's completion source for "/". */

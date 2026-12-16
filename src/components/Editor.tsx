@@ -6,6 +6,7 @@
 
    `value` may change from outside (a sync brought an edit): it's applied unless it's text this editor
    produced itself, so a slow round trip never undoes typing. */
+import type { InsertOpts } from "../lib/insert";
 import { autocompletion, closeBrackets, type Completion, type CompletionContext } from "@codemirror/autocomplete";
 import { lifeText } from "../../shared/people.ts";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
@@ -158,7 +159,7 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
   /** with a mouse, Bear's format bar under the note (shown or hidden by the note's BIU button, lib/formatbar.ts) */
   formatBar?: boolean;
   /** Gets a function that puts text on its own line at the cursor (null when the editor goes away). */
-  onInsertReady?: (insert: ((text: string) => void) | null) => void;
+  onInsertReady?: (insert: ((text: string, o?: InsertOpts) => void) | null) => void;
   /** Gets a function that moves the cursor to a line (0-based) and scrolls it to the top (the outline). */
   onGotoReady?: (goto: ((line: number) => void) | null) => void;
   /** Gets a function giving the line (0-based) at the top of the window, below the note's bar (the ⓘ panel's Contents). */
@@ -225,13 +226,27 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
     view.current = v;
     // the cursor at the end, or at the top of a new note that holds only its tag (made in a tag's section)
     if (autoFocus) { v.focus(); v.dispatch({ selection: { anchor: onlyTags(v.state.doc.toString()) ? 0 : v.state.doc.length } }); }
-    onInsertReady?.((text) => {
+    onInsertReady?.((text, o) => {
+      // at the end: after the last line, a blank line between
+      if (o?.end) {
+        const doc = v.state.doc.toString(), blank = !doc.trim();
+        const from = blank ? 0 : doc.length;
+        const pre = blank || doc.endsWith("\n\n") ? "" : doc.endsWith("\n") ? "\n" : "\n\n";
+        const mark = text.indexOf("¦");
+        const insert = pre + text.replace("¦", "");
+        const anchor = from + (mark < 0 ? insert.length : pre.length + mark);
+        v.dispatch({ changes: { from, to: doc.length, insert }, selection: { anchor }, scrollIntoView: true });
+        if (o.focus) v.focus();
+        return;
+      }
       const at = v.state.selection.main.head;
       const line = v.state.doc.lineAt(at);
       const before = at > line.from ? "\n" : "";
       const after = at < line.to || line.number < v.state.doc.lines ? "\n" : "";
-      const insert = `${before}${text}${after || "\n"}`;
-      v.dispatch({ changes: { from: at, insert }, selection: { anchor: at + insert.length }, scrollIntoView: true });
+      const mark = text.indexOf("¦");
+      const insert = `${before}${text.replace("¦", "")}${after || "\n"}`;
+      v.dispatch({ changes: { from: at, insert }, selection: { anchor: at + (mark < 0 ? insert.length : before.length + mark) }, scrollIntoView: true });
+      if (o?.focus) v.focus();
     });
     onGotoReady?.((n) => {
       const line = v.state.doc.line(Math.min(v.state.doc.lines, n + 1));
