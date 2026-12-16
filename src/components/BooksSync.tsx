@@ -1,13 +1,14 @@
 /* Vault & settings → Books (PLAN.md §38): syncing Apple Books and Kindle, each with what it would do before it does it.
    In the Mac app both sync from here (and by themselves when the app starts); elsewhere Kindle has the bookmarklet,
    and Apple Books says it needs the Mac app. */
+import { useEffect, useState } from "react";
 import { kindleBookmarklet } from "../../shared/kindle-script.ts";
 import { SOURCE_NAME, type BookSource } from "../../shared/bookimport.ts";
 import { ago } from "../lib/dates";
 import { inMacApp } from "../lib/native";
 import { showToast } from "../lib/toast";
 import {
-  applySync, forgetResult, kindleSignIn, previewOf, setAutoSync, setBookPref, syncBooks, useBookPrefs, useBookSync, useBooksLocal,
+  applySync, forgetResult, kindleSignIn, previewOf, setAutoSync, setBookPref, setPdfShelf, syncBooks, useBookPrefs, useBookSync, useBooksLocal,
 } from "../state/books";
 import { useIndex } from "../state/store";
 import { Switch } from "./ui";
@@ -49,6 +50,11 @@ export function SourceCard({ source }: { source: BookSource }) {
               {pv.highlights > 0 && <li><b>{plural(pv.highlights, "highlight")}</b> from {plural(pv.highlightBooks, "book")}</li>}
               {p.same > 0 && <li className="muted">{plural(p.same, "book")} already up to date</li>}
             </ul>
+          )}
+          {st.pdfShelf && (
+            <p className="muted small">{st.pdfShelf.found
+              ? `PDFs: ${plural(st.pdfShelf.pdfs, "PDF")} from your “${st.pdfShelf.name}” collection.`
+              : `No collection named “${st.pdfShelf.name}” in Apple Books, so PDFs stay out.`}</p>
           )}
           {(p.unread > 0 || p.samples > 0) && (
             <p className="muted small">
@@ -92,6 +98,7 @@ export function BooksSection() {
         <h3 id="books-opts">What comes in</h3>
         <label className="switch-row"><Switch on={prefs.unread} onChange={(on) => setBookPref("unread", on)} label="Books I haven't started" /> Books you haven't started (as Saved)</label>
         <label className="switch-row"><Switch on={prefs.highlights} onChange={(on) => setBookPref("highlights", on)} label="Highlights and notes" /> Highlights and notes</label>
+        <PdfShelf />
         <p className="muted small">The same on every device. Samples never come in.</p>
         {mac && <>
           <label className="switch-row"><Switch on={local.auto !== false} onChange={setAutoSync} label="Sync when the Mac app starts" /> Sync when the Mac app starts</label>
@@ -99,5 +106,33 @@ export function BooksSection() {
         </>}
       </section>
     </>
+  );
+}
+
+/** Which Apple Books collection's PDFs are books: a name, and the collections the last read found to pick from. */
+function PdfShelf() {
+  const { pdfs } = useBookPrefs();
+  const shelves = useBookSync("apple-books").shelves;
+  const [name, setName] = useState(pdfs);
+  useEffect(() => setName(pdfs), [pdfs]);
+  return (
+    <div className="books-pdfs">
+      <label className="field">
+        <span className="field-label">PDF books from the Apple Books collection</span>
+        <input type="text" className="text-input" value={name} placeholder="No collection: PDFs stay out" dir="auto" enterKeyHint="done"
+          onChange={(e) => setName(e.target.value)} onBlur={() => setPdfShelf(name)}
+          onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
+      </label>
+      {shelves && shelves.length > 0 && (
+        <div className="chips" role="group" aria-label="Your Apple Books collections">
+          {shelves.map((c) => (
+            <button key={c.name} type="button" className="chip" aria-pressed={c.name.toLowerCase() === pdfs.trim().toLowerCase()} onClick={() => setPdfShelf(c.name)} dir="auto">
+              {c.name} <span className="count">{c.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="muted small">Apple Books can't tell a PDF book from any other PDF, so make a collection there (on any device) and put your PDF books in it. They come in even unopened.</p>
+    </div>
   );
 }

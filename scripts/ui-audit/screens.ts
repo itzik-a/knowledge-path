@@ -664,6 +664,11 @@ export const SCREENS: Screen[] = [
   { id: "scratchpad", name: "The Scratchpad note", hash: "#doc/Scratchpad.md" },
   { id: "sh-search-web", name: "Search, a site's keyword", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("yt stoicism lecture"); await sleep(800); } },
   { id: "sh-settings", name: "Vault & settings", hash: "#home", steps: sheet({ kind: "data" }), core: true },
+  { id: "sh-settings-books-pdfs", name: "Settings → Books, the PDF books collection", hash: "#home", steps: async (c) => {
+    await sheet({ kind: "data", section: "books" })(c);
+    if (!(await c.p.eval(`(() => { const e = document.querySelector(".books-pdfs"); e?.scrollIntoView({ block: "center" }); return !!e; })()`))) c.fail("No PDF books field");
+    await sleep(300);
+  } },
   { id: "sh-settings-books-preview", name: "Settings → Books, a Kindle sync to bring in", hash: "#home", steps: async (c) => { await c.p.eval(`__audit.booksPreview()`); await sheet({ kind: "data", section: "books" })(c); } },
   ...["vault", "claude", "voices", "reminders", "books", "appearance", "home", "search", "more"].map((s): Screen => ({ id: `sh-settings-${s}`, name: `Settings → ${s}`, hash: "#home", steps: sheet({ kind: "data", section: s }) })),
   { id: "sh-topic", name: "New topic", hash: "#topics", steps: sheet({ kind: "topic" }) },

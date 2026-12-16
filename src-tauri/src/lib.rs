@@ -515,14 +515,42 @@ fn sqlite_json(db: &PathBuf, sql: &str) -> Result<serde_json::Value, String> {
   serde_json::from_str(&s).map_err(|e| e.to_string())
 }
 
+/// A table's column names (none when this version of Books has no such table).
+fn columns(db: &PathBuf, table: &str) -> Vec<String> {
+  sqlite_json(db, &format!("PRAGMA table_info({table})")).ok()
+    .and_then(|v| v.as_array().map(|a| a.iter().filter_map(|c| c.get("name")?.as_str().map(String::from)).collect()))
+    .unwrap_or_default()
+}
+
 /// SELECT the wanted columns under plain names; a column this version of Books doesn't have reads as NULL.
 fn select(db: &PathBuf, table: &str, cols: &[(&str, &str)], rest: impl Fn(&dyn Fn(&str) -> bool) -> String) -> Result<serde_json::Value, String> {
-  let info = sqlite_json(db, &format!("PRAGMA table_info({table})"))?;
-  let have: Vec<String> = info.as_array().map(|a| a.iter().filter_map(|c| c.get("name")?.as_str().map(String::from)).collect()).unwrap_or_default();
+  let have = columns(db, table);
   if have.is_empty() { return Err(format!("no table {table}")); }
   let has = |c: &str| have.iter().any(|h| h == c);
   let list: Vec<String> = cols.iter().map(|(alias, col)| if has(col) { format!("{col} AS {alias}") } else { format!("NULL AS {alias}") }).collect();
   sqlite_json(db, &format!("SELECT {} FROM {table} {}", list.join(", "), rest(&has)))
+}
+
+/// Which collection each book is in: rows `{ book (asset id), collection (its name), collectionId }`; the built-in
+/// collections (Books, PDFs, Finished…) have ids starting `com.apple.`, mine a UUID. Nothing when the tables differ.
+fn collections(db: &PathBuf) -> serde_json::Value {
+  let m = columns(db, "ZBKCOLLECTIONMEMBER");
+  let c = columns(db, "ZBKCOLLECTION");
+  let mh = |x: &str| m.iter().any(|h| h == x);
+  let ch = |x: &str| c.iter().any(|h| h == x);
+  let none = serde_json::Value::Array(vec![]);
+  if !mh("ZCOLLECTION") || !ch("ZTITLE") || !ch("Z_PK") { return none; }
+  let book = if mh("ZASSETID") { "m.ZASSETID".to_string() }
+    else if mh("ZASSET") { "(SELECT a.ZASSETID FROM ZBKLIBRARYASSET a WHERE a.Z_PK = m.ZASSET)".to_string() }
+    else { return none; };
+  let id = if ch("ZCOLLECTIONID") { "c.ZCOLLECTIONID" } else { "NULL" };
+  let mut wh = vec!["c.ZTITLE IS NOT NULL".to_string()];
+  if ch("ZDELETEDFLAG") { wh.push("IFNULL(c.ZDELETEDFLAG, 0) = 0".into()); }
+  if mh("ZDELETEDFLAG") { wh.push("IFNULL(m.ZDELETEDFLAG, 0) = 0".into()); }
+  sqlite_json(db, &format!(
+    "SELECT {book} AS book, c.ZTITLE AS collection, {id} AS collectionId FROM ZBKCOLLECTIONMEMBER m JOIN ZBKCOLLECTION c ON c.Z_PK = m.ZCOLLECTION WHERE {}",
+    wh.join(" AND "),
+  )).unwrap_or(none)
 }
 
 /// The Apple Books library and highlights on this Mac, as rows for `readAppleRows` / `readAppleAnnotations`
@@ -541,6 +569,7 @@ async fn apple_books() -> Result<serde_json::Value, String> {
         ("finishedAt", "ZDATEFINISHED"), ("lastOpened", "ZLASTOPENDATE"), ("created", "ZCREATIONDATE"), ("purchased", "ZPURCHASEDATE"),
         ("sample", "ZISSAMPLE"), ("kind", "ZCONTENTTYPE"), ("storeId", "ZSTOREID"),
       ], |_| "WHERE ZTITLE IS NOT NULL AND ZASSETID IS NOT NULL".into())?;
+      let shelves = collections(&db);
       let notes = match apple_db("AEAnnotation") {
         Ok(Some(src)) => {
           let db = copy_db(&src, &tmp)?;
@@ -555,7 +584,7 @@ async fn apple_books() -> Result<serde_json::Value, String> {
         }
         _ => serde_json::Value::Array(vec![]),
       };
-      Ok(serde_json::json!({ "books": books, "notes": notes }))
+      Ok(serde_json::json!({ "books": books, "notes": notes, "collections": shelves }))
     };
     let r = run();
     let _ = fs::remove_dir_all(&tmp);

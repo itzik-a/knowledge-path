@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  authorKeys, bookPatch, cleanAuthor, coreDataDate, kindleWhere, planBooks, readAppleAnnotations, readAppleRows, readKindleItems,
-  readKindleNotebook, titleKey, withHighlights, type Shelved, type SourceBook,
+  authorKeys, bookPatch, cleanAuthor, coreDataDate, kindleWhere, myCollections, pdfTitle, planBooks, readAppleAnnotations,
+  readAppleCollections, readAppleRows, readKindleItems, readKindleNotebook, shelfIds, titleKey, withHighlights, type Shelved, type SourceBook,
 } from "../shared/bookimport.ts";
 import { parseHighlights } from "../shared/vault.ts";
 
@@ -43,6 +43,39 @@ describe("readers", () => {
       ["12345", 37, false, undefined, false],
       ["S1", 0, false, undefined, true],
     ]);
+  });
+
+  it("takes PDFs only from the chosen collection, and they come in unopened", () => {
+    const shelves = readAppleCollections([
+      { book: "PDF1", collection: "PDF Books", collectionId: "6F1C2E8A-1111-2222-3333-444455556666" },
+      { book: "PDF2", collection: "PDFs", collectionId: "com.apple.iBooks.collection.PDFs" },
+      { book: "PDF2", collection: "Work", collectionId: null },
+      { book: "ABC123", collection: "PDF books", collectionId: "AAAA" },
+      { book: "", collection: "Nameless" },
+    ]);
+    expect(shelves.filter((s) => !s.mine).map((s) => s.collection)).toEqual(["PDFs"]);
+    expect(myCollections(shelves)).toEqual([{ name: "PDF Books", count: 2 }, { name: "Work", count: 1 }]);
+    const ids = shelfIds(shelves, "  pdf   books ");
+    expect([...ids]).toEqual(["PDF1", "ABC123"]);
+    expect(shelfIds(shelves, "")).toEqual(new Set());
+    expect(shelfIds(shelves, "PDFs")).toEqual(new Set()); // Books' own collection, not mine
+
+    const rows = [
+      { id: "PDF1", title: "Some_Great_Book-2019.pdf", progress: 0, kind: 3 },
+      { id: "PDF2", title: "A paper.pdf", progress: 0.5, kind: 3 },
+      { id: "ABC123", title: "The Stranger", progress: 0, kind: 1 },
+    ];
+    expect(readAppleRows(rows).map((b) => b.id)).toEqual(["ABC123"]);
+    const books = readAppleRows(rows, ids);
+    expect(books.map((b) => [b.id, b.title, b.pdf, b.chosen])).toEqual([
+      ["PDF1", "Some Great Book-2019", true, true],
+      ["ABC123", "The Stranger", undefined, undefined],
+    ]);
+    // the PDF I chose comes in unopened (as Saved); an unopened EPUB still waits for "Books you haven't started"
+    const plan = planBooks(books, [], { today: TODAY });
+    expect(plan.create.map((c) => [c.book.id, c.patch.status])).toEqual([["PDF1", "saved"]]);
+    expect(plan.unread).toBe(1);
+    expect(pdfTitle("report.PDF")).toBe("report");
   });
 
   it("reads Core Data dates", () => {

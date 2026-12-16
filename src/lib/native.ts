@@ -66,7 +66,7 @@ export const tryBrowserLink = async () => (await mac()).invoke<string | null>("t
 export const followMapLink = async (url: string) => (await mac()).invoke<string | null>("follow_map_link", { url });
 /** Apple Books' library and highlights on this Mac as rows (PLAN.md §38; an app built before it throws). Rejects
     with "permission" when macOS said no, "missing" when there's no Apple Books library. */
-export const appleBooks = async () => (await mac()).invoke<{ books: unknown[]; notes: unknown[] }>("apple_books");
+export const appleBooks = async () => (await mac()).invoke<{ books: unknown[]; notes: unknown[]; collections?: unknown[] }>("apple_books");
 /** The Kindle window (read.amazon.com, its own Amazon login): open it, run the reading script there, close it. */
 export const kindleOpen = async (url?: string, show = true) => (await mac()).invoke<void>("kindle_open", { url: url ?? null, show });
 export const kindleRun = async (script: string, show?: boolean) => (await mac()).invoke<void>("kindle_run", { script, show: show ?? null });

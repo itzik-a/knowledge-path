@@ -7,10 +7,11 @@
    A sync reads, then shows what it would do (the Books sheet) or, when it runs by itself (the Mac app starting),
    does it at once with a toast. Either way one write and one Undo. Per device: whether it runs by itself and when
    each source last synced (localStorage `knowledgePath.books`); for every device (`.hub/settings.json` `books`):
-   whether books never opened come in too, and highlights. */
+   whether books never opened come in too, highlights, the shelf's filter and which Apple Books collection's PDFs
+   are books. */
 import { useSyncExternalStore } from "react";
 import {
-  bookKey, ID_KEY, planBooks, readAppleAnnotations, readAppleRows, readKindleItems, readKindleNotebook, SOURCE_NAME, withHighlights,
+  bookKey, ID_KEY, myCollections, planBooks, readAppleAnnotations, readAppleCollections, readAppleRows, readKindleItems, shelfIds, readKindleNotebook, SOURCE_NAME, withHighlights,
   type BookPlan, type BookSource, type Shelved, type SourceBook, type SourceHighlight,
 } from "../../shared/bookimport.ts";
 import { kindleScript } from "../../shared/kindle-script.ts";
@@ -23,24 +24,40 @@ import { syncNow, whenIdle } from "./sync";
 
 // ── settings ──────────────────────────────────────────────────
 
-/** `only`: the Books page and Home's Reading card show only books from Kindle and Apple Books. */
-export interface BookPrefs { unread: boolean; highlights: boolean; only: boolean }
+/** `only`: the Books page and Home's Reading card show only books from Kindle and Apple Books. `pdfs`: the Apple
+    Books collection whose PDFs are books (`PDF_SHELF` unless set; "" for none). */
+export interface BookPrefs { unread: boolean; highlights: boolean; only: boolean; pdfs: string }
+export const PDF_SHELF = "PDF books";
+const rawBooks = (s = readSettings()) => (s.books && typeof s.books === "object" ? s.books : {}) as Record<string, unknown>;
 export function bookPrefsOf(s = readSettings()): BookPrefs {
-  const v = (s.books && typeof s.books === "object" ? s.books : {}) as Record<string, unknown>;
-  return { unread: v.unread === true, highlights: v.highlights !== false, only: v.only === true };
+  const v = rawBooks(s);
+  return { unread: v.unread === true, highlights: v.highlights !== false, only: v.only === true, pdfs: typeof v.pdfs === "string" ? v.pdfs : PDF_SHELF };
+}
+/** Only what isn't the default goes into the file. */
+function writeBooks(next: BookPrefs): Record<string, unknown> | undefined {
+  const v = {
+    ...(next.unread ? { unread: true } : {}), ...(next.highlights ? {} : { highlights: false }), ...(next.only ? { only: true } : {}),
+    ...(next.pdfs !== PDF_SHELF ? { pdfs: next.pdfs } : {}),
+  };
+  return Object.keys(v).length ? v : undefined;
 }
 export const useBookPrefs = () => bookPrefsOf(useSettings());
-const PREF_SAID: Record<Exclude<keyof BookPrefs, "only">, [string, string]> = {
+const PREF_SAID: Record<Exclude<keyof BookPrefs, "only" | "pdfs">, [string, string]> = {
   unread: ["Books you haven't started come in too", "Only books you've started come in"],
   highlights: ["Highlights come in with the books", "Highlights stay out"],
 };
-export function setBookPref(k: keyof BookPrefs, on: boolean) {
-  const next = { ...bookPrefsOf(), [k]: on };
-  const v = { ...(next.unread ? { unread: true } : {}), ...(next.highlights ? {} : { highlights: false }), ...(next.only ? { only: true } : {}) };
-  const value = Object.keys(v).length ? v : undefined;
+export function setBookPref(k: Exclude<keyof BookPrefs, "pdfs">, on: boolean) {
+  const value = writeBooks({ ...bookPrefsOf(), [k]: on });
   // the shelf's filter shows its change on the page itself: no toast
   if (k === "only") writeSetting("books", value);
   else changeSetting("books", value, PREF_SAID[k][on ? 0 : 1]);
+}
+/** The Apple Books collection whose PDFs come in as books; a sync after it reads it. */
+export function setPdfShelf(name: string) {
+  const pdfs = name.replace(/\s+/g, " ").trim();
+  if (pdfs === bookPrefsOf().pdfs) return;
+  changeSetting("books", writeBooks({ ...bookPrefsOf(), pdfs }),
+    pdfs ? `PDFs in “${pdfs}” come in as books from the next Apple Books sync` : "PDFs stay out");
 }
 
 const LOCAL = "knowledgePath.books";
@@ -61,6 +78,9 @@ export interface SyncState {
   note?: string;
   books?: SourceBook[];
   highlights?: SourceHighlight[];
+  /** Apple Books: my own collections (for picking the PDF one), and whether the chosen one was there */
+  shelves?: { name: string; count: number }[];
+  pdfShelf?: { name: string; found: boolean; pdfs: number };
   /** the last sync's result, for the sheet */
   result?: string;
 }
@@ -68,7 +88,8 @@ const states: Record<BookSource, SyncState> = { kindle: { phase: "idle" }, "appl
 const listeners = new Set<() => void>();
 let version = 0;
 function emit() { version++; listeners.forEach((l) => l()); }
-function set(s: BookSource, st: SyncState) { states[s] = st; emit(); }
+/** A source's new state; Apple Books' collections stay known until the next read, for picking one in the sheet. */
+function set(s: BookSource, st: SyncState) { states[s] = { shelves: states[s].shelves, ...st }; emit(); }
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export function useBookSync(s: BookSource): SyncState {
   useSyncExternalStore(subscribe, () => version);
@@ -210,10 +231,16 @@ export async function syncApple(o: { quiet?: boolean } = {}) {
   set("apple-books", { phase: "reading", note: "Reading Apple Books…" });
   try {
     const raw = await appleBooks();
-    const books = readAppleRows(raw.books);
+    const prefs = bookPrefsOf();
+    const shelves = readAppleCollections(raw.collections);
+    const inShelf = shelfIds(shelves, prefs.pdfs);
+    const books = readAppleRows(raw.books, inShelf);
     const highlights = readAppleAnnotations(raw.notes);
-    await fillCovers("apple-books", books, bookPrefsOf());
-    set("apple-books", { phase: "ready", books, highlights });
+    await fillCovers("apple-books", books, prefs);
+    set("apple-books", {
+      phase: "ready", books, highlights, shelves: myCollections(shelves),
+      pdfShelf: prefs.pdfs ? { name: prefs.pdfs, found: inShelf.size > 0, pdfs: books.filter((b) => b.pdf).length } : undefined,
+    });
     if (o.quiet) applySync("apple-books", true);
   } catch (e) {
     const m = String(e instanceof Error ? e.message : e);

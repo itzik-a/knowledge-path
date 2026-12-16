@@ -35,6 +35,10 @@ export interface SourceBook {
   added?: string;
   cover?: string;
   sample?: boolean;
+  /** a PDF (Apple Books), which comes in only from the collection I chose */
+  pdf?: boolean;
+  /** I put it in that collection: it comes in even unopened */
+  chosen?: boolean;
 }
 
 // ── readers ───────────────────────────────────────────────────
@@ -90,17 +94,21 @@ export const coreDataDate = (secs: unknown) => {
 /** Rows of `ZBKLIBRARYASSET` as the Mac app's `apple_books` command selects them (src-tauri/src/lib.rs: id, title,
     author, progress, finished, finishedAt, lastOpened, created, purchased, sample, kind; a column this version of
     Books lacks is null). `ZREADINGPROGRESS` is 0–1; `ZISFINISHED` 1 or null; `ZCONTENTTYPE` 3 is a PDF, 4 and 6
-    audiobooks, which are left out. */
-export function readAppleRows(rows: unknown[]): SourceBook[] {
+    audiobooks, which are left out; a PDF comes in only when its id is in `pdfs` (the collection I chose, `shelfIds`),
+    its title cleaned of a file name's look (`pdfTitle`). */
+export function readAppleRows(rows: unknown[], pdfs: ReadonlySet<string> = new Set()): SourceBook[] {
   const out: SourceBook[] = [];
   for (const raw of rows) {
     if (!raw || typeof raw !== "object") continue;
     const r = raw as Record<string, unknown>;
     const id = text(r.id != null ? String(r.id) : undefined);
-    const title = text(r.title);
-    if (!id || !title) continue;
+    const rawTitle = text(r.title);
+    if (!id || !rawTitle) continue;
     const kind = numOf(r.kind);
-    if (kind === 3 || kind === 4 || kind === 6) continue; // PDFs and audiobooks
+    if (kind === 4 || kind === 6) continue; // audiobooks
+    const pdf = kind === 3;
+    if (pdf && !pdfs.has(id)) continue;
+    const title = pdf ? pdfTitle(rawTitle) : rawTitle;
     const p = numOf(r.progress);
     const finished = numOf(r.finished) === 1;
     out.push({
@@ -112,9 +120,53 @@ export function readAppleRows(rows: unknown[]): SourceBook[] {
       lastOpened: coreDataDate(r.lastOpened),
       added: coreDataDate(r.purchased) ?? coreDataDate(r.created),
       sample: numOf(r.sample) === 1,
+      ...(pdf ? { pdf: true, chosen: true } : {}),
     });
   }
   return out;
+}
+
+/** A PDF's title often is its file name: "Some_Book-Author_2019.pdf" → "Some Book-Author 2019". */
+export function pdfTitle(t: string): string {
+  return t.replace(/\.pdf$/i, "").replace(/_+/g, " ").replace(/\s+/g, " ").trim() || t;
+}
+
+/** Which collection each Apple Books book is in (the Mac app's `collections` rows: book, collection, collectionId). */
+export interface AppleShelf { book: string; collection: string; mine: boolean }
+export function readAppleCollections(rows: unknown[] | undefined): AppleShelf[] {
+  const out: AppleShelf[] = [];
+  for (const raw of rows ?? []) {
+    if (!raw || typeof raw !== "object") continue;
+    const r = raw as Record<string, unknown>;
+    const book = text(r.book != null ? String(r.book) : undefined);
+    const collection = text(r.collection);
+    if (!book || !collection) continue;
+    // Books' own collections (Books, PDFs, Finished, Want to Read…) have ids starting com.apple.; mine a UUID
+    const cid = text(r.collectionId);
+    out.push({ book, collection, mine: !cid?.startsWith("com.apple.") });
+  }
+  return out;
+}
+
+const shelfKey = (name: string) => name.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+
+/** My own collections, with how many books each, by name. */
+export function myCollections(shelves: AppleShelf[]): { name: string; count: number }[] {
+  const m = new Map<string, { name: string; count: number }>();
+  for (const s of shelves) {
+    if (!s.mine) continue;
+    const k = shelfKey(s.collection);
+    const e = m.get(k) ?? { name: s.collection, count: 0 };
+    e.count++;
+    m.set(k, e);
+  }
+  return [...m.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The books in my collection called `name` (case and spacing ignored); none for an empty name. */
+export function shelfIds(shelves: AppleShelf[], name: string): Set<string> {
+  const k = shelfKey(name);
+  return new Set(k ? shelves.filter((s) => s.mine && shelfKey(s.collection) === k).map((s) => s.book) : []);
 }
 
 // ── matching ──────────────────────────────────────────────────
@@ -209,7 +261,7 @@ export function planBooks(books: SourceBook[], shelf: Shelved[], opts: { unread?
       else plan.same++;
       continue;
     }
-    if (!opts.unread && !started(b)) { plan.unread++; continue; }
+    if (!opts.unread && !started(b) && !b.chosen) { plan.unread++; continue; }
     const status = statusFrom(b);
     plan.create.push({
       book: b,

@@ -1244,6 +1244,8 @@ Built (one milestone): tests in `tests/finance-split.test.ts`, the audit screen 
 
 **2026-12-16, later**: the shelf can show only books from Kindle and Apple Books (`only` in the `books` setting; chips All books / Kindle & Apple Books, shown once both kinds exist). Home's Reading card follows it; other books in progress stay in In progress. Audit screen `books-only`.
 
+**2026-12-16, PDFs**: Apple Books has no way to mark a PDF as a book, so PDFs come in from one of my own collections (`books.pdfs`, "PDF books" by default; collections sync over iCloud, so it's set up on the iPad). The Mac app reads `ZBKCOLLECTION` / `ZBKCOLLECTIONMEMBER` (from one unofficial description of the schema, so read defensively: nothing when they differ); a PDF from it comes in even unopened (as Saved), its title cleaned of `_` and `.pdf`. Unknown until tried: whether Books fills `ZREADINGPROGRESS` for PDFs, and whether a PDF's highlights are in AEAnnotation (they come along if so). Needs the new Mac app. Audit screen `sh-settings-books-pdfs`.
+
 ## 39. Black-and-white line icons (planned and built 2026-12-16)
 
 **Asked by the user**: a more muted, minimal look for topics' and icons' colours, along the lines of Bear, maybe black-and-white icons; shown as examples first (grey emoji, line icons, line icons with a muted tint), then **line icons in black and white** chosen, for habits too, and the habit checks made subtle (they were 44 px circles filled with the accent).
