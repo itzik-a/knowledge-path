@@ -88,6 +88,16 @@ export const ICON_EMOJI = {
   // the search answers' rows
   ruler: ["📏"],
   clock: ["🕐", "🕒", "🕰️"],
+  // trips: places, bookings and the ways between them
+  place: ["📍"],
+  pushpin: ["📌"],
+  bag: ["🛍️"],
+  ticket: ["🎟️", "🎫"],
+  train: ["🚆", "🚄", "🚂", "🚋", "🚇", "🚊"],
+  bus: ["🚌", "🚍"],
+  ship: ["⛴️", "🚢"],
+  car: ["🚗", "🚕", "🚙"],
+  lock: ["🔒", "🔐"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type IconName = keyof typeof ICON_EMOJI;

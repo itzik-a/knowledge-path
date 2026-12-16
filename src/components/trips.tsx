@@ -9,8 +9,8 @@ import { todayISO } from "../../shared/vault.ts";
 import { docHref } from "../lib/route";
 import { showToast } from "../lib/toast";
 import { IconCopy, IconExternal } from "./Icons";
+import { Glyph, LineIcon } from "./LineIcons";
 
-export const TRIP_EMOJI = "🧳";
 
 /** Where a trip is from today, in words: "In 12 days", "Tomorrow", "Day 2 of 5", "Idea", "Past". */
 export function tripWhen(t: TripInfo, today = todayISO()): string {
@@ -32,13 +32,20 @@ export function tripCounts(s?: TripSummary): string {
   ].filter(Boolean).join(" · ");
 }
 
-/** "✈️ Tomorrow 06:10 · TLV → LIS" */
+/** "Tomorrow 06:10 · TLV → LIS", after the booking's icon (drawn as a line icon) */
 export function nextBookingText(s?: TripSummary, today = todayISO()): string {
   const b = s?.next;
   if (!b?.date) return "";
   const n = daysBetween(today, b.date);
   const day = n === 0 ? "Today" : n === 1 ? "Tomorrow" : shortDay(b.date);
-  return `${b.icon} ${day}${b.time ? " " + b.time : ""}${b.what || b.place ? " · " + (b.what || b.place) : ""}`;
+  return `${day}${b.time ? " " + b.time : ""}${b.what || b.place ? " · " + (b.what || b.place) : ""}`;
+}
+
+/** The trip's next booking as a line: "Next:", its icon, when and what. */
+export function NextBooking({ s, today }: { s?: TripSummary; today?: string }) {
+  const text = nextBookingText(s, today);
+  if (!text) return null;
+  return <p className="small trip-next" dir="auto">Next: <Glyph value={s!.next!.icon} size={14} className="inline-glyph" />{text}</p>;
 }
 
 export function TripRow({ d }: { d: Doc }) {
@@ -48,7 +55,7 @@ export function TripRow({ d }: { d: Doc }) {
   return (
     <li>
       <a className="trip-row" href={docHref(d.path)}>
-        <span className="trip-emoji" aria-hidden="true">{TRIP_EMOJI}</span>
+        <span className="trip-emoji" aria-hidden="true"><LineIcon name="trip" size={22} /></span>
         <span className="grow">
           <span className="trip-row-head"><b dir="auto" className="clamp1">{d.title}</b><span className={`trip-when${tripPhase(t, todayISO()) === "now" ? " now" : ""}`}>{when}</span></span>
           {sub && <span className="muted small clamp1" dir="auto">{sub}</span>}
@@ -76,7 +83,7 @@ export function StopRow({ p, n, onOpen, onTick, leg, drag, tools }: {
         </button>
         <button type="button" className="stop-open" onClick={onOpen}>
           {n != null && <span className={`stop-n k-${p.kind}`} aria-hidden="true">{n}</span>}
-          <span className="stop-kind" aria-hidden="true" title={k.label}>{k.icon}</span>
+          <span className="stop-kind" aria-hidden="true" title={k.label}><Glyph value={k.icon} size={17} /></span>
           <span className="grow stop-text" dir="auto">
             <span className="stop-name" dir="auto">{p.time && <span className="stop-time">{p.time}</span>}<span className="stop-label">{p.name}</span>{p.lat == null && <span className="muted small"> · no location</span>}</span>
             {p.note && <span className="muted small clamp1" dir="auto">{p.note}</span>}
@@ -106,12 +113,12 @@ export function BookingRow({ b, past, alert, onOpen }: { b: Booking; past?: bool
   const copy = () => void navigator.clipboard?.writeText(b.ref!).then(() => showToast(`Copied ${b.ref}`), () => showToast("Couldn't copy"));
   return (
     <li className={`booking${past ? " past" : ""}`}>
-      <span className="booking-icon" aria-hidden="true">{b.icon || k.icon}</span>
+      <span className="booking-icon" aria-hidden="true"><Glyph value={b.icon || k.icon} size={20} /></span>
       <span className="grow">
         {onOpen ? <button type="button" className="booking-open" onClick={onOpen}><b dir="auto">{title}</b></button> : <b dir="auto">{title}</b>}
         <span className="muted small" dir="auto">{[when(b), b.what && b.place ? b.place.name : "", ...b.extra, b.price].filter(Boolean).join(" · ")}</span>
         {b.note && <span className="muted small" dir="auto">{b.note}</span>}
-        {alert && !past && <span className="muted small booking-alert">⏰ {alert}</span>}
+        {alert && !past && <span className="muted small booking-alert"><LineIcon name="bell" size={13} className="inline-glyph" /> {alert}</span>}
       </span>
       <span className="booking-tools">
         {b.ref && <button type="button" className="ref-chip" onClick={copy} aria-label={`Copy the reference ${b.ref}`} title="Copy"><span>{b.ref}</span><IconCopy width={14} height={14} /></button>}

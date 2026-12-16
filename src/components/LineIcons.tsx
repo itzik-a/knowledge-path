@@ -3,8 +3,8 @@ import type { ReactNode, SVGProps } from "react";
 import { iconOf, type IconName } from "../../shared/icons.ts";
 import {
   IconBell, IconBook, IconCamera, IconCards, IconCart, IconFile, IconFolder, IconGraph, IconHabit, IconHash, IconHome,
-  IconHourglass, IconInbox, IconJournal, IconLibrary, IconLink, IconNotes, IconNutrition, IconPaperclip, IconPath,
-  IconPeople, IconRecipe, IconRuler, IconSliders, IconSpark, IconSun, IconTopics, IconTrip, IconTv, IconVideo,
+  IconHourglass, IconInbox, IconJournal, IconLibrary, IconLink, IconLock, IconNotes, IconNutrition, IconPaperclip, IconPath,
+  IconPeople, IconPin, IconRecipe, IconRuler, IconSliders, IconSpark, IconSun, IconTopics, IconTrip, IconTv, IconVideo,
 } from "./Icons";
 
 type P = SVGProps<SVGSVGElement>;
@@ -97,6 +97,15 @@ export const LINE_ICONS: Record<IconName, (p: P) => ReactNode> = {
   link: (p) => <IconLink {...base(p)} />,
   ruler: (p) => <IconRuler {...base(p)} />,
   clock: draw(<><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>),
+  place: draw(<><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" /><circle cx="12" cy="10" r="2.3" /></>),
+  pushpin: (p) => <IconPin {...base(p)} />,
+  bag: draw(<><path d="M5.5 8h13l-1 12.5h-11Z" /><path d="M9 10V7a3 3 0 0 1 6 0v3" /></>),
+  ticket: draw(<><path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4Z" /><path d="M14 6v2.5M14 11v2M14 15.5V18" /></>),
+  train: draw(<><rect x="6" y="3.5" width="12" height="13" rx="3" /><path d="M6 10.5h12M9.5 13.8h.01M14.5 13.8h.01M8.5 16.5 6.5 20.5M15.5 16.5l2 4M10 3.5v3h4v-3" /></>),
+  bus: draw(<><rect x="5" y="3.5" width="14" height="14" rx="2.5" /><path d="M5 11h14M5 7h14M8.5 14.5h.01M15.5 14.5h.01M7.5 17.5v2.5M16.5 17.5v2.5" /></>),
+  ship: draw(<><path d="M3.5 15.5 5 19.5h14l1.5-4L12 13Z" /><path d="M6.5 14.2V9.5h11v4.7M12 9.5V5M9.5 6.5h5M12 13v6.5" /></>),
+  car: draw(<><path d="M5 16.5v-4l1.8-4.6A1.5 1.5 0 0 1 8.2 7h7.6a1.5 1.5 0 0 1 1.4.9l1.8 4.6v4Z" /><path d="M5 12.5h14M5 16.5v2.5h2.5v-2.5M16.5 16.5v2.5H19v-2.5" /><circle cx="8" cy="14.5" r=".6" /><circle cx="16" cy="14.5" r=".6" /></>),
+  lock: (p) => <IconLock {...base(p)} />,
 };
 
 /** One icon by name. */
@@ -107,10 +116,10 @@ export function LineIcon({ name, size = 20, className }: { name: IconName; size?
 
 /** An `icon:` value (a name or an emoji) as a line icon, else `fallback`'s icon; with no fallback an unknown emoji
     shows as itself, in grey (`.emoji-mono`). */
-export function Glyph({ value, fallback, size = 20 }: { value?: string; fallback?: IconName; size?: number }) {
+export function Glyph({ value, fallback, size = 20, className }: { value?: string; fallback?: IconName; size?: number; className?: string }) {
   const name = iconOf(value) ?? fallback;
-  if (name) return <LineIcon name={name} size={size} />;
-  return value ? <span className="emoji-mono">{value}</span> : null;
+  if (name) return <LineIcon name={name} size={size} className={className} />;
+  return value ? <span className={`emoji-mono${className ? " " + className : ""}`}>{value}</span> : null;
 }
 
 /** The sheets' Icon field: a button with the icon now, which opens the grid (`IconPicker`) under the row. */

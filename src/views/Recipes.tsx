@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { Doc, Index } from "../../shared/index.ts";
 import { allIngredients, allSteps, parseRecipe, recipeTags } from "../../shared/recipes.ts";
-import { CookedLog, hasImperial, IngredientList, RECIPE_EMOJI, RecipeCard, ScaleControl, Stars, StepList, UnitsToggle, useMetric, useScale } from "../components/recipes";
+import { CookedLog, hasImperial, IngredientList, RecipeCard, ScaleControl, Stars, StepList, UnitsToggle, useMetric, useScale } from "../components/recipes";
 import { IconBack, IconCart, IconEdit, IconExternal, IconMore, IconPlay, IconPlus, IconSearch, IconSpark } from "../components/Icons";
 import { SHOPPING_PATH } from "../../shared/shopping.ts";
 import { shoppingLeft } from "./Shopping";
@@ -25,6 +25,7 @@ import { Suspense } from "react";
 import { lazyPart } from "../lib/lazy";
 import { Boundary } from "../components/Boundary";
 import { ReminderLine, remindItem } from "../components/NoteRemind";
+import { LineIcon } from "../components/LineIcons";
 
 const RecipeNutritionCard = lazyPart(() => import("../components/nutrition/cards").then((m) => ({ default: m.RecipeNutritionCard })));
 
@@ -130,7 +131,7 @@ export function RecipePage({ d, ix }: { d: Doc; ix: Index }) {
       <button type="button" className="back link-row" onClick={() => back("#recipes")}><IconBack /> Recipes</button>
       <section className="card res-head">
         <div className="res-top">
-          {r.image ? <img className="res-image" src={r.image} alt="" referrerPolicy="no-referrer" /> : <span className="res-emoji" aria-hidden="true">{RECIPE_EMOJI}</span>}
+          {r.image ? <img className="res-image" src={r.image} alt="" referrerPolicy="no-referrer" /> : <span className="res-emoji" aria-hidden="true"><LineIcon name="recipe" size={30} /></span>}
           <div className="res-title">
             <span className="eyebrow">Recipe{r.site ? ` · ${r.site}` : ""}{r.author ? ` · ${r.author}` : ""}</span>
             <TitleInput d={d} />

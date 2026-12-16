@@ -1,5 +1,5 @@
 /* #home: what I pinned, the notes I changed last, today's journal entry, what I'm in the middle of, what's next, and a highlight to revisit. */
-import { LineIcon } from "../components/LineIcons";
+import { Glyph, LineIcon } from "../components/LineIcons";
 import { Fragment, Suspense, useMemo, useState, type ReactNode } from "react";
 import { byRecentlyUpdated, pinnedDocs, type Doc } from "../../shared/index.ts";
 import { isTemplatePath } from "../../shared/templates.ts";
@@ -37,7 +37,7 @@ import { IconWallet } from "../finance/components/Icons";
 import { IconWorkouts } from "../workout/components/Icons";
 import { RoadmapNextRow, roadmapsUnderWay } from "../components/Roadmap";
 import { dayDate, parseTrip, placeKind, tripPhase } from "../../shared/trips.ts";
-import { nextBookingText, TripRow } from "../components/trips";
+import { NextBooking, TripRow } from "../components/trips";
 import { tripsOf } from "../state/trips";
 import { IconTrip, IconBook } from "../components/Icons";
 import { isBook, isSyncedBook, ReadingRow } from "./Books";
@@ -163,7 +163,6 @@ function TripsCard({ fold }: { fold: Fold }) {
     .sort((a, b) => (a.trip!.start ?? "").localeCompare(b.trip!.start ?? ""));
   const d = live[0];
   const ideas = all.filter((x) => tripPhase(x.trip!, today) === "idea").length;
-  const next = d ? nextBookingText(d.tripSum, today) : "";
   const todayStops = d && tripPhase(d.trip!, today) === "now"
     ? parseTrip(d.body).days.find((x) => dayDate(d.trip!.start, x.n) === today)?.places ?? [] : [];
   return (
@@ -172,10 +171,10 @@ function TripsCard({ fold }: { fold: Fold }) {
       {d ? (
         <>
           <ul className="item-list trip-list"><TripRow d={d} /></ul>
-          {next && <p className="small trip-next" dir="auto">Next: {next}</p>}
+          <NextBooking s={d.tripSum} today={today} />
           {todayStops.length > 0 && (
             <ul className="trip-today">
-              {todayStops.slice(0, 5).map((p) => <li key={p.line} className={p.done ? "done" : undefined}><span aria-hidden="true">{placeKind(p.kind).icon}</span> {p.time && <span className="muted tabnum">{p.time} </span>}<bdi>{p.name}</bdi></li>)}
+              {todayStops.slice(0, 5).map((p) => <li key={p.line} className={p.done ? "done" : undefined}><Glyph value={placeKind(p.kind).icon} size={15} className="inline-glyph" />{p.time && <span className="muted tabnum">{p.time} </span>}<bdi>{p.name}</bdi></li>)}
             </ul>
           )}
         </>

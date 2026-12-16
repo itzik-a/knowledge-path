@@ -870,7 +870,7 @@ function SourcesCard({ d, ix }: { d: Doc; ix: Index }) {
       <ul className="item-list">
         {items.map((s) => (
           <li key={s.line} className="item-row static">
-            <span className="thumb emoji" aria-hidden="true">{s.url ? "🔗" : "📕"}</span>
+            <span className="thumb glyph" aria-hidden="true"><LineIcon name={s.url ? "link" : "book"} /></span>
             <span className="item-main">
               <span className="item-title" dir="auto">{s.title}</span>
               {(s.author || s.year) && <span className="item-meta" dir="auto">{[s.author, s.year].filter(Boolean).join(" · ")}</span>}

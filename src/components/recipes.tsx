@@ -15,8 +15,8 @@ import { TopicChips } from "./bits";
 import { IconCheck, IconEdit, IconTrash } from "./Icons";
 import { Seg, Stepper, useSessionState } from "./ui";
 import type { Selection } from "./Select";
+import { LineIcon } from "./LineIcons";
 
-export const RECIPE_EMOJI = "🍲";
 
 /** "45 min · cooked 3×" */
 export function recipeMeta(d: Doc): string {
@@ -33,7 +33,7 @@ export function RecipeRow({ d, ix, showTopics = true }: { d: Doc; ix: Index; sho
   return (
     <li>
       <a className="item-row" href={docHref(d.path)}>
-        {r.image ? <img className="thumb" src={r.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="thumb emoji" aria-hidden="true">{RECIPE_EMOJI}</span>}
+        {r.image ? <img className="thumb" src={r.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="thumb glyph" aria-hidden="true"><LineIcon name="recipe" /></span>}
         <span className="item-main">
           <span className="item-title" dir="auto">{d.title}</span>
           <span className="item-meta" dir="auto">{recipeMeta(d) || "Recipe"}</span>
@@ -54,7 +54,7 @@ export function RecipeCard({ d, sel }: { d: Doc; sel?: Selection }) {
   const r = d.recipe!;
   const inner = (
     <>
-      {r.image ? <img src={r.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="recipe-ph" aria-hidden="true">{RECIPE_EMOJI}</span>}
+      {r.image ? <img src={r.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="recipe-ph" aria-hidden="true"><LineIcon name="recipe" size={40} /></span>}
       <span className="recipe-card-text">
         <b dir="auto">{d.title}</b>
         <span className="muted small" dir="auto">{r.enrich === "pending" ? "Fetching the recipe…" : recipeMeta(d) || (r.site ?? "Recipe")}</span>

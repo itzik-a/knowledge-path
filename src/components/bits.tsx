@@ -239,7 +239,7 @@ export function PathRow({ d, ix, showTopics = true, sel }: { d: Doc; ix: Index; 
   return (
     <li>
       <RowShell path={d.path} sel={sel}>
-        <span className="thumb emoji" aria-hidden="true">🧭</span>
+        <span className="thumb glyph" aria-hidden="true"><LineIcon name="compass" /></span>
         <span className="item-main">
           <span className="item-title" dir="auto">{d.title}{d.pinned && <IconPin className="inline-icon pin-mark" role="img" aria-label="Pinned" aria-hidden={false} />}</span>
           <span className="item-meta" dir="auto">{p.stages ? `Roadmap · ` : ""}{meta}{p.stage && !finished ? ` · ${p.done} of ${p.total}` : ""}</span>

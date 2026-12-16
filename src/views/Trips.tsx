@@ -8,7 +8,8 @@ import type { Doc, Index } from "../../shared/index.ts";
 import { alertsOf, alertText, bookingAt, dayDate, isAlertFor, daysBetween, hasGeo, shortDay, tripDates, tripLength, tripPhase, type Day, type Place, type Trip } from "../../shared/trips.ts";
 import { directionsUrl, distanceKm, kmText, minText, modeFor, walkMinutes } from "../../shared/geo.ts";
 import { todayISO } from "../../shared/vault.ts";
-import { BookingRow, nextBookingText, StopRow, TRIP_EMOJI, TripRow, tripWhen } from "../components/trips";
+import { BookingRow, NextBooking, StopRow, TripRow, tripWhen } from "../components/trips";
+import { LineIcon } from "../components/LineIcons";
 import { IconBack, IconDirections, IconEdit, IconMore, IconPlus } from "../components/Icons";
 import { Menu, Seg, useMedia, useSessionState } from "../components/ui";
 import { NoteBody } from "../components/NoteBody";
@@ -90,7 +91,6 @@ export function TripPage({ d, ix }: { d: Doc; ix: Index }) {
   const phase = tripPhase(t, today);
   const len = tripLength(t);
   const facts = [tripDates(t), len && len > 1 ? `${len} days` : "", t.cities.join(", "), t.with.length ? `with ${t.with.join(", ")}` : ""].filter(Boolean).join(" · ");
-  const next = phase === "upcoming" || phase === "now" ? nextBookingText(d.tripSum, today) : "";
   const packed = trip.packing.filter((p) => p.done).length;
 
   return (
@@ -98,12 +98,12 @@ export function TripPage({ d, ix }: { d: Doc; ix: Index }) {
       <button type="button" className="back link-row" onClick={() => back("#trips")}><IconBack /> Trips</button>
       <section className="card res-head">
         <div className="res-top">
-          <span className="res-emoji" aria-hidden="true">{TRIP_EMOJI}</span>
+          <span className="res-emoji" aria-hidden="true"><LineIcon name="trip" size={30} /></span>
           <div className="res-title">
             <span className="eyebrow">{phase === "idea" ? "Trip idea" : phase === "past" ? "Past trip" : `Trip · ${tripWhen(t, today)}`}</span>
             <TitleInput d={d} />
             {facts && <p className="muted small" dir="auto">{facts}</p>}
-            {next && <p className="small trip-next" dir="auto">Next: {next}</p>}
+            {(phase === "upcoming" || phase === "now") && <NextBooking s={d.tripSum} today={today} />}
             <ReminderLine d={d} />
           </div>
           <Menu label="More" icon={<IconMore />} items={[

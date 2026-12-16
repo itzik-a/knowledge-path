@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { LaunchItem, LaunchPreview } from "../../shared/launch.ts";
 import { LaunchIconView } from "./LaunchRow";
+import { LineIcon } from "./LineIcons";
 
 const KEY = "knowledgePath.launchPreview";
 
@@ -53,7 +54,7 @@ export function PreviewPane({ item, preview }: { item?: LaunchItem; preview: Lau
       {shown.image && <img className="lp-image" src={shown.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
       <h3 dir="auto">{shown.title}</h3>
       {shown.meta && <p className="muted small lp-meta" dir="auto">{shown.meta}</p>}
-      {shown.locked ? <p className="muted">🔒 Locked: open it in the app to read it.</p>
+      {shown.locked ? <p className="muted"><LineIcon name="lock" size={15} className="inline-glyph" /> Locked: open it in the app to read it.</p>
         : shown.html ? <div className="prose lp-body" dangerouslySetInnerHTML={{ __html: shown.html }} />
         : <p className="muted small">Nothing written yet.</p>}
     </aside>

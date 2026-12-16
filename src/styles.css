@@ -1657,7 +1657,7 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .recipe-card { display: grid; color: var(--ink); background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); height: 100%; align-content: start; }
 .recipe-card:active { transform: scale(.98); }
 .recipe-card > img, .recipe-ph { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--surface-2); }
-.recipe-ph { display: grid; place-items: center; font-size: 3.2rem; }
+.recipe-ph { display: grid; place-items: center; font-size: 3.2rem; color: var(--muted); }
 .recipe-card-text { display: grid; gap: 2px; padding: 10px 12px 12px; min-width: 0; }
 .recipe-card-text b { font-weight: 650; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
@@ -2857,7 +2857,7 @@ html.mac-overlay .topbar { padding-inline-start: 84px; }
 .stop-name { overflow-wrap: anywhere; }
 .stop.done .stop-label { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line); }
 .stop-time { margin-inline-end: 6px; font-variant-numeric: tabular-nums; color: var(--muted); font-size: .88rem; }
-.stop-kind { flex: none; width: 28px; text-align: center; font-size: 1.05rem; }
+.stop-kind { flex: none; width: 28px; text-align: center; font-size: 1.05rem; color: var(--muted); line-height: 0; }
 .stop-n { flex: none; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font-size: .76rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .leg { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 0 0 6px 34px; color: var(--muted); }
 .leg-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 36px; justify-content: center; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
@@ -2963,6 +2963,8 @@ body:has(.main.flat) { background: var(--surface); }
 .main.flat .thumb.emoji { width: 24px; height: auto; margin-top: 1px; background: none; border-radius: 0; font-size: 1.05rem; line-height: 1.3; }
 .main.flat .thumb.glyph { width: 24px; height: auto; margin-top: 1px; background: none; border-radius: 0; place-items: start center; }
 .main.flat .topic-li .thumb.glyph { color: var(--ink); }
+/* a trip's and a booking's picture: the line icon alone, like the rows' (PLAN.md §39) */
+.main.flat .trip-emoji, .main.flat .booking-icon { width: 24px; height: auto; align-self: flex-start; margin-top: 2px; background: none; border-radius: 0; color: var(--muted); line-height: 0; }
 .main.flat .item-row > img.thumb { order: 3; width: 54px; height: 54px; margin-top: 2px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line); }
 .main.flat .item-title { font-weight: 600; }
 @media (pointer: fine) {

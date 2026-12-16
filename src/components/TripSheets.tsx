@@ -17,6 +17,7 @@ import {
 import { confirmAsk } from "../lib/confirm";
 import { getPushConfig } from "../lib/push";
 import { Field, Select, Sheet, closeSheet } from "./ui";
+import { Glyph } from "./LineIcons";
 
 /** The ways offered as buttons for a leg (any other can be typed). */
 const LEG_MODES = ["Walk", "Tram", "Bus", "Metro", "Train", "Ferry", "Car"];
@@ -204,7 +205,7 @@ export function PlaceSheet({ path, line, keyOf, day: startDay, at, onClose }: {
           <span className="field-label">Kind</span>
           <div className="chips" role="radiogroup" aria-label="Kind">
             {PLACE_KINDS.map((k) => (
-              <button key={k.id} type="button" className="chip" role="radio" aria-checked={kind === k.id} aria-pressed={kind === k.id} onClick={() => { setKind(k.id); setKindSet(true); }}>{k.icon} {k.label}</button>
+              <button key={k.id} type="button" className="chip" role="radio" aria-checked={kind === k.id} aria-pressed={kind === k.id} onClick={() => { setKind(k.id); setKindSet(true); }}><Glyph value={k.icon} size={15} /> {k.label}</button>
             ))}
           </div>
         </div>
@@ -284,7 +285,7 @@ function PlaceResults({ q, near, onPick }: { q: string; near?: LatLng; onPick: (
       {hits.slice(0, 6).map((h) => (
         <li key={h.id}>
           <button type="button" onClick={() => onPick(h)}>
-            <span className="stop-kind" aria-hidden="true">{placeKind(h.kind).icon}</span>
+            <span className="stop-kind" aria-hidden="true"><Glyph value={placeKind(h.kind).icon} size={17} /></span>
             <span className="grow" dir="auto"><span className="hit-name">{h.name}</span>{h.sub && <span className="muted small clamp1">{h.sub}</span>}</span>
           </button>
         </li>
@@ -377,7 +378,7 @@ export function BookingSheet({ path, line, onClose }: { path: string; line?: num
     <Sheet title={b ? "Booking" : "Add a booking"} onClose={onClose}>
       <form ref={form} className="form-grid" onSubmit={save}>
         <div className="chips" role="radiogroup" aria-label="Kind">
-          {BOOKING_KINDS.map((k) => <button key={k.id} type="button" className="chip" role="radio" aria-checked={kind === k.id} aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>{k.icon} {k.label}</button>)}
+          {BOOKING_KINDS.map((k) => <button key={k.id} type="button" className="chip" role="radio" aria-checked={kind === k.id} aria-pressed={kind === k.id} onClick={() => setKind(k.id)}><Glyph value={k.icon} size={15} /> {k.label}</button>)}
         </div>
         <Field label={stay ? "Where" : "What"}>
           <input className="text-input" dir="auto" data-autofocus={!b || undefined} value={what} onChange={(e) => { setWhat(e.target.value); setErr(""); }}
