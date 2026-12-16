@@ -39,6 +39,8 @@ import { takeHighlight } from "../lib/hljump";
 import { mb, usePdfState, type PdfState } from "../state/pdfs";
 import { pageOf, pdfOf } from "../../shared/pdfs.ts";
 import type { CardMap } from "../../shared/cards.ts";
+import { pieceOf } from "../../shared/writing.ts";
+import { WritingPanel } from "../components/writing/WritingPanel";
 import { canMakeCards } from "../../shared/cardmaker.ts";
 import { amountText, habitIcon } from "../components/habits";
 import { HabitPage } from "./Habits";
@@ -777,6 +779,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
             <ReminderLine d={d} />
             <PeriodLine d={d} />
             <WordsLine d={d} />
+            {pieceOf(d.fm) && <WritingPanel d={d} ix={ix} />}
             {typeof d.fm.exercise === "string" && <a className="link" href={`#train/exercises/${encodeURIComponent(d.fm.exercise)}`}>The exercise in Training</a>}
           </div>
         </div>

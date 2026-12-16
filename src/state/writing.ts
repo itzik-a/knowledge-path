@@ -3,6 +3,7 @@
 import { setFrontmatter, todayISO } from "../../shared/vault.ts";
 import { COURSE_DIR, ESSAYS_DIR, INSIGHTS_DIR, lessonById, lessonPath, writingPrefsOf, type EssayForm, type WritingPrefs } from "../../shared/writing.ts";
 import { createNote } from "./actions";
+import { docHref, go } from "../lib/route";
 import { showToast } from "../lib/toast";
 import { readSettings, useSettings, writeSetting } from "./settings";
 import { getIndex, readFile, removeFile, writeFile } from "./store";
@@ -52,6 +53,12 @@ export async function ensureLesson(id: string): Promise<string | undefined> {
   if (readFile(path) != null) return path;
   writeFile(path, setFrontmatter("", { writing: "lesson", lesson: id, week: l.week, inbox: false, created: todayISO() }) + text.trim() + "\n");
   return path;
+}
+
+/** Open a lesson (writing it into the vault the first time). */
+export async function openLesson(id: string) {
+  const path = await ensureLesson(id);
+  if (path) go(docHref(path));
 }
 
 /** Mark a lesson done (or not), with Undo. */

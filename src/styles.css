@@ -3131,3 +3131,6 @@ body:has(.main.flat) { background: var(--surface); }
 .write-note { margin: 4px 4px 16px; }
 .write-home { display: grid; gap: 4px; }
 .write-home-goal { display: flex; align-items: center; gap: 10px; min-height: 44px; color: inherit; text-decoration: none; }
+.write-bar { display: grid; gap: 8px; margin: 6px 0 2px; }
+.write-bar .eyebrow { text-decoration: none; }
+.write-bar .btn-row { flex-wrap: wrap; }

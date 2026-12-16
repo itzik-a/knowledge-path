@@ -1,0 +1,42 @@
+> [!tip] The idea
+> An essay is an attempt, a try at answering a question. Start from a question you don't yet know the answer to, not from a conclusion you want to defend.
+
+## What an essay is
+
+The word comes from the French *essai*, a try. Montaigne, who invented the form in the 1500s, used it to think through questions on the page: *Of idleness, Of friendship, Of experience*. He didn't know where he'd end up when he began.
+
+Paul Graham makes the same point about modern essays ("The Age of the Essay", "The Best Essay"): school teaches you to state a thesis and defend it, but a real essay **starts with a question** and finds its answer in the writing. If you know your conclusion before you start, you're writing an argument, and you'll learn nothing from writing it.
+
+## Good questions
+
+Graham's test: the best questions have an **edge**, some tension or surprise. Compare:
+
+- "Is exercise good for you?" No edge: everyone knows.
+- "Why do I keep skipping workouts I enjoy?" Edge: there's a puzzle in it.
+- "Is reading more books the best way to learn?" Edge, if you suspect the answer is no.
+
+Good questions for this course come from:
+- **your insight notes**, especially their "Still unclear" sections,
+- **contradictions** between your notes,
+- **seeds** that keep coming back.
+
+## From an insight to an essay question
+
+An insight note says *what you think*. An essay asks *what follows, or why, or when it fails*.
+
+- Insight: "I'm motivated by solving, not by having solved."
+- Essay questions: *Why does finishing feel flat?* *Should I design my work to never quite finish?* *Is this true of most people, and what would that mean for how we reward work?*
+
+## In the app
+
+A new mini essay starts at the **question** stage. Put the question in the title for now; it becomes a claim once you know your answer. Link the insight note it grows from.
+
+## Your exercise
+
+List five essay questions from your insight notes. Mark the two with the most edge. Write the first mini essay this week on one of them (the next lesson shows its shape).
+
+## Cards
+What does "essay" originally mean?::A try (French essai): an attempt to answer a question, not a defence of a known conclusion.
+Paul Graham's test for a good essay question?::It has an edge: some tension, puzzle or surprise.
+Where do good essay questions come from in this course?::"Still unclear" sections, contradictions between notes, and seeds that keep coming back.
+Insight vs essay?::An insight says what you think; an essay asks what follows, why, or when it fails.

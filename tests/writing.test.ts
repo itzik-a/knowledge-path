@@ -92,3 +92,23 @@ it("reads the writing settings and pieces", () => {
   expect(pieceOf({ writing: "insight" })).toBe("insight");
   expect(pieceOf({ writing: "poem" })).toBeUndefined();
 });
+
+describe("the lessons' text", async () => {
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const { parsePageCards } = await import("../shared/cards.ts");
+  const { extractLinks, extractTags } = await import("../shared/vault.ts");
+  const dir = new URL("../src/writing/lessons/", import.meta.url);
+  const files = readdirSync(dir).filter((f) => f.endsWith(".md"));
+  it("has a file for every lesson, with flashcards and no live links or tags", () => {
+    for (const l of LESSONS) {
+      const name = `${String(l.n).padStart(2, "0")}-${l.id}.md`;
+      expect(files, name).toContain(name);
+      const text = readFileSync(new URL(name, dir), "utf8");
+      expect(parsePageCards(text).length, name).toBeGreaterThanOrEqual(3);
+      expect(text.startsWith("---"), name).toBe(false);
+      expect(extractLinks(text), name).toEqual([]);
+      expect(extractTags(text, {}), name).toEqual([]);
+    }
+    expect(files).toHaveLength(LESSONS.length);
+  });
+});

@@ -14,7 +14,7 @@ import { Menu, Seg } from "../components/ui";
 import { longDate, shortDate, todayISO } from "../lib/dates";
 import { docHref, go } from "../lib/route";
 import { useIndex } from "../state/store";
-import { createEssay, createInsight, ensureLesson, setWritingPrefs, startCourse, useWritingPrefs } from "../state/writing";
+import { createEssay, createInsight, openLesson, setWritingPrefs, startCourse, useWritingPrefs } from "../state/writing";
 
 type Tab = "week" | "course" | "pieces";
 const TABS: { id: Tab; label: string; href: string }[] = [
@@ -22,12 +22,6 @@ const TABS: { id: Tab; label: string; href: string }[] = [
   { id: "course", label: "Course", href: "#writing/course" },
   { id: "pieces", label: "Pieces", href: "#writing/pieces" },
 ];
-
-/** Open a lesson (writing it into the vault the first time). */
-export async function openLesson(id: string) {
-  const path = await ensureLesson(id);
-  if (path) go(docHref(path));
-}
 
 /** The writing files and journal days, for shared/writing.ts. */
 export const writingDocs = (ix: Index): Doc[] => [...ix.docs.values()].filter((d) => d.kind === "journal" || (d.kind === "note" && !!pieceOf(d.fm)));
