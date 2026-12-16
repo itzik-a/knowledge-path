@@ -17,7 +17,8 @@ import {
   addSource, checkAgainstSources, closeTheBook, deleteSnapshot, nextKernelSet, openLesson, rebuildArticle, removeSource, replaceDraftParagraph, restoreSnapshot, saveSnapshot, setEssayGoal, setEssayStage,
   setEssayTarget, setLessonDone, setStage, snapshotsOf, toggleCheck,
 } from "../../state/writing";
-import { IconCheck, IconClose, IconMore } from "../Icons";
+import { IconCheck, IconClose, IconMore, IconSpark } from "../Icons";
+import { openSheet } from "../../lib/sheets";
 import { Menu, Seg } from "../ui";
 
 export function WritingPanel({ d, ix }: { d: Doc; ix: Index }) {
@@ -40,6 +41,8 @@ function DrillPanel({ d, ix }: { d: Doc; ix: Index }) {
     <div className="write-panel">
       <div className="write-panel-row">
         <a className="eyebrow" href="#writing/pieces">Drill · {kind.name}</a>
+        <span className="grow" />
+        <CoachButton path={d.path} locked={!!d.private} />
       </div>
       <p className="small write-stage-what">{kind.what}</p>
       <div className="write-panel-row">
@@ -88,6 +91,7 @@ function EssayPanel({ d }: { d: Doc }) {
     <div className="write-panel">
       <div className="write-panel-row">
         <a className="eyebrow" href="#writing/pieces">{form === "mini" ? "Mini essay" : "Article"}</a>
+        <CoachButton path={d.path} locked={!!d.private} />
         <Seg label="Stage" className="write-stage" value={stage} onChange={(id) => setEssayStage(d.path, id)}
           options={ESSAY_STAGES.map((s) => ({ id: s.id, label: s.name }))} />
       </div>
@@ -242,6 +246,12 @@ function Compare({ d, snap, onClose }: { d: Doc; snap: string; onClose: () => vo
   );
 }
 
+/** Opens the coach (nothing is asked until a tap in it); not on locked pages. */
+export function CoachButton({ path, locked }: { path: string; locked: boolean }) {
+  if (locked) return null;
+  return <button type="button" className="btn ghost sm write-coach" onClick={() => openSheet({ kind: "coach", path })}><IconSpark width={14} height={14} /> Coach</button>;
+}
+
 // ── an insight note ─────────────────────────────────────────
 function InsightPanel({ d, ix }: { d: Doc; ix: Index }) {
   const [open, setOpen] = useState(false);
@@ -255,6 +265,7 @@ function InsightPanel({ d, ix }: { d: Doc; ix: Index }) {
     <div className="write-panel">
       <div className="write-panel-row">
         <a className="eyebrow" href="#writing/pieces">Insight note</a>
+        <CoachButton path={d.path} locked={!!d.private} />
         <Seg label="Stage" className="write-stage" value={stage} onChange={(id) => setStage(d.path, id, STAGES.find((s) => s.id === id)!.name)}
           options={STAGES.map((s) => ({ id: s.id, label: s.name }))} />
       </div>

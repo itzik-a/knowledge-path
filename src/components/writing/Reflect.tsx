@@ -9,6 +9,7 @@ import { insertInEditor } from "../../lib/insert";
 import { setWritingPrefs, useWritingPrefs } from "../../state/writing";
 import { IconMore } from "../Icons";
 import { Menu } from "../ui";
+import { openSheet } from "../../lib/sheets";
 
 export function ReflectCard({ path, date }: { path: string; date: string }) {
   const p = useWritingPrefs();
@@ -54,6 +55,8 @@ export function ReflectCard({ path, date }: { path: string; date: string }) {
           { label: "Dig in the third person", checked: !!p.thirdPerson,
             run: () => (p.thirdPerson ? setWritingPrefs({ thirdPerson: undefined }, "Dig asks about “you”") : p.name ? setWritingPrefs({ thirdPerson: true }, `Dig asks about ${p.name}`) : setNaming(true)) },
           p.name ? { label: "Change the name…", run: () => setNaming(true) } : null,
+          "-",
+          { label: "Ask the coach…", run: () => openSheet({ kind: "coach", path }) },
           "-",
           { label: "Hide on journal days", run: () => setWritingPrefs({ reflect: false }, "Reflect hidden (Writing's ⋯ brings it back)") },
         ]} />

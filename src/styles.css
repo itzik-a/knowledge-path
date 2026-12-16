@@ -3192,3 +3192,21 @@ button.write-tick { border: 1px solid var(--line); background: none; padding: 0;
 .write-version textarea { flex: 1; min-height: 2.4em; resize: vertical; field-sizing: content; }
 .write-drill { display: grid; gap: 6px; }
 .write-drill .grow { flex: 1 1 14em; }
+.write-coach { margin-left: auto; }
+.write-coach + .write-stage { margin-left: 0; }
+.coach-self { display: grid; gap: 8px; }
+.coach-crit { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.coach-crit .grow { flex: 1 1 14em; }
+.coach-score button { min-width: 40px; }
+.coach-round { border-top: 1px solid var(--line); padding-top: 8px; }
+.coach-round > summary { cursor: pointer; }
+.coach-out { display: grid; gap: 8px; margin-top: 8px; }
+.coach-out p, .coach-out ul, .coach-out ol { margin: 0; }
+.coach-table { border-collapse: collapse; width: auto; }
+.coach-table th, .coach-table td { padding: 4px 12px 4px 0; text-align: left; font-variant-numeric: tabular-nums; }
+.coach-whys { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+.coach-prios { margin: 0; padding-left: 1.4em; display: grid; gap: 12px; }
+.coach-prios li { display: grid; gap: 4px; }
+.coach-prios li.p-decline { opacity: .6; }
+.coach-quote { display: block; font-style: italic; color: var(--muted); }
+.coach-example { margin: 0; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 10px 10px 0; white-space: pre-wrap; }

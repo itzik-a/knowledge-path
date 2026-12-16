@@ -35,7 +35,7 @@ export const MODELS: { id: string; label: string; name: string; hint: string }[]
   { id: SONNET, label: "Sonnet", name: "Claude Sonnet", hint: "better answers, about 20× Haiku" },
   { id: OPUS, label: "Opus", name: "Claude Opus", hint: "the most capable, about 2× Sonnet" },
 ];
-export type ClaudeFeature = "ask" | "note" | "explain" | "summary" | "profile" | "explore" | "roadmap" | "cards" | "recipe" | "recipePage" | "estimate" | "food" | "handwriting" | "words" | "clip" | "trips" | "link" | "fetch";
+export type ClaudeFeature = "ask" | "note" | "explain" | "summary" | "profile" | "explore" | "roadmap" | "cards" | "recipe" | "recipePage" | "estimate" | "food" | "handwriting" | "words" | "clip" | "trips" | "link" | "fetch" | "coach";
 export const FEATURES: { id: ClaudeFeature; label: string }[] = [
   { id: "ask", label: "Ask the vault" },
   { id: "note", label: "Ask about a note" },
@@ -55,11 +55,12 @@ export const FEATURES: { id: ClaudeFeature; label: string }[] = [
   { id: "words", label: "Words" },
   { id: "clip", label: "Clipboard" },
   { id: "trips", label: "Trips: getting there" },
+  { id: "coach", label: "Writing coach" },
 ];
 const DEFAULT_MODEL: Record<ClaudeFeature, string> = {
   ask: SONNET, note: SONNET, cards: HAIKU, explain: SONNET, summary: HAIKU, profile: OPUS, explore: OPUS, roadmap: OPUS,
   recipe: SONNET, recipePage: HAIKU, estimate: HAIKU, food: SONNET, handwriting: HAIKU, words: HAIKU, clip: HAIKU, trips: SONNET,
-  link: SONNET, fetch: HAIKU,
+  link: SONNET, fetch: HAIKU, coach: SONNET,
 };
 
 /** The model a feature uses unless one is chosen. */

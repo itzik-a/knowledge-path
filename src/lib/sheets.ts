@@ -66,6 +66,8 @@ export type SheetReq =
   | { kind: "recipeAsk"; text?: string; topics?: string[] }
   /** Make flashcards with Claude from a page (for a study path, a stage) (components/CardDraft.tsx) */
   | { kind: "makeCards"; path: string; stage?: number }
+  /** the writing coach (components/writing/CoachSheet.tsx) */
+  | { kind: "coach"; path: string }
   /** Make a roadmap for a topic: the questions (components/Roadmap.tsx) */
   | { kind: "roadmap"; topic: string }
   /** a trip's details, or a new trip (components/TripSheets.tsx, PLAN.md §34) */

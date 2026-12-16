@@ -969,7 +969,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
       <FormatToggle off={sealed} />
       <InfoButton path={path} body={sealed ? "" : body} created={d?.created} updated={d?.updated} links={d && <LinkedFrom ix={ix} path={path} />} />
       <Menu label="More" icon={<IconMore />} items={noteMenu({ d, path, sealed, listen, panes, wide: !narrow,
-        extra: d ? [remindItem(d), cardsItem(d), !sealed && findLinksItem(path)] : [],
+        extra: d ? [remindItem(d), cardsItem(d), !sealed && findLinksItem(path), !sealed && !d.private && { label: "Writing coach…", run: () => openSheet({ kind: "coach", path }) }] : [],
         end: d ? [{ label: "Delete this entry", danger: true, icon: <IconTrash />, run: () => void deleteDocs([path], `the entry for ${longDate(date)}`) }] : [] })} />
     </>
   );
