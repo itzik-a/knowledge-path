@@ -3141,3 +3141,13 @@ body:has(.main.flat) { background: var(--surface); }
 .reflect-hint { margin: 0; }
 .reflect-name { display: grid; gap: 6px; }
 .reflect-name .text-input { flex: 1; min-width: 8em; }
+.write-seeds .write-seed { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 0; }
+.write-seed .grow { flex: 1 1 16em; min-width: 0; }
+.write-seed-text { margin: 0 0 2px; }
+.write-seed-kind { font-weight: 600; }
+.write-seed-acts { flex-wrap: wrap; }
+.write-kinds { margin-bottom: 6px; }
+.write-fold > summary { cursor: pointer; list-style: none; }
+.write-fold > summary::-webkit-details-marker { display: none; }
+.write-fold > summary h2 { display: inline; }
+.write-review p { margin: 4px 0 10px; }

@@ -221,6 +221,8 @@ export interface WritingPrefs {
   name?: string;
   /** the Reflect card on journal days (on unless false) */
   reflect?: boolean;
+  /** the last weekly review of seeds, YYYY-MM-DD */
+  reviewed?: string;
 }
 export function writingPrefsOf(s: Record<string, unknown>): WritingPrefs {
   const w = s.writing && typeof s.writing === "object" ? s.writing as Record<string, unknown> : {};
@@ -230,5 +232,6 @@ export function writingPrefsOf(s: Record<string, unknown>): WritingPrefs {
     thirdPerson: w.thirdPerson === true ? true : undefined,
     name: typeof w.name === "string" && w.name.trim() ? w.name.trim() : undefined,
     reflect: w.reflect === false ? false : undefined,
+    reviewed: day(w.reviewed),
   };
 }

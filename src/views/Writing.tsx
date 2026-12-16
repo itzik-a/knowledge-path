@@ -1,27 +1,33 @@
 /* #writing: learning to write (PLAN.md §41). This week (today's journal, the week's lessons, what to make, the drill),
    the whole course, and the pieces written so far. The course is shared/writing.ts; settings and lessons
    src/state/writing.ts. */
-import { useMemo, type ReactNode } from "react";
-import type { Doc, Index } from "../../shared/index.ts";
+import { useMemo, useState, type ReactNode } from "react";
+import { resolve, type Doc, type Index } from "../../shared/index.ts";
 import { journalPath } from "../../shared/vault.ts";
 import {
-  COURSE_WEEKS, DRILLS, LESSONS, WEEKS, courseDay, courseWeek, essayFormOf, journalDays, missTwice, pieceOf, plusDays,
-  weekInfo, weekProgress, wordsByDay, type Lesson, type WeekProgress,
+  COURSE_WEEKS, DRILLS, LESSONS, WEEKS, courseDay, courseWeek, daysBetween, essayFormOf, journalDays, missTwice, pieceOf, plusDays,
+  weekInfo, weekProgress, weekRange, wordsByDay, type Lesson, type WeekProgress,
 } from "../../shared/writing.ts";
+import { TRIGGERS, type Trigger } from "../../shared/reflect.ts";
+import { allSeeds, isOpenSeed, seedsBetween, type Seed } from "../../shared/seeds.ts";
 import { DocRow } from "../components/bits";
 import { IconCheck, IconJournal } from "../components/Icons";
 import { Menu, Seg } from "../components/ui";
 import { longDate, shortDate, todayISO } from "../lib/dates";
 import { docHref, go } from "../lib/route";
 import { useIndex } from "../state/store";
-import { createEssay, createInsight, openLesson, setWritingPrefs, startCourse, useWritingPrefs } from "../state/writing";
+import { createEssay, createInsight, dropSeed, growSeed, openLesson, seedToToday, seedsReviewed, setWritingPrefs, startCourse, useWritingPrefs } from "../state/writing";
 
-type Tab = "week" | "course" | "pieces";
+type Tab = "week" | "seeds" | "course" | "pieces";
 const TABS: { id: Tab; label: string; href: string }[] = [
   { id: "week", label: "This week", href: "#writing" },
+  { id: "seeds", label: "Seeds", href: "#writing/seeds" },
   { id: "course", label: "Course", href: "#writing/course" },
   { id: "pieces", label: "Pieces", href: "#writing/pieces" },
 ];
+
+/** Every seed in the journal and notes, newest first. */
+export const seedsOf = (ix: Index): Seed[] => allSeeds([...ix.docs.values()].filter((d) => (d.kind === "journal" || d.kind === "note") && !d.sealed));
 
 /** The writing files and journal days, for shared/writing.ts. */
 export const writingDocs = (ix: Index): Doc[] => [...ix.docs.values()].filter((d) => d.kind === "journal" || (d.kind === "note" && !!pieceOf(d.fm)));
@@ -31,6 +37,8 @@ export function Writing({ sub }: { sub?: string }) {
   const prefs = useWritingPrefs();
   const tab: Tab = TABS.some((t) => t.id === sub) ? sub as Tab : "week";
   const docs = useMemo(() => writingDocs(ix), [ix]);
+  const seeds = useMemo(() => seedsOf(ix), [ix]);
+  const open = seeds.filter(isOpenSeed);
   const today = todayISO();
   const started = prefs.started;
   const week = started ? courseWeek(started, today) : 0;
@@ -66,8 +74,9 @@ export function Writing({ sub }: { sub?: string }) {
       {!started ? <StartCard /> : (
         <>
           <Seg<Tab> label="Writing" className="full anime-tabs books-tabs" value={tab} onChange={(id) => location.replace(TABS.find((t) => t.id === id)!.href)}
-            options={TABS.map((t) => ({ id: t.id, label: <>{t.label}{t.id === "pieces" && pieces.length ? <span className="seg-count"> {pieces.length}</span> : null}</> }))} />
-          {tab === "week" && <ThisWeek docs={docs} started={started} />}
+            options={TABS.map((t) => ({ id: t.id, label: <>{t.label}{t.id === "pieces" && pieces.length ? <span className="seg-count"> {pieces.length}</span> : t.id === "seeds" && open.length ? <span className="seg-count"> {open.length}</span> : null}</> }))} />
+          {tab === "week" && <ThisWeek docs={docs} started={started} seeds={seeds} />}
+          {tab === "seeds" && <Seeds ix={ix} seeds={seeds} reviewed={prefs.reviewed} />}
           {tab === "course" && <Course docs={docs} week={week} />}
           {tab === "pieces" && <Pieces ix={ix} docs={pieces} />}
         </>
@@ -93,10 +102,11 @@ function StartCard() {
 }
 
 // ── this week ────────────────────────────────────────────────
-function ThisWeek({ docs, started }: { docs: Doc[]; started: string }) {
+function ThisWeek({ docs, started, seeds }: { docs: Doc[]; started: string; seeds: Seed[] }) {
   const today = todayISO();
   if (courseDay(started, today) < 0) return <section className="card empty"><p className="muted">The course starts {longDate(started)}.</p></section>;
-  const p = weekProgress(docs, started, today);
+  const range = weekRange(started, today);
+  const p = weekProgress(docs, started, today, seedsBetween(seeds, range.from, range.to));
   return (
     <>
       <TodayCard docs={docs} started={started} />
@@ -210,6 +220,90 @@ function DaysCard({ docs, started }: { docs: Doc[]; started: string }) {
   );
 }
 
+// ── seeds ────────────────────────────────────────────────────
+const triggerName = (t?: Trigger) => (t ? TRIGGERS.find((x) => x.id === t)!.name : "Seed");
+
+function Seeds({ ix, seeds, reviewed }: { ix: Index; seeds: Seed[]; reviewed?: string }) {
+  const [kind, setKind] = useState<Trigger | "all">("all");
+  const today = todayISO();
+  const open = seeds.filter(isOpenSeed);
+  const shown = open.filter((s) => kind === "all" || s.trigger === kind);
+  const grown = seeds.filter((s) => s.grown);
+  const dropped = seeds.filter((s) => s.dropped);
+  const week = open.filter((s) => s.date && s.date >= plusDays(today, -6));
+  const due = open.length > 0 && (!reviewed || reviewed <= plusDays(today, -7));
+  const kinds = TRIGGERS.filter((t) => open.some((s) => s.trigger === t.id));
+  if (!seeds.length) {
+    return (
+      <section className="card empty">
+        <p className="muted">No seeds yet. A seed is a line in the journal tagged <code>#seed</code>: something from today that might be true beyond it. Plant one from a journal day's Reflect card, or type <code>/seed</code>.</p>
+      </section>
+    );
+  }
+  return (
+    <>
+      {due && (
+        <section className="card write-review">
+          <div className="card-head"><h2>Weekly review</h2><span className="muted small">{reviewed ? `last ${shortDate(reviewed)}` : "the first"}</span></div>
+          <p className="small">Read {week.length ? `this week's ${week.length === 1 ? "seed" : `${week.length} seeds`}` : "the open seeds"} again. Grow the one that still pulls at you; drop what doesn't. Seeds that keep coming back are the ones to write about.</p>
+          <button type="button" className="btn sm" onClick={() => seedsReviewed()}>Done reviewing</button>
+        </section>
+      )}
+      <section className="card">
+        <div className="card-head"><h2>Open seeds <span className="muted">· {open.length}</span></h2></div>
+        {kinds.length > 0 && (
+          <div className="chips write-kinds" role="group" aria-label="Kind of seed">
+            <button type="button" className={`chip${kind === "all" ? " on" : ""}`} aria-pressed={kind === "all"} onClick={() => setKind("all")}>All</button>
+            {kinds.map((t) => <button key={t.id} type="button" className={`chip${kind === t.id ? " on" : ""}`} aria-pressed={kind === t.id} title={t.what} onClick={() => setKind(t.id)}>{t.name}</button>)}
+          </div>
+        )}
+        {shown.length ? <ul className="item-list write-seeds">{shown.map((s) => <SeedRow key={`${s.path}:${s.line}`} ix={ix} s={s} />)}</ul>
+          : <p className="muted small">None open. Grown and dropped ones are below.</p>}
+      </section>
+      {grown.length > 0 && (
+        <details className="card write-fold">
+          <summary><h2>Grown <span className="muted">· {grown.length}</span></h2></summary>
+          <ul className="item-list write-seeds">{grown.map((s) => <SeedRow key={`${s.path}:${s.line}`} ix={ix} s={s} />)}</ul>
+        </details>
+      )}
+      {dropped.length > 0 && (
+        <details className="card write-fold">
+          <summary><h2>Dropped <span className="muted">· {dropped.length}</span></h2></summary>
+          <ul className="item-list write-seeds">{dropped.map((s) => <SeedRow key={`${s.path}:${s.line}`} ix={ix} s={s} />)}</ul>
+        </details>
+      )}
+    </>
+  );
+}
+
+function SeedRow({ ix, s }: { ix: Index; s: Seed }) {
+  const today = todayISO();
+  const src = ix.docs.get(s.path);
+  const where = src?.kind === "journal" && s.date ? shortDate(s.date) : src?.title ?? s.path;
+  const age = s.date ? daysBetween(s.date, today) : undefined;
+  const target = s.grown ? resolve(ix, s.grown, s.path) : undefined;
+  const fromToday = s.path === journalPath(today);
+  return (
+    <li className="write-seed">
+      <div className="grow">
+        <p className="write-seed-text" dir="auto">{s.text || <span className="muted">(empty)</span>}</p>
+        <span className="item-meta">
+          <span className="write-seed-kind">{triggerName(s.trigger)}</span> · <a href={docHref(s.path)}>{where}</a>
+          {age != null && age > 0 && !s.grown && !s.dropped ? <> · {age === 1 ? "yesterday" : `${age} days ago`}</> : null}
+          {s.grown && <> · grew into {target ? <a href={docHref(target)}>{s.grown}</a> : s.grown}</>}
+        </span>
+      </div>
+      {isOpenSeed(s) && (
+        <div className="btn-row write-seed-acts">
+          <button type="button" className="btn sm primary" onClick={() => { const p = growSeed(s); if (p) go(docHref(p)); }}>Grow</button>
+          {!fromToday && <button type="button" className="btn ghost sm" onClick={() => { const p = seedToToday(s); if (p) go(docHref(p)); }}>Write more today</button>}
+          <button type="button" className="btn ghost sm" onClick={() => dropSeed(s)}>Drop</button>
+        </div>
+      )}
+    </li>
+  );
+}
+
 // ── the course ───────────────────────────────────────────────
 function Course({ docs, week }: { docs: Doc[]; week: number }) {
   const done = new Set(docs.filter((d) => pieceOf(d.fm) === "lesson" && d.fm.done).map((d) => String(d.fm.lesson)));
@@ -266,7 +360,8 @@ export function WritingHomeCard() {
       </a>
     );
   }
-  const p = weekProgress(docs, prefs.started, today);
+  const range = weekRange(prefs.started, today);
+  const p = weekProgress(docs, prefs.started, today, seedsBetween(seedsOf(ix), range.from, range.to));
   const next = p.lessons.find((l) => !l.done);
   const m = missTwice(journalDays(docs), today, prefs.started);
   return (

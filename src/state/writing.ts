@@ -1,6 +1,8 @@
 /* Learning to write (PLAN.md §41): the course's settings (`writing` in .hub/settings.json), lessons written into the
    vault when first opened, and new writing pieces. The course itself is shared/writing.ts. */
-import { setFrontmatter, todayISO } from "../../shared/vault.ts";
+import { isSealed } from "../../shared/private.ts";
+import { droppedLine, findSeedLine, grownLine, seedTitle, type Seed } from "../../shared/seeds.ts";
+import { journalPath, setBody, setFrontmatter, splitFrontmatter, todayISO } from "../../shared/vault.ts";
 import { COURSE_DIR, ESSAYS_DIR, INSIGHTS_DIR, lessonById, lessonPath, writingPrefsOf, type EssayForm, type WritingPrefs } from "../../shared/writing.ts";
 import { createNote } from "./actions";
 import { docHref, go } from "../lib/route";
@@ -80,15 +82,59 @@ export const isCoursePath = (path: string) => path.startsWith(COURSE_DIR + "/");
 // ── pieces ──────────────────────────────────────────────────
 /** A new insight note (`Writing/Insights/`): one idea, its title a claim; `seed` the seed it grows from (a journal
     day's [[link]] goes in `seeds:`), `title` a first title. */
-export function createInsight(o: { title?: string; seedFrom?: string; topics?: string[] }): string {
+export function createInsight(o: { title?: string; seedFrom?: string; seedText?: string; topics?: string[] }): string {
   return createNote({
     title: o.title?.trim() || "New insight",
     folder: INSIGHTS_DIR,
     topics: o.topics,
     fm: { writing: "insight", stage: "seedling", seeds: o.seedFrom ? [`[[${o.seedFrom}]]`] : undefined, inbox: false },
-    body: "\n\n## What I understand now\n\n## Still unclear\n",
+    body: `${o.seedText ? `> ${o.seedText}\n\n` : ""}\n\n## What I understand now\n\n## Still unclear\n`,
   });
 }
+
+// ── seeds ───────────────────────────────────────────────────
+const linkName = (path: string) => path.split("/").pop()!.replace(/\.md$/i, "");
+
+/** Change a seed's line in its file (found again by its text); the file as it was, or null when it can't. */
+function changeSeed(s: Seed, fn: (raw: string) => string): string | null {
+  const c = readFile(s.path);
+  if (c == null || isSealed(c)) return null;
+  const lines = splitFrontmatter(c).body.split("\n");
+  const i = findSeedLine(lines, s);
+  if (i < 0) { showToast("That seed has changed since; open its page"); return null; }
+  lines[i] = fn(lines[i]);
+  writeFile(s.path, setBody(c, lines.join("\n")));
+  return c;
+}
+
+export function dropSeed(s: Seed) {
+  const before = changeSeed(s, droppedLine);
+  if (before != null) showToast("Seed dropped", { label: "Undo", run: () => writeFile(s.path, before) });
+}
+
+/** Grow a seed into an insight note: the note made with the seed quoted and its source in `seeds:`, the seed's line
+    pointing to it. Returns the note's path. */
+export function growSeed(s: Seed): string | undefined {
+  const path = createInsight({ title: seedTitle(s.text), seedFrom: linkName(s.path), seedText: s.text });
+  const before = changeSeed(s, (raw) => grownLine(raw, linkName(path)));
+  showToast("A new insight note from the seed", { label: "Undo", run: () => { removeFile(path); if (before != null) writeFile(s.path, before); } });
+  return path;
+}
+
+/** Write more about a seed in today's entry: a line quoting it, linked to where it was planted. */
+export function seedToToday(s: Seed): string | undefined {
+  const day = journalPath(todayISO());
+  const c = readFile(day);
+  if (c != null && isSealed(c)) { showToast("Today's entry is locked on this device"); return; }
+  const body = c == null ? "" : splitFrontmatter(c).body;
+  const block = `**More on a seed** from [[${linkName(s.path)}]]: ${s.text}\n\n`;
+  const next = body.trim() ? `${body.replace(/\s+$/, "")}\n\n${block}` : block;
+  writeFile(day, c == null ? next : setBody(c, next));
+  return day;
+}
+
+/** The weekly review of seeds is done for today. */
+export const seedsReviewed = () => setWritingPrefs({ reviewed: todayISO() });
 
 /** A new essay (`Writing/Essays/`): a mini essay (one claim, ~300 words) or an article (Peterson's process). */
 export function createEssay(form: EssayForm, o: { title?: string; from?: string } = {}): string {
