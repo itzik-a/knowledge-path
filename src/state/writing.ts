@@ -92,6 +92,46 @@ export function createInsight(o: { title?: string; seedFrom?: string; seedText?:
   });
 }
 
+// ── insight notes ───────────────────────────────────────────
+const strs = (v: unknown) => (Array.isArray(v) ? v.map(String) : typeof v === "string" && v ? [v] : []);
+
+/** Change frontmatter keys with an Undo toast. */
+function patchUndo(path: string, p: Record<string, unknown>, toast?: string) {
+  const c = readFile(path);
+  if (c == null) return;
+  writeFile(path, setFrontmatter(c, p));
+  if (toast) showToast(toast, { label: "Undo", run: () => writeFile(path, c) });
+}
+
+export const setStage = (path: string, stage: string, name: string) => patchUndo(path, { stage }, `Now ${name.toLowerCase()}`);
+
+export function toggleCheck(path: string, id: string) {
+  const c = readFile(path);
+  if (c == null) return;
+  const now = strs(splitFrontmatter(c).fm.checks);
+  writeFile(path, setFrontmatter(c, { checks: now.includes(id) ? now.filter((x) => x !== id) : [...now, id] }));
+}
+
+/** A source for an insight note: `[[Title]]` in `sources:`. */
+export function addSource(path: string, title: string) {
+  const c = readFile(path);
+  const t = title.trim().replace(/^\[\[|\]\]$/g, "");
+  if (c == null || !t) return;
+  const now = strs(splitFrontmatter(c).fm.sources);
+  const link = `[[${t}]]`;
+  if (now.includes(link)) return;
+  writeFile(path, setFrontmatter(c, { sources: [...now, link] }));
+}
+export function removeSource(path: string, link: string) {
+  const c = readFile(path);
+  if (c == null) return;
+  writeFile(path, setFrontmatter(c, { sources: strs(splitFrontmatter(c).fm.sources).filter((x) => x !== link) }));
+  showToast("Source removed", { label: "Undo", run: () => writeFile(path, c) });
+}
+/** Open the book: the sources show as links; `checked:` the day. */
+export const checkAgainstSources = (path: string) => patchUndo(path, { checked: todayISO() });
+export const closeTheBook = (path: string) => patchUndo(path, { checked: undefined });
+
 // ── seeds ───────────────────────────────────────────────────
 const linkName = (path: string) => path.split("/").pop()!.replace(/\.md$/i, "");
 

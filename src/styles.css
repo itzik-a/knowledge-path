@@ -3151,3 +3151,18 @@ body:has(.main.flat) { background: var(--surface); }
 .write-fold > summary::-webkit-details-marker { display: none; }
 .write-fold > summary h2 { display: inline; }
 .write-review p { margin: 4px 0 10px; }
+.write-panel { display: grid; gap: 8px; margin: 6px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+.write-panel-row { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
+.write-panel-row .grow { flex: 1; }
+.write-stage { margin-left: auto; }
+.write-check-sum { display: flex; align-items: center; gap: 10px; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; min-height: 32px; }
+.write-check-sum .progress { flex: 1; max-width: 220px; }
+.write-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.write-checks li { display: flex; align-items: center; gap: 10px; }
+.write-checks .write-tick { flex: none; }
+button.write-tick { border: 1px solid var(--line); background: none; padding: 0; cursor: pointer; }
+.write-sources { display: grid; gap: 6px; }
+.write-source-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.write-source-list .chip { display: inline-flex; align-items: center; gap: 2px; }
+.write-panel .write-tick:not(.on) { background: var(--surface); }
+.write-check-sum .progress { margin-top: 0; }

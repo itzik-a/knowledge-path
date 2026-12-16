@@ -235,3 +235,44 @@ export function writingPrefsOf(s: Record<string, unknown>): WritingPrefs {
     reviewed: day(w.reviewed),
   };
 }
+
+// ── insight notes (milestone 161) ───────────────────────────
+export type InsightStage = "seedling" | "budding" | "evergreen";
+export const STAGES: { id: InsightStage; name: string; what: string }[] = [
+  { id: "seedling", name: "Seedling", what: "a first version, from memory" },
+  { id: "budding", name: "Budding", what: "checked against the sources, linked" },
+  { id: "evergreen", name: "Evergreen", what: "clear enough to build on" },
+];
+export const stageOf = (fm: Record<string, unknown>): InsightStage => (STAGES.some((s) => s.id === fm.stage) ? fm.stage as InsightStage : "seedling");
+
+/** The text of a `## Heading` section (to the next heading of level 1–2), trimmed; "" when it's missing or empty. */
+export function sectionText(body: string, heading: string): string {
+  const lines = body.split("\n");
+  const want = heading.trim().toLowerCase();
+  const at = lines.findIndex((l) => /^#{1,3}\s/.test(l) && l.replace(/^#+\s*/, "").trim().toLowerCase() === want);
+  if (at < 0) return "";
+  const out: string[] = [];
+  for (const l of lines.slice(at + 1)) { if (/^#{1,2}\s/.test(l)) break; out.push(l); }
+  return out.join("\n").trim();
+}
+
+export interface Check { id: string; label: string; ok: boolean; auto: boolean }
+/** An insight note's checklist: some read from the note itself, the rest ticked by me (`checks:`). */
+export const MANUAL_CHECKS = [
+  { id: "one", label: "One idea, not a topic" },
+  { id: "memory", label: "Written from memory first, in my own words" },
+  { id: "example", label: "An example or evidence" },
+] as const;
+export function insightChecks(title: string, fm: Record<string, unknown>, body: string, links: number): Check[] {
+  const ticked = new Set(Array.isArray(fm.checks) ? fm.checks.map(String) : []);
+  const words = title.trim().split(/\s+/).filter(Boolean).length;
+  const main = body.replace(/^#{1,3}\s+(What I understand now|Still unclear)[\s\S]*$/im, "");
+  return [
+    { id: "claim", label: "The title is a claim (a sentence I could argue for)", ok: words >= 4 && !/^new insight$/i.test(title.trim()), auto: true },
+    ...MANUAL_CHECKS.map((c) => ({ ...c, ok: ticked.has(c.id), auto: false })),
+    { id: "body", label: "At least 100 words of my own", ok: countWords(main) >= 100, auto: true },
+    { id: "links", label: "Linked to 2 or more notes", ok: links >= 2, auto: true },
+    { id: "understand", label: "Says what I understand now", ok: !!sectionText(body, "What I understand now"), auto: true },
+    { id: "unclear", label: "Says what's still unclear", ok: !!sectionText(body, "Still unclear"), auto: true },
+  ];
+}

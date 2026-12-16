@@ -112,3 +112,22 @@ describe("the lessons' text", async () => {
     expect(files).toHaveLength(LESSONS.length);
   });
 });
+
+describe("insight notes", async () => {
+  const { insightChecks, sectionText, stageOf } = await import("../shared/writing.ts");
+  it("reads a section's text", () => {
+    const body = "Intro\n\n## What I understand now\n\nA lot.\n\n## Still unclear\n";
+    expect(sectionText(body, "What I understand now")).toBe("A lot.");
+    expect(sectionText(body, "Still unclear")).toBe("");
+    expect(sectionText(body, "Missing")).toBe("");
+  });
+  it("checks an insight note", () => {
+    const long = Array.from({ length: 120 }, () => "word").join(" ");
+    const ok = (t: string, fm: Record<string, unknown>, b: string, l: number) => Object.fromEntries(insightChecks(t, fm, b, l).map((c) => [c.id, c.ok]));
+    expect(ok("New insight", {}, "", 0)).toEqual({ claim: false, one: false, memory: false, example: false, body: false, links: false, understand: false, unclear: false });
+    expect(ok("Rest is a skill you practise", { checks: ["one", "example"] }, `${long}\n\n## What I understand now\n\nx\n\n## Still unclear\n\ny`, 2))
+      .toEqual({ claim: true, one: true, memory: false, example: true, body: true, links: true, understand: true, unclear: true });
+    expect(stageOf({ stage: "budding" })).toBe("budding");
+    expect(stageOf({ stage: "x" })).toBe("seedling");
+  });
+});
