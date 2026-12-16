@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   authorKeys, bookPatch, cleanAuthor, coreDataDate, kindleWhere, myCollections, pdfTitle, planBooks, readAppleAnnotations,
-  readAppleCollections, readAppleRows, readKindleItems, readKindleNotebook, shelfIds, titleKey, withHighlights, type Shelved, type SourceBook,
+  readAppleCollections, readAppleRows, readKindleItems, readKindleNotebook, shelfIds, titleKey, withHighlights, highlightKey, mergeSeen, readSeen, writeSeen, type Shelved, type SourceBook,
 } from "../shared/bookimport.ts";
 import { parseHighlights } from "../shared/vault.ts";
 
@@ -176,5 +176,31 @@ describe("highlights", () => {
       ["You have  power over your mind", "loc. 3"],
       ["The best revenge is not to be like that.", "loc. 90\nyes"],
     ]);
+  });
+
+  it("keeps a highlight I deleted from coming back", () => {
+    const hl = (quote: string) => ({ source: "kindle" as const, book: "B1", quote });
+    const seen = new Set([highlightKey("Deleted  in the APP")]);
+    const { body, added } = withHighlights("", [hl("deleted in the app"), hl("A new one")], seen);
+    expect(added).toBe(1);
+    expect(body).toContain("> A new one");
+    expect(body).not.toContain("deleted");
+    expect(highlightKey("a  b")).toBe(highlightKey("A B"));
+    expect(highlightKey("a b")).not.toBe(highlightKey("a c"));
+  });
+
+  it("writes the record one book a line, and merges two devices' as one", () => {
+    const m = readSeen(null);
+    m.set("kindle:B2", new Set(["y", "x"]));
+    m.set("applebooks:A1", new Set(["z"]));
+    m.set("kindle:EMPTY", new Set());
+    const text = writeSeen(m);
+    expect(text).toBe('{\n  "applebooks:A1": ["z"],\n  "kindle:B2": ["x","y"]\n}\n');
+    expect([...readSeen(text).get("kindle:B2")!]).toEqual(["x", "y"]);
+    expect(readSeen("not json").size).toBe(0);
+    const theirs = writeSeen(new Map([["kindle:B2", new Set(["w"])], ["kindle:B3", new Set(["v"])]]));
+    expect(readSeen(mergeSeen("", text, theirs))).toEqual(new Map([
+      ["applebooks:A1", new Set(["z"])], ["kindle:B2", new Set(["x", "y", "w"])], ["kindle:B3", new Set(["v"])],
+    ]));
   });
 });

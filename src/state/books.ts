@@ -11,7 +11,7 @@
    are books. */
 import { useSyncExternalStore } from "react";
 import {
-  bookKey, ID_KEY, myCollections, planBooks, readAppleAnnotations, readAppleCollections, readAppleRows, readKindleItems, shelfIds, readKindleNotebook, SOURCE_NAME, withHighlights,
+  bookKey, highlightKey, ID_KEY, myCollections, readSeen, SEEN_PATH, writeSeen, planBooks, readAppleAnnotations, readAppleCollections, readAppleRows, readKindleItems, shelfIds, readKindleNotebook, SOURCE_NAME, withHighlights,
   type BookPlan, type BookSource, type Shelved, type SourceBook, type SourceHighlight,
 } from "../../shared/bookimport.ts";
 import { kindleScript } from "../../shared/kindle-script.ts";
@@ -116,11 +116,12 @@ export function previewOf(st: SyncState, prefs = bookPrefsOf()): Preview | undef
   if (prefs.highlights && st.highlights?.length) {
     const byBook = groupHighlights(st.highlights);
     const created = new Set(plan.create.map((c) => bookKey(c.book)));
+    const seen = readSeen(readFile(SEEN_PATH));
     for (const [key, hls] of byBook) {
       const path = plan.matched.get(key);
       const body = path ? splitFrontmatter(readFile(path) ?? "").body : created.has(key) ? "" : null;
       if (body == null) continue;
-      const n = withHighlights(body, hls).added;
+      const n = withHighlights(body, hls, seen.get(key)).added;
       if (n) { highlights += n; highlightBooks++; }
     }
   }
@@ -159,14 +160,22 @@ export function applySync(source: BookSource, quiet = false): string {
   for (const u of plan.update) write(u.path!, setFrontmatter(current(u.path!), { ...u.patch, suggested: undefined }));
   let hlAdded = 0;
   if (prefs.highlights && st.highlights?.length) {
+    // what was brought in before stays out once deleted; this sync's are remembered with them
+    const seenText = readFile(SEEN_PATH);
+    const seen = readSeen(seenText);
     for (const [key, hls] of groupHighlights(st.highlights)) {
       const path = paths.get(key);
       if (!path) continue;
       const text = current(path);
-      const { body, added } = withHighlights(splitFrontmatter(text).body, hls);
+      const { body, added } = withHighlights(splitFrontmatter(text).body, hls, seen.get(key));
+      seen.set(key, new Set([...(seen.get(key) ?? []), ...hls.map((h) => highlightKey(h.quote))]));
       if (!added) continue;
       hlAdded += added;
       write(path, setBody(text, body));
+    }
+    const next = writeSeen(seen);
+    if (next !== (seenText ?? "{}\n")) {
+      if (seenText == null) { made.push(SEEN_PATH); after.set(SEEN_PATH, next); } else write(SEEN_PATH, next);
     }
   }
   const changed = [...after.keys()].filter((p) => made.includes(p) || after.get(p) !== before.get(p));

@@ -348,18 +348,56 @@ export function kindleWhere(s: string | undefined): string | undefined {
 
 const quoteKey = (q: string) => q.replace(/==/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 
+/** A highlight's short key (case and spacing aside): what `.hub/books/highlights.json` remembers, and the page's
+    anchor for one (`#books/highlights` opens a book at it). */
+export function highlightKey(quote: string): string {
+  const k = quoteKey(quote);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(36) + k.length.toString(36);
+}
+
 /** A saved link's body with the highlights it doesn't have yet added at the end of `## Highlights` (the same quote,
-    case and spacing aside, counts as had). Returns the body and how many were added. */
-export function withHighlights(body: string, hls: SourceHighlight[]): { body: string; added: number } {
+    case and spacing aside, counts as had; one in `seen`, brought in before and since deleted, stays out). Returns the
+    body and how many were added. */
+export function withHighlights(body: string, hls: SourceHighlight[], seen: ReadonlySet<string> = new Set()): { body: string; added: number } {
   const had = new Set(parseHighlights(body).map((h) => quoteKey(h.quote)));
   let out = body, added = 0;
   for (const h of hls) {
     const k = quoteKey(h.quote);
-    if (had.has(k)) continue;
+    if (had.has(k) || seen.has(highlightKey(h.quote))) continue;
     had.add(k);
     const comment = [h.where, h.note].filter(Boolean).join("\n");
     out = addHighlight(out, h.quote, comment || undefined);
     added++;
   }
   return { body: out, added };
+}
+
+// ── highlights already brought in ─────────────────────────────
+
+/** `.hub/books/highlights.json`: per book (`bookKey`), the keys of every highlight a sync brought in, so one I delete
+    in the app doesn't come back. One book a line, so two devices' changes merge line by line. */
+export const SEEN_PATH = ".hub/books/highlights.json";
+export type Seen = Map<string, Set<string>>;
+export function readSeen(text: string | undefined | null): Seen {
+  const m: Seen = new Map();
+  if (!text) return m;
+  try {
+    const v = JSON.parse(text) as Record<string, unknown>;
+    for (const [k, list] of Object.entries(v ?? {})) if (Array.isArray(list)) m.set(k, new Set(list.filter((x): x is string => typeof x === "string")));
+  } catch { /* a broken file remembers nothing */ }
+  return m;
+}
+export function writeSeen(m: Seen): string {
+  const keys = [...m.keys()].filter((k) => m.get(k)!.size).sort();
+  if (!keys.length) return "{}\n";
+  return "{\n" + keys.map((k) => `  ${JSON.stringify(k)}: ${JSON.stringify([...m.get(k)!].sort())}`).join(",\n") + "\n}\n";
+}
+export const isSeenPath = (path: string) => path === SEEN_PATH;
+/** Two devices' records together: a highlight brought in on either was brought in. */
+export function mergeSeen(_base: string, mine: string, theirs: string): string {
+  const m = readSeen(mine);
+  for (const [k, set] of readSeen(theirs)) m.set(k, new Set([...(m.get(k) ?? []), ...set]));
+  return writeSeen(m);
 }

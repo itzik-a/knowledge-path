@@ -228,6 +228,8 @@ export const SCREENS: Screen[] = [
     const sleepBook = await p.eval(`__audit.read("Resources/Why We Sleep.md") ?? ""`) as string;
     if (!/kindle: B0AUDIT001/.test(sleepBook) || !/status: in-progress/.test(sleepBook)) fail("Why We Sleep wasn't linked: " + sleepBook.slice(0, 300));
     if (await p.eval(`!!__audit.read("Resources/Never Opened.md")`)) fail("A book never opened came in");
+    const seen = await p.eval(`__audit.read(".hub/books/highlights.json") ?? ""`) as string;
+    if (!/"kindle:B0AUDIT002": \["/.test(seen)) fail("The highlights brought in weren't remembered: " + seen.slice(0, 200));
   } },
   { id: "books-only", name: "Books → Want to read, Kindle & Apple Books only", hash: "#books/want", steps: async ({ p, fail }) => {
     if (!(await p.tapText("Kindle & Apple Books"))) return fail("No Kindle & Apple Books chip");
@@ -235,6 +237,20 @@ export const SCREENS: Screen[] = [
     const names = await p.eval(`[...document.querySelectorAll(".anime-title")].map((e) => e.textContent).join("|")`) as string;
     if (/Rome in Seven Sieges/.test(names)) fail("The filter still shows books saved by hand: " + names);
     if (!(await p.eval(`!!document.querySelector(".card.empty")`))) fail("No empty state with the filter on");
+  } },
+  { id: "books-highlights", name: "Books → Highlights", hash: "#books/highlights" },
+  { id: "books-highlights-search", name: "Books → Highlights, searched", hash: "#books/highlights", steps: async ({ p, fail }) => {
+    if (!(await p.tap(".books-hl-tools input[type=search]"))) return fail("No search field");
+    await p.type("river");
+    await sleep(300);
+    const n = await p.eval(`document.querySelectorAll(".books-hl-book .hl").length`) as number;
+    if (n !== 2) fail(`Searching “river” shows ${n} highlights, not 2`);
+  } },
+  { id: "books-highlights-jump", name: "Books → Highlights, one opened on its book's page", hash: "#books/highlights", steps: async ({ p, fail }) => {
+    if (!(await p.tapText("The river is everywhere at once"))) return fail("No river highlight to tap");
+    await sleep(900);
+    if (!(await p.eval(`location.hash.startsWith("#doc/")`))) return fail("The book's page didn't open");
+    if (!(await p.eval(`!!document.querySelector("li.hl-flash")`))) fail("The highlight isn't marked on the page");
   } },
   { id: "books-kindle", name: "Books, from the Kindle bookmarklet (a preview)", hash: "#books/kindle", steps: async ({ p }) => { await p.eval(`__audit.booksPreview()`); await sleep(600); } },
   { id: "nutrition", name: "Nutrition (today)", hash: "#nutrition", bottom: true },

@@ -68,7 +68,17 @@ export function fixtureFiles(): Record<string, string> {
 
 > Being able to feel safe with other people is probably the single most important aspect of mental health.`);
   // books from Apple Books (PLAN.md §38): one being read, one finished last year, one this year
-  put("Resources/Siddhartha.md", { type: "book", author: "Hermann Hesse", status: "in-progress", progress: 72, applebooks: "AUDIT-APPLE-1", added: dayISO(-40), updated: stamp(-2, "22:40") }, "");
+  put("Resources/Siddhartha.md", { type: "book", author: "Hermann Hesse", status: "in-progress", progress: 72, applebooks: "AUDIT-APPLE-1", added: dayISO(-40), updated: stamp(-2, "22:40") }, `## Highlights
+${[
+    ["Knowledge can be conveyed, but not wisdom.", "The Son of the Brahman"],
+    ["I can think. I can wait. I can fast.", "Amongst the People\nHis three skills, again and again."],
+    ["The river is everywhere at once, at the source and at the mouth.", "The Ferryman"],
+    ["Most people are like a falling leaf that drifts and turns in the air.", "Kamala"],
+    ["Writing is good, thinking is better. Cleverness is good, patience is better.", "Kamala"],
+    ["When someone is seeking, it happens quite easily that he only sees the thing that he is seeking.", "Govinda"],
+    ["Gentleness is stronger than severity, water is stronger than rock, love is stronger than force.", "Govinda"],
+    ["Time is not real; the river taught him that.", "Om"],
+  ].map(([q, c]) => `> ${q}\n${c}`).join("\n\n")}`);
   put("Resources/The Stranger.md", { type: "book", author: "Albert Camus", status: "done", progress: 100, applebooks: "AUDIT-APPLE-2", finished: "2025-08-14", added: dayISO(-200), rating: 4 }, "");
   put("Resources/Meditations.md", { type: "book", author: "Marcus Aurelius", status: "done", kindle: "B00AUDITMED", finished: dayISO(-20), added: dayISO(-90) }, "");
   put("Resources/Why We Sleep.md", { type: "book", author: "Matthew Walker", year: "2017", status: "next", topics: L("Sleep"), added: dayISO(-12),

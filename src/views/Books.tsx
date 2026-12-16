@@ -1,23 +1,30 @@
 /* #books (PLAN.md §38): the books among the saved links, as a shelf. Reading (how far along, from Apple Books or
-   Kindle or set by hand), Want to read (Up next first), Read (by the year finished). Each opens its saved link.
+   Kindle or set by hand), To read (Up next first), Read (by the year finished), Highlights (every book's together). Each
+   opens its saved link.
    #books/kindle is where the Kindle bookmarklet posts what it read (src/state/books.ts `kindleMessage`). */
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { byRecentlyUpdated, type Doc } from "../../shared/index.ts";
-import { ID_KEY, SOURCE_NAME, type BookSource } from "../../shared/bookimport.ts";
-import { IconPlus, IconRefresh } from "../components/Icons";
+import { parseHighlights, type Highlight } from "../../shared/vault.ts";
+import { highlightKey, ID_KEY, SOURCE_NAME, type BookSource } from "../../shared/bookimport.ts";
+import { plainLinks } from "../../shared/books.ts";
+import { QuoteText } from "../components/bits";
+import { IconCards, IconPlus, IconRefresh, IconSearch } from "../components/Icons";
 import { SourceCard } from "../components/BooksSync";
-import { Seg } from "../components/ui";
+import { Select, Seg, useSessionState } from "../components/ui";
+import { jumpToHighlight } from "../lib/hljump";
+import { isCard, readCards, setCard } from "../state/cards";
 import { medDate } from "../lib/dates";
 import { docHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
 import { kindleMessage, setBookPref, useBookPrefs } from "../state/books";
 import { useIndex } from "../state/store";
 
-type Tab = "reading" | "want" | "read";
+type Tab = "reading" | "want" | "read" | "highlights";
 const TABS: { id: Tab; label: string; href: string }[] = [
   { id: "reading", label: "Reading", href: "#books" },
-  { id: "want", label: "Want to read", href: "#books/want" },
+  { id: "want", label: "To read", href: "#books/want" },
   { id: "read", label: "Read", href: "#books/read" },
+  { id: "highlights", label: "Highlights", href: "#books/highlights" },
 ];
 
 export const isBook = (d: Doc) => d.kind === "resource" && d.resource?.type === "book";
@@ -61,7 +68,7 @@ const yearOf = (d: Doc) => (d.resource?.finished ?? "").slice(0, 4) || "";
 
 export function Books({ sub }: { sub?: string }) {
   const ix = useIndex();
-  const tab: Tab = sub === "want" ? "want" : sub === "read" ? "read" : "reading";
+  const tab: Tab = sub === "want" ? "want" : sub === "read" ? "read" : sub === "highlights" ? "highlights" : "reading";
   const { only } = useBookPrefs();
   const all = useMemo(() => [...ix.docs.values()].filter(isBook), [ix]);
   const synced = useMemo(() => all.filter(isSyncedBook), [all]);
@@ -71,7 +78,8 @@ export function Books({ sub }: { sub?: string }) {
     .sort((a, b) => (a.resource!.status === "next" ? 0 : 1) - (b.resource!.status === "next" ? 0 : 1) || (b.resource!.added ?? "").localeCompare(a.resource!.added ?? "")), [books]);
   const read = useMemo(() => books.filter((d) => d.resource!.status === "done")
     .sort((a, b) => (b.resource!.finished ?? "").localeCompare(a.resource!.finished ?? "") || a.title.localeCompare(b.title)), [books]);
-  const count: Record<Tab, number> = { reading: reading.length, want: want.length, read: read.length };
+  const withHls = useMemo(() => books.map((d) => ({ d, hls: parseHighlights(d.body) })).filter((b) => b.hls.length).sort((a, b) => byRecentlyUpdated(a.d, b.d)), [books]);
+  const count: Record<Tab, number> = { reading: reading.length, want: want.length, read: read.length, highlights: withHls.reduce((n, b) => n + b.hls.length, 0) };
 
   // the Kindle bookmarklet's window: say we're here until it starts sending, then take what it sends
   const receiving = sub === "kindle";
@@ -118,10 +126,10 @@ export function Books({ sub }: { sub?: string }) {
         </div>
       )}
 
-      <Seg<Tab> label="Shelf" className="full anime-tabs" value={tab} onChange={(id) => location.replace(TABS.find((t) => t.id === id)!.href)}
+      <Seg<Tab> label="Shelf" className="full anime-tabs books-tabs" value={tab} onChange={(id) => location.replace(TABS.find((t) => t.id === id)!.href)}
         options={TABS.map((t) => ({ id: t.id, label: <>{t.label}{count[t.id] ? <span className="seg-count"> {count[t.id]}</span> : null}</> }))} />
 
-      {!books.length && only && all.length ? (
+      {tab === "highlights" && books.length ? <AllHighlights books={withHls} only={only} /> : !books.length && only && all.length ? (
         <section className="card empty">
           <p className="muted">No books from Kindle or Apple Books yet. Sync them, or show all your books.</p>
           <div className="btn-row">
@@ -139,7 +147,7 @@ export function Books({ sub }: { sub?: string }) {
         </section>
       ) : tab === "reading" ? (
         reading.length ? <ul className="anime-watching">{reading.map((d) => <ReadingRow key={d.path} d={d} />)}</ul>
-          : <section className="card empty"><p className="muted">Nothing on the go. Start something from Want to read.</p></section>
+          : <section className="card empty"><p className="muted">Nothing on the go. Start something from To read.</p></section>
       ) : tab === "want" ? (
         want.length ? (
           <ul className="anime-grid">
@@ -186,6 +194,74 @@ function ReadList({ books }: { books: Doc[] }) {
           </ul>
         </section>
       ))}
+    </>
+  );
+}
+
+const fold = (t: string) => t.normalize("NFKD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").toLowerCase();
+const SHOWN = 5;
+
+/** Every book's highlights in one place: by book, the last changed first; search the quotes and my notes, or one book. */
+function AllHighlights({ books, only }: { books: { d: Doc; hls: Highlight[] }[]; only: boolean }) {
+  const [q, setQ] = useSessionState("books.hlq", "");
+  const [chosen, setPick] = useSessionState("books.hlbook", "");
+  const pick = books.some((b) => b.d.path === chosen) ? chosen : "";
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const cards = readCards();
+  const words = fold(q).split(" ").filter(Boolean);
+  const shown = books
+    .filter((b) => !pick || b.d.path === pick)
+    .map((b) => ({ ...b, hls: words.length ? b.hls.filter((h) => { const t = fold(`${h.quote} ${h.comment ?? ""}`); return words.every((w) => t.includes(w)); }) : b.hls }))
+    .filter((b) => b.hls.length);
+  if (!books.length) {
+    return <section className="card empty"><p className="muted">{only
+      ? "No highlights from Kindle or Apple Books yet. They come in with a sync while “Highlights and notes” is on (Vault & settings → Books)."
+      : "Highlights you make in your books, or that come in from Kindle and Apple Books, show here together."}</p></section>;
+  }
+  const narrowed = !!pick || words.length > 0;
+  return (
+    <>
+      <div className="books-hl-tools">
+        <label className="search-field">
+          <IconSearch />
+          <input className="text-input" type="search" dir="auto" placeholder="Words in a highlight or your note" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search highlights" />
+        </label>
+        <Select label="Book" value={pick} onChange={setPick}
+          options={[{ id: "", label: `All books (${books.length})` }, ...books.map((b) => ({ id: b.d.path, label: `${b.d.title} (${b.hls.length})` }))]} />
+      </div>
+      {!shown.length && <section className="card empty"><p className="muted">No highlight has those words.</p></section>}
+      {shown.map(({ d, hls }) => {
+        const all = narrowed || open.has(d.path) || hls.length <= SHOWN + 1;
+        return (
+          <section key={d.path} className="card books-hl-book">
+            <a className="books-hl-head" href={docHref(d.path)}>
+              <BookCover d={d} />
+              <span className="grow anime-text">
+                <span className="anime-title" dir="auto">{d.title}</span>
+                <span className="anime-meta" dir="auto">{[d.resource?.author, `${hls.length} highlight${hls.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}</span>
+              </span>
+            </a>
+            <ul className="hl-list">
+              {(all ? hls : hls.slice(0, SHOWN)).map((h) => {
+                const on = isCard(h.quote, cards);
+                const label = on ? "A flashcard: stop" : "Make it a flashcard";
+                return (
+                  <li key={`${h.start}-${h.quote.slice(0, 20)}`} className="hl-row">
+                    <a className="hl" href={docHref(d.path)} onClick={() => jumpToHighlight(d.path, highlightKey(h.quote))}>
+                      <blockquote dir="auto"><QuoteText q={h.quote} /></blockquote>
+                      {h.comment && <p className="muted small" dir="auto">{plainLinks(h.comment)}</p>}
+                    </a>
+                    <button type="button" className={`icon-btn subtle${on ? " on" : ""}`} aria-pressed={on} aria-label={label} title={label} onClick={() => setCard(d.path, h.quote, !on)}>
+                      <IconCards />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {!all && <button type="button" className="btn ghost sm" onClick={() => setOpen(new Set([...open, d.path]))}>Show all {hls.length}</button>}
+          </section>
+        );
+      })}
     </>
   );
 }

@@ -2504,6 +2504,18 @@ a.anime-main, a.anime-open { text-decoration: none; color: var(--ink); }
 .anime-open .book-next { justify-self: start; }
 .books-from { margin: 0 0 14px; }
 .books-pdfs { display: grid; gap: 8px; margin: 6px 0 4px; }
+/* four tabs: they scroll sideways rather than run off a narrow screen */
+.main.flat .seg.books-tabs { overflow-x: auto; scrollbar-width: none; }
+.main.flat .seg.books-tabs::-webkit-scrollbar { display: none; }
+@media (max-width: 430px) { .main.flat .seg.books-tabs button { padding: 0 8px; } }
+.books-hl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.books-hl-tools .select-box { flex: 0 1 260px; min-width: 0; }
+.books-hl-book { display: grid; gap: 12px; }
+.books-hl-book > .btn { justify-self: start; }
+.books-hl-head { display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; }
+.books-hl-head .anime-cover { width: 42px; border-radius: 6px; font-size: .95rem; }
+a.hl { text-decoration: none; }
+.hl-list > li.hl-flash .hl, li.hl-flash > .hl-row > .hl { box-shadow: inset 0 0 0 2px var(--accent); transition: box-shadow .3s; }
 .books-source { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
 .books-source:first-of-type { border-top: 0; }
 .books-source .btn { flex: none; }

@@ -33,6 +33,8 @@ import { VideoCard } from "../components/VideoCard";
 import { readFile, useIndex, useVault } from "../state/store";
 import { uploadNow } from "../state/sync";
 import { isCard, readCards, setCard } from "../state/cards";
+import { highlightKey } from "../../shared/bookimport.ts";
+import { takeHighlight } from "../lib/hljump";
 import { mb, usePdfState, type PdfState } from "../state/pdfs";
 import { pageOf, pdfOf } from "../../shared/pdfs.ts";
 import type { CardMap } from "../../shared/cards.ts";
@@ -609,6 +611,16 @@ function Highlights({ path, hls, pdf }: { path: string; hls: Highlight[]; pdf?: 
   const cards = readCards();
   const [adding, setAdding] = useState(false);
   const [edit, setEdit] = useState<number | null>(null);
+  // opened from #books/highlights at one of them: scroll to it and mark it a moment
+  useEffect(() => {
+    const k = takeHighlight(path);
+    const el = k ? document.getElementById(`hl-${k}`) : null;
+    if (!el) return;
+    el.scrollIntoView({ block: "center" });
+    el.classList.add("hl-flash");
+    const t = window.setTimeout(() => el.classList.remove("hl-flash"), 2400);
+    return () => clearTimeout(t);
+  }, [path]);
   return (
     <section className="card">
       <div className="card-head">
@@ -620,7 +632,7 @@ function Highlights({ path, hls, pdf }: { path: string; hls: Highlight[]; pdf?: 
       {hls.length > 0 && !adding && edit == null && <p className="muted small">Make any of them a flashcard with <IconCards width={15} height={15} className="inline-icon" />. Words marked <code>==like this==</code> are hidden on the card.</p>}
       <ul className="hl-list">
         {hls.map((h, i) => (
-          <li key={`${h.start}-${h.quote.slice(0, 20)}`}>
+          <li key={`${h.start}-${h.quote.slice(0, 20)}`} id={`hl-${highlightKey(h.quote)}`}>
             {edit === i ? (
               <HighlightForm quote={h.quote} comment={h.comment} onSave={(q, c) => { editHighlight(path, h, q, c); setEdit(null); }} onCancel={() => setEdit(null)}
                 onRemove={async () => { if (!(await confirmAsk({ title: "Delete this highlight?", body: h.quote.length > 140 ? h.quote.slice(0, 140) + "…" : h.quote }))) return; editHighlight(path, h, null); setEdit(null); }} />
