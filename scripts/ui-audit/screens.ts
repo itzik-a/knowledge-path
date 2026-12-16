@@ -245,6 +245,11 @@ export const SCREENS: Screen[] = [
   { id: "review-show", name: "Flashcards → Show", hash: "#review", steps: async ({ p, fail }) => { if (!(await p.tapText("Show"))) fail("No Show button on a flashcard"); await sleep(400); } },
   { id: "reminders", name: "Reminders", hash: "#reminders" },
   { id: "ask", name: "Ask the vault", hash: "#ask" },
+  { id: "ask-key", name: "Ask the vault with a key (the question box, Try asking)", hash: "#home", steps: async ({ p, fail }) => {
+    await p.eval(`localStorage.setItem("knowledgePath.claudeKey", "sk-ant-audit"); location.hash = "#ask"`);
+    await sleep(700);
+    if (!(await p.eval<boolean>(`!!document.querySelector(".ask-compose textarea")`))) fail("No question box with a key");
+  } },
 
   // ── pages of things ────────────────────────────────────────
   // the note beside the Notes list (PLAN.md §31): the Mac and the iPad in landscape

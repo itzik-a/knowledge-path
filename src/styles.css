@@ -1030,8 +1030,21 @@ a.cite:hover { background: var(--ink); color: var(--bg); }
 .ask-opts-btn[aria-pressed="true"] { color: var(--accent); }
 .ask-options { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
 .ask-scope { display: inline-flex; align-items: center; gap: 2px; }
+/* the model and Ask keep together at the end, on a line of their own when the switches fill the width */
+.ask-send { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 10px; }
 .ask-start { display: grid; gap: 14px; }
-.ask-start .chip { text-align: start; height: auto; }
+.ask-suggest { display: grid; }
+.ask-suggest li + li { border-top: 1px solid var(--line); }
+.ask-suggest button { display: flex; align-items: flex-start; gap: 10px; width: 100%; min-height: 44px; padding: 10px 0; text-align: start;
+  background: none; border: 0; color: var(--ink); font: inherit; cursor: pointer; }
+.ask-suggest svg { flex: none; width: 15px; height: 15px; margin-top: 3px; color: var(--muted); }
+@media (pointer: fine) { .ask-suggest button { margin-inline: -10px; padding-inline: 10px; width: calc(100% + 20px); border-radius: 6px; } .ask-suggest button:hover { background: var(--side-hover); } }
+/* the question box: one bordered field, the text area bare inside it */
+.main.flat .ask-compose { padding: 10px 12px; gap: 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 4px 18px rgba(0, 0, 0, .06); }
+.main.flat .ask-compose.slim { padding: 6px 8px 6px 12px; }
+.main.flat .ask-compose:focus-within { border-color: color-mix(in srgb, var(--muted) 55%, transparent); }
+.main.flat .ask-compose .ask-row textarea { background: none; border: 0; box-shadow: none; padding: 6px 0; outline: none; }
+.main.flat .ask-compose:not(.slim) .ask-row textarea { min-height: 2.8em; }
 .ask-history li { display: flex; align-items: center; gap: 6px; }
 .ask-history-open { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: start; min-height: 48px; padding: 8px 4px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
 .claude-models { display: grid; gap: 4px; }
@@ -1288,11 +1301,11 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 
 /* explore */
 .explore h2 { display: inline-flex; align-items: center; gap: 8px; }
-.explore h2 svg { color: var(--accent); }
+.explore h2 svg { color: var(--muted); }
 .explore-held { display: grid; gap: 10px; }
 .explore-wait { display: flex; align-items: center; gap: 10px; }
 .explore-body { display: grid; gap: 12px; }
-.explore-answer { display: grid; gap: 8px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--accent-soft); }
+.explore-answer { display: grid; gap: 8px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface-2); }
 .explore-sec { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 .explore-sec h3 { font-size: .8rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .explore-reads { display: grid; }
@@ -1339,7 +1352,7 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .roadmap-now-row { display: grid; gap: 4px; }
 .roadmap-now-row + .roadmap-now-row { padding-top: 14px; border-top: 1px solid var(--line); }
 .roadmap-now-title { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -10px 0; font-weight: 650; color: var(--ink); }
-.roadmap-now-title svg { color: var(--accent); flex: none; }
+.roadmap-now-title svg { color: var(--muted); flex: none; }
 .roadmap-next { display: flex; align-items: flex-start; gap: 10px; padding: 8px 12px; margin-top: 4px; border-radius: var(--radius-sm); background: var(--surface-2); }
 .roadmap-next .step-main { min-width: 0; padding-top: 1px; }
 
@@ -1349,30 +1362,31 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .habit-main { display: flex; align-items: flex-start; gap: 12px; flex: 1; min-width: 0; padding: 11px 0; color: var(--ink); min-height: 56px; }
 .habit-main:active { opacity: .7; }
 .habit-item .amount-form { margin: 0 0 12px 56px; }
-/* a habit's check (PLAN.md §39): a small grey ring in a 44px tap target, filled grey once done (it was a 44px circle
-   filled with the accent) */
+/* a habit's check (PLAN.md §39): a 30px soft grey disc with no outline in a 44px tap target, filled with the accent
+   once done (it was a 44px ringed circle) */
 .habit-check {
   width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; position: relative;
   background: transparent; color: transparent; cursor: pointer; transition: transform .1s;
 }
 .habit-check::before {
-  content: ""; position: absolute; inset: 10px; border-radius: 50%; transition: background .15s, box-shadow .15s;
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--muted) 60%, transparent);
+  content: ""; position: absolute; inset: 7px; border-radius: 50%; transition: background .15s;
+  background: var(--track);
 }
-.habit-check > svg:not(.timer-ring) { position: relative; width: 14px; height: 14px; stroke-width: 2.4; }
-.habit-check:hover { color: color-mix(in srgb, var(--muted) 70%, transparent); }
+.habit-check > svg:not(.timer-ring) { position: relative; width: 16px; height: 16px; stroke-width: 2.4; }
+.habit-check:hover { color: var(--muted); }
 .habit-check:active { transform: scale(.92); }
-.habit-check.on { color: var(--surface); }
-.habit-check.on::before { background: var(--muted); box-shadow: none; }
+.habit-check.on { color: var(--on-accent); }
+.habit-check.on::before { background: var(--accent); }
+/* a play or start button: the icon alone, no disc */
 .habit-check.timer { color: var(--muted); }
-.habit-check.timer > svg:not(.timer-ring) { width: 12px; height: 12px; stroke-width: 2; }
+.habit-check.timer::before { content: none; }
+.habit-check.timer > svg:not(.timer-ring) { width: 18px; height: 18px; stroke-width: 2; }
+.habit-check.timer.running > svg:not(.timer-ring) { width: 12px; height: 12px; }
 .habit-check.timer:hover { color: var(--ink); }
-.habit-check.timer.running::before { box-shadow: none; }
 .habit-check.timer.running { color: var(--ink); }
 .timer-ring { position: absolute; inset: 0; width: 100%; height: 100%; }
-.habit-check .timer-ring { inset: 9px; width: 26px; height: 26px; }
+.habit-check .timer-ring { inset: 7px; width: 30px; height: 30px; }
 .habit-check .timer-ring circle { stroke-width: 3.4; }
-.habit-check .ring-fill { stroke: var(--muted); }
 .timer-ring circle { fill: none; stroke-width: 3; }
 .ring-track { stroke: var(--track); }
 .ring-fill { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray .4s; }
@@ -1391,7 +1405,7 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 
 .mini-week { display: inline-flex; gap: 3px; margin-top: 4px; }
 .mini-week span { width: 10px; height: 10px; border-radius: 3px; background: var(--track); }
-.mini-week span.on { background: var(--muted); }
+.mini-week span.on { background: var(--accent); }
 
 .amount-form { display: flex; align-items: center; gap: 8px; padding: 8px 6px 8px 10px; border-radius: var(--radius-sm); background: var(--surface-2); }
 .amount-form .btn { justify-self: auto; flex: none; }
@@ -1408,12 +1422,12 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-width: 460px; }
 .wday { display: grid; justify-items: center; gap: 4px; min-height: 44px; padding: 4px 0; border: 0; background: none; color: var(--ink); cursor: pointer; font: inherit; }
 .wday-name { font-size: .72rem; font-weight: 600; color: var(--muted); }
-.wday-dot { width: 32px; height: 32px; font-size: .86rem; display: grid; place-items: center; border-radius: 50%; font-weight: 600; font-variant-numeric: tabular-nums; background: var(--surface-2); transition: background .15s, transform .1s; }
+.wday-dot { width: 36px; height: 36px; font-size: .86rem; display: grid; place-items: center; border-radius: 50%; font-weight: 600; font-variant-numeric: tabular-nums; background: var(--surface-2); transition: background .15s, transform .1s; }
 .wday:active .wday-dot { transform: scale(.92); }
 .wday.today .wday-dot { box-shadow: inset 0 0 0 1.5px var(--muted); }
 .wday-dot svg { width: 14px; height: 14px; }
-.wday.on .wday-dot { background: var(--muted); color: var(--surface); }
-.wday.on.today .wday-dot { box-shadow: inset 0 0 0 1.5px var(--muted), inset 0 0 0 3px var(--surface); }
+.wday.on .wday-dot { background: var(--accent); color: var(--on-accent); }
+.wday.on.today .wday-dot { box-shadow: inset 0 0 0 1.5px var(--accent), inset 0 0 0 3px var(--surface); }
 .wday-amt { min-height: 1em; font-size: .72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .heatmap { display: grid; gap: 10px; }
@@ -1421,9 +1435,9 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .heatmap g { cursor: pointer; }
 .hm-label { font-size: 9px; fill: var(--muted); font-family: var(--font); }
 .hm-off { fill: var(--track); }
-.hm-on.hm-1 { fill: color-mix(in oklab, var(--muted) 40%, var(--surface)); }
-.hm-on.hm-2 { fill: color-mix(in oklab, var(--muted) 70%, var(--surface)); }
-.hm-on.hm-3 { fill: var(--muted); }
+.hm-on.hm-1 { fill: color-mix(in oklab, var(--accent) 38%, var(--surface)); }
+.hm-on.hm-2 { fill: color-mix(in oklab, var(--accent) 68%, var(--surface)); }
+.hm-on.hm-3 { fill: var(--accent); }
 .hm-today { fill: none; stroke: var(--muted); stroke-width: 1.2; }
 .hm-focus { fill: none; stroke: var(--ink); stroke-width: 1.6; }
 .hm-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 44px; }
@@ -1433,9 +1447,9 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .hm-legend .muted { margin: 0 4px; }
 .hm-key { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
 .hm-key.hm-off { background: var(--track); }
-.hm-key.hm-on.hm-1 { background: color-mix(in oklab, var(--muted) 40%, var(--surface)); }
-.hm-key.hm-on.hm-2 { background: color-mix(in oklab, var(--muted) 70%, var(--surface)); }
-.hm-key.hm-on.hm-3 { background: var(--muted); }
+.hm-key.hm-on.hm-1 { background: color-mix(in oklab, var(--accent) 38%, var(--surface)); }
+.hm-key.hm-on.hm-2 { background: color-mix(in oklab, var(--accent) 68%, var(--surface)); }
+.hm-key.hm-on.hm-3 { background: var(--accent); }
 
 .log-list { display: grid; }
 .log-list > li { display: flex; align-items: center; gap: 6px; min-height: 48px; }

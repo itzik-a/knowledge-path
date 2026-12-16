@@ -258,7 +258,7 @@ export function RoadmapNextRow({ d, ix }: { d: Doc; ix: Index }) {
   return (
     <li>
       <a className="item-row" href={docHref(d.path)}>
-        <span className="thumb emoji" aria-hidden="true">🧭</span>
+        <span className="thumb glyph" aria-hidden="true"><LineIcon name="compass" /></span>
         <span className="item-main">
           <span className="item-title" dir="auto">{d.title}</span>
           <span className="item-meta" dir="auto">Next: {label}</span>

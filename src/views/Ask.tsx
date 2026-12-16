@@ -172,9 +172,10 @@ export function Ask({ params }: { params: URLSearchParams }) {
                 <Switch on={scope.locked} onChange={(on) => { if (!lockedStuck) setScope({ locked: on }); }} label="Include locked notes" /> Include locked notes
               </label>
             )}
-            <span className="grow" />
-            <span className="muted small">{modelName(model)}</span>
-            {!slim && <button type="submit" className="btn primary sm" disabled={!q.trim() || !!run}>Ask</button>}
+            <span className="ask-send">
+              <span className="muted small">{modelName(model)}</span>
+              {!slim && <button type="submit" className="btn primary sm" disabled={!q.trim() || !!run}>Ask</button>}
+            </span>
           </div>}
           {scope.locked && (!slim || opts) && <p className="muted small">Locked notes go to Anthropic for this question; the thread isn't kept on this device.</p>}
         </form>
@@ -182,9 +183,16 @@ export function Ask({ params }: { params: URLSearchParams }) {
 
       {key && !thread.turns.length && !run && (
         <section className="ask-start">
-          <div className="chips">
-            {suggestions.map((s) => <button key={s} type="button" className="chip" dir="auto" onClick={() => void ask(s)}>{s}</button>)}
-          </div>
+          {suggestions.length > 0 && (
+            <div className="card">
+              <div className="card-head"><h2>Try asking</h2></div>
+              <ul className="ask-suggest">
+                {suggestions.map((s) => (
+                  <li key={s}><button type="button" dir="auto" onClick={() => void ask(s)}><IconSpark aria-hidden="true" /><span className="clamp2">{s}</span></button></li>
+                ))}
+              </ul>
+            </div>
+          )}
           {threads.length > 0 && (
             <div className="card">
               <div className="card-head"><h2>Earlier questions</h2></div>
