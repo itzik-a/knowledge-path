@@ -284,6 +284,37 @@ export const SCREENS: Screen[] = [
   { id: "words-note", name: "A word note (Polish words)", hash: "#doc/Words/" + encodeURIComponent("Polish words.md") },
   { id: "review-show", name: "Flashcards → Show", hash: "#review", steps: async ({ p, fail }) => { if (!(await p.tapText("Show"))) fail("No Show button on a flashcard"); await sleep(400); } },
   { id: "reminders", name: "Reminders", hash: "#reminders" },
+  // the iPhone's More tab and choosing its tabs (src/views/More.tsx, src/state/tabs.ts)
+  { id: "more", name: "More", hash: "#more", bottom: true, core: true },
+  { id: "more-edit", name: "More: edit tabs", hash: "#more", steps: async ({ p, fail }) => {
+    // scrolled to the middle first: at the bottom edge the tab bar is over it
+    const tap = async (label: string) => {
+      const sel = `button[aria-label="${label}"]`;
+      await p.eval(`document.querySelector(${JSON.stringify(sel)})?.scrollIntoView({ block: "center" })`);
+      await sleep(150);
+      return p.tap(sel);
+    };
+    if (!(await p.tapText("Edit tabs", ".main"))) return fail("No Edit tabs button");
+    await sleep(400);
+    if (!(await tap("Remove Library from the tab bar"))) return fail("No way to remove Library");
+    await sleep(200);
+    if (!(await tap("Add Training to the tab bar"))) return fail("No way to add Training");
+    await sleep(200);
+    if (!(await tap("Move Training left"))) return fail("No way to move Training");
+    await p.eval(`scrollTo(0, 0)`);
+    await sleep(400);
+    const tabs = await p.eval<string[]>(`[...document.querySelectorAll(".tabbar a")].map((a) => a.getAttribute("href"))`);
+    if (tabs.join() !== "#home,#topics,#train,#notes,#more") fail("The tab bar didn't follow: " + tabs.join());
+    const full = await p.eval<boolean>(`!!document.querySelector('button[aria-label="Add Habits to the tab bar"]:disabled')`);
+    if (!full) fail("With four tabs, adding a fifth isn't refused");
+  } },
+  { id: "more-chosen", name: "Tabs chosen: Habits with the Inbox", hash: "#habits", on: ["phone"], steps: async ({ p, fail }) => {
+    await p.eval(`localStorage.setItem("knowledgePath.tabs", JSON.stringify(["home", "habits", "inbox", "train"]))`);
+    await p.eval(`location.reload()`).catch(() => {});
+    await sleep(1500);
+    const on = await p.eval<string | null>(`document.querySelector('.tabbar a[aria-current="page"]')?.getAttribute("href") ?? null`);
+    if (on !== "#habits") fail("Habits, a chosen tab, isn't marked on its page: " + on);
+  } },
   { id: "ask", name: "Ask the vault", hash: "#ask" },
   { id: "ask-key", name: "Ask the vault with a key (the question box, Try asking)", hash: "#home", steps: async ({ p, fail }) => {
     await p.eval(`localStorage.setItem("knowledgePath.claudeKey", "sk-ant-audit"); location.hash = "#ask"`);

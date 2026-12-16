@@ -1,10 +1,10 @@
 /* Hash routes:
-   #home · #ask[?q=…&topic=<id>] (Ask the vault) · #reminders · #topics · #topics/<topic id> · #library · #notes · #notes/journal · #notes/tags · #notes/graph[?of=<path>] · #inbox · #paths · #people · #habits · #recipes · #trips · #shopping · #anime[/want|/watched] · #books[/want|/read|/kindle] · #review · #writing[/course|/pieces|/seeds|/progress] · #tag/<tag>
+   #home · #ask[?q=…&topic=<id>] (Ask the vault) · #reminders · #topics · #topics/<topic id> · #library · #notes · #notes/journal · #notes/tags · #notes/graph[?of=<path>] · #inbox · #paths · #people · #habits · #recipes · #trips · #shopping · #anime[/want|/watched] · #books[/want|/read|/kindle] · #review · #more (the iPhone's More tab) · #writing[/course|/pieces|/seeds|/progress] · #tag/<tag>
    #train[/…] (Training: src/workout/nav.ts) · #finance[/…] (Finance: src/finance/nav.ts) · #nutrition[/<date>] (the food log)
    #doc/<vault path> (a resource, note, journal entry, study path, habit, recipe or trip)
    #capture?url=…&title=…&text=… (from the iOS Shortcut or the Mac bookmarklet) */
-export type View = "home" | "ask" | "reminders" | "topics" | "library" | "notes" | "inbox" | "paths" | "people" | "habits" | "recipes" | "trips" | "shopping" | "anime" | "books" | "nutrition" | "review" | "writing" | "train" | "finance" | "tag" | "doc" | "capture";
-const VIEWS: View[] = ["home", "ask", "reminders", "topics", "library", "notes", "inbox", "paths", "people", "habits", "recipes", "trips", "shopping", "anime", "books", "nutrition", "review", "writing", "train", "finance", "tag", "doc", "capture"];
+export type View = "home" | "ask" | "reminders" | "topics" | "library" | "notes" | "inbox" | "paths" | "people" | "habits" | "recipes" | "trips" | "shopping" | "anime" | "books" | "nutrition" | "review" | "writing" | "train" | "finance" | "tag" | "doc" | "capture" | "more";
+const VIEWS: View[] = ["home", "ask", "reminders", "topics", "library", "notes", "inbox", "paths", "people", "habits", "recipes", "trips", "shopping", "anime", "books", "nutrition", "review", "writing", "train", "finance", "tag", "doc", "capture", "more"];
 
 export interface Route { view: View; sub?: string; params: URLSearchParams }
 

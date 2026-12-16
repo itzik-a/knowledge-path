@@ -1,5 +1,5 @@
 import { FileViewer } from "./components/Attachments";
-import { Fragment, Suspense, useEffect, useMemo, useState, type ComponentType, type MouseEvent, type ReactNode, type SVGProps } from "react";
+import { Fragment, Suspense, useEffect, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { lazyPart, reopenSheet } from "./lib/lazy";
 import { Boundary } from "./components/Boundary";
 import { inbox, pinnedDocs } from "../shared/index.ts";
@@ -21,7 +21,10 @@ import { PeriodSheet } from "./components/PeriodSheet";
 import { RemindSheet } from "./components/NoteRemind";
 import { AnimeAddSheet, AnimeSheet } from "./components/AnimeSheet";
 import { AnimeImportSheet } from "./components/AnimeImport";
-import { IconBell, IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconSpark, IconTopics, IconNutrition, IconTrip, IconTv, IconBook, IconWriting } from "./components/Icons";
+import { IconChevronDown, IconMore, IconPlus, IconSearch, IconSidebar, IconSpark } from "./components/Icons";
+import { DEST, DESTS, destOf } from "./lib/nav";
+import { useTabs } from "./state/tabs";
+import { ATTENTION, More, type NavCounts } from "./views/More";
 import { SearchDialog } from "./components/SearchDialog";
 import type { WordStart } from "./components/WordView";
 import { Toast } from "./components/Toast";
@@ -86,26 +89,6 @@ import { TRAIN_SECTIONS, TrainSettingsIcon, trainHref, trainRoute } from "./work
 import { useRun } from "./workout/state/run";
 import { FIN_SECTIONS, FinSettingsIcon, finHref, finRoute } from "./finance/nav";
 
-type Tab = "home" | "topics" | "library" | "notes";
-const TABS: { id: Tab; label: string; Icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
-  { id: "home", label: "Home", Icon: IconHome },
-  { id: "topics", label: "Topics", Icon: IconTopics },
-  { id: "library", label: "Library", Icon: IconLibrary },
-  { id: "notes", label: "Notes", Icon: IconNotes },
-];
-
-/** Which tab a route belongs to. */
-function tabOf(r: Route): Tab {
-  if (r.view === "doc" && r.sub) {
-    const k = kindOf(r.sub);
-    return k === "resource" || k === "chapter" ? "library" : k === "path" || k === "person" ? "topics" : k === "habit" || k === "recipe" || k === "trip" ? "home" : "notes";
-  }
-  if (r.view === "tag") return "notes";
-  if (r.view === "inbox" || r.view === "books") return "library";
-  if (r.view === "paths" || r.view === "people") return "topics";
-  return r.view === "capture" || r.view === "train" || r.view === "finance" || r.view === "habits" || r.view === "recipes" || r.view === "trips" || r.view === "shopping" || r.view === "anime" || r.view === "nutrition" || r.view === "review" || r.view === "reminders" || r.view === "ask" || r.view === "writing" ? "home" : (r.view as Tab);
-}
-
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
 export function App() {
@@ -167,24 +150,20 @@ export function App() {
     return () => window.removeEventListener("keydown", on);
   }, []);
 
-  const tab = tabOf(route);
-  /** the sidebar marks Habits, Recipes and the Inbox on their own, not the tab they belong to */
-  const habitsOpen = route.view === "habits" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "habit");
-  const graphOpen = route.view === "notes" && route.sub === "graph";
-  const recipesOpen = route.view === "recipes" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "recipe");
-  const tripsOpen = route.view === "trips" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "trip");
-  const pathsOpen = route.view === "paths" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "path");
+  // the place the page belongs to (src/lib/nav.ts): marks the sidebar's link and the iPhone's tab
+  const here = destOf(route);
+  const tabs = useTabs();
   const train = route.view === "train" ? trainRoute(route.sub) : null;
   const fin = route.view === "finance" ? finRoute(route.sub) : null;
   const run = useRun();
-  const writingOpen = route.view === "writing" || (route.view === "doc" && !!route.sub && route.sub.startsWith("Writing/"));
-  const peopleOpen = route.view === "people" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "person");
   const toBuy = ready ? shoppingLeft(ix.docs.get(SHOPPING_PATH)?.body) : 0;
   const feedWaiting = useWaiting().length;
   const waiting = (ready ? inbox(ix).length : 0) + feedWaiting;
   const dueCards = useDueCount();
   // one-time reminders that rang and wait to be cleared (PLAN.md §20)
   const toClear = ready ? remindRows(ix).rung.length : 0;
+  const counts: NavCounts = { inbox: waiting, review: dueCards, reminders: toClear, shopping: toBuy };
+  const behindMore = ATTENTION.some((id) => !tabs.includes(id) && (counts[id] ?? 0) > 0);
   const pinned = ready ? pinnedDocs(ix) : [];
   const pinnedTags = usePinnedTags();
   // the sections the user folded or unfolded, away from how each starts (More starts folded, the rest open)
@@ -228,34 +207,23 @@ export function App() {
         </div>
         <div className="side-scroll">
           <nav className="side-nav side-main" aria-label="Sections">
-            {TABS.map(({ id, label, Icon }) => (
-              <Fragment key={id}>
-                <a href={`#${id}`} title={sideSlim ? label : undefined}
-                  onClick={id === "notes" && sideNotes ? () => setNotesPrefs({ section: "notes" }) : undefined}
-                  aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && route.view !== "anime" && route.view !== "books" && !habitsOpen && !recipesOpen && !tripsOpen && !pathsOpen && !peopleOpen && !writingOpen && !graphOpen && route.view !== "review" && route.view !== "reminders" && route.view !== "ask" && !train && !fin
-                    && !(id === "notes" && sideNotes && notesList && notesSection !== "notes") ? "page" : undefined}><Icon /><span>{label}</span></a>
-                {id === "notes" && sideNotes && <SideNotes onList={notesList} />}
-              </Fragment>
-            ))}
-            <a href="#paths" title={sideSlim ? "Study paths" : undefined} aria-current={pathsOpen ? "page" : undefined}><IconPath /><span>Study paths</span></a>
-            <a href="#people" title={sideSlim ? "People" : undefined} aria-current={peopleOpen ? "page" : undefined}><IconPeople /><span>People</span></a>
-            <a href="#writing" title={sideSlim ? "Writing" : undefined} aria-current={writingOpen ? "page" : undefined}><IconWriting /><span>Writing</span></a>
-            <a href="#ask" title={sideSlim ? "Ask the vault" : undefined} aria-current={route.view === "ask" ? "page" : undefined}><IconSpark /><span>Ask the vault</span></a>
-            <a href="#inbox" title={sideSlim ? `Inbox${waiting ? ` (${waiting})` : ""}` : undefined} aria-current={route.view === "inbox" ? "page" : undefined}><IconInbox /><span>Inbox</span>{waiting > 0 && <span className="badge">{waiting}</span>}</a>
+            {DESTS.filter((d) => d.group === "main").map(({ id, label, href, Icon }) => {
+              const n = counts[id] ?? 0;
+              return (
+                <Fragment key={id}>
+                  <a href={href} title={sideSlim ? label + (n ? ` (${n})` : "") : undefined}
+                    onClick={id === "notes" && sideNotes ? () => setNotesPrefs({ section: "notes" }) : undefined}
+                    aria-current={here === id && !(id === "notes" && sideNotes && notesList && notesSection !== "notes") ? "page" : undefined}><Icon /><span>{label}</span>{n > 0 && <span className="badge">{n}</span>}</a>
+                  {id === "notes" && sideNotes && <SideNotes onList={notesList} />}
+                </Fragment>
+              );
+            })}
           </nav>
           <SideSection id="more" title="More" className="side-nav" fold={sideFold} closedFirst
-            items={[
-              { key: "graph", on: graphOpen, link: <a href="#notes/graph" aria-current={graphOpen ? "page" : undefined}><IconGraph /><span>Graph</span></a> },
-              { key: "review", on: route.view === "review", count: dueCards, link: <a href="#review" aria-current={route.view === "review" ? "page" : undefined}><IconCards /><span>Flashcards</span>{dueCards > 0 && <span className="badge">{dueCards}</span>}</a> },
-              { key: "reminders", on: route.view === "reminders", count: toClear, link: <a href="#reminders" aria-current={route.view === "reminders" ? "page" : undefined}><IconBell /><span>Reminders</span>{toClear > 0 && <span className="badge">{toClear}</span>}</a> },
-              { key: "habits", on: habitsOpen, link: <a href="#habits" aria-current={habitsOpen ? "page" : undefined}><IconHabit /><span>Habits</span></a> },
-              { key: "recipes", on: recipesOpen, link: <a href="#recipes" aria-current={recipesOpen ? "page" : undefined}><IconRecipe /><span>Recipes</span></a> },
-              { key: "trips", on: tripsOpen, link: <a href="#trips" aria-current={tripsOpen ? "page" : undefined}><IconTrip /><span>Trips</span></a> },
-              { key: "shopping", on: route.view === "shopping", link: <a href="#shopping" aria-current={route.view === "shopping" ? "page" : undefined}><IconCart /><span>Shopping list</span>{toBuy > 0 && <span className="badge">{toBuy}</span>}</a> },
-              { key: "nutrition", on: route.view === "nutrition", link: <a href="#nutrition" aria-current={route.view === "nutrition" ? "page" : undefined}><IconNutrition /><span>Nutrition</span></a> },
-              { key: "books", on: route.view === "books", link: <a href="#books" aria-current={route.view === "books" ? "page" : undefined}><IconBook /><span>Books</span></a> },
-              { key: "anime", on: route.view === "anime", link: <a href="#anime" aria-current={route.view === "anime" ? "page" : undefined}><IconTv /><span>Anime</span></a> },
-            ]} />
+            items={DESTS.filter((d) => d.group === "more").map(({ id, label, href, Icon }) => {
+              const n = counts[id] ?? 0;
+              return { key: id, on: here === id, count: n, link: <a href={href} aria-current={here === id ? "page" : undefined}><Icon /><span>{label}</span>{n > 0 && <span className="badge">{n}</span>}</a> };
+            })} />
           {(pinned.length > 0 || pinnedTags.length > 0) && (
             <SideSection id="pinned" title="Pinned" count={pinned.length + pinnedTags.length} fold={sideFold}>
               {pinned.map((d) => (
@@ -331,6 +299,7 @@ export function App() {
           : route.view === "writing" ? <Writing sub={route.sub} />
           : route.view === "review" ? <Review of={route.params.get("of") ?? undefined} />
           : route.view === "reminders" ? <RemindersPage />
+          : route.view === "more" ? <More counts={counts} />
           : route.view === "ask" ? <Ask params={route.params} />
           : route.view === "tag" && route.sub ? <TagPage tag={route.sub} />
           : notePane ? <NotesView nav={notesCols.nav} pane open={route.sub} />
@@ -391,10 +360,20 @@ export function App() {
         </Suspense>
       </Boundary>
 
-      <nav className="tabbar" aria-label="Sections">
-        {TABS.map(({ id, label, Icon }) => (
-          <a key={id} href={`#${id}`} aria-current={tab === id ? "page" : undefined} onClick={(e) => tabTap(e, id)}><Icon /><span>{label}</span></a>
-        ))}
+      <nav className="tabbar" aria-label="Sections" style={{ "--tabs": tabs.length + 1 } as CSSProperties}>
+        {tabs.map((id) => {
+          const { label, short, href, Icon } = DEST[id];
+          const n = ATTENTION.includes(id) ? counts[id] ?? 0 : 0;
+          return (
+            <a key={id} href={href} aria-current={here === id ? "page" : undefined} onClick={(e) => tabTap(e, href)} aria-label={n ? `${label} (${n})` : label}>
+              <span className="tab-icon"><Icon />{n > 0 && <span className="tab-badge">{n > 99 ? "99+" : n}</span>}</span><span>{short ?? label}</span>
+            </a>
+          );
+        })}
+        <a href="#more" aria-current={here === "more" || !tabs.includes(here as never) ? "page" : undefined} onClick={(e) => tabTap(e, "#more")}
+          aria-label={behindMore ? "More, something waiting" : "More"}>
+          <span className="tab-icon"><IconMore width={22} height={22} />{behindMore && <span className="tab-dot" />}</span><span>More</span>
+        </a>
       </nav>
     </div>
     </PanesContext.Provider>
@@ -403,9 +382,9 @@ export function App() {
 
 /** A tab tapped (the iPhone's tab bar), like Instagram's: the page it opens starts at the top (the route change does
     that), and tapping the tab I'm already on scrolls back up to the top. */
-function tabTap(e: MouseEvent<HTMLAnchorElement>, id: string) {
-  const here = location.hash.slice(1) || "home";
-  if (here !== id) return;
+function tabTap(e: MouseEvent<HTMLAnchorElement>, href: string) {
+  const here = location.hash || "#home";
+  if (here !== href) return;
   e.preventDefault();
   window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }

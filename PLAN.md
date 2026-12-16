@@ -1305,3 +1305,16 @@ All of 157–166 are built, committed and deployed: the Writing page, the 24 les
 Follow-ups:
 - In the audit, something writes an empty `{}` to `.hub/settings.json` at start, after the fixture is seeded; `hook.ts` writes the fixture's settings again to work around it. Find out what writes it, in case a real first start can do the same.
 - Try the course for a week on the iPhone: the Reflect card's place on the journal page, the keyboard with `¦` cursor placement, and the coach sheet's length.
+
+## 42. The iPhone's More tab and choosing tabs (planned and built 2026-12-16)
+
+**Asked by the user**: on the iPhone only four places were a tap away, while the Mac's sidebar shows everything. Study paths, People, Writing, the Inbox, the More section, Pinned, Training and Finance were reachable only through Home cards and links inside pages (and hiding a Home card hid its page on the iPhone).
+
+Built (the user chose a More tab plus choosing the tabs, over sub-section rows and search as a menu, which can come later):
+- **One list of places** (`src/lib/nav.ts`) for the sidebar, the tab bar and More, so they can't drift apart; `destOf` gives the most specific place a page belongs to (#habits is Habits, not Home), which also marks the sidebar's link.
+- **A fifth tab, More** (`#more`): a grid of every place that isn't a tab, with counts (Inbox, cards due, reminders to clear, things to buy), then Pinned, Training's and Finance's sections. A page whose place isn't a tab marks More; More gets a dot when the Inbox, cards due or reminders are waiting behind it.
+- **Edit tabs** on that page: 1 to 4 tabs from any place (Training and Finance included), moved left and right, removed, added; back to the usual four. Per device (localStorage `knowledgePath.tabs`), since the iPhone and a narrow iPad window may want different ones. Chosen tabs show a count badge (Inbox, Flashcards, Reminders); long names are shortened in the bar (Paths, Ask, Cards, Shopping).
+- Supersedes §11's "the four tabs stay" (Training can now be a tab).
+
+Follow-ups: try it on the iPhone (the five tabs' widths beside +, the dot on More); maybe sub-section rows inside tabs (Notes · Journal · Graph) and the pages listed in an empty search.
+

@@ -671,7 +671,33 @@ input[type="date"].text-input, input[type="month"].text-input { -webkit-appearan
 .topbar .brand { flex: none; white-space: nowrap; }
 @media (max-width: 520px) { .topbar .brand span { display: none; } }
 .top-actions .sync [role="status"] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tabbar { grid-template-columns: repeat(4, 1fr); padding-right: calc(78px + env(safe-area-inset-right)); }
+/* the tabs this device chose (1–4, src/state/tabs.ts) and More; the + sits at the right end */
+.tabbar { grid-template-columns: repeat(var(--tabs, 5), minmax(0, 1fr)); padding-right: calc(74px + env(safe-area-inset-right)); }
+.tabbar a > span:last-child { max-width: 100%; padding-inline: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-icon { position: relative; display: grid; place-items: center; }
+.tab-badge { position: absolute; top: -5px; left: calc(100% - 9px); min-width: 17px; padding: 0 4px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: .62rem; font-weight: 700; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums; }
+.tab-dot { position: absolute; top: -1px; right: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--surface); }
+/* #more (src/views/More.tsx): the places not in the tab bar as a grid, then Pinned, Training and Finance */
+.more-page { display: grid; gap: 22px; }
+.more-group { display: grid; gap: 10px; }
+.more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+.more-tile {
+  position: relative; display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 78px; padding: 10px 6px;
+  border: 0; border-radius: 14px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: .8rem; font-weight: 550; text-align: center; cursor: pointer;
+  transition: transform .12s, background .15s;
+}
+.more-tile > svg:first-child { color: var(--accent); }
+.more-tile > span:not(.badge) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.more-tile:hover { background: color-mix(in srgb, var(--ink) 6%, var(--surface-2)); }
+.more-tile:active { transform: scale(.96); }
+.more-tile:disabled { opacity: .4; cursor: default; transform: none; }
+.more-tile .badge { position: absolute; top: 6px; right: 6px; margin: 0; }
+.more-tile .more-add { position: absolute; top: 7px; right: 7px; color: var(--muted); }
+.more-row { min-height: 52px; padding-block: 4px; text-decoration: none; }
+.more-row .settings-icon { font-weight: 650; }
+div.more-row:hover .settings-icon { background: var(--accent-soft); color: var(--accent); }
+.more-row .icon-btn:last-child:not(:disabled) { color: var(--danger); }
+.more-reset { justify-self: start; }
 .fab {
   position: fixed; z-index: 11; right: calc(22px + env(safe-area-inset-right));
   bottom: calc(env(safe-area-inset-bottom) + (var(--tabbar-h) - 44px) / 2);
