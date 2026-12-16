@@ -142,7 +142,7 @@ function RowShell({ path, sel, children }: { path: string; sel?: Selection; chil
   return <a className="item-row" href={docHref(path)}>{children}</a>;
 }
 
-export function ResourceRow({ d, ix, showTopics = true, sel }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection }) {
+export function ResourceRow({ d, ix, showTopics = true, sel, note }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection; note?: string }) {
   const r = d.resource!;
   const meta = [r.author, r.site && !r.author ? r.site : undefined, TYPE_LABEL[r.type]].filter(Boolean).join(" · ");
   const when = rowDate(d, "Added");
@@ -163,6 +163,7 @@ export function ResourceRow({ d, ix, showTopics = true, sel }: { d: Doc; ix: Ind
               {showTopics && <TopicChips ix={ix} path={d.path} max={2} />}
             </span>
           )}
+          {note && <span className="muted small row-note" dir="auto">{note}</span>}
         </span>
       </RowShell>
     </li>
@@ -197,7 +198,7 @@ export function DocDates({ d }: { d: Doc }) {
 /** An item's name in a short list: a journal day by its date. */
 export const docLabel = (d: Doc) => (d.kind === "journal" && d.date ? shortDate(d.date) : d.title);
 
-export function NoteRow({ d, ix, showTopics = true, sel }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection }) {
+export function NoteRow({ d, ix, showTopics = true, sel, note }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection; note?: string }) {
   const label = docLabel(d);
   const when = d.kind === "journal" ? "Journal" : d.kind === "path" ? "Study path" : d.kind === "habit" ? "Habit" : d.kind === "recipe" ? "Recipe" : d.kind === "trip" ? "Trip" : rowDate(d, "Created");
   return (
@@ -214,6 +215,7 @@ export function NoteRow({ d, ix, showTopics = true, sel }: { d: Doc; ix: Index; 
               {showTopics && <TopicChips ix={ix} path={d.path} max={2} />}
             </span>
           )}
+          {note && <span className="muted small row-note" dir="auto">{note}</span>}
         </span>
       </RowShell>
     </li>
@@ -230,7 +232,7 @@ export function pathProgress(d: Doc) {
 }
 
 /** A study path in a list: its progress (and a roadmap's current stage), its topics or "No topic", its date. */
-export function PathRow({ d, ix, showTopics = true, sel }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection }) {
+export function PathRow({ d, ix, showTopics = true, sel, note }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection; note?: string }) {
   const p = useMemo(() => pathProgress(d), [d]);
   const finished = p.total > 0 && p.done === p.total;
   const meta = finished ? `Done · all ${p.total} steps` : p.stage ? `Now: ${p.stage}` : `${p.done} of ${p.total} done`;
@@ -248,6 +250,7 @@ export function PathRow({ d, ix, showTopics = true, sel }: { d: Doc; ix: Index; 
             {when && <span className="muted small">{when}</span>}
             {showTopics && (topicless ? <span className="tag">No topic</span> : <TopicChips ix={ix} path={d.path} max={2} />)}
           </span>
+          {note && <span className="muted small row-note" dir="auto">{note}</span>}
         </span>
       </RowShell>
     </li>
@@ -267,7 +270,7 @@ export function PersonAvatar({ d, big }: { d: Doc; big?: boolean }) {
 export const personMeta = (d: Doc) => [d.person ? lifeText(d.person) : undefined, d.person?.role].filter(Boolean).join(" · ");
 
 /** A person in a list: life years, role, how many of their works are saved, and topics (theirs, or through works). */
-export function PersonRow({ d, ix, showTopics = true, sel, viaWorks }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection; viaWorks?: boolean }) {
+export function PersonRow({ d, ix, showTopics = true, sel, note, viaWorks }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection; note?: string; viaWorks?: boolean }) {
   const works = ix.people.works.get(d.path)?.length ?? 0;
   const meta = personMeta(d);
   return (
@@ -282,17 +285,19 @@ export function PersonRow({ d, ix, showTopics = true, sel, viaWorks }: { d: Doc;
             {viaWorks && <span className="tag" title="In this topic through their works">Through works</span>}
             {showTopics && <TopicChips ix={ix} path={d.path} max={2} />}
           </span>
+          {note && <span className="muted small row-note" dir="auto">{note}</span>}
         </span>
       </RowShell>
     </li>
   );
 }
 
-export function DocRow({ d, ix, showTopics, sel }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection }) {
-  if (d.kind === "person") return <PersonRow d={d} ix={ix} showTopics={showTopics} sel={sel} />;
-  if (d.kind === "recipe" && !sel?.on) return <RecipeRow d={d} ix={ix} showTopics={showTopics} />;
-  if (d.kind === "path") return <PathRow d={d} ix={ix} showTopics={showTopics} sel={sel} />;
-  return d.kind === "resource" ? <ResourceRow d={d} ix={ix} showTopics={showTopics} sel={sel} /> : <NoteRow d={d} ix={ix} showTopics={showTopics} sel={sel} />;
+/** Any page as a row; `note` is a last grey line inside it (Related's reasons). */
+export function DocRow({ d, ix, showTopics, sel, note }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection; note?: string }) {
+  if (d.kind === "person") return <PersonRow d={d} ix={ix} showTopics={showTopics} sel={sel} note={note} />;
+  if (d.kind === "recipe" && !sel?.on) return <RecipeRow d={d} ix={ix} showTopics={showTopics} note={note} />;
+  if (d.kind === "path") return <PathRow d={d} ix={ix} showTopics={showTopics} sel={sel} note={note} />;
+  return d.kind === "resource" ? <ResourceRow d={d} ix={ix} showTopics={showTopics} sel={sel} note={note} /> : <NoteRow d={d} ix={ix} showTopics={showTopics} sel={sel} note={note} />;
 }
 
 export function Breadcrumb({ ix, id, self = false }: { ix: Index; id: string; self?: boolean }) {

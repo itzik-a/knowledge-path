@@ -352,6 +352,12 @@ export const SCREENS: Screen[] = [
   { id: "link-video", name: "A video link", hash: doc("Resources/Huberman Lab - Sleep Toolkit.md") },
   { id: "path", name: "A roadmap", hash: doc("Paths/Sleep roadmap.md"), bottom: true },
   { id: "person", name: "A person", hash: doc("People/Matthew Walker.md"), bottom: true },
+  { id: "related", name: "Related: each reason inside its row", hash: doc("Resources/Why We Sleep.md"), steps: async ({ p, fail }) => {
+    await sleep(500);
+    const ok = await p.eval<string>(`(() => { const n = document.querySelector(".row-note"); if (!n) return "none"; n.closest("li")?.scrollIntoView({ block: "center" }); return n.closest(".item-row") ? "in" : "out"; })()`);
+    if (ok !== "in") fail(ok === "none" ? "No Related reasons on the page" : "A Related reason sits outside its row");
+    await sleep(300);
+  } },
   { id: "person-he", name: "A person (BC, Hebrew)", hash: doc("People/אריסטו.md") },
   { id: "recipe", name: "A recipe", hash: doc("Recipes/Shakshuka.md"), bottom: true, core: true },
   { id: "trips", name: "Trips", hash: "#trips", bottom: true },

@@ -110,13 +110,8 @@ export function RelatedCard({ ix, d }: { ix: Index; d: Doc }) {
   return (
     <section className="card">
       <h2>Related</h2>
-      <ul className="item-list related-list">
-        {items.map((r) => (
-          <li key={r.doc.path} className="related-item">
-            <ul className="item-list"><DocRow d={r.doc} ix={ix} showTopics={false} /></ul>
-            <p className="muted small related-why" dir="auto">{r.why.join(" · ")}</p>
-          </li>
-        ))}
+      <ul className="item-list">
+        {items.map((r) => <DocRow key={r.doc.path} d={r.doc} ix={ix} showTopics={false} note={r.why.join(" · ")} />)}
       </ul>
     </section>
   );

@@ -1806,9 +1806,8 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .mention-title { font-weight: 600; }
 .mention-context { font-size: .86rem; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
 .mention-context mark { background: var(--accent-soft); color: var(--ink); border-radius: 3px; padding: 0 2px; }
-.related-list > li { padding-bottom: 8px; }
-.related-item > .item-list > li { border: 0; }
-.related-why { margin: -6px 0 0 58px; }
+/* a row's last grey line (Related's reasons: "Same author · 2 links in common") */
+.row-note { display: block; }
 
 /* ---------- Listen (read aloud) ---------- */
 ::highlight(kp-listen) { background-color: var(--accent-soft); }

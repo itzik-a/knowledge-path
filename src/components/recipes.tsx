@@ -28,7 +28,7 @@ export function recipeMeta(d: Doc): string {
   ].filter(Boolean).join(" · ");
 }
 
-export function RecipeRow({ d, ix, showTopics = true }: { d: Doc; ix: Index; showTopics?: boolean }) {
+export function RecipeRow({ d, ix, showTopics = true, note }: { d: Doc; ix: Index; showTopics?: boolean; note?: string }) {
   const r = d.recipe!;
   return (
     <li>
@@ -43,6 +43,7 @@ export function RecipeRow({ d, ix, showTopics = true }: { d: Doc; ix: Index; sho
               {showTopics && <TopicChips ix={ix} path={d.path} max={2} />}
             </span>
           )}
+          {note && <span className="muted small row-note" dir="auto">{note}</span>}
         </span>
       </a>
     </li>
