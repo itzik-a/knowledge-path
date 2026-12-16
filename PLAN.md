@@ -63,7 +63,7 @@ Tabs: **Home · Topics · Library · Notes**, plus **+** (add a link or a note) 
 8. **Study & explore**: highlights, study paths, the daily highlight, Explore a topic with Claude (map, key people, timeline, what to read next).
 9. **Habits**: habits with a daily or weekly goal and an optional amount; check off today on Home; #habits; a habit's page with streaks, the last 7 days, a calendar heatmap and the log (backfill, change, remove with Undo); habits on topic pages and on the journal day they were logged; two devices' logs merge without a conflict copy.
    - 2026-11-24: a **session timer** for habits counted in minutes (meditation, practice, reading): length or open-ended, settling time, bells along the way, a singing-bowl bell; full screen with the screen kept on; the minutes are added to the day's in the log, so two sessions add up.
-10. **Timed habits** (a fasting tracker): a habit whose log is a timer: start it (Home, #habits or its page), see the time so far toward a goal in hours, change when it started, end it (the hours go in the log on the day it ends, with Undo) or discard it. The running timer is `started:` in the frontmatter, so both devices see it. Later: a notification when the goal is reached (needs Web Push from a server; a Home Screen web app can't schedule local alerts).
+10. **Timed habits** (a fasting tracker): a habit whose log is a timer: start it (Home, #habits or its page), see the time so far toward a goal in hours, change when it started, end it (the hours go in the log on the day it ends, with Undo) or discard it. The running timer is `started:` in the frontmatter, so both devices see it.
 
 11. **Recipes**: `Recipes/` files read into ingredients (amount, unit and the rest, English and Hebrew: "1½ cups", "כוס וחצי", "2-3"), steps and the Cooked log; #recipes (cards, search by name or ingredient, tags, sort); a recipe's page (servings − / + scale every amount, as ½ ⅓ ¼; stars; the days cooked with a note each); new from the + sheet; edit as Markdown; details sheet; recipes on Home ("cook again"), topic pages and in search. Two devices' Cooked logs merge like habit logs.
 12. **Import a recipe**: a recipe's link is read by the enricher (the page's schema.org Recipe data; Claude Haiku when there is none); paste a recipe's text and it's split on the device; **Make it a recipe** on a saved link (and a nudge when the enricher saw a recipe on its page).
@@ -94,10 +94,10 @@ Status 2026-11-21: 1–8 built. Checked: phone and desktop widths, light and dar
 - Ask my notes (questions over the vault): planned in §16 (milestones 61–62).
 - ~~"Save to hub" from feed-path entries.~~ Done differently: Feed Path was merged in (§10), and Keep saves an entry.
 - Images (`![[…]]` embeds) shown inline: planned in §16 (milestone 68).
-- Kindle / Readwise highlight import: planned in §16 (milestone 72); Kindle and Apple Books highlights built with §38 (2026-12-16).
+- ~~Kindle / Readwise highlight import.~~ Kindle and Apple Books highlights built with §38 (2026-12-16); the rest of milestone 72 dropped.
 - ~~A timeline view for History (resources and notes by period).~~ Built 2026-12-11: a Timeline tab on every topic page, by a new `period:` field (the user's choice over working it out from the subtopic).
 - ~~A richer editor: live preview (templates, slash commands and the keyboard bar shipped 2026-11-25).~~ Built 2026-12-11.
-- Sketches, later: ~~resize or recolour a lasso selection, a partial (pixel) eraser~~ (§18), Pencil double-tap to switch tools (not reachable from a web page), handwriting search.
+- ~~Sketches, later: resize or recolour a lasso selection, a partial (pixel) eraser~~ (§18); Pencil double-tap and handwriting search dropped 2026-12-16.
 - Explore and summaries with my Anthropic key on the device (answers in seconds instead of a minute).
 
 ## 6. Decisions (2026-11-21)
@@ -124,7 +124,7 @@ A native Mac app around the same web app, for what a web page on the Mac can't d
 
 ### Decisions (2026-12-03)
 - **The live site, not a bundled build**: the main window loads https://itzik-a.github.io/knowledge-path/, so every deploy reaches the Mac with no new app build, as on the iPhone. The native bridge (Tauri's IPC) is allowed only for that origin (a capability with `remote.urls`). The .dmg is rebuilt only when the Rust side changes. If milestone 20 shows the app can't open offline (the service worker inside the app's WebKit), fall back to a bundled build with Tauri's updater.
-- **The vault syncs exactly as everywhere else**: the GitHub API into the app's own IndexedDB, entered once like a Home Screen app (token and passphrase). No local folder, no git clone, no SQLite: no second storage path to keep in step, and search over the vault in memory is already instant at this size. A local folder that Obsidian on the Mac could open too stays a maybe-later (below).
+- **The vault syncs exactly as everywhere else**: the GitHub API into the app's own IndexedDB, entered once like a Home Screen app (token and passphrase). No local folder, no git clone, no SQLite: no second storage path to keep in step, and search over the vault in memory is already instant at this size. A local folder (a git clone Obsidian on the Mac could open too) was dropped 2026-12-16.
 - **The capture shortcut is ⌃⌥Space** (Alfred and Raycast are installed and hold ⌥Space / ⌘Space), changeable in Vault & settings → Mac app.
 - **Working on it**: web changes are made and tried in the browser first (`npm run dev`), as now, and reach the Mac app by deploying. `npm run mac` runs the app against the dev server (hot reload, Rust recompiled on change) for the native parts. A risky change is tried against a test branch or a copy of the vault, never the real one.
 - **Unsigned, for my own use**: no Apple Developer account. A build made on this Mac just runs; one downloaded (from a GitHub Release) is opened once with System Settings → Privacy & Security → Open Anyway. Signing and notarising ($99 a year) only if it's ever shared. No iPhone or iPad build: they stay web apps (§17).
@@ -151,7 +151,6 @@ Milestones 20, 21 and 23 built in `src-tauri/` (how it fits together is in CLAUD
 
 ### Not in this plan
 - A Share-menu extension (it needs a native Swift app extension).
-- **The vault as a local folder** (maybe later): a git clone at ~/Knowledge Vault that Rust pulls and pushes, which Obsidian on the Mac would open too, maybe with a SQLite full-text index over it. It would need a second storage backend in the app (`isTauri()` → local files, else the GitHub API) and its own tests; chosen against for now (2026-12-03).
 
 ## 8. Travel (planned 2026-11-27, not built; planning a trip comes first, §34)
 
@@ -449,7 +448,6 @@ Status 2026-11-29: 48 built (the note's format, the merge, the page and the shee
 
 ### Follow-ups
 - Manga in the same way (`Manga.md`, chapters instead of episodes; AniList has manga too).
-- A notification for a new episode (needs Web Push, which a Home Screen app on iOS can do with a server; nothing to run that today).
 - Rewatches (a `×2` part on a Watched line).
 
 ## 15. Nutrition (planned and built 2026-11-29)
@@ -545,7 +543,7 @@ Status 2026-11-30: a line's sheet has an **Amount** field (− / +, ½× 2× 3×
 - A `since:` date per supplement line, for a changing stack.
 - Weight over time; meals from a photo (Claude vision, on request).
 
-## 16. Ideas from Recall and similar apps (planned 2026-11-30; 58–62 and 65 built)
+## 16. Ideas from Recall and similar apps (planned 2026-11-30; 58–62 and 65 built; 64, 66, 70–72 dropped 2026-12-16)
 
 What Recall (recall.it), Readwise Reader and NotebookLM have that the hub doesn't, checked against their sites and changelogs on 2026-11-30. The user asked to plan all of it except search by meaning (Anthropic has no embeddings API; Ask below covers most of the need) and an MCP server for the vault (Claude reaches the vault through GitHub already). The hub already has what Recall still lists as "coming next" (an RSS feed) or doesn't have (highlights, study paths and roadmaps, Explore, the journal, Obsidian files, offline, locked notes).
 
@@ -555,7 +553,7 @@ What Recall (recall.it), Readwise Reader and NotebookLM have that the hub doesn'
 - A **Listen** button on the article reader, a book chapter, a note and a saved link's summary: the browser's own speech (`speechSynthesis`), so it's free, works offline and sends nothing anywhere.
 - One paragraph at a time, the one being read marked and kept in view; play / pause, back / forward a paragraph, speed (0.8–2×), the voice per language (English and Hebrew: each paragraph's language is decided by its own text, as the editor does already), all per device (`knowledgePath.listen`). Where I stopped is kept per file per device, like the PDF reader's place.
 - A small dock (like the timer dock) while it plays, so I can move around the app.
-- Known limit: iOS stops web speech when the screen locks or the app goes to the background; the dock says so the first time. (A better voice through a paid TTS service is a follow-up, not planned.)
+- Known limit: iOS stops web speech when the screen locks or the app goes to the background; the dock says so the first time.
 
 ### 2. Unlinked mentions and related items (no Claude)
 - **Unlinked mentions**: on every page with a Linked from card, a second list, **Mentioned in**: notes, journal entries and saved links' notes that name this page's title or one of its aliases without linking it (whole words, case and Hebrew vowel marks ignored, not inside code, links or frontmatter). **Link** on a row rewrites the first mention in that file as `[[Title]]` (`[[Title|as written]]` when the case or form differs); **Link all** does the lot with one Undo. Titles shorter than 4 letters, and words that are also common ones (a short list, English and Hebrew), only count when they're capitalised as in the title. Saved article text (`.hub/articles/`) is shown apart as **Mentioned in saved articles** (read only: those files aren't mine to edit).
@@ -577,12 +575,10 @@ What Recall (recall.it), Readwise Reader and NotebookLM have that the hub doesn'
 - **Suggested questions** under the field: from what I opened or saved this week ("What do my notes say about …?"), no Claude needed to make them.
 - `/ask` in a note stays as it is (one note); a ✦ **Ask about this topic** on topic pages opens Ask with the topic filter set.
 
-### 5. YouTube and podcast transcripts
+### 5. YouTube transcripts
 - **YouTube**: the enricher reads a video's captions (the page's caption tracks: the video's own language, else the automatic ones) into `.hub/articles/<name>.md` with a `[mm:ss]` mark at each paragraph, so the saved link has a reader, highlights, Find, Listen and Ask like an article. GitHub's runners are often refused by YouTube ("confirm you're not a bot"); when that happens the link says **No transcript** with two ways to bring it in from where I watch: the bookmarklet on a YouTube page sends the captions (it runs on youtube.com, so it can read them), and the iOS Shortcut does the same from Safari's share sheet ("Run JavaScript on Web Page").
 - **Summaries with times**: a video's summary has its main points with their times; a time is a button that plays the video there (`VideoCard` already starts at a time). A highlight from the transcript keeps its time the same way (`[[…#t=754|12:34]]`-style comment, opening the video there).
 - **Longer text for videos**: Claude gets up to 60k characters of a transcript (an hour's talk) instead of 12k; on Haiku 5.5 that's still under half a cent.
-- **Podcasts**: an episode link (Apple Podcasts, Spotify, Overcast, Pocket Casts, a feed's own page) is matched to its RSS feed (Apple's public lookup API, else the page's feed link), which gives title, show, date, audio and, when the show publishes one, its **transcript** (`podcast:transcript`, Podcasting 2.0). With no published transcript it waits as **No transcript** until I ask: **Transcribe** runs whisper.cpp in the vault's Action (an hour of audio is roughly 15–30 Action minutes on the small model; private repos get 2,000 free minutes a month), the audio is never stored. Claude can't take audio, so this is the only way.
-- The Feed's podcasts follow-up (§10, 33) uses the same reader.
 
 ### 6. Cards Claude writes (quiz)
 - **Make cards** on a saved link (from its saved text, transcript or PDF text), a book chapter (not rsarchive's), a note, or a whole study path stage: Claude proposes 5–15 cards, **question and answer** or **cloze** (a sentence with ==the key words== hidden), each with where it's from. I tick which to keep and can edit each before saving (like a roadmap's draft).
@@ -591,29 +587,19 @@ What Recall (recall.it), Readwise Reader and NotebookLM have that the hub doesn'
 - Claude Haiku 5.5 for most; Opus 5.5 when I pick "Harder questions". About a cent for a long article on Haiku.
 - Multiple choice and matching (Recall's other quiz types) are a follow-up.
 
-### 7. Bulk AI actions
-- The select bar's ••• menu gets a **Claude** group for what's selected (up to 100 at once): **Summarise** (sets `summarize: pending` on each), **Suggest topics** (the enricher's suggestions again, for links that have none), **Make cards** (each item's draft lands in a list to review one by one), **Write profiles** (people with an empty page).
-- Before anything is sent, a confirm with the count and the estimated cost; it all goes through the Action as one request per kind, so the device can be closed. Progress shows in Vault & settings → Filling in saved links.
-
 ### 8. "What do I have?" while browsing
 - A second bookmarklet, **⌕ Knowledge Hub**, beside the save one: on any page it opens the app's small window at `#lookup?url=&title=&text=` showing: whether I've saved this page (the URL normalised: no tracking parameters, `www`, `m.`), what else I have from this site and this author, my people and topics named in its title, and related items (MiniSearch on the title and the selected text, then the same scoring as Related). Save it from there if it's new. No Claude, nothing leaves the device.
 - On the iPhone and iPad, the same from Safari's share sheet through a second Shortcut (opens the installed app at `#lookup`).
-- A Chrome extension that shows a badge on its own (Recall's augmented browsing) is a follow-up: it would need its own copy of the vault (a token and a sync), which the bookmarklet doesn't.
 
-### 9. More to save: images, EPUBs, social posts
+### 9. More to save: images, EPUBs
 - **Images** (milestone 68): the + sheet takes a photo or screenshot (a page of a book, a slide, a tweet's screenshot, a whiteboard). It's made smaller on the device (longest side 2000 px, JPEG ~85%, usually 200–600 KB) and goes to `Images/` in the vault through the contents API like a PDF; a saved link of type `image` is its page (`image: "[[Images/x.jpg]]"`): the picture, its text and a short description, topics, notes. The text and description come from Claude Haiku 5.5's vision (device key, else the Action), on request or automatically per the summaries setting; Hebrew and handwriting included. The text is searchable and can be highlighted like an article's. **`![[x.jpg]]` embeds show inline** in every note (the §5 follow-up), loaded from the device's copy, else the vault.
 - **EPUB books** (69): the + sheet takes an EPUB (DRM-free only; Apple Books and Kindle purchases won't open, and it says so). It's read on the device (the zip's spine, in order) into chapter notes in `Books/<Title>/`, the same kind and page as rsarchive books (chapter reader, highlights to the book's saved link, Listen, Find, cards, Ask), with a saved link of type `book` as its home. Only the text: the EPUB file stays on this device (IndexedDB), never in the vault; images inside it are dropped (a follow-up could keep small ones in `Images/`).
-- **Social posts** (70): the enricher learns each site's own way in: X / Twitter through its public oEmbed (the text, author, date), Bluesky and Mastodon through their public APIs (a thread's posts in order), Reddit's `.json` (the post and the top comments), Hacker News through Algolia's API (the story's link and top comments), Threads, Instagram, LinkedIn and Substack notes from the page's own tags (often only the caption). A post's text goes in `.hub/articles/` like an article, with type `post`; a short one shows whole on its page. When a site gives nothing to a robot, the bookmarklet sends the text I see on the page (it already sends the selection; it will send the post's text when nothing is selected).
-
-### 10. Imports
-- **Links** (71): Vault & settings → Import: a **Pocket** export (its CSV: title, URL, time added, tags; Pocket closed in 2025 but its export files still read), browser **bookmarks** (the HTML every browser exports; folders become tags), a **CSV** with a URL column, or a pasted list of URLs. A preview first: how many are new, already saved (same normalised URL) or not links; tags can be mapped to topics or kept as tags; everything else goes to the Inbox's To file. Written in batches of 200 as saved links with `enrich: pending` and their original date as `added`; the enricher works through them over its runs (a cap per run so one run doesn't take an hour), and Claude summaries follow the summaries setting (every link would cost about $1 per 1,000 on Haiku; the preview says so).
-- **Highlights** (72): Kindle's `My Clippings.txt` (from the Kindle over USB), the Kindle notebook page (read.amazon.com/notebook, through a bookmarklet that reads the book open there, so it works for books read on the phone too), and Readwise's CSV export. Each book is matched to a saved link by title and author (else a new one, type `book`, with the author linked to People when I have them); highlights go into its `## Highlights` as `>` quotes with the location or page as the comment (`loc. 1234`, `p. 56`) and my Kindle note under it. Already imported quotes are skipped (the same hash cards use), so it can run again. Apple Books (a database on the Mac a web page can't open) is a follow-up, maybe as a script.
 
 ### Code (where things go)
-- `shared/mentions.ts` (mentions, related scoring), `shared/transcripts.ts` (caption tracks → paragraphs with times, `podcast:transcript` formats: SRT, VTT, JSON), `shared/imports.ts` (Pocket CSV, bookmarks HTML, CSV, My Clippings, Readwise CSV; all DOM- and Node-free with tests on real sample files), `shared/cards.ts` gains `## Cards` lines.
+- `shared/mentions.ts` (mentions, related scoring), `shared/transcripts.ts` (caption tracks → paragraphs with times; DOM- and Node-free with tests on real sample files), `shared/cards.ts` gains `## Cards` lines.
 - `src/lib/claude.ts`: the device client every feature uses (the key, the SDK loaded on first use, typed errors, the cost of each call into a per-device tally that Vault & settings adds to the Action's), moved out of `components/nutrition/estimate.tsx`.
-- `src/state/ask.ts` grows into Ask's loop and tools; `views/Ask.tsx`; `components/ExplainSheet.tsx`, `components/Listen.tsx` (+ dock), `components/CardDraft.tsx`, `views/Lookup.tsx`, `components/ImportSheet.tsx`.
-- Enricher: `enricher/transcripts.ts` (YouTube captions, podcast feeds, the whisper.cpp step), `enricher/social.ts`, request kinds `explain`, `vaultask`, `cards`, `ocr`, `transcribe`; the vault workflow gets a whisper step that only runs for `transcribe` requests (needs the token's Workflows permission once).
+- `src/state/ask.ts` grows into Ask's loop and tools; `views/Ask.tsx`; `components/ExplainSheet.tsx`, `components/Listen.tsx` (+ dock), `components/CardDraft.tsx`, `views/Lookup.tsx`.
+- Enricher: `enricher/transcripts.ts` (YouTube captions), request kinds `explain`, `vaultask`, `cards`, `ocr`.
 
 ### Milestones (58–72)
 58. **Listen**: read aloud on the reader, chapters, notes and summaries; the dock; voices and speed per device.
@@ -622,15 +608,10 @@ What Recall (recall.it), Readwise Reader and NotebookLM have that the hub doesn'
 61. **Ask the vault**: `#ask`, the tool loop with `search` / `read` / `topic` / `backlinks`, citations that open the passage, streaming, cost per answer, the Action fallback.
 62. **Ask, part 2**: threads on the device, Save as note / Add to note, suggested questions, Also the web, Include locked notes, Ask about this topic.
 63. **YouTube transcripts**: captions into the reader with times, the bookmarklet and Shortcut fallback, summaries with times that play the video there, highlights with times.
-64. **Podcasts**: episode links to feeds, published transcripts, Transcribe (whisper.cpp in the Action).
 65. **Claude's cards**: Make cards (draft, tick, edit), `## Cards` in the page, review with highlight cards, Type the answer.
-66. **Bulk AI actions**: the Claude group in the ••• menu, the cost confirm, progress.
 67. **What do I have?**: the lookup bookmarklet and `#lookup`, the iOS Shortcut.
 68. **Images**: `Images/`, the image page, OCR and description, inline `![[…]]` images everywhere.
 69. **EPUBs**: read on the device into `Books/`, the file kept on the device only.
-70. **Social posts**: per-site readers in the enricher, the bookmarklet's page text.
-71. **Import links**: Pocket, bookmarks, CSV, a list; the preview; batches through the enricher.
-72. **Import highlights**: My Clippings, the Kindle notebook bookmarklet, Readwise CSV; matching books, skipping repeats.
 
 Status 2026-11-30: 58 built (Listen: the button on the article reader, chapters, notes, journal entries, people and summaries; the dock; speed and voices in the Aa panel). Checked in headless Chrome with a stand-in speech engine (order, languages, code skipped, place kept, speed, the dock at phone and desktop widths, light and dark). Since checked on the real devices (2026-12-06).
 
@@ -642,7 +623,7 @@ Change 2026-11-30 (asked by the user): **Explain only from the device**. No key 
 
 Change 2026-12-11 (asked by the user): the selection button is labelled **Claude** (was Explain), and the sheet (titled Claude) no longer asks by itself: nothing goes to Claude until Explain, Define, Context or Ask is picked.
 
-Change 2026-12-11 (asked by the user): **a topic's Timeline and live preview** (§5's follow-ups). *Timeline*: a new frontmatter field `period:` on saved links, notes and topics, the years a page is about (not `year:`, when it was published): `1789–1799`, `27 BC–476`, `427–347 BC`, `5th century BC`, `5th–3rd century BC`, `1960s`, `1800s`, `c. 1450`, `1948–present`, a bare year (written as a number); read by `periodOf` in `shared/periods.ts`. Every topic page has a Timeline tab: saved links, notes, study paths and recipes by their period, people by their lives (a switch), subtopics with a period as bands, on the People timeline's axis (`axisOf`, the bars now `components/Timeline.tsx` for both); what has no period is listed under it, each opening the Period sheet (also More → Period… on saved links, notes and topics, and a line under the title). Chose a field over deriving the period from the subtopic (coarse) and over Claude filling it in (not asked for). *Live preview*: `components/editor/livePreview.ts`, decorations only, Markdown's marks hidden off the lines the selection is on (all of them while the editor isn't focused); the Aa panel's Editor switch (Live preview / Markdown, per device, default Live preview). ⌘-click opens a link; a tap on a task box ticks it without moving the cursor (stopped at `touchstart`, before iOS places the caret). Embeds, images, tables, footnotes and tags stay as written. Checked: tests (`tests/periods.test.ts`), the UI audit on iPhone, iPad and Mac (new screens `topic-timeline`, `sh-period`, `link-period`, `edit-live`: the marks hidden, a box ticked by a tap). Not yet tried on the real devices.
+Change 2026-12-11 (asked by the user): **a topic's Timeline and live preview** (§5's follow-ups). *Timeline*: a new frontmatter field `period:` on saved links, notes and topics, the years a page is about (not `year:`, when it was published): `1789–1799`, `27 BC–476`, `427–347 BC`, `5th century BC`, `5th–3rd century BC`, `1960s`, `1800s`, `c. 1450`, `1948–present`, a bare year (written as a number); read by `periodOf` in `shared/periods.ts`. Every topic page has a Timeline tab: saved links, notes, study paths and recipes by their period, people by their lives (a switch), subtopics with a period as bands, on the People timeline's axis (`axisOf`, the bars now `components/Timeline.tsx` for both); what has no period is listed under it, each opening the Period sheet (also More → Period… on saved links, notes and topics, and a line under the title). Chose a field over deriving the period from the subtopic (coarse) and over Claude filling it in (not asked for). *Live preview*: `components/editor/livePreview.ts`, decorations only, Markdown's marks hidden off the lines the selection is on (all of them while the editor isn't focused); the Aa panel's Editor switch (Live preview / Markdown, per device, default Live preview). ⌘-click opens a link; a tap on a task box ticks it without moving the cursor (stopped at `touchstart`, before iOS places the caret). Embeds, images, tables, footnotes and tags stay as written. Checked: tests (`tests/periods.test.ts`), the UI audit on iPhone, iPad and Mac (new screens `topic-timeline`, `sh-period`, `link-period`, `edit-live`: the marks hidden, a box ticked by a tap). Tried on the devices 2026-12-16.
 
 Status 2026-12-03: 61 and 62 built (asked by the user). `#ask` (the sidebar, the ✦ in the phone's top bar, ⌘K's last row "Ask Claude: …" or ⌘↩, and ✦ on a topic page for that topic): Claude calls `search` (MiniSearch, plus saved links' summaries and article text, with kind / topic / tag / date filters), `read` (a file or one section), `topic` and `backlinks`; results go back as `search_result` blocks, so the answer cites passages, shown as numbered chips that open the page at the passage (`?find=`) and a Sources list with the quotes. Streamed, with the steps shown, model and cost under each answer. Changed from the plan: **no Action fallback** (the user's rule: Claude features only from the device's key), and **the model is chosen in Vault & settings → Claude** ("Ask the vault", Sonnet 5.5 by default). Part 2: follow-ups in a thread (earlier answers go back compact, with their sources), the last 50 threads on the device (IndexedDB; a thread that read locked notes is never kept, and stays locked), Save as note (`Notes/Asked/<question>.md`, tag `asked`: a `[!question]` callout, the answer with footnotes `[^n]: [[link]]: “quote”`, the topics its sources share; locked if it cites a locked note), Add to note (a `[!info] Claude: …` callout with its footnotes, renamed if the note has its own; with Undo), suggested questions from the week's pages, Also the web (web search, the 2026 tool on Sonnet / Opus), Include locked notes. Checked: tests (`tests/vaultask.test.ts`, the citation chip in `tests/markdown.test.ts`), typecheck and build. Since checked on the real devices (2026-12-06).
 
@@ -651,15 +632,11 @@ Status 2026-12-03: 65 built (asked by the user). More → **Make flashcards with
 ### Open questions (to answer before the milestone)
 - 61: answered: Sonnet 5.5 by default, changeable in Vault & settings → Claude (Haiku / Sonnet / Opus).
 - 62: answered: `Notes/Asked/`.
-- 64: is whisper in the Action worth it, or are published transcripts enough for the shows I listen to?
 - 68: images in the vault (≤ ~600 KB each after shrinking) are fine, or keep them device-only like big PDFs?
-- 72: answered 2026-12-15: the Kindle app on the iPad, no Kindle device, so the notebook page (built in §38); My Clippings is dropped.
 
 ### Follow-ups
 - Multiple-choice and matching quiz cards.
-- A Chrome extension for "What do I have?" without a click.
 - ~~Apple Books highlights (a Mac script).~~ Built in §38 (the Mac app reads them).
-- Better voices for Listen through a TTS service (costs, and the text leaves the device).
 - EPUB images kept in `Images/`.
 
 ## 17. Reminders by push (planned 2026-12-02, built 2026-12-03)
@@ -698,7 +675,7 @@ Notifications on the iPhone, the iPad and the Mac when the app is closed: a fast
 ### Setting it up (once, by the user)
 1. A free Cloudflare account; `npx wrangler login` on the Mac (opens the browser).
 2. In `push-worker`: `npm run keys` makes the VAPID key pair (once, for every app) and `npm run add-app -- knowledge-path` makes that app's API key; both are stored as Worker secrets (`wrangler secret put`), and the app's key is shown once to paste into the app.
-3. `npm run deploy` (`wrangler deploy`). Later changes deploy the same way, by hand: a Cloudflare token isn't kept in GitHub (a deploy-on-push Action would need one; possible later).
+3. `npm run deploy` (`wrangler deploy`). Later changes deploy the same way, by hand: a Cloudflare token isn't kept in GitHub.
 
 ### Milestones
 73. **The Worker**: the `itzik-a/push-worker` repo (private, made with my OK; wrangler config, the apps list, the Durable Object, the alarm, VAPID signing, sending, dropping dead devices, the API with a key per app and CORS), `keys` / `add-app` / `deploy`, tests with Cloudflare's Vitest pool (a stand-in push service: the right headers, a 410 drops the device, the alarm moves to the next reminder, one app's key can't reach another app). Check on the free plan that Durable Object alarms are allowed; if not, D1 + cron.
@@ -720,12 +697,7 @@ Status 2026-12-03: 74–77 built (app commits 072b1e7 and the finishing one; the
 - Staying a web app (not Tauri on the iPhone), so this is how reminders reach every device.
 
 ### Later
-- **Piano Path and Language Path**, once the hub's reminders have worked for a while: each copies `webpush.ts` and the sign-up, gets `add-app`, and works out its own reminders (Piano Path: practice not done by a time; Language Path: cards due, the day's goal not met). Each Home Screen app asks for permission separately; iOS treats them as separate apps even on one origin.
-- Anime: "a new episode of …" when AniList's airing time passes (the airing schedule is already cached per device).
-- A journal prompt at a time I choose, on days with no entry yet.
-- Finance: a loan payment or a recurring bill a day before (the data is encrypted in its own gist; the reminder would be sealed the same way, so the Worker learns nothing).
 - "Done" as a notification button on the Mac in Chrome (iOS and Safari don't have buttons).
-- Deploying the Worker from an Action on push (needs a Cloudflare API token as a repo secret).
 
 ## 18. Paper and a better Pencil (planned and built 2026-12-02)
 
@@ -877,7 +849,7 @@ RSUs are an investment of their own kind, made of **grants**: the company's tick
 - **Attaching**: the note and journal pages' paperclip (from 768 px; the More menu everywhere), `/file` (also `/attach`, `/pdf`, `/image`), the keyboard bar, and Attach files in the + sheet's Note form (a note with only files is named after the first). No passphrase here yet: the passphrase sheet first.
 - **Settings** (Vault & settings → Locked notes): how many files, what's kept here and what waits to go, and files no note embeds any more, to delete (not offered while a locked note here is still sealed, since its embeds can't be seen).
 - Code: `shared/attachments.ts` (format, keys file, embeds; tests in `tests/attachments.test.ts`), `src/state/attachments.ts`, `components/Attachments.tsx` (`FileEmbed`, `FileViewer`; sheet `{ kind: "file" }`, and `{ kind: "pdf", file }`), `src/lib/attach.ts` (`attachTo` for the editor), audit screens `note-files`, `note-files-locked`, `sh-file-image`, `sh-file-text`, `sh-file-pdf`, `sh-private-files`.
-- **Later, if wanted**: lock an existing saved PDF (move it from `PDFs/` into a locked file); paste or drop a file into the editor; full-text search inside locked PDFs (would need a decrypted index).
+- **Later, if wanted**: paste or drop a file into the editor. (Locking a saved PDF and searching inside locked PDFs dropped 2026-12-16.)
 
 ## 26. The launcher (planned and built 2026-12-07)
 
@@ -906,7 +878,7 @@ RSUs are an investment of their own kind, made of **grants**: the company's tick
 - **Works with an older app build**: the page keeps `?capture=mac` and the window label, so the installed app shows the launcher at once after the deploy, in its old window with a title bar; the new build brings the floating panel, the screen the pointer is on, copying through the clipboard plugin and the links.
 - **Changes from the plan**: on an empty ⌘K, Today's journal comes first (↩ there would otherwise have ended a running fast); after a site keyword the vault is searched for the words alone and no new note / journal / shopping rows are offered.
 - **Fixed after first use (2026-12-07)**: web searches (`g …`, `w …`, the default engine's row) did nothing in the Mac app. The capability had `opener:allow-open-url` with no URL scope, so the opener refused every address and the error was dropped. Now `opener:allow-default-urls` gives it http(s), mailto and tel, and `openWeb` falls back to `window.open` (the new-window handler sends other sites to the browser), which also covers builds from before the fix. Checked by the user.
-- **Not yet tried by hand** (needs the user, after installing the new .dmg): the panel's look and place over other apps, ⌃⌥Space twice to close, ⌘Z after a save, Copy, and the `knowledgehub://` links from Raycast or Terminal (`open "knowledgehub://note?text=Hello"`).
+- **Tried by hand** (2026-12-16): the panel's look and place over other apps, ⌃⌥Space twice to close, ⌘Z after a save, Copy, and the `knowledgehub://` links.
 
 ### Not in this plan
 - Launching apps, files (Spotlight's `mdfind`), a calculator, clipboard history: Raycast's (the user's choice).
@@ -935,7 +907,7 @@ RSUs are an investment of their own kind, made of **grants**: the company's tick
 - **Checked**: typecheck, the tests (`tests/words.test.ts`: what's typed, Wiktionary's HTML (form-of, ruby, styles, entities), the order of languages, the card lines), the UI audit's new screens on every device and theme (⌘K's "def …" row, the word view, a form-of word, ↩ saving `gato (Portuguese, noun)::cat …` into `Words/Portuguese words.md`, Tab's edit form, a word note with Review, #review?of=, the settings), answered by made-up Wiktionary data; the real API answered for Polish, Greek, Japanese, Arabic and Portuguese words while planning (CORS open).
 - **Changes from the plan**: "Review N due" is a line under the word note's title (words, to review, Review); the filtered #review's picker shows whenever cards come from two or more pages; Space says the word in the word view.
 - **Changed after first use (2026-12-11)**: Claude is asked only from More with Claude / ⌘↩, never by itself (the user's rule); `tr … to X` shows a hint to ask it, with English's Wiktionary entries first. A launcher window still on older code hands a look-up to ⌘K in the main window. Both Mac windows now move to a new deploy by themselves (`src/lib/update.ts`).
-- **Not yet tried by hand** (needs the user): the launcher's word view in the Mac app (no new build needed: the page is the live site), More with Claude with the real key, Say it on the iPhone, iPad and Mac.
+- **Tried by hand** (2026-12-16): the launcher's word view in the Mac app, More with Claude with the real key, Say it on the iPhone, iPad and Mac.
 
 ### Not in this plan
 - macOS's built-in Dictionary and Apple Translation (both native; Apple Translation has no Greek and only Brazilian Portuguese).
@@ -965,7 +937,7 @@ RSUs are an investment of their own kind, made of **grants**: the company's tick
 
 ### Status 2026-12-11
 
-108–115 built, one commit each. **Changed from the plan while building**: rates are loaded by `src/lib/answers.ts` (no `src/lib/rates.ts`); the wrong-layout row is handled by the views themselves (`layout:<text>` sets the field), so there's no `LaunchResult.query`; the expense messages are one pair, `kp:fin` (op `state` / `unlock` / `add`) and `kp:fin-answer`, not `kp:fin-state` / `kp:fin-unlock` / `kp:fin-add`; the clipboard's are `kp:clip-ask` / `kp:clip-chunk` / `kp:clip-done` / `kp:clip-stop`; the launcher shows the preview from 800 px wide and ⌘K from 1000 px with a mouse or trackpad (not 900). **Checked**: typecheck and the tests (64 files, 661 tests; new: calc 15, time zones 8, layout 5, expense 6, clipboard 6); `cargo check`; the UI audit's new screens in every theme (answers with the rates mocked, the layout row, the clipboard rows, the expense view locked, open and added to Finance, the preview pane on the Mac). The audit found the expense view's foot (its Add button) hidden on touch screens, the chosen category not marked, and ₪ / $ under 44 px: fixed. **Not checked here**: the launcher window itself and the Scratchpad window (only in the real app), a real Claude answer on the clipboard, a real PIN. The Scratchpad, the wider launcher and the second shortcut need the new Mac build; the rest reaches the app with the deploy.
+108–115 built, one commit each. **Changed from the plan while building**: rates are loaded by `src/lib/answers.ts` (no `src/lib/rates.ts`); the wrong-layout row is handled by the views themselves (`layout:<text>` sets the field), so there's no `LaunchResult.query`; the expense messages are one pair, `kp:fin` (op `state` / `unlock` / `add`) and `kp:fin-answer`, not `kp:fin-state` / `kp:fin-unlock` / `kp:fin-add`; the clipboard's are `kp:clip-ask` / `kp:clip-chunk` / `kp:clip-done` / `kp:clip-stop`; the launcher shows the preview from 800 px wide and ⌘K from 1000 px with a mouse or trackpad (not 900). **Checked**: typecheck and the tests (64 files, 661 tests; new: calc 15, time zones 8, layout 5, expense 6, clipboard 6); `cargo check`; the UI audit's new screens in every theme (answers with the rates mocked, the layout row, the clipboard rows, the expense view locked, open and added to Finance, the preview pane on the Mac). The audit found the expense view's foot (its Add button) hidden on touch screens, the chosen category not marked, and ₪ / $ under 44 px: fixed. **Tried on the devices 2026-12-16**: the launcher window, a real Claude answer on the clipboard, a real PIN. **Still to try**: the Scratchpad window, the wider launcher and the second shortcut (they need the new Mac build).
 
 ## 29. Google voices for Listen and Say it (planned and built 2026-12-12)
 
@@ -1038,7 +1010,7 @@ Built. On the iPhone: Claude 2.4 → ~1 screen (models folded; 2 open), Search &
 125. **Clean-up and docs**: the reading-view code these pages no longer use (EditToggle's place-keeping, FloatEdit, editspot, fold.ts if unused), CLAUDE.md, FEATURES.md, this plan's status; the UI audit; deploy.
 
 ### Status 2026-12-12
-120–125 built, one commit each (120's commit says "117"). **Changed from the plan while building**: the level badge sits in the margin and CodeMirror's scroller is `overflow: visible` so it isn't clipped (on the iPhone it fits the 20 px margin); headings' sizes moved onto their lines (both editor modes) so the badge matches the heading's first line; a list item's chevron sits before its bullet, a heading's after its text (the margin is the badge's); a tap on a link or tag that the cursor is already in edits it instead of following; drawn blocks are rendered by the reading view's own `Markdown` in a React root (so sketches, embeds and locked files behave as they did); ticked boxes sink in the editor where they sank in reading; the Claude button for a selection sits above the keyboard bar, and on wide screens is centred over the note. **Removed**: the reading view on those pages (`NoteBody` is only the editor), "edit where I'm reading" (`lib/editspot.ts`, the editor's top-line report, `data-line` in rendered Markdown), the reading view's DOM folding (`fold.ts` keeps only the store), `cardsForReading`; the study path keeps Edit / Done and the floating button. **Checked**: typecheck, the build, the tests (70 files, 705; new `tests/live-preview.test.ts`, `tests/editor-folding.test.ts`, `tests/highlights-section.test.ts`), the UI audit on the iPhone, iPad and Mac (`edit-live`, `edit-live-heading`, `edit-fold`, `edit-explain`, `edit-sink`, the note screens, Listen); the findings left are older ones. **Not checked here** (needs the user): typing on the real iPhone and iPad (the keyboard with atomic marks, Backspace, the badge menu by touch), Hebrew headings' badge and chevrons (right-to-left), long notes' speed.
+120–125 built, one commit each (120's commit says "117"). **Changed from the plan while building**: the level badge sits in the margin and CodeMirror's scroller is `overflow: visible` so it isn't clipped (on the iPhone it fits the 20 px margin); headings' sizes moved onto their lines (both editor modes) so the badge matches the heading's first line; a list item's chevron sits before its bullet, a heading's after its text (the margin is the badge's); a tap on a link or tag that the cursor is already in edits it instead of following; drawn blocks are rendered by the reading view's own `Markdown` in a React root (so sketches, embeds and locked files behave as they did); ticked boxes sink in the editor where they sank in reading; the Claude button for a selection sits above the keyboard bar, and on wide screens is centred over the note. **Removed**: the reading view on those pages (`NoteBody` is only the editor), "edit where I'm reading" (`lib/editspot.ts`, the editor's top-line report, `data-line` in rendered Markdown), the reading view's DOM folding (`fold.ts` keeps only the store), `cardsForReading`; the study path keeps Edit / Done and the floating button. **Checked**: typecheck, the build, the tests (70 files, 705; new `tests/live-preview.test.ts`, `tests/editor-folding.test.ts`, `tests/highlights-section.test.ts`), the UI audit on the iPhone, iPad and Mac (`edit-live`, `edit-live-heading`, `edit-fold`, `edit-explain`, `edit-sink`, the note screens, Listen); the findings left are older ones. **Tried on the devices 2026-12-16**: typing on the real iPhone and iPad (the keyboard with atomic marks, Backspace, the badge menu by touch), Hebrew headings' badge and chevrons (right-to-left), long notes' speed.
 
 ## 33. A calmer look, like Bear (planned 2026-12-12)
 
@@ -1139,7 +1111,7 @@ MapLibre GL with **OpenFreeMap** tiles (free, no key), loaded on first use throu
 137. **Bookings**: the booking sheet (add, edit, by kind), copy a ref, lock offered, booking reminders by push, the next booking on Home.
 138. **Docs** (FEATURES.md, CLAUDE.md, this plan's status), the UI audit, deploy.
 
-Status 2026-12-12: 133–138 built, one commit each. Changed while building: Claude's legs don't go through `/ask` but a sheet of their own (`components/LegsSheet.tsx`, the device's key, web search; its answer is checked and edited before Save); booking reminders are `alerts:` in the trip's frontmatter, not in the booking line, so a locked trip's reminders read the same on a device without the passphrase (the push sync removes what a device doesn't work out). Checked: typecheck, the tests (trips, geo, ordering, legs, alerts), the UI audit's trip screens on every device and theme (the map with WebGL in headless Chrome). Still to check on the devices: drag and drop, long-press to drop a pin, the real tiles and where I am, short Google links in the Mac app (needs a rebuild, `npm run mac:build`), a booking reminder arriving.
+Status 2026-12-12: 133–138 built, one commit each. Changed while building: Claude's legs don't go through `/ask` but a sheet of their own (`components/LegsSheet.tsx`, the device's key, web search; its answer is checked and edited before Save); booking reminders are `alerts:` in the trip's frontmatter, not in the booking line, so a locked trip's reminders read the same on a device without the passphrase (the push sync removes what a device doesn't work out). Checked: typecheck, the tests (trips, geo, ordering, legs, alerts), the UI audit's trip screens on every device and theme (the map with WebGL in headless Chrome). Tried on the devices 2026-12-16: drag and drop, long-press to drop a pin, the real tiles and where I am, a booking reminder arriving. Still to check: short Google links in the Mac app (needs a rebuild, `npm run mac:build`).
 
 ### Ideas noted (not in 133–138)
 - **Places from a saved link**: "Lisbon's 20 best cafés" → Claude lists its places (on tap) → I tick which go into the trip.
@@ -1210,7 +1182,7 @@ All three built. Training: its lists are rows with hairlines, a superset or circ
 - Recurring is violet (`--s7`), one-off keeps the expense orange.
 
 ### Status 2026-12-14
-Built (one milestone): tests in `tests/finance-split.test.ts`, the audit screen `fin-cashflow-recurring` (no findings on the iPhone, iPad and Mac in light and dark). Not yet tried on the devices.
+Built (one milestone): tests in `tests/finance-split.test.ts`, the audit screen `fin-cashflow-recurring` (no findings on the iPhone, iPad and Mac in light and dark). Tried on the devices 2026-12-16.
 
 ## 38. Books from Apple Books and Kindle (planned and built 2026-12-16)
 
@@ -1260,6 +1232,6 @@ Built (one milestone): tests in `tests/finance-split.test.ts`, the audit screen 
 - Left as they were: the accent (links, the roadmap and Explore marks, bullets), trip places' and bookings' emoji (they're the file's format and the map's pins), Finance's category emoji.
 
 ### Status 2026-12-16
-Built (milestone 155): tests in `tests/icons.test.ts`, audit screens `sh-topic-icons` and `sh-habit-icons`. Not yet tried on the devices.
+Built (milestone 155): tests in `tests/icons.test.ts`, audit screens `sh-topic-icons` and `sh-habit-icons`. Tried on the devices 2026-12-16.
 
 **Revised the same day** (milestone 156), after the user saw it: the grey rings looked like outlines, so a habit's check is a 30 px soft grey disc with no outline, **red (the accent) when done** again, a bit bigger than the ring and smaller than the old 44 px circle; the play / start buttons lose their disc (the icon alone, grey); the week strip (36 px), mini week and heatmap back to the accent. Roadmap and Explore heading icons grey. Ask the vault: the question box one bordered field with the text area bare inside (it was a grey field flush with a floating card), the model and Ask kept together at the end, suggestions a quiet **Try asking** list instead of grey pills; audit screen `ask-key` (with a key). Then the emoji left in rows and page heads: study paths (🧭 → compass), trips (🧳 → the suitcase icon, flat with no tile), recipes without a photo (🍲), a person's To read list (🔗 / 📕), the launcher preview's 🔒, bookings and trip places (their emoji drawn by `Glyph`, with new icons for pin, bag, ticket, train, bus, ship, car and lock); a booking reminder's ⏰ is the bell. The trip map's pins stay emoji for now.
