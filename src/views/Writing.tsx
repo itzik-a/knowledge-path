@@ -16,7 +16,7 @@ import { Menu, Seg } from "../components/ui";
 import { longDate, shortDate, todayISO } from "../lib/dates";
 import { docHref, go } from "../lib/route";
 import { useIndex } from "../state/store";
-import { createEssay, createInsight, dropSeed, growSeed, openLesson, seedToToday, seedsReviewed, setWritingPrefs, startCourse, useWritingPrefs } from "../state/writing";
+import { createDrill, createEssay, createInsight, dropSeed, growSeed, openLesson, seedToToday, seedsReviewed, setWritingPrefs, startCourse, useWritingPrefs } from "../state/writing";
 
 type Tab = "week" | "seeds" | "course" | "pieces";
 const TABS: { id: Tab; label: string; href: string }[] = [
@@ -60,6 +60,8 @@ export function Writing({ sub }: { sub?: string }) {
               { label: "New insight note", run: () => go(docHref(createInsight({}))) },
               { label: "New mini essay", run: () => go(docHref(createEssay("mini"))) },
               { label: "New article", run: () => go(docHref(createEssay("article"))) },
+              "-",
+              ...DRILLS.map((x) => ({ label: `Drill: ${x.name}`, run: () => go(docHref(createDrill(x.id))) })),
               "-",
               { label: "Reflect on journal days", checked: prefs.reflect !== false, run: () => setWritingPrefs({ reflect: prefs.reflect === false ? undefined : false }, prefs.reflect === false ? "Reflect shows on journal days" : "Reflect hidden on journal days") },
               { label: "Dig in the third person", checked: !!prefs.thirdPerson, run: () => setWritingPrefs({ thirdPerson: prefs.thirdPerson ? undefined : true }, prefs.thirdPerson ? "Dig asks about “you”" : prefs.name ? `Dig asks about ${prefs.name}` : "Dig asks by name: set it from a journal day's Reflect ⋯") },
@@ -166,8 +168,15 @@ function WeekCard({ p }: { p: WeekProgress }) {
         {act}
       </div>
       {info.drills.length > 0 && (
-        <p className="small write-drill"><b>Drill:</b> {info.drills.map((id) => DRILLS.find((d) => d.id === id)!).map((d) => <span key={d.id}>{d.name}: <span className="muted">{d.what}</span> </span>)}
-          {p.drillsDone > 0 && <span className="muted"> · {p.drillsDone} done this week</span>}</p>
+        <div className="write-drill">
+          {info.drills.map((id) => DRILLS.find((d) => d.id === id)!).map((d) => (
+            <div key={d.id} className="write-panel-row">
+              <span className="grow small"><b>Drill: {d.name}.</b> <span className="muted">{d.what}</span></span>
+              <button type="button" className="btn ghost sm" onClick={() => go(docHref(createDrill(d.id)))}>Start</button>
+            </div>
+          ))}
+          {p.drillsDone > 0 && <p className="muted small">{p.drillsDone} done this week</p>}
+        </div>
       )}
     </section>
   );

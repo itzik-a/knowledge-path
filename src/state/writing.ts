@@ -2,9 +2,10 @@
    vault when first opened, and new writing pieces. The course itself is shared/writing.ts. */
 import { isSealed } from "../../shared/private.ts";
 import { ESSAY_STAGES, essayId, rebuildBody, replaceParagraph, snapDir, snapPath, snapStamp, stagePatch, type EssayStage } from "../../shared/essay.ts";
+import { KERNEL_SETS, drillBody, kernelBlock, kernelSet, withSection } from "../../shared/drills.ts";
 import { droppedLine, findSeedLine, grownLine, seedTitle, type Seed } from "../../shared/seeds.ts";
 import { journalPath, setBody, setFrontmatter, splitFrontmatter, todayISO } from "../../shared/vault.ts";
-import { COURSE_DIR, ESSAYS_DIR, INSIGHTS_DIR, lessonById, lessonPath, writingPrefsOf, type EssayForm, type WritingPrefs } from "../../shared/writing.ts";
+import { COURSE_DIR, DRILLS_DIR, ESSAYS_DIR, INSIGHTS_DIR, drillName, lessonById, lessonPath, writingPrefsOf, type DrillKind, type EssayForm, type WritingPrefs } from "../../shared/writing.ts";
 import { createNote } from "./actions";
 import { docHref, go } from "../lib/route";
 import { showToast } from "../lib/toast";
@@ -211,6 +212,28 @@ export function replaceDraftParagraph(path: string, old: string, next: string): 
   writeFile(path, setBody(c, body));
   showToast("Paragraph rewritten", { label: "Undo", run: () => writeFile(path, c) });
   return true;
+}
+
+// ── drills ──────────────────────────────────────────────────
+/** A new drill note for today: `Writing/Drills/2026-12-16 Cut it.md`. */
+export function createDrill(kind: DrillKind): string {
+  const n = Math.floor(Date.now() / 86400000);
+  return createNote({
+    title: `${todayISO()} ${drillName(kind)}`,
+    folder: DRILLS_DIR,
+    fm: { writing: "drill", drill: kind, kernel: kind === "combine" ? n % KERNEL_SETS.length : undefined, inbox: false },
+    body: drillBody(kind, n),
+  });
+}
+
+/** Combining: the next set of short sentences in place of these. */
+export function nextKernelSet(path: string) {
+  const c = readFile(path);
+  if (c == null) return;
+  const { fm, body } = splitFrontmatter(c);
+  const k = (typeof fm.kernel === "number" ? fm.kernel : 0) + 1;
+  writeFile(path, setFrontmatter(setBody(c, withSection(body, "Short sentences", kernelBlock(kernelSet(k)))), { kernel: k % KERNEL_SETS.length }));
+  showToast("Another set of sentences", { label: "Undo", run: () => writeFile(path, c) });
 }
 
 // ── seeds ───────────────────────────────────────────────────

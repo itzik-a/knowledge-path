@@ -3190,3 +3190,5 @@ button.write-tick { border: 1px solid var(--line); background: none; padding: 0;
 .write-version.on { background: var(--surface-2); }
 .write-version input[type="radio"] { margin-top: .5em; flex: none; }
 .write-version textarea { flex: 1; min-height: 2.4em; resize: vertical; field-sizing: content; }
+.write-drill { display: grid; gap: 6px; }
+.write-drill .grow { flex: 1 1 14em; }

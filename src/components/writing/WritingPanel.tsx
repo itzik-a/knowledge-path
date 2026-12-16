@@ -8,12 +8,13 @@ import {
   snapStamp, splitSentences, wordDiff,
 } from "../../../shared/essay.ts";
 import { todayISO } from "../../../shared/vault.ts";
-import { LESSONS, STAGES, essayFormOf, insightChecks, pieceOf, stageOf } from "../../../shared/writing.ts";
+import { DRILLS, LESSONS, STAGES, essayFormOf, insightChecks, pieceOf, sectionText, stageOf } from "../../../shared/writing.ts";
+import { drillMeasure, longWords } from "../../../shared/drills.ts";
 import { shortDate } from "../../lib/dates";
 import { docHref } from "../../lib/route";
 import { readFile, useVault } from "../../state/store";
 import {
-  addSource, checkAgainstSources, closeTheBook, deleteSnapshot, openLesson, rebuildArticle, removeSource, replaceDraftParagraph, restoreSnapshot, saveSnapshot, setEssayGoal, setEssayStage,
+  addSource, checkAgainstSources, closeTheBook, deleteSnapshot, nextKernelSet, openLesson, rebuildArticle, removeSource, replaceDraftParagraph, restoreSnapshot, saveSnapshot, setEssayGoal, setEssayStage,
   setEssayTarget, setLessonDone, setStage, snapshotsOf, toggleCheck,
 } from "../../state/writing";
 import { IconCheck, IconClose, IconMore } from "../Icons";
@@ -24,7 +25,47 @@ export function WritingPanel({ d, ix }: { d: Doc; ix: Index }) {
   if (kind === "lesson") return <LessonBar d={d} />;
   if (kind === "insight") return <InsightPanel d={d} ix={ix} />;
   if (kind === "essay") return <EssayPanel d={d} />;
+  if (kind === "drill") return <DrillPanel d={d} ix={ix} />;
   return null;
+}
+
+// ── a drill ─────────────────────────────────────────────────
+function DrillPanel({ d, ix }: { d: Doc; ix: Index }) {
+  const kind = DRILLS.find((x) => x.id === d.fm.drill);
+  const [diff, setDiff] = useState(false);
+  if (!kind) return null;
+  const m = drillMeasure(kind.id, d.body);
+  const hard = kind.id === "outsider" ? longWords(sectionText(d.body, "For someone new to it")) : [];
+  return (
+    <div className="write-panel">
+      <div className="write-panel-row">
+        <a className="eyebrow" href="#writing/pieces">Drill · {kind.name}</a>
+      </div>
+      <p className="small write-stage-what">{kind.what}</p>
+      <div className="write-panel-row">
+        <span className={`write-tick${m.ok ? " on" : ""}`} aria-hidden="true">{m.ok ? <IconCheck width={12} height={12} /> : null}</span>
+        <span className="small">{m.text}</span>
+        <span className="grow" />
+        {kind.id === "combine" && <button type="button" className="btn ghost sm" onClick={() => nextKernelSet(d.path)}>Another set</button>}
+        {kind.id === "franklin" && sectionText(d.body, "The original") && <button type="button" className="btn ghost sm" aria-pressed={diff} onClick={() => setDiff((x) => !x)}>Compare with the original</button>}
+      </div>
+      {hard.length > 0 && <p className="small muted">Words an outsider may stumble on: {hard.join(", ")}</p>}
+      {kind.id === "summary" && <Sources d={d} ix={ix} sources={Array.isArray(d.fm.sources) ? d.fm.sources.map(String) : []} checked={typeof d.fm.checked === "string" ? d.fm.checked : undefined} />}
+      {diff && <FranklinDiff body={d.body} />}
+    </div>
+  );
+}
+
+function FranklinDiff({ body }: { body: string }) {
+  const parts = useMemo(() => wordDiff(sectionText(body, "From my notes"), sectionText(body, "The original")), [body]);
+  return (
+    <div className="write-compare">
+      <p className="muted small">Struck out: yours, not in the original. Marked: the original's, not in yours. Look for the words and turns you'd not have thought of.</p>
+      <div className="write-diff" dir="auto">
+        {parts.map((p, i) => (p.kind === "same" ? <span key={i}>{p.text}</span> : p.kind === "add" ? <ins key={i}>{p.text}</ins> : <del key={i}>{p.text}</del>))}
+      </div>
+    </div>
+  );
 }
 
 // ── an essay ────────────────────────────────────────────────
