@@ -1251,3 +1251,49 @@ Same day, the user asked whether Claude knows their topics and tags (it knew top
 - **On the link's page**: suggested tags as `+ #tag` chips under the topic picker (a tap adds it to `tags:`, Undo) and **Not these** (clears both kinds of suggestion, Undo).
 - **After saving an article** (with Claude or pasted) the toast offers **Summarise** beside Undo (toasts take a second button, `more`); still only on a tap.
 
+
+## 41. Learning to write (planned 2026-12-16)
+
+**Asked by the user**: a section of the hub for learning to write, from no experience, for three kinds of writing: a **journal** (reflecting on the day, digging into what came up so it can grow into an insight outside the entry), **insights** (gathering material on a subject, learning it, generating insights and writing them) and **articles** about subjects of interest. Researched before planning (the conversation of 2026-12-16 has the sources); the user's choices: **English**, the **existing journal**, everything **private**, Claude's example rewrite **only when asked**, **no Self-Authoring** for now.
+
+### What the research says, and what it changes
+- **The goal is knowledge-transforming, not knowledge-telling** (Bereiter & Scardamalia, Kellogg 2008): beginners write down what they already think; skilled writers use writing to change it. Every exercise makes something transform: a claim, a contradiction, a reorganisation from memory. Skill comes from deliberate practice (tailored tasks, feedback, repetition over years), so the 12 weeks are an on-ramp to a lifelong rhythm.
+- **Explicit strategies win** (Writing Next, grades 4–12: strategy instruction 0.82, summarising 0.82, a specific goal per piece 0.70, sentence combining 0.50; SRSD in college ≈ 0.67): each lesson goes model → the steps as flashcards → guided practice with a checklist → alone; each piece starts with a specific goal.
+- **Close the book** (Arnold et al. 2017; closed-book essays teach as much as open-book in less time; writing-to-learn 0.30, 0.40 with metacognitive prompts): an insight's first version is written with its sources hidden, then checked; it ends with "What I understand now" and "Still unclear".
+- **Journal**: expressive writing helps modestly (r ≈ .075, Frattaroli 2006), most for those whose reasoning words grow over several sessions on one theme (Pennebaker); a distanced, third-person "why" reflects where a first-person one ruminates (Kross); analyse hard moments but replay good ones (Lyubomirsky 2006); let fresh pain rest before digging. Seeds come from Klein's five triggers: connection, coincidence, curiosity, contradiction, desperation.
+- **Peterson's essay process** (essay.app's guide) for articles: a question that grips, a 10–15 sentence outline, a bad draft 25% long, three genuinely different versions of each sentence, reorder, **rest a few days**, then a new outline **from memory** and rebuild from the draft's good parts; stop when nothing improves it. His Self-Authoring suite: mixed evidence (Schippers 2015/2020 vs Dobronyi 2019), left out by choice.
+- **AI as a coach, not a writer**: LLM feedback helps revision a little (d ≈ 0.19 vs none); drafting with one lowers engagement, ownership and recall (Kosmyna 2025, preliminary). So I score myself first, Claude gives at most 3 priorities that I accept or decline, a "naive reader" mode says what it understood without rewriting, and an example rewrite only on an explicit tap. Rubrics help most as write → self-assess → revise (g = 0.45).
+- **Habit**: brief daily sessions (Boice; contested), recording output; habits take ~66 days and one missed day doesn't matter (Lally 2010), so "never miss twice", not a streak that resets; the course is 12 weeks ≈ 84 days.
+
+### The course (12 weeks, ~25 min a day + one longer session a week)
+| Weeks | Focus | Each day / week | Drill |
+|---|---|---|---|
+| 1–2 | Writing every day, plain words | 10 min freewrite + What? So what? Now what? | Cut it |
+| 3–4 | Digging, seeds | a charged moment, dig or savour, one seed; weekly: re-read seeds | Summary in 100 words |
+| 5–7 | Insight notes | 3 a week, closed book first, a claim for a title, 2+ links | Summary; Franklin |
+| 8–10 | Mini essays | 2–3 a week, ~300 words, one claim from an insight, a goal each | Reverse outline; combining; three versions |
+| 11–12 | The first article | 1,200–2,000 words, Peterson's process | Outsider; three versions |
+| After | The rhythm | journal daily, an insight and a mini essay weekly, an article monthly | one a week |
+
+Two lessons a week (24), each: the idea, an annotated example, the steps, an exercise, `## Cards`.
+
+### The vault
+- `Writing/Course/NN Title.md`: a lesson, written into the vault from the app's copy the first time it's opened (`writing: lesson`, `lesson: <id>`, `done:` when finished, `inbox: false`); its `## Cards` join Flashcards.
+- `Writing/Insights/<claim>.md`: `writing: insight`, `stage: seedling | budding | evergreen`, `seeds:`, `sources:` (links), `checks:` (the checklist ticked), `topics`.
+- `Writing/Essays/<title>.md`: `writing: essay`, `form: mini | article`, `stage: question | draft | revise | done`, `goal:`, `target:` (words), `drafted:` (for the rest), and for articles `## Outline` / the draft / `## Old draft` after a rebuild.
+- `Writing/Drills/YYYY-MM-DD <drill>.md`: `writing: drill`, `drill: summary | franklin | combine | versions | cut | outsider`.
+- Seeds are lines in the journal (or any note) with `#seed` or `#seed/<trigger>`; grown ones get `→ [[Insight]]`, dropped ones `#seed/dropped`.
+- Snapshots of a draft: `.hub/writing/drafts/<key>/<stamp>.md`. Coach feedback: `.hub/writing/feedback/<key>.json` (priorities, my answers, scores both ways).
+- `.hub/settings.json` `writing`: `{ started, thirdPerson, name, reflect }`.
+
+### Milestones (157–166)
+157. **The Writing page**: `shared/writing.ts` (the course's weeks, what's due today and this week, words per day from the journal and pieces), `#writing` (This week, the course, pieces), the sidebar, Home's Writing card, Start the course.
+158. **The lessons**: 24 lessons bundled with the app, written into the vault when opened, with flashcards; Mark done.
+159. **Reflect in the journal**: a Reflect card on today's (and recent) journal days: Freewrite, Dig (third person optional), Savour, Seed; `/reflect`, `/dig`, `/savour`, `/seed…` slash commands; the fresh-pain note.
+160. **Seeds**: `shared/seeds.ts`; `#writing/seeds`: open seeds by trigger and age; Grow into an insight, Write more today, Drop; the weekly review.
+161. **Insight notes**: new insight (blank or from a seed), the writing panel on its page: stage, checklist, closed-book sources then Check against sources, the two closing prompts.
+162. **Essays**: mini essays and articles; goal, target, stage, word count; reverse outline; snapshots and compare.
+163. **Articles, Peterson's way**: outline, bad draft, the sentence workbench (three versions), the rest, rebuild from memory.
+164. **Drills**: summary, Franklin, combining, three versions, cut, outsider; kept as notes.
+165. **The coach**: self-score first, Claude's feedback (≤ 3 priorities, accept / decline), naive reader, dig deeper (journal), strongest counterargument (insight), an example rewrite only on a tap; model "Writing coach", Sonnet by default; never a locked page.
+166. **Progress and checks**: words a week, never miss twice, the 84-day window, the portfolio, self vs coach scores; FEATURES.md, CLAUDE.md; audit screens; deploy.
