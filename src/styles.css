@@ -3105,3 +3105,29 @@ body:has(.main.flat) { background: var(--surface); }
 /* the iPhone's bars, quieter: the tab names in a regular weight */
 .tabbar a { font-weight: 500; }
 .tabbar a[aria-current="page"] { font-weight: 600; }
+
+/* Writing (PLAN.md §41; views/Writing.tsx) */
+.write-start p { margin: 0 0 10px; }
+.write-steps { margin: 0 0 12px; padding-left: 1.3em; display: grid; gap: 6px; }
+.write-today .grow { display: grid; gap: 2px; }
+.write-miss { color: var(--muted); }
+.write-miss.m-once, .write-miss.m-twice { color: var(--accent); font-weight: 600; }
+.write-lessons .write-lesson { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.write-lessons .write-lesson .grow { display: grid; gap: 2px; min-width: 0; }
+.write-tick { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-2); color: var(--muted); font-size: .8rem; font-weight: 600; }
+.write-tick.on { background: var(--accent); color: var(--surface); }
+.write-goal { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.write-goal .grow { display: grid; gap: 2px; min-width: 0; }
+.write-goal .progress { max-width: 260px; }
+.write-drill { margin: 10px 0 0; }
+.write-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 460px; }
+.write-day { display: grid; place-items: center; min-height: 44px; border-radius: 10px; background: var(--track); color: var(--muted); font-size: .82rem; text-decoration: none; }
+.write-day.few { background: color-mix(in srgb, var(--accent) 18%, var(--track)); color: var(--ink); }
+.write-day.some { background: color-mix(in srgb, var(--accent) 45%, var(--surface)); color: var(--ink); }
+.write-day.lots { background: var(--accent); color: var(--surface); }
+.write-day.before { opacity: .45; }
+.write-day.today { box-shadow: inset 0 0 0 2px var(--ink); }
+.write-week.now { box-shadow: inset 3px 0 0 var(--accent); }
+.write-note { margin: 4px 4px 16px; }
+.write-home { display: grid; gap: 4px; }
+.write-home-goal { display: flex; align-items: center; gap: 10px; min-height: 44px; color: inherit; text-decoration: none; }

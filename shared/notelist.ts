@@ -26,8 +26,8 @@ export const APP_NOTES = [SHOPPING_PATH, ANIME_PATH, "Scratchpad.md"];
 /** What the Notes tab lists: notes and study paths. */
 export const isListed = (d: Doc) => d.kind === "note" || d.kind === "path";
 
-/** Listed, but not with what I write: study paths, templates and the app's own notes. */
-export const isOther = (d: Doc) => d.kind === "path" || d.path.startsWith("Templates/") || APP_NOTES.includes(d.path);
+/** Listed, but not with what I write: study paths, templates, the app's own notes and the writing course's lessons. */
+export const isOther = (d: Doc) => d.kind === "path" || d.path.startsWith("Templates/") || APP_NOTES.includes(d.path) || d.fm.writing === "lesson";
 
 /** An unticked task anywhere outside code. */
 export const hasTodo = (d: Doc) => !d.sealed && /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[ \]/m.test(withoutCode(d.body));

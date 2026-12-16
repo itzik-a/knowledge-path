@@ -42,6 +42,8 @@ import { tripsOf } from "../state/trips";
 import { IconTrip, IconBook } from "../components/Icons";
 import { isBook, isSyncedBook, ReadingRow } from "./Books";
 import { useBookPrefs } from "../state/books";
+import { WritingHomeCard, writingHomeTitle } from "./Writing";
+import { useWritingPrefs } from "../state/writing";
 
 // Training's card is loaded with Training's code (src/workout/HomeCard.tsx)
 const TrainHomeCard = lazyPart(() => import("../workout/HomeCard"));
@@ -210,6 +212,7 @@ export function Home() {
   const [closed, setClosed] = useLocalState<string[]>("knowledgePath.homeFolded", []);
   const layout = useHomeLayout(useMemo(() => homeCards(ix), [ix]));
   const bookPrefs = useBookPrefs();
+  const writing = useWritingPrefs();
   const fold: Fold = { closed, toggle: (id) => setClosed((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id])) };
 
   const resources = useMemo(() => [...ix.docs.values()].filter((d) => d.kind === "resource"), [ix]);
@@ -346,6 +349,11 @@ export function Home() {
     ),
     cards: <CardsCard key="cards" fold={fold} />,
     anime: <AnimeCard key="anime" fold={fold} />,
+    writing: writing.started ? (
+      <HomeCard id="writing" fold={fold} title={writingHomeTitle(writing.started)} link={<a className="link" href="#writing">Open</a>}>
+        <WritingHomeCard />
+      </HomeCard>
+    ) : <WritingHomeCard />,
     trips: <TripsCard key="trips" fold={fold} />,
     feed: feedWaiting.length > 0 && (
       <HomeCard id="feed" fold={fold} count={feedWaiting.length} title="Feed to review" link={<a className="link" href="#inbox/feed">Review</a>}>

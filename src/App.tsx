@@ -21,7 +21,7 @@ import { PeriodSheet } from "./components/PeriodSheet";
 import { RemindSheet } from "./components/NoteRemind";
 import { AnimeAddSheet, AnimeSheet } from "./components/AnimeSheet";
 import { AnimeImportSheet } from "./components/AnimeImport";
-import { IconBell, IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconSpark, IconTopics, IconNutrition, IconTrip, IconTv, IconBook } from "./components/Icons";
+import { IconBell, IconCards, IconCart, IconChevronDown, IconGraph, IconHabit, IconPath, IconPeople, IconRecipe, IconHome, IconInbox, IconLibrary, IconNotes, IconPlus, IconSearch, IconSidebar, IconSpark, IconTopics, IconNutrition, IconTrip, IconTv, IconBook, IconWriting } from "./components/Icons";
 import { SearchDialog } from "./components/SearchDialog";
 import type { WordStart } from "./components/WordView";
 import { Toast } from "./components/Toast";
@@ -76,6 +76,7 @@ import { NotesView, setNotesPrefs, SideNotes, useNotesLayout, useNotesPrefs } fr
 import { Anime } from "./views/Anime";
 import { Books } from "./views/Books";
 import { Review, useDueCount } from "./views/Review";
+import { Writing } from "./views/Writing";
 import { Topics } from "./views/Topics";
 import { Ask } from "./views/Ask";
 import { RemindersPage, remindRows } from "./views/NoteReminders";
@@ -101,7 +102,7 @@ function tabOf(r: Route): Tab {
   if (r.view === "tag") return "notes";
   if (r.view === "inbox" || r.view === "books") return "library";
   if (r.view === "paths" || r.view === "people") return "topics";
-  return r.view === "capture" || r.view === "train" || r.view === "finance" || r.view === "habits" || r.view === "recipes" || r.view === "trips" || r.view === "shopping" || r.view === "anime" || r.view === "nutrition" || r.view === "review" || r.view === "reminders" || r.view === "ask" ? "home" : (r.view as Tab);
+  return r.view === "capture" || r.view === "train" || r.view === "finance" || r.view === "habits" || r.view === "recipes" || r.view === "trips" || r.view === "shopping" || r.view === "anime" || r.view === "nutrition" || r.view === "review" || r.view === "reminders" || r.view === "ask" || r.view === "writing" ? "home" : (r.view as Tab);
 }
 
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -175,6 +176,7 @@ export function App() {
   const train = route.view === "train" ? trainRoute(route.sub) : null;
   const fin = route.view === "finance" ? finRoute(route.sub) : null;
   const run = useRun();
+  const writingOpen = route.view === "writing" || (route.view === "doc" && !!route.sub && route.sub.startsWith("Writing/"));
   const peopleOpen = route.view === "people" || (route.view === "doc" && !!route.sub && kindOf(route.sub) === "person");
   const toBuy = ready ? shoppingLeft(ix.docs.get(SHOPPING_PATH)?.body) : 0;
   const feedWaiting = useWaiting().length;
@@ -229,13 +231,14 @@ export function App() {
               <Fragment key={id}>
                 <a href={`#${id}`} title={sideSlim ? label : undefined}
                   onClick={id === "notes" && sideNotes ? () => setNotesPrefs({ section: "notes" }) : undefined}
-                  aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && route.view !== "anime" && route.view !== "books" && !habitsOpen && !recipesOpen && !tripsOpen && !pathsOpen && !peopleOpen && !graphOpen && route.view !== "review" && route.view !== "reminders" && route.view !== "ask" && !train && !fin
+                  aria-current={tab === id && route.view !== "inbox" && route.view !== "shopping" && route.view !== "anime" && route.view !== "books" && !habitsOpen && !recipesOpen && !tripsOpen && !pathsOpen && !peopleOpen && !writingOpen && !graphOpen && route.view !== "review" && route.view !== "reminders" && route.view !== "ask" && !train && !fin
                     && !(id === "notes" && sideNotes && notesList && notesSection !== "notes") ? "page" : undefined}><Icon /><span>{label}</span></a>
                 {id === "notes" && sideNotes && <SideNotes onList={notesList} />}
               </Fragment>
             ))}
             <a href="#paths" title={sideSlim ? "Study paths" : undefined} aria-current={pathsOpen ? "page" : undefined}><IconPath /><span>Study paths</span></a>
             <a href="#people" title={sideSlim ? "People" : undefined} aria-current={peopleOpen ? "page" : undefined}><IconPeople /><span>People</span></a>
+            <a href="#writing" title={sideSlim ? "Writing" : undefined} aria-current={writingOpen ? "page" : undefined}><IconWriting /><span>Writing</span></a>
             <a href="#ask" title={sideSlim ? "Ask the vault" : undefined} aria-current={route.view === "ask" ? "page" : undefined}><IconSpark /><span>Ask the vault</span></a>
             <a href="#inbox" title={sideSlim ? `Inbox${waiting ? ` (${waiting})` : ""}` : undefined} aria-current={route.view === "inbox" ? "page" : undefined}><IconInbox /><span>Inbox</span>{waiting > 0 && <span className="badge">{waiting}</span>}</a>
           </nav>
@@ -324,6 +327,7 @@ export function App() {
           : route.view === "anime" ? <Anime sub={route.sub} />
           : route.view === "books" ? <Books sub={route.sub} />
           : route.view === "nutrition" ? <Boundary><Suspense fallback={null}><Nutrition sub={route.sub} /></Suspense></Boundary>
+          : route.view === "writing" ? <Writing sub={route.sub} />
           : route.view === "review" ? <Review of={route.params.get("of") ?? undefined} />
           : route.view === "reminders" ? <RemindersPage />
           : route.view === "ask" ? <Ask params={route.params} />

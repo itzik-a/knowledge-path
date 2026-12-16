@@ -293,3 +293,7 @@ export const IconMap = (p: P) => (
 export const IconDirections = (p: P) => (
   <svg {...base({ width: 20, height: 20, ...p })}><path d="M12 3.2 20.8 12 12 20.8 3.2 12Z" /><path d="M10 14v-2.5a1.5 1.5 0 0 1 1.5-1.5H15M13.2 8.2 15 10l-1.8 1.8" /></svg>
 );
+/** Writing (the course, PLAN.md §41): a pen over a line of writing */
+export const IconWriting = (p: P) => (
+  <svg {...base(p)}><path d="M14.8 4.2a2 2 0 0 1 2.9 2.9L9.5 15.3 6 16.2l.9-3.5Z" /><path d="m13.3 5.7 2.9 2.9" /><path d="M4 20.5c2-1.4 3.4-1.4 4.6 0s2.6 1.4 4 0 2.8-1.4 4.4 0 2.6.9 3-.2" /></svg>
+);

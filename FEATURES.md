@@ -29,6 +29,7 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 21. [Reminders](#21-reminders)
 22. [The Mac app](#22-the-mac-app)
 23. [Trips](#23-trips)
+24. [Writing](#24-writing)
 
 ---
 
@@ -275,3 +276,12 @@ Always from the device, with its own key; the vault's GitHub Action never calls 
 - **Bookings**: flights, trains, buses, ferries, cars, stays, tickets and tables, in time order: when, what, the reference (a tap copies it), the price, the link. The next one shows at the top of the trip and on Home. **Remind me** in a booking's sheet (the evening before, 3 or 1 hours before, or a time you choose) sends a push reminder; it follows the booking if its date or time changes. When you add the trip's first reference, the app offers to **lock** the trip so it's stored encrypted.
 - **Packing**: a checklist; add several at once with commas.
 - **Home**: a Trips card with the next trip, its next booking and today's stops while a trip is under way.
+
+## 24. Writing
+
+A course in learning to write, from no experience, for a journal, insight notes and articles (PLAN.md §41; the research behind it is there).
+
+- **The Writing page** (`#writing`; the sidebar's Writing, Home's **Writing** card): **This week**: today's journal entry with what the day asks and a "never miss twice" line (one missed day doesn't matter, two do), the week's two lessons, what to make this week with a bar (6 journal days, 4 seeds, 3 insight notes, 2–3 mini essays, the article), the week's drill, and the last two weeks' words as squares. **Course**: the 12 weeks with their lessons, the current one marked. **Pieces**: insight notes, mini essays, articles and drills written so far. The ⋯ menu makes a new insight note, mini essay or article, starts the course again, or moves it a week back or ahead.
+- **Start the course** begins it today (one choice for every device); weeks run from that day. After week 12 the page keeps the rhythm: journal daily, an insight and a mini essay each week, an article a month.
+- Writing files live in `Writing/` in the vault (`Course/`, `Insights/`, `Essays/`, `Drills/`), as ordinary notes that open in Obsidian; the lessons sit in Notes' Other section.
+

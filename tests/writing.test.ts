@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import {
+  LESSONS, WEEKS, countWords, courseWeek, lessonPath, missTwice, pieceOf, plusDays, weekProgress, weekRange, wordsByDay, writingPrefsOf,
+  type WritingDoc,
+} from "../shared/writing.ts";
+
+const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(" ");
+const day = (date: string, n: number): WritingDoc => ({ path: `Journal/${date.slice(0, 4)}/${date}.md`, kind: "journal", fm: {}, body: words(n), date });
+
+describe("the course", () => {
+  it("has two lessons in each of its 12 weeks, with unique ids", () => {
+    expect(WEEKS).toHaveLength(12);
+    for (const w of WEEKS) expect(LESSONS.filter((l) => l.week === w.n)).toHaveLength(2);
+    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(LESSONS.length);
+    expect(LESSONS.map((l) => l.n)).toEqual(LESSONS.map((_, i) => i + 1));
+    expect(lessonPath(LESSONS[0])).toBe("Writing/Course/01 Writing is thinking.md");
+  });
+  it("counts weeks from the day it started", () => {
+    expect(courseWeek("2026-12-17", "2026-12-16")).toBe(0);
+    expect(courseWeek("2026-12-17", "2026-12-17")).toBe(1);
+    expect(courseWeek("2026-12-17", "2026-12-23")).toBe(1);
+    expect(courseWeek("2026-12-17", "2026-12-24")).toBe(2);
+    expect(courseWeek("2026-12-17", plusDays("2026-12-17", 83))).toBe(12);
+    expect(courseWeek("2026-12-17", plusDays("2026-12-17", 84))).toBe(13);
+    expect(courseWeek("2026-12-17", "2028-01-01")).toBe(13);
+    expect(weekRange("2026-12-17", "2026-12-25")).toEqual({ from: "2026-12-24", to: "2026-12-30" });
+  });
+});
+
+describe("words", () => {
+  it("counts words, not link addresses, tags or cards", () => {
+    expect(countWords("Hello [[Some note|there]], see [this](https://x.com/a-b) #tag/sub and https://y.org")).toBe(5);
+    expect(countWords("It's a well-known fact.\n\n## Cards\nQ::A\nMore::Text\n## After\nTwo words")).toBe(7);
+    expect(countWords("```\ncode here\n```\nשלום עולם")).toBe(2);
+  });
+  it("adds journal days and writing pieces by day; lessons don't count", () => {
+    const docs: WritingDoc[] = [
+      day("2026-12-17", 120),
+      { path: "Writing/Insights/A.md", kind: "note", fm: { writing: "insight" }, body: words(80), created: "2026-12-17" },
+      { path: "Writing/Course/01 x.md", kind: "note", fm: { writing: "lesson" }, body: words(500), created: "2026-12-17" },
+      { path: "Other.md", kind: "note", fm: {}, body: words(40), created: "2026-12-17" },
+    ];
+    expect(wordsByDay(docs).get("2026-12-17")).toBe(200);
+  });
+});
+
+describe("never miss twice", () => {
+  const days = new Set(["2026-12-10", "2026-12-11", "2026-12-13", "2026-12-14"]);
+  it("knows today's state", () => {
+    expect(missTwice(days, "2026-12-14").state).toBe("wrote");
+    expect(missTwice(days, "2026-12-15").state).toBe("ok");
+    expect(missTwice(days, "2026-12-16").state).toBe("once");
+    expect(missTwice(days, "2026-12-17").state).toBe("twice");
+  });
+  it("one missed day keeps the run, two break it", () => {
+    expect(missTwice(days, "2026-12-14").run).toBe(4);
+    expect(missTwice(days, "2026-12-15").run).toBe(4);
+    expect(missTwice(new Set(["2026-12-10", "2026-12-13"]), "2026-12-13").run).toBe(1);
+  });
+  it("days before the course aren't misses", () => {
+    expect(missTwice(new Set(), "2026-12-17", "2026-12-17").state).toBe("ok");
+    expect(missTwice(new Set(), "2026-12-18", "2026-12-17").state).toBe("once");
+  });
+});
+
+describe("this week", () => {
+  it("counts the week's lessons, journal days and pieces", () => {
+    const docs: WritingDoc[] = [
+      day("2026-12-17", 60), day("2026-12-18", 10), day("2026-12-24", 60),
+      { path: "Writing/Course/01 Writing is thinking.md", kind: "note", fm: { writing: "lesson", lesson: "why-write", done: "2026-12-17" }, body: "", created: "2026-12-17" },
+      { path: "Writing/Drills/d.md", kind: "note", fm: { writing: "drill", drill: "cut" }, body: "", created: "2026-12-18" },
+    ];
+    const p = weekProgress(docs, "2026-12-17", "2026-12-19");
+    expect(p.week).toBe(1);
+    expect(p.lessons.map((l) => [l.lesson.id, l.done])).toEqual([["why-write", true], ["freewrite", false]]);
+    expect(p.journal).toBe(1);
+    expect(p.made).toBe(1);
+    expect(p.drillsDone).toBe(1);
+  });
+  it("counts insight notes in their weeks", () => {
+    const ins = (created: string): WritingDoc => ({ path: `Writing/Insights/${created}.md`, kind: "note", fm: { writing: "insight" }, body: "", created });
+    const p = weekProgress([ins("2027-01-14"), ins("2027-01-20"), ins("2027-01-21")], "2026-12-17", "2027-01-15");
+    expect(p.week).toBe(5);
+    expect(p.made).toBe(2);
+  });
+});
+
+it("reads the writing settings and pieces", () => {
+  expect(writingPrefsOf({ writing: { started: "2026-12-17", thirdPerson: true, name: " Itzik ", reflect: false } }))
+    .toEqual({ started: "2026-12-17", thirdPerson: true, name: "Itzik", reflect: false });
+  expect(writingPrefsOf({ writing: { started: "soon" } }).started).toBeUndefined();
+  expect(pieceOf({ writing: "insight" })).toBe("insight");
+  expect(pieceOf({ writing: "poem" })).toBeUndefined();
+});
