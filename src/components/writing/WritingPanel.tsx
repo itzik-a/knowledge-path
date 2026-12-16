@@ -1,15 +1,19 @@
 /* The writing course's bar on a writing file's page (PLAN.md §41), under its title: a lesson's place in the course
    and Mark done; an insight note's, essay's or drill's tools come from their own components. */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { resolve, type Doc, type Index } from "../../../shared/index.ts";
 import { extractLinks } from "../../../shared/vault.ts";
-import { ESSAY_STAGES, diffCounts, draftOf, draftWords, essayStageOf, reverseOutline, snapStamp, wordDiff } from "../../../shared/essay.ts";
+import {
+  ESSAY_STAGES, OUTLINE_MAX, OUTLINE_MIN, REST_DAYS, diffCounts, draftOf, draftParagraphs, draftWords, essayStageOf, outlineItems, restedDays, reverseOutline,
+  snapStamp, splitSentences, wordDiff,
+} from "../../../shared/essay.ts";
+import { todayISO } from "../../../shared/vault.ts";
 import { LESSONS, STAGES, essayFormOf, insightChecks, pieceOf, stageOf } from "../../../shared/writing.ts";
 import { shortDate } from "../../lib/dates";
 import { docHref } from "../../lib/route";
 import { readFile, useVault } from "../../state/store";
 import {
-  addSource, checkAgainstSources, closeTheBook, deleteSnapshot, openLesson, removeSource, restoreSnapshot, saveSnapshot, setEssayGoal, setEssayStage,
+  addSource, checkAgainstSources, closeTheBook, deleteSnapshot, openLesson, rebuildArticle, removeSource, replaceDraftParagraph, restoreSnapshot, saveSnapshot, setEssayGoal, setEssayStage,
   setEssayTarget, setLessonDone, setStage, snapshotsOf, toggleCheck,
 } from "../../state/writing";
 import { IconCheck, IconClose, IconMore } from "../Icons";
@@ -70,8 +74,92 @@ function EssayPanel({ d }: { d: Doc }) {
           <Menu label="Compare with a snapshot" text={`Compare · ${snaps.length}`} items={snaps.map((x) => ({ label: snapLabel(x.stamp), checked: compare === x.path, run: () => setCompare(x.path) }))} />
         )}
       </div>
+      {form === "article" && <ArticleSteps d={d} target={target} words={words} />}
       {outline && <ReverseOutline body={d.body} />}
       {compare && <Compare d={d} snap={compare} onClose={() => setCompare(null)} />}
+    </div>
+  );
+}
+
+// ── an article, Peterson's way ──────────────────────────────
+function ArticleSteps({ d, target, words }: { d: Doc; target: number; words: number }) {
+  const [bench, setBench] = useState(false);
+  const outline = outlineItems(d.body).length;
+  const rested = restedDays(d.fm, todayISO());
+  const rebuilt = typeof d.fm.rebuilt === "string";
+  const drafted = rested != null;
+  const steps: { name: string; what: string; ok: boolean; act?: ReactNode }[] = [
+    { name: "A question that grips you", what: "the title, as a question you want answered", ok: d.title.trim().length > 0 && !/^new article$/i.test(d.title.trim()) },
+    { name: `Outline: ${outline} of ${OUTLINE_MIN}–${OUTLINE_MAX} sentences`, what: "one sentence per paragraph to come, in order", ok: outline >= OUTLINE_MIN },
+    { name: `A bad draft: ${words.toLocaleString("en-GB")} of ~${Math.round(target * 1.25).toLocaleString("en-GB")} words`, what: "a paragraph per outline sentence, fast, a quarter too long; you'll cut", ok: words >= target,
+      act: !drafted && words > 0 ? <button type="button" className="btn ghost sm" onClick={() => setEssayStage(d.path, "revise")}>The draft is done</button> : undefined },
+    { name: "Three versions of each sentence", what: "rewrite each sentence three different ways, keep the best", ok: false,
+      act: words > 0 ? <button type="button" className="btn ghost sm" aria-pressed={bench} onClick={() => setBench((b) => !b)}>Sentence workbench</button> : undefined },
+    { name: rested == null ? `Rest ${REST_DAYS} days` : rested >= REST_DAYS ? `Rested ${rested} days` : `Resting: ${REST_DAYS - rested} more day${REST_DAYS - rested === 1 ? "" : "s"}`,
+      what: "come back to it as a reader, not the writer", ok: rested != null && rested >= REST_DAYS },
+    { name: "Rebuild from memory", what: "a new outline without looking, then the draft rebuilt from the old one's best parts", ok: rebuilt,
+      act: drafted ? <button type="button" className="btn ghost sm" onClick={() => rebuildArticle(d.path)}>{rebuilt ? "Rebuild again" : "Rebuild"}</button> : undefined },
+  ];
+  return (
+    <div className="write-article">
+      <b className="small">Peterson's steps</b>
+      <ol className="write-checks write-steps-list">
+        {steps.map((st) => (
+          <li key={st.name}>
+            <span className={`write-tick${st.ok ? " on" : ""}`} aria-hidden="true">{st.ok ? <IconCheck width={12} height={12} /> : null}</span>
+            <span className="grow"><span className={st.ok ? "" : undefined}>{st.name}</span><span className="muted small"> · {st.what}</span></span>
+            {st.act}
+          </li>
+        ))}
+      </ol>
+      {bench && <Workbench d={d} onClose={() => setBench(false)} />}
+    </div>
+  );
+}
+
+/** The sentence workbench: a paragraph's sentences, up to three new versions of each, the best one kept. */
+function Workbench({ d, onClose }: { d: Doc; onClose: () => void }) {
+  const paras = draftParagraphs(d.body);
+  const [pick, setPick] = useState(0);
+  const para = paras[Math.min(pick, paras.length - 1)] ?? "";
+  const sentences = useMemo(() => splitSentences(para), [para]);
+  const [versions, setVersions] = useState<string[][]>([]);
+  const [chosen, setChosen] = useState<number[]>([]);
+  const reset = (i: number) => { setPick(i); setVersions([]); setChosen([]); };
+  const setV = (si: number, vi: number, text: string) => setVersions((v) => { const n = v.map((x) => [...x]); n[si] = n[si] ?? ["", "", ""]; n[si][vi] = text; return n; });
+  const result = sentences.map((s, i) => { const c = chosen[i] ?? 0; return c > 0 ? versions[i]?.[c - 1]?.trim() || s : s; }).join(" ");
+  if (!paras.length) return null;
+  return (
+    <div className="write-bench">
+      <div className="write-panel-row">
+        <b className="small">Sentence workbench</b>
+        <span className="grow" />
+        <button type="button" className="icon-btn subtle" aria-label="Close the workbench" onClick={onClose}><IconClose /></button>
+      </div>
+      <Menu label="Paragraph" start text={<>¶ {pick + 1} · {para.slice(0, 50)}{para.length > 50 ? "…" : ""}</>}
+        items={paras.map((p, i) => ({ label: `¶ ${i + 1}: ${p.slice(0, 60)}${p.length > 60 ? "…" : ""}`, checked: i === pick, run: () => reset(i) }))} />
+      <p className="muted small">Write each sentence again in different ways: shorter, more concrete, the other way round. Then pick the best of each.</p>
+      <ol className="write-bench-list">
+        {sentences.map((s, si) => (
+          <li key={`${pick}:${si}`}>
+            <label className={`write-version${(chosen[si] ?? 0) === 0 ? " on" : ""}`}>
+              <input type="radio" name={`s${si}`} checked={(chosen[si] ?? 0) === 0} onChange={() => setChosen((c) => { const n = [...c]; n[si] = 0; return n; })} />
+              <span dir="auto">{s}</span>
+            </label>
+            {[0, 1, 2].map((vi) => (
+              <label key={vi} className={`write-version${chosen[si] === vi + 1 ? " on" : ""}`}>
+                <input type="radio" name={`s${si}`} checked={chosen[si] === vi + 1} disabled={!versions[si]?.[vi]?.trim()} onChange={() => setChosen((c) => { const n = [...c]; n[si] = vi + 1; return n; })} />
+                <textarea className="text-input" dir="auto" rows={1} placeholder={`Version ${vi + 1}`} value={versions[si]?.[vi] ?? ""}
+                  onChange={(e) => { setV(si, vi, e.target.value); if (e.target.value.trim()) setChosen((c) => { const n = [...c]; if (n[si] == null || n[si] === 0) n[si] = vi + 1; return n; }); }} />
+              </label>
+            ))}
+          </li>
+        ))}
+      </ol>
+      <div className="btn-row">
+        <button type="button" className="btn sm primary" disabled={result === sentences.join(" ")} onClick={() => { if (replaceDraftParagraph(d.path, para, result)) reset(Math.min(pick + 1, paras.length - 1)); }}>Put it in the draft</button>
+        {pick + 1 < paras.length && <button type="button" className="btn ghost sm" onClick={() => reset(pick + 1)}>Next paragraph</button>}
+      </div>
     </div>
   );
 }

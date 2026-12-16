@@ -33,3 +33,26 @@ describe("essays", () => {
     expect(essayId({ id: "../x" })).toBeUndefined();
   });
 });
+
+describe("articles", async () => {
+  const { draftParagraphs, outlineItems, rebuildBody, replaceParagraph, restedDays, splitSentences } = await import("../shared/essay.ts");
+  const body = "Why rest?\n\n## Outline\n\n1. Rest is work.\n2. \n3. It can be learnt.\n\n## Draft\n\nFirst para. Second sentence!\n\nAnother “Quoted” one. 3 ways.\n";
+  it("reads the outline and paragraphs", () => {
+    expect(outlineItems(body)).toEqual(["Rest is work.", "It can be learnt."]);
+    expect(draftParagraphs(body)).toEqual(["First para. Second sentence!", "Another “Quoted” one. 3 ways."]);
+    expect(splitSentences("One. Two? “Three.” 4 four. e.g. lower")).toEqual(["One.", "Two?", "“Three.”", "4 four. e.g. lower"]);
+  });
+  it("replaces a paragraph and counts rest", () => {
+    expect(replaceParagraph(body, "First para. Second sentence!", "New.")).toContain("## Draft\n\nNew.\n\nAnother");
+    expect(replaceParagraph(body, "gone", "x")).toBeNull();
+    expect(restedDays({ drafted: "2026-12-10" }, "2026-12-16")).toBe(6);
+    expect(restedDays({}, "2026-12-16")).toBeUndefined();
+  });
+  it("rebuilds from memory", () => {
+    const r = rebuildBody(body);
+    expect(r.startsWith("Why rest?\n\n## Outline\n\n1. \n\n## Draft\n\n")).toBe(true);
+    expect(r).toContain("## Old draft\n\n### Old outline\n\n1. Rest is work.");
+    expect(r).toContain("First para. Second sentence!");
+    expect(rebuildBody(r).match(/## Old draft/g)).toHaveLength(1);
+  });
+});

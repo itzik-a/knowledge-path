@@ -82,3 +82,46 @@ export function snapStamp(path: string): string | undefined {
 }
 /** An essay's id for its snapshots (`id:` in its frontmatter). */
 export const essayId = (fm: Record<string, unknown>) => (typeof fm.id === "string" && /^[a-z0-9-]{4,40}$/i.test(fm.id) ? fm.id : undefined);
+
+// ── articles, Peterson's way (milestone 163) ────────────────
+export const OUTLINE_MIN = 10, OUTLINE_MAX = 15;
+/** Days to leave a draft before rebuilding it. */
+export const REST_DAYS = 3;
+
+/** The outline's sentences: the list items with text in `## Outline`. */
+export function outlineItems(body: string): string[] {
+  return sectionText(body, "Outline").split("\n").map((l) => /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/.exec(l)?.[1].trim() ?? "").filter(Boolean);
+}
+
+/** A paragraph's sentences (a full stop, ! or ? and a space before a capital, a quote or a digit ends one). */
+export function splitSentences(p: string): string[] {
+  return p.replace(/\s+/g, " ").trim().split(/(?<=[.!?…]["”’)]?)\s+(?=["“‘(]?[\p{Lu}\p{N}])/u).filter(Boolean);
+}
+
+/** The draft's paragraphs (not headings), as written. */
+export const draftParagraphs = (body: string) => draftOf(body).split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p && !/^#{1,6}\s/.test(p));
+
+/** The body with one paragraph replaced (its first occurrence); null when it isn't there any more. */
+export function replaceParagraph(body: string, old: string, next: string): string | null {
+  const i = body.indexOf(old);
+  return i < 0 ? null : body.slice(0, i) + next + body.slice(i + old.length);
+}
+
+/** How long the draft has rested: days since `drafted:`. */
+export function restedDays(fm: Record<string, unknown>, today: string): number | undefined {
+  const d = typeof fm.drafted === "string" && /^\d{4}-\d{2}-\d{2}/.test(fm.drafted) ? fm.drafted.slice(0, 10) : undefined;
+  return d ? Math.round((Date.parse(today) - Date.parse(d)) / 86400000) : undefined;
+}
+
+/** Rebuild from memory: a new, empty outline and draft; the old ones under `## Old draft` at the end (an older
+    old draft is replaced: the snapshot taken first keeps it). Text before the outline stays at the top. */
+export function rebuildBody(body: string): string {
+  const lines = body.split("\n");
+  const at = (name: string) => lines.findIndex((l) => new RegExp(`^##\\s+${name}\\s*$`, "i").test(l));
+  const first = [at("Outline"), at("Draft"), at("Old draft")].filter((i) => i >= 0);
+  const intro = (first.length ? lines.slice(0, Math.min(...first)) : []).join("\n").trim();
+  const outline = sectionText(body, "Outline");
+  const draft = at("Draft") >= 0 || at("Outline") >= 0 ? sectionText(body, "Draft") : body.trim();
+  const old = [outline && `### Old outline\n\n${outline}`, draft].filter(Boolean).join("\n\n");
+  return `${intro ? intro + "\n\n" : ""}## Outline\n\n1. \n\n## Draft\n\n\n\n## Old draft\n\n${old}\n`;
+}

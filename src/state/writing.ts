@@ -1,7 +1,7 @@
 /* Learning to write (PLAN.md §41): the course's settings (`writing` in .hub/settings.json), lessons written into the
    vault when first opened, and new writing pieces. The course itself is shared/writing.ts. */
 import { isSealed } from "../../shared/private.ts";
-import { ESSAY_STAGES, essayId, snapDir, snapPath, snapStamp, stagePatch, type EssayStage } from "../../shared/essay.ts";
+import { ESSAY_STAGES, essayId, rebuildBody, replaceParagraph, snapDir, snapPath, snapStamp, stagePatch, type EssayStage } from "../../shared/essay.ts";
 import { droppedLine, findSeedLine, grownLine, seedTitle, type Seed } from "../../shared/seeds.ts";
 import { journalPath, setBody, setFrontmatter, splitFrontmatter, todayISO } from "../../shared/vault.ts";
 import { COURSE_DIR, ESSAYS_DIR, INSIGHTS_DIR, lessonById, lessonPath, writingPrefsOf, type EssayForm, type WritingPrefs } from "../../shared/writing.ts";
@@ -188,6 +188,29 @@ export function deleteSnapshot(snap: string) {
   if (text == null) return;
   removeFile(snap);
   showToast("Snapshot deleted", { label: "Undo", run: () => writeFile(snap, text) });
+}
+
+/** Rebuild an article from memory: a snapshot first (unless locked), then a new empty outline and draft with the old
+    ones kept under `## Old draft`; `rebuilt:` today. */
+export function rebuildArticle(path: string) {
+  const c = readFile(path);
+  if (c == null) return;
+  const { fm } = splitFrontmatter(c);
+  if (!fm.private) saveSnapshot(path);
+  const now = readFile(path)!;
+  writeFile(path, setFrontmatter(setBody(now, rebuildBody(splitFrontmatter(now).body)), { rebuilt: todayISO(), stage: "revise" }));
+  showToast("Write the new outline from memory, then rebuild the draft from the old one's best parts", { label: "Undo", run: () => writeFile(path, now) });
+}
+
+/** The sentence workbench's choice: one paragraph of the draft rewritten. */
+export function replaceDraftParagraph(path: string, old: string, next: string): boolean {
+  const c = readFile(path);
+  if (c == null) return false;
+  const body = replaceParagraph(splitFrontmatter(c).body, old, next);
+  if (body == null) { showToast("That paragraph has changed since; open the workbench again"); return false; }
+  writeFile(path, setBody(c, body));
+  showToast("Paragraph rewritten", { label: "Undo", run: () => writeFile(path, c) });
+  return true;
 }
 
 // ── seeds ───────────────────────────────────────────────────

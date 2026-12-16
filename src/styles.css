@@ -3179,3 +3179,14 @@ button.write-tick { border: 1px solid var(--line); background: none; padding: 0;
 .write-diff del { color: var(--danger); text-decoration: line-through; opacity: .8; }
 .write-add { color: var(--good); font-weight: 600; }
 .write-del { color: var(--danger); font-weight: 600; }
+.write-article { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+.write-steps-list li { flex-wrap: wrap; }
+.write-steps-list .grow { flex: 1 1 14em; min-width: 0; }
+.write-bench { display: grid; gap: 8px; padding: 10px; border-radius: 10px; background: var(--surface); }
+.write-bench .menu { justify-self: start; max-width: 100%; }
+.write-bench-list { margin: 0; padding-left: 1.4em; display: grid; gap: 12px; }
+.write-bench-list > li { display: grid; gap: 4px; }
+.write-version { display: flex; align-items: flex-start; gap: 8px; padding: 4px 6px; border-radius: 8px; }
+.write-version.on { background: var(--surface-2); }
+.write-version input[type="radio"] { margin-top: .5em; flex: none; }
+.write-version textarea { flex: 1; min-height: 2.4em; resize: vertical; field-sizing: content; }
