@@ -22,6 +22,7 @@ import { openSheet } from "../lib/sheets";
 import { showToast } from "../lib/toast";
 import { setBodyOf } from "./actions";
 import { jobOf, runJob } from "./claudeJobs";
+import { summarise } from "./summary";
 import { getIndex, readFile, removeFiles, writeFile, writeFiles } from "./store";
 
 export const fetchJob = (path: string) => `fetchArticle:${path}`;
@@ -91,7 +92,7 @@ export function keepLinkAnswer(path: string, question: string, answer: string) {
 }
 
 /** Save text as the link's article (`article:`), in one write with Undo. `how` words the toast. */
-export function saveArticle(path: string, text: string, how: "claude" | "pasted", title?: string): boolean {
+export function saveArticle(path: string, text: string, how: "claude" | "pasted", title?: string, offerSummary = true): boolean {
   const d = getIndex().docs.get(path);
   const before = readFile(path);
   const url = d?.resource?.url;
@@ -104,13 +105,14 @@ export function saveArticle(path: string, text: string, how: "claude" | "pasted"
     { path, content: setFrontmatter(before, { article: file, enrich: d.resource!.enrich === "failed" ? "done" : d.fm.enrich, enrichError: undefined }) },
   ]);
   const words = wordCount(text).toLocaleString("en");
-  showToast(how === "pasted" ? `Article saved (${words} words)` : `Claude saved the article (${words} words)`, {
+  showToast(`${how === "pasted" ? "Article saved" : "Claude saved it"} · ${words} words`, {
     label: "Undo",
     run: () => {
       if (oldArticle != null) writeFiles([{ path: file, content: oldArticle }, { path, content: before }]);
       else { writeFile(path, before); removeFiles([file]); }
     },
-  });
+  // the next step, on a tap only: a summary from the text just saved, with topics and tags to suggest
+  }, offerSummary ? { label: "Summarise", run: () => { summarise(path); } } : undefined);
   return true;
 }
 

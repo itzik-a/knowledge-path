@@ -275,6 +275,8 @@ export interface Resource {
   /** "Summarise" was tapped: the enricher asks Claude for a summary (and topics) on its next run */
   summarize?: "pending";
   suggestedTopics: string[];
+  /** tags Claude's summary suggested from the library's own (no #, lower case), chips to tap */
+  suggestedTags: string[];
   provisional: boolean;
 }
 
@@ -303,6 +305,7 @@ export function resourceOf(fm: Record<string, unknown>): Resource {
     enrichError: str(fm.enrichError),
     summarize: fm.summarize === "pending" ? "pending" : undefined,
     suggestedTopics: strList(fm.suggestedTopics).map(refTarget),
+    suggestedTags: strList(fm.suggestedTags).map((x) => x.replace(/^#/, "").toLowerCase()).filter(Boolean),
     provisional: fm.provisional === true,
   };
 }

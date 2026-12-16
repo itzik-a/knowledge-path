@@ -1,7 +1,7 @@
 /* One toast at a time, e.g. "Removed SPQR · Undo". */
 import { useSyncExternalStore } from "react";
 
-export interface ToastMsg { id: number; text: string; action?: { label: string; run: () => void } }
+export interface ToastMsg { id: number; text: string; action?: { label: string; run: () => void }; more?: { label: string; run: () => void } }
 
 let current: ToastMsg | null = null;
 let n = 0;
@@ -9,11 +9,12 @@ let timer = 0;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-export function showToast(text: string, action?: ToastMsg["action"]) {
-  current = { id: ++n, text, action };
+/** A toast; `action` is usually Undo, `more` a second button before it (a next step to offer). */
+export function showToast(text: string, action?: ToastMsg["action"], more?: ToastMsg["more"]) {
+  current = { id: ++n, text, action, more };
   emit();
   clearTimeout(timer);
-  timer = window.setTimeout(hideToast, action ? 6000 : 2500);
+  timer = window.setTimeout(hideToast, more ? 9000 : action ? 6000 : 2500);
 }
 
 /** The toast showing now (tests). */

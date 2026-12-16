@@ -86,7 +86,7 @@ ${[
   put("Resources/Huberman Lab - Sleep Toolkit.md", { title: "Huberman Lab: Sleep Toolkit", type: "video", url: "https://www.youtube.com/watch?v=h2aWYjSA1Jc",
     site: "YouTube", status: "saved", topics: L("Sleep"), added: dayISO(-3), summary: "Tools for falling asleep and staying asleep, from light to temperature." }, "");
   put("Resources/BDNF and exercise.md", { type: "article", url: "https://www.lifespan.io/news/bdnf-exercise/", site: "Lifespan.io", author: "Lifespan staff",
-    status: "done", rating: 5, topics: L("Exercise"), added: dayISO(-40), summarized: dayISO(-39),
+    status: "done", rating: 5, topics: L("Exercise"), added: dayISO(-40), summarized: dayISO(-39), suggestedTopics: L("Sleep"), suggestedTags: ["neuro", "to-read"],
     summary: "Exercise raises BDNF, a growth factor for neurons; the article reviews the studies in older adults and what intensity seems to matter." }, "Good overview. Follow up on the intensity question.");
   put("Resources/מאמר על שינה ובריאות.md", { type: "article", url: "https://example.org/sleep-he", site: "example.org", status: "saved", topics: L("Sleep"), added: dayISO(-2),
     summary: "סקירה קצרה של מחקרים על שינה, זיכרון ו-REM, עם המלצות מעשיות לשגרת ערב." }, "");

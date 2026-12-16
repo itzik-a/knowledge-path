@@ -26,7 +26,7 @@ import { back, docHref, go, graphHref, tagHref, topicHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
 import { attachTo } from "../lib/attach";
 import { addChapterHighlight, addHighlight, createResource, deleteDocs, editHighlight, inboxItem, makeBook, makeRecipe, pinItem, requestEpub, patchResource, retitle, setPinned, setStatus, setTopics } from "../state/actions";
-import { summarise, summaryJob } from "../state/summary";
+import { acceptSuggestedTag, dismissSuggestions, summarise, summaryJob } from "../state/summary";
 import { canReadLink, fetchArticle, fetchJob, savedArticle } from "../state/linkread";
 import { tickPathStep } from "../state/roadmap";
 import { videoOf } from "../../shared/video.ts";
@@ -127,6 +127,27 @@ function Tags({ d }: { d: Doc }) {
   const tags = d.tags.filter((t) => !inText.has(t));
   if (!tags.length) return null;
   return <div className="chips">{tags.map((t) => <a key={t} className="hashtag-chip" href={tagHref(t)}>#{t}</a>)}</div>;
+}
+
+/** Tags Claude's summary suggested (from the library's own), as chips to tap, and Not these for every suggestion left. */
+function Suggestions({ ix, d }: { ix: Index; d: Doc }) {
+  const filed = new Set(ix.topicsOf.get(d.path) ?? []);
+  const topicsLeft = (d.resource?.suggestedTopics ?? []).some((n) => {
+    const t = [...ix.topics.values()].find((x) => x.name.toLowerCase() === n.toLowerCase() || x.id === n);
+    return !!t && !filed.has(t.id);
+  });
+  const tags = (d.resource?.suggestedTags ?? []).filter((t) => !d.tags.includes(t));
+  if (!tags.length && !topicsLeft) return null;
+  return (
+    <div className="chips suggest-tags">
+      {tags.map((t) => (
+        <button key={t} type="button" className="chip suggest" onClick={() => acceptSuggestedTag(d.path, t)} title="Suggested tag">
+          <IconPlus width={13} height={13} /> <span dir="auto">#{t}</span>
+        </button>
+      ))}
+      <button type="button" className="text-btn small" onClick={() => dismissSuggestions(d.path)}>Not these</button>
+    </div>
+  );
 }
 
 function Topics({ ix, d }: { ix: Index; d: Doc }) {
@@ -449,6 +470,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
         <div className="field">
           <span className="field-label">Topics</span>
           <Topics ix={ix} d={d} />
+          <Suggestions ix={ix} d={d} />
         </div>
       </section>
 

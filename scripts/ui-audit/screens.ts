@@ -355,6 +355,20 @@ export const SCREENS: Screen[] = [
     if (!(await p.tapText("Ask", ".res-head .btn-row"))) return fail("No Ask button on the link");
     await sleep(700);
   } },
+  { id: "link-suggestions", name: "A saved link with suggested topics and tags from its summary", hash: doc("Resources/BDNF and exercise.md") },
+  { id: "paste-saved-toast", name: "An article pasted: the toast offers Summarise and Undo", hash: doc("Resources/A page that wouldn't load.md"), steps: async ({ p, fail }) => {
+    if (!(await p.tapText("Paste it", ".recipe-nudge"))) return fail("No Paste it in the nudge");
+    await sleep(600);
+    await p.eval(`(() => { const ta = document.querySelector("dialog[open] textarea"); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set; set.call(ta, "Sleep helps memory. ".repeat(40)); ta.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+    await sleep(200);
+    if (!(await p.tapText("Save the article", "dialog[open]"))) return fail("No Save the article button");
+    await sleep(700);
+    if (!(await p.eval<boolean>(`!!document.querySelector(".toast") && document.querySelectorAll(".toast button").length === 2`))) fail("No toast with Summarise and Undo");
+    // the runner hides toasts before the shot, so check here that both buttons fit on screen, whole
+    const off = await p.eval<string>(`[...document.querySelectorAll(".toast button")].map((b) => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || b.scrollWidth > b.clientWidth + 1 ? b.textContent : ""; }).filter(Boolean).join(", ")`);
+    if (off) fail(`The toast's buttons don't fit: ${off}`);
+    if (!(await p.eval<boolean>(`[...document.querySelectorAll(".btn")].some((b) => b.textContent.trim() === "Read here")`))) fail("No Read here after saving");
+  } },
   { id: "sh-paste-article", name: "Paste a link's article", hash: doc("Resources/A page that wouldn't load.md"), steps: async ({ p, fail }) => {
     if (!(await p.tapText("Paste it", ".recipe-nudge"))) return fail("No Paste it in the nudge");
     await sleep(700);

@@ -1246,3 +1246,8 @@ Built, all from the device with its own key and only on a tap (the user's rule):
 - **Paste the article** (sheet `pasteArticle`): my own copy of the text, saved the same way; no Claude.
 - Not for rsarchive.org links (its robots.txt) or locked pages; both saves have Undo.
 
+Same day, the user asked whether Claude knows their topics and tags (it knew topics only in Summarise, and only suggested them for a link with none). Built:
+- **Summarise suggests what's missing, always**: topics the link isn't filed under (`<filed>`), and up to 3 of the library's **own tags** (`<tags>`, the 200 most used on pages that aren't locked; `<has-tags>` what it has), never a new tag. `pickSuggestions` keeps only real, missing ones; they're written as `suggestedTopics` / `suggestedTags`, chips to tap (Claude never files anything itself).
+- **On the link's page**: suggested tags as `+ #tag` chips under the topic picker (a tap adds it to `tags:`, Undo) and **Not these** (clears both kinds of suggestion, Undo).
+- **After saving an article** (with Claude or pasted) the toast offers **Summarise** beside Undo (toasts take a second button, `more`); still only on a tap.
+

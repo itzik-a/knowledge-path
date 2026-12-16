@@ -328,6 +328,28 @@ describe("link summaries (asked from the device)", () => {
   });
 });
 
+describe("summary suggestions (topics it's missing, the library's own tags)", () => {
+  it("tells Claude what's filed and which tags exist", async () => {
+    const { summaryPrompt } = await import("../shared/summary.ts");
+    const p = summaryPrompt([{ id: "sleep", name: "Sleep" }], { url: "https://x.org", title: "T", text: "Body." }, { filed: ["sleep"], tags: ["neuro", "to-read"], hasTags: ["to-read"] });
+    expect(p).toContain("<filed>sleep</filed>");
+    expect(p).toContain("<tags>#neuro #to-read</tags>");
+    expect(p).toContain("<has-tags>#to-read</has-tags>");
+    expect(summaryPrompt([], { url: "u", title: "T", text: "x" })).toContain("<tags>(none)</tags>");
+  });
+  it("keeps only real, missing suggestions, at most 3 each", async () => {
+    const { pickSuggestions } = await import("../shared/summary.ts");
+    const lib = { topicIds: ["sleep", "memory", "health", "a", "b"], filed: ["sleep"], tags: ["neuro", "to-read", "Study"], hasTags: ["to-read"] };
+    expect(pickSuggestions({ topics: ["sleep", "memory", "invented", "memory"], tags: ["#Neuro", "to-read", "brand-new", "study"] }, lib))
+      .toEqual({ topics: ["memory"], tags: ["neuro", "study"] });
+    expect(pickSuggestions({ topics: ["memory", "health", "a", "b"] }, lib).topics).toEqual(["memory", "health", "a"]);
+  });
+  it("reads suggestedTags on a saved link", () => {
+    const d = parseDoc("Resources/B.md", "---\nurl: https://x.org\nsuggestedTags: ['#Neuro', study]\n---\n");
+    expect(d.resource?.suggestedTags).toEqual(["neuro", "study"]);
+  });
+});
+
 describe("excerpt (a note's preview, PLAN.md §33)", () => {
   it("keeps the words and drops Markdown's marks: callouts, tables, numbers, footnotes, rules, comments (code goes)", () => {
     const body = "Intro.\n\n> [!tip] A callout\n> With a second line, and **bold** inside.\n\n| Thing | How much |\n| --- | --- |\n| Sleep | 8 h |\n\n1. first\n2. `code`\n\n---\n\nA footnote here.[^1] ^p12\n\n%%hidden%% <!-- also -->\n\n[^1]: The note.";
