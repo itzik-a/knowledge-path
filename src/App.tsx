@@ -14,6 +14,7 @@ import { PanesContext } from "./lib/panes";
 import { HabitSheet } from "./components/HabitSheet";
 import { TimerStartSheet } from "./components/TimerStartSheet";
 import { AskSheet } from "./components/AskSheet";
+import { AskLinkSheet, PasteArticleSheet } from "./components/LinkRead";
 import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { PersonSheet } from "./components/PersonSheet";
 import { PeriodSheet } from "./components/PeriodSheet";
@@ -345,6 +346,8 @@ export function App() {
       {sheet?.kind === "private" && <PrivateSheet then={sheet.then} onClose={closeSheetReq} />}
       {sheet?.kind === "shortcuts" && <ShortcutsSheet onClose={closeSheetReq} section={sheet.section} />}
       {sheet?.kind === "ask" && <AskSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
+      {sheet?.kind === "askLink" && <AskLinkSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
+      {sheet?.kind === "pasteArticle" && <PasteArticleSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "mentions" && <MentionsSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "claudeKey" && <ClaudeKeySheet onClose={closeSheetReq} />}
       {sheet?.kind === "explain" && <ExplainSheet key={sheet.target.quote} target={sheet.target} onClose={closeSheetReq} />}

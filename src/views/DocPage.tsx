@@ -27,6 +27,7 @@ import { openSheet } from "../lib/sheets";
 import { attachTo } from "../lib/attach";
 import { addChapterHighlight, addHighlight, createResource, deleteDocs, editHighlight, inboxItem, makeBook, makeRecipe, pinItem, requestEpub, patchResource, retitle, setPinned, setStatus, setTopics } from "../state/actions";
 import { summarise, summaryJob } from "../state/summary";
+import { canReadLink, fetchArticle, fetchJob, savedArticle } from "../state/linkread";
 import { tickPathStep } from "../state/roadmap";
 import { videoOf } from "../../shared/video.ts";
 import { VideoCard } from "../components/VideoCard";
@@ -358,6 +359,13 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
   const aiSummary = !!d.fm.summarized;
   const pdf = pdfOf(d.fm);
   const pdfState = usePdfState(pdf);
+  // Claude reads the link itself when the Action saved nothing (PLAN.md §40): Ask, Save with Claude, Paste
+  const canRead = canReadLink(d.path) && r.enrich !== "pending";
+  const hasText = !!(article && savedArticle(d.path));
+  const fetchJ = useJob(fetchJob(d.path));
+  const canSave = canRead && !pdf && !video;
+  const nudgeSave = canSave && !hasText && !fetchJ && (r.type === "article" || r.type === "paper" || r.type === "other");
+  const paste = () => openSheet({ kind: "pasteArticle", path: d.path });
 
   return (
     <>
@@ -385,6 +393,9 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
             r.url ? { label: "Copy link", run: () => void navigator.clipboard?.writeText(r.url!) } : null,
             r.url ? { label: "Fetch details again", run: () => patchResource(d.path, { enrich: "pending", enrichError: undefined }) } : null,
             canSummarise && !sumJob ? { label: aiSummary ? "Summarise again with Claude" : "Summarise with Claude", run: () => summarise(d.path) } : null,
+            canRead ? { label: "Ask Claude about this link", run: () => openSheet({ kind: "askLink", path: d.path }) } : null,
+            canSave && !fetchJ ? { label: hasText ? "Fetch the article again with Claude" : "Save the article with Claude", run: () => fetchArticle(d.path) } : null,
+            canSave ? { label: hasText ? "Replace the article with pasted text" : "Paste the article", run: paste } : null,
             cardsItem(d),
             canBook ? { label: book.state === "ready" || book.state === "failed" ? "Fetch the book again" : "Make it a book", run: () => makeBook(d.path) } : null,
             canBook ? { label: "Download as EPUB", run: () => requestEpub(r.url!, d.title) } : null,
@@ -398,10 +409,20 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
           {article && <button type="button" className="btn sm" aria-pressed={reading} onClick={() => setReading((x) => !x)}><IconRead /> {reading ? "Close reader" : "Read here"}</button>}
           <button type="button" className="btn ghost sm" onClick={() => setDetails(true)}><IconEdit /> Details</button>
           {canSummarise && !aiSummary && !sumJob && <button type="button" className="btn ghost sm" onClick={() => summarise(d.path)}><IconSpark /> Summarise</button>}
+          {canRead && <button type="button" className="btn ghost sm" onClick={() => openSheet({ kind: "askLink", path: d.path })}><IconSpark /> Ask</button>}
         </div>
         {pdf && <PdfStatus state={pdfState} fm={d.fm} />}
         {r.enrich === "pending" && r.url && <p className="muted small">Fetching the details: they arrive after the next sync (a minute or two).</p>}
-        {r.enrich === "failed" && <p className="muted small">Couldn't read the page{r.enrichError ? ` (${r.enrichError})` : ""}. Add the details by hand.</p>}
+        {r.enrich === "failed" && !nudgeSave && <p className="muted small">Couldn't read the page{r.enrichError ? ` (${r.enrichError})` : ""}. Add the details by hand.</p>}
+        {nudgeSave && (
+          <div className="recipe-nudge">
+            <span className="grow"><b>Nothing from the page was saved{r.enrich === "failed" && r.enrichError ? ` (${r.enrichError})` : ""}.</b> <span className="muted">Claude can open it and save the text, or paste it yourself, to read, highlight and ask about it here.</span></span>
+            <button type="button" className="btn primary sm" onClick={() => fetchArticle(d.path)}><IconSpark /> Save it with Claude</button>
+            <button type="button" className="btn ghost sm" onClick={paste}>Paste it</button>
+          </div>
+        )}
+        {fetchJ && !fetchJ.error && <p className="muted small" role="status"><IconSpark className="spin-slow" /> {fetchJ.note ?? "Claude is opening the page…"}</p>}
+        {fetchJ?.error && <p className="small" role="alert"><span className="form-error">{fetchJ.error}</span> <button type="button" className="text-btn" onClick={paste}>Paste it</button> <button type="button" className="text-btn" onClick={() => stopJob(fetchJ.key)}>Dismiss</button></p>}
         {sumJob && !sumJob.error && <p className="muted small" role="status"><IconSpark className="spin-slow" /> Claude is summarising it…</p>}
         {sumJob?.error && <p className="small" role="alert"><span className="form-error">Couldn't summarise it: {sumJob.error}</span> <button type="button" className="text-btn" onClick={() => stopJob(sumJob.key)}>Dismiss</button></p>}
         {canBook && !book.state && (

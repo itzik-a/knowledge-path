@@ -22,6 +22,10 @@ export type SheetReq =
   | { kind: "shortcuts"; section?: "search" }
   /** /ask: a question to Claude about a note */
   | { kind: "ask"; path: string }
+  /** a question to Claude about a saved link: its saved article, else the page itself (components/LinkRead.tsx) */
+  | { kind: "askLink"; path: string }
+  /** paste a saved link's article text by hand (components/LinkRead.tsx) */
+  | { kind: "pasteArticle"; path: string }
   /** start a timed habit (a fast): choose how long */
   | { kind: "timer"; path: string }
   /** the session timer for a habit counted in minutes, full screen */

@@ -96,6 +96,8 @@ ${[
     summary: "A deliberately long title and URL, to see how rows, cards and the page head cope with text that doesn't fit." }, "");
   // in the Inbox: no topics
   put("Resources/Unsorted podcast episode.md", { type: "podcast", url: "https://example.org/podcast/42", status: "saved", added: dayISO(0) }, "");
+  put("Resources/A page that wouldn't load.md", { type: "article", url: "https://example.org/blocked", site: "example.org", status: "saved", topics: L("Sleep"), added: dayISO(-1),
+    enrich: "failed", enrichError: "HTTP 403" }, "");
   put("Resources/A link I saved from my phone.md", { type: "article", url: "https://example.org/phone", status: "saved", added: dayISO(0) }, "");
   const statuses = ["saved", "next", "in-progress", "done"];
   for (let i = 1; i <= 30; i++) {

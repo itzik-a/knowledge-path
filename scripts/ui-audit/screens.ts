@@ -349,6 +349,16 @@ export const SCREENS: Screen[] = [
   { id: "link", name: "A saved link (highlights)", hash: doc("Resources/The Body Keeps the Score.md"), bottom: true },
   { id: "link-long", name: "A saved link with a very long title", hash: doc("Resources/An Extremely Long Title For A Saved Article That Goes On And On About The Many Ways Sleep Affects Memory Consolidation.md") },
   { id: "link-he", name: "A Hebrew saved link", hash: doc("Resources/מאמר על שינה ובריאות.md") },
+  { id: "link-no-text", name: "A saved link whose page couldn't be read: Save with Claude, Paste", hash: doc("Resources/A page that wouldn't load.md") },
+  { id: "sh-ask-link", name: "Ask Claude about a link (nothing saved: Claude opens the page)", hash: doc("Resources/A page that wouldn't load.md"), steps: async ({ p, fail }) => {
+    await p.eval(`localStorage.setItem("knowledgePath.claudeKey", "sk-ant-audit")`);
+    if (!(await p.tapText("Ask", ".res-head .btn-row"))) return fail("No Ask button on the link");
+    await sleep(700);
+  } },
+  { id: "sh-paste-article", name: "Paste a link's article", hash: doc("Resources/A page that wouldn't load.md"), steps: async ({ p, fail }) => {
+    if (!(await p.tapText("Paste it", ".recipe-nudge"))) return fail("No Paste it in the nudge");
+    await sleep(700);
+  } },
   { id: "link-video", name: "A video link", hash: doc("Resources/Huberman Lab - Sleep Toolkit.md") },
   { id: "path", name: "A roadmap", hash: doc("Paths/Sleep roadmap.md"), bottom: true },
   { id: "person", name: "A person", hash: doc("People/Matthew Walker.md"), bottom: true },
