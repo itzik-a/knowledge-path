@@ -41,16 +41,7 @@ export function ReflectCard({ path, date }: { path: string; date: string }) {
     <div className="reflect" aria-label="Reflect">
       <div className="reflect-row">
         <span className="eyebrow">Reflect</span>
-        <div className="chips">
-          {REFLECT.map((r) => (
-            <button key={r.id} type="button" className="chip" title={r.what} onClick={() => reflect(r.id)}>{r.name}</button>
-          ))}
-          <Menu label="Plant a seed" text="Seed" start items={[
-            { label: "A seed", note: "one line that might be true beyond today", run: () => seed() },
-            "-",
-            ...TRIGGERS.map((t) => ({ label: t.name, note: t.what, run: () => seed(t.id) })),
-          ]} />
-        </div>
+        <span className="grow" />
         <Menu label="Reflect options" icon={<IconMore />} items={[
           { label: "Dig in the third person", checked: !!p.thirdPerson,
             run: () => (p.thirdPerson ? setWritingPrefs({ thirdPerson: undefined }, "Dig asks about “you”") : p.name ? setWritingPrefs({ thirdPerson: true }, `Dig asks about ${p.name}`) : setNaming(true)) },
@@ -59,6 +50,16 @@ export function ReflectCard({ path, date }: { path: string; date: string }) {
           { label: "Ask the coach…", run: () => openSheet({ kind: "coach", path }) },
           "-",
           { label: "Hide on journal days", run: () => setWritingPrefs({ reflect: false }, "Reflect hidden (Writing's ⋯ brings it back)") },
+        ]} />
+      </div>
+      <div className="btn-row reflect-acts">
+        {REFLECT.map((r) => (
+          <button key={r.id} type="button" className="btn ghost sm" title={r.what} onClick={() => reflect(r.id)}>{r.name}</button>
+        ))}
+        <Menu label="Plant a seed" text="Seed" start items={[
+          { label: "A seed", note: "one line that might be true beyond today", run: () => seed() },
+          "-",
+          ...TRIGGERS.map((t) => ({ label: t.name, note: t.what, run: () => seed(t.id) })),
         ]} />
       </div>
       {naming && (

@@ -256,6 +256,30 @@ export const SCREENS: Screen[] = [
   { id: "nutrition", name: "Nutrition (today)", hash: "#nutrition", bottom: true },
   { id: "nutrition-week", name: "Nutrition (7 days)", hash: "#nutrition", steps: async ({ p, fail }) => { if (!(await p.tapText("7 days"))) fail("No 7 days switch"); await sleep(500); } },
   { id: "review", name: "Flashcards", hash: "#review", core: true },
+  // ── writing (PLAN.md §41) ──
+  { id: "writing", name: "Writing: this week (week 4)", hash: "#writing" },
+  { id: "writing-seeds", name: "Writing: seeds", hash: "#writing/seeds" },
+  { id: "writing-course", name: "Writing: the course", hash: "#writing/course" },
+  { id: "writing-pieces", name: "Writing: pieces", hash: "#writing/pieces" },
+  { id: "writing-progress", name: "Writing: progress", hash: "#writing/progress" },
+  { id: "writing-lesson", name: "A lesson with its bar", hash: doc("Writing/Course/01 Writing is thinking.md") },
+  { id: "writing-insight", name: "An insight note's panel (checks open)", hash: doc("Writing/Insights/Rest is a skill you practise.md"), steps: async ({ p }) => {
+    await p.eval(`document.querySelector(".write-check-sum")?.click()`); await sleep(300);
+  } },
+  { id: "writing-article", name: "An article: stage, goal, Peterson's steps, workbench", hash: doc("Writing/Essays/Why rest is hard.md"), steps: async ({ p }) => {
+    await p.eval(`[...document.querySelectorAll(".write-article button")].find((b) => b.textContent === "Sentence workbench")?.click()`); await sleep(300);
+  } },
+  { id: "writing-compare", name: "An article compared with its snapshot", hash: doc("Writing/Essays/Why rest is hard.md"), steps: async ({ p, fail }) => {
+    await p.eval(`[...document.querySelectorAll(".write-essay-tools .menu-pick")].find((b) => b.textContent.startsWith("Compare"))?.click()`); await sleep(300);
+    await p.eval(`document.querySelector(".write-essay-tools .menu [role=menuitem], .write-essay-tools .menu button:not(.menu-pick)")?.click()`); await sleep(400);
+    if (!(await p.eval(`!!document.querySelector(".write-diff ins, .write-diff del")`))) fail("The comparison shows no changes");
+  } },
+  { id: "writing-drill", name: "A drill (Cut it) with its measure", hash: ({ today }) => doc(`Writing/Drills/${today} Cut it.md`) },
+  { id: "writing-reflect", name: "A journal day with the Reflect card", hash: ({ today }) => doc(`Journal/${today.slice(0, 4)}/${today}.md`) },
+  { id: "sh-coach", name: "The writing coach: last feedback, self-scores", hash: doc("Writing/Essays/Why rest is hard.md"), steps: async (c) => {
+    await c.p.eval(`localStorage.setItem("knowledgePath.claudeKey", "sk-ant-audit")`);
+    await sheet({ kind: "coach", path: "Writing/Essays/Why rest is hard.md" })(c);
+  } },
   { id: "review-of", name: "Flashcards of one page (a word note)", hash: "#review?of=" + encodeURIComponent("Words/Polish words.md") },
   { id: "words-note", name: "A word note (Polish words)", hash: "#doc/Words/" + encodeURIComponent("Polish words.md") },
   { id: "review-show", name: "Flashcards → Show", hash: "#review", steps: async ({ p, fail }) => { if (!(await p.tapText("Show"))) fail("No Show button on a flashcard"); await sleep(400); } },

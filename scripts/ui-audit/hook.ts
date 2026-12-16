@@ -59,8 +59,13 @@ type Audit = {
 const audit: Audit = {
   ready: () => getSnapshot().index.docs.size > 0,
   async seed() {
-    applyRemote(Object.entries(fixtureFiles()).map(([path, content]) => ({ path, content })));
+    const fixture = fixtureFiles();
+    applyRemote(Object.entries(fixture).map(([path, content]) => ({ path, content })));
     await setMeta("feed", { text: JSON.stringify(fixtureFeed()) });
+    await flush();
+    // the settings again, after the first run's own empty settings file has been saved (it could land after the seed's)
+    await new Promise((r) => setTimeout(r, 300));
+    applyRemote([{ path: ".hub/settings.json", content: fixture[".hub/settings.json"] }]);
     await flush();
   },
   sheet: (r) => openSheet(r),

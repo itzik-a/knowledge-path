@@ -3210,3 +3210,40 @@ button.write-tick { border: 1px solid var(--line); background: none; padding: 0;
 .coach-prios li.p-decline { opacity: .6; }
 .coach-quote { display: block; font-style: italic; color: var(--muted); }
 .coach-example { margin: 0; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 10px 10px 0; white-space: pre-wrap; }
+.write-bars { display: flex; align-items: flex-end; gap: 6px; height: 120px; padding: 4px 0; }
+.write-bar-col { flex: 1; height: 100%; display: flex; align-items: flex-end; border-radius: 6px; background: var(--track); overflow: hidden; }
+.write-bar-fill { display: block; width: 100%; background: var(--accent); opacity: .55; border-radius: 6px 6px 0 0; }
+.write-bar-col.now .write-bar-fill { opacity: 1; }
+.write-window { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; max-width: 420px; }
+.write-win-day { aspect-ratio: 1; border-radius: 4px; background: var(--track); }
+.write-win-day.on { background: var(--accent); }
+.write-win-day.future { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.write-win-day.today { outline: 2px solid var(--ink); outline-offset: 1px; }
+/* writing: tap targets and contrast (the UI audit) */
+.write-check-sum, .write-goal-line, .write-check-row { min-height: 44px; }
+.write-check-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.write-checks li { min-height: 32px; }
+.write-version { position: relative; padding: 6px 8px 6px 28px; cursor: pointer; }
+.write-version::before { content: ""; position: absolute; left: 8px; top: .85em; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.write-version.on::before { box-shadow: inset 0 0 0 4px var(--accent); }
+.write-version:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.write-seed .item-meta a { display: inline-block; padding: 14px 0; margin: -14px 0; }
+.write-add { color: var(--ink); background: var(--good-soft); padding: 0 4px; border-radius: 4px; }
+.write-del { color: var(--danger); }
+.write-diff del { opacity: 1; }
+.coach-score button { min-width: 44px; }
+.coach-round > summary { display: flex; align-items: center; min-height: 44px; }
+.write-version { min-height: 44px; align-items: center; }
+.write-version::before { top: calc(50% - 6px); }
+.write-panel, .write-panel > * { min-width: 0; }
+.write-stage { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.write-stage button { padding-inline: 10px; }
+.write-panel-row > .menu { min-width: 0; max-width: 100%; }
+.write-article > *, .write-steps-list li > * { min-width: 0; }
+.write-steps-list .grow { overflow-wrap: anywhere; }
+.reflect-row .grow { flex: 1; }
+.reflect-acts { align-items: center; }
+.write-checks li { min-height: 44px; }
+.write-panel .write-tick:not(.on) { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--muted) 45%, transparent); }
+.reflect-acts .menu-pick { min-height: 44px; padding: 0 14px; box-shadow: inset 0 0 0 1px var(--line); border-radius: 999px; }
+.reflect-acts .btn { min-height: 44px; }

@@ -40,7 +40,7 @@ function DrillPanel({ d, ix }: { d: Doc; ix: Index }) {
   return (
     <div className="write-panel">
       <div className="write-panel-row">
-        <a className="eyebrow" href="#writing/pieces">Drill · {kind.name}</a>
+        <span className="eyebrow">Drill · {kind.name}</span>
         <span className="grow" />
         <CoachButton path={d.path} locked={!!d.private} />
       </div>
@@ -90,7 +90,7 @@ function EssayPanel({ d }: { d: Doc }) {
   return (
     <div className="write-panel">
       <div className="write-panel-row">
-        <a className="eyebrow" href="#writing/pieces">{form === "mini" ? "Mini essay" : "Article"}</a>
+        <span className="eyebrow">{form === "mini" ? "Mini essay" : "Article"}</span>
         <CoachButton path={d.path} locked={!!d.private} />
         <Seg label="Stage" className="write-stage" value={stage} onChange={(id) => setEssayStage(d.path, id)}
           options={ESSAY_STAGES.map((s) => ({ id: s.id, label: s.name }))} />
@@ -188,12 +188,12 @@ function Workbench({ d, onClose }: { d: Doc; onClose: () => void }) {
         {sentences.map((s, si) => (
           <li key={`${pick}:${si}`}>
             <label className={`write-version${(chosen[si] ?? 0) === 0 ? " on" : ""}`}>
-              <input type="radio" name={`s${si}`} checked={(chosen[si] ?? 0) === 0} onChange={() => setChosen((c) => { const n = [...c]; n[si] = 0; return n; })} />
+              <input type="radio" className="visually-hidden" name={`s${si}`} checked={(chosen[si] ?? 0) === 0} onChange={() => setChosen((c) => { const n = [...c]; n[si] = 0; return n; })} />
               <span dir="auto">{s}</span>
             </label>
             {[0, 1, 2].map((vi) => (
               <label key={vi} className={`write-version${chosen[si] === vi + 1 ? " on" : ""}`}>
-                <input type="radio" name={`s${si}`} checked={chosen[si] === vi + 1} disabled={!versions[si]?.[vi]?.trim()} onChange={() => setChosen((c) => { const n = [...c]; n[si] = vi + 1; return n; })} />
+                <input type="radio" className="visually-hidden" name={`s${si}`} checked={chosen[si] === vi + 1} disabled={!versions[si]?.[vi]?.trim()} onChange={() => setChosen((c) => { const n = [...c]; n[si] = vi + 1; return n; })} />
                 <textarea className="text-input" dir="auto" rows={1} placeholder={`Version ${vi + 1}`} value={versions[si]?.[vi] ?? ""}
                   onChange={(e) => { setV(si, vi, e.target.value); if (e.target.value.trim()) setChosen((c) => { const n = [...c]; if (n[si] == null || n[si] === 0) n[si] = vi + 1; return n; }); }} />
               </label>
@@ -264,7 +264,7 @@ function InsightPanel({ d, ix }: { d: Doc; ix: Index }) {
   return (
     <div className="write-panel">
       <div className="write-panel-row">
-        <a className="eyebrow" href="#writing/pieces">Insight note</a>
+        <span className="eyebrow">Insight note</span>
         <CoachButton path={d.path} locked={!!d.private} />
         <Seg label="Stage" className="write-stage" value={stage} onChange={(id) => setStage(d.path, id, STAGES.find((s) => s.id === id)!.name)}
           options={STAGES.map((s) => ({ id: s.id, label: s.name }))} />
@@ -278,10 +278,17 @@ function InsightPanel({ d, ix }: { d: Doc; ix: Index }) {
         <ul className="write-checks">
           {checks.map((c) => (
             <li key={c.id}>
-              {c.auto
-                ? <span className={`write-tick${c.ok ? " on" : ""}`} aria-hidden="true">{c.ok ? <IconCheck width={12} height={12} /> : null}</span>
-                : <button type="button" className={`write-tick${c.ok ? " on" : ""}`} aria-pressed={c.ok} aria-label={c.label} onClick={() => toggleCheck(d.path, c.id)}>{c.ok ? <IconCheck width={12} height={12} /> : null}</button>}
-              <span className={c.ok ? "" : "muted"}>{c.label}</span>
+              {c.auto ? (
+                <>
+                  <span className={`write-tick${c.ok ? " on" : ""}`} aria-hidden="true">{c.ok ? <IconCheck width={12} height={12} /> : null}</span>
+                  <span className={c.ok ? "" : "muted"}>{c.label}</span>
+                </>
+              ) : (
+                <button type="button" className="write-check-row" aria-pressed={c.ok} onClick={() => toggleCheck(d.path, c.id)}>
+                  <span className={`write-tick${c.ok ? " on" : ""}`} aria-hidden="true">{c.ok ? <IconCheck width={12} height={12} /> : null}</span>
+                  <span className={c.ok ? "" : "muted"}>{c.label}</span>
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -344,7 +351,7 @@ function LessonBar({ d }: { d: Doc }) {
   const done = !!d.fm.done;
   return (
     <div className="write-bar">
-      <a className="eyebrow" href="#writing/course">Week {l.week} · lesson {l.n} of {LESSONS.length}</a>
+      <span className="eyebrow">Week {l.week} · lesson {l.n} of {LESSONS.length}</span>
       <div className="btn-row">
         <button type="button" className={`btn sm${done ? " ghost" : " primary"}`} aria-pressed={done} onClick={() => setLessonDone(d.path, !done)}>
           {done ? <><IconCheck width={16} height={16} /> Done</> : "Mark done"}

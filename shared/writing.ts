@@ -276,3 +276,29 @@ export function insightChecks(title: string, fm: Record<string, unknown>, body: 
     { id: "unclear", label: "Says what's still unclear", ok: !!sectionText(body, "Still unclear"), auto: true },
   ];
 }
+
+// ── progress (milestone 166) ────────────────────────────────
+export interface WeekWords { from: string; to: string; words: number }
+/** Words written in each of the last `n` course weeks (weeks run from the start day), oldest first. */
+export function wordsByWeek(words: Map<string, number>, started: string, today: string, n = 12): WeekWords[] {
+  const { from } = weekRange(started, today);
+  return Array.from({ length: n }, (_, i) => {
+    const f = plusDays(from, (i - n + 1) * 7), t = plusDays(f, 6);
+    let sum = 0;
+    for (let d = f; d <= t; d = plusDays(d, 1)) sum += words.get(d) ?? 0;
+    return { from: f, to: t, words: sum };
+  });
+}
+
+export interface Window { days: { day: string; wrote: boolean; future: boolean }[]; wrote: number; longest: number; twice: number }
+/** The course's 84 days from the start: which were written, the longest run, and how often two in a row were missed. */
+export function courseWindow(written: Set<string>, started: string, today: string): Window {
+  const days = Array.from({ length: COURSE_DAYS }, (_, i) => { const day = plusDays(started, i); return { day, wrote: written.has(day), future: day > today }; });
+  let run = 0, longest = 0, miss = 0, twice = 0;
+  for (const d of days) {
+    if (d.future) break;
+    if (d.wrote) { run++; longest = Math.max(longest, run); miss = 0; }
+    else { run = 0; miss++; if (miss === 2) twice++; }
+  }
+  return { days, wrote: days.filter((d) => d.wrote).length, longest, twice };
+}

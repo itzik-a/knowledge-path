@@ -155,6 +155,27 @@ ${[
   put(jPath(-1), {}, "Long day. #ideas for the hub: a recent notes card.");
   put(jPath(-3), {}, "Rest day.");
 
+  // ── writing (PLAN.md §41): the course started 24 days ago (week 4) ──
+  f[".hub/settings.json"] = JSON.stringify({ writing: { started: dayISO(-24) } }, null, 1);
+  put(jPath(-2), {}, "Took the afternoon off and felt worse, not better. Kept checking my phone.\n\n**What?** An afternoon off.\n\n**So what?** Rest didn't rest me.\n\n- #seed/contradiction Rest made me more tired, not less: maybe rest is a skill.\n- #seed Walks fix my mood faster than sleep does.");
+  put("Writing/Course/01 Writing is thinking.md", { writing: "lesson", lesson: "why-write", week: 1, inbox: false, done: dayISO(-22), created: dayISO(-24) },
+    "> [!tip] The idea\n> Writing is how you find out what you think.\n\n## Try it\n\nWrite for ten minutes without stopping.\n\n## Cards\n\nWhat is writing for?::Finding out what you think\n");
+  put("Writing/Insights/Rest is a skill you practise.md", { writing: "insight", stage: "budding", seeds: ["[[" + dayISO(-2) + "]]"], sources: ["[[Why We Sleep]]", "[[Long note]]"], checks: ["one", "memory"], inbox: false, created: dayISO(-1), id: "a1b2c3d4" },
+    "> Rest made me more tired, not less.\n\nResting well takes practice: an afternoon off with a phone in hand is not rest. Real rest means [[Long note|doing one quiet thing]] and letting attention settle, which gets easier the more often you do it. See also [[Why We Sleep]].\n\n## What I understand now\n\nRest is an activity, not an absence.\n\n## Still unclear\n\nHow much is habit and how much is sleep debt?\n");
+  put("Writing/Essays/Why rest is hard.md", { writing: "essay", form: "article", stage: "revise", target: 1500, drafted: dayISO(-4), inbox: false, created: dayISO(-9), id: "e5f6a7b8",
+    goal: "Show a sceptic that resting well is a skill, in 1,500 words" },
+    "## Outline\n\n1. Most of us are bad at resting.\n2. An afternoon off can leave you more tired.\n3. Rest is an activity, not an absence.\n4. It can be practised.\n\n## Draft\n\nMost of us are bad at resting. We take an afternoon off and spend it scrolling, then wonder why we feel worse.\n\nRest is an activity. It asks for attention to one quiet thing, and that gets easier with practice, like any skill.\n");
+  put("Writing/Essays/Walks beat naps.md", { writing: "essay", form: "mini", stage: "done", target: 300, finished: dayISO(-3), drafted: dayISO(-5), inbox: false, created: dayISO(-6) },
+    "A walk fixes my mood faster than a nap. A nap leaves me groggy; a walk leaves me awake and calm.\n");
+  put(`Writing/Drills/${dayISO(0)} Cut it.md`, { writing: "drill", drill: "cut", inbox: false, created: dayISO(0) },
+    "## Before\n\nI think that it is probably the case that most people, if they are honest with themselves, are not actually very good at resting at all.\n\n## After\n\nMost people are bad at resting.\n");
+  f[".hub/writing/drafts/e5f6a7b8/" + dayISO(-5) + "T09-30-00.md"] = "## Outline\n\n1. Rest is hard.\n\n## Draft\n\nMost of us are bad at resting. We take an afternoon off and wonder why we feel worse.\n";
+  f[".hub/writing/feedback/e5f6a7b8.json"] = JSON.stringify({ kind: "essay", title: "Why rest is hard", rounds: [{ at: dayISO(-1) + "T20:15", model: "claude-sonnet-5-5", self: { claim: 4, support: 3, order: 3, plain: 3 },
+    result: { mode: "feedback", out: { scores: [{ id: "claim", score: 3, why: "The claim is clear by the second paragraph." }, { id: "support", score: 2, why: "One example; a sceptic needs more." }, { id: "order", score: 3, why: "Each paragraph moves on." }, { id: "plain", score: 3, why: "Mostly short sentences." }],
+      strength: "The scrolling afternoon is a concrete, familiar picture.",
+      priorities: [{ where: "like any skill", what: "The comparison is asserted, not shown.", why: "A sceptic will ask what practising rest looks like.", ask: "What did practising rest look like for you, day by day?", answer: "accept" },
+        { where: "Most of us are bad at resting", what: "A claim about everyone from one person's day.", why: "It invites the reader to say 'not me'.", ask: "What makes this true beyond your own week?" }] } } }] });
+
   // ── a roadmap ───────────────────────────────────────────────
   put("Paths/Sleep roadmap.md", { topics: L("Sleep"), description: "From the basics to the research, in four stages.", created: dayISO(-10) },
     "Start with the overview, then the habits.\n\n## Stage 1: The basics\n- [x] [[Why We Sleep]]: part 1\n- [ ] [[Huberman Lab - Sleep Toolkit]]\n\n## Stage 2: Habits\n- [ ] A week of the same bedtime\n- [ ] [[Long note]]\n\n## Stage 3: Research\n- [ ] [[BDNF and exercise]]\n\n## Stage 4: Writing it up\n- [ ] A note of what worked");

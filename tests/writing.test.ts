@@ -131,3 +131,21 @@ describe("insight notes", async () => {
     expect(stageOf({ stage: "x" })).toBe("seedling");
   });
 });
+
+describe("progress", async () => {
+  const { wordsByWeek, courseWindow } = await import("../shared/writing.ts");
+  it("adds up words by course week", () => {
+    const w = new Map([["2026-12-01", 100], ["2026-12-07", 50], ["2026-12-08", 30]]);
+    const weeks = wordsByWeek(w, "2026-12-01", "2026-12-09", 2);
+    expect(weeks).toEqual([{ from: "2026-12-01", to: "2026-12-07", words: 150 }, { from: "2026-12-08", to: "2026-12-14", words: 30 }]);
+  });
+  it("finds runs and double misses in the 84 days", () => {
+    const wrote = new Set(["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-06"]);
+    const win = courseWindow(wrote, "2026-12-01", "2026-12-09");
+    expect(win.days).toHaveLength(84);
+    expect(win.wrote).toBe(4);
+    expect(win.longest).toBe(3);
+    expect(win.twice).toBe(2);
+    expect(win.days[9].future).toBe(true);
+  });
+});

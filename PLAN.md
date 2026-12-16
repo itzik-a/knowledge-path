@@ -1297,3 +1297,11 @@ Two lessons a week (24), each: the idea, an annotated example, the steps, an exe
 164. **Drills**: summary, Franklin, combining, three versions, cut, outsider; kept as notes.
 165. **The coach**: self-score first, Claude's feedback (≤ 3 priorities, accept / decline), naive reader, dig deeper (journal), strongest counterargument (insight), an example rewrite only on a tap; model "Writing coach", Sonnet by default; never a locked page.
 166. **Progress and checks**: words a week, never miss twice, the 84-day window, the portfolio, self vs coach scores; FEATURES.md, CLAUDE.md; audit screens; deploy.
+
+### Status 2026-12-16 (§41 built)
+
+All of 157–166 are built, committed and deployed: the Writing page, the 24 lessons, Reflect on journal days, seeds, insight notes, essays and articles with snapshots and the workbench, the six drills, the coach (on a tap only, never a locked page), and Progress. Each milestone ran `npx vitest run` and `npx tsc --noEmit`; the UI audit covers the writing screens (`writing*`, `sh-coach`) on every device and theme with no findings left on them.
+
+Follow-ups:
+- In the audit, something writes an empty `{}` to `.hub/settings.json` at start, after the fixture is seeded; `hook.ts` writes the fixture's settings again to work around it. Find out what writes it, in case a real first start can do the same.
+- Try the course for a week on the iPhone: the Reflect card's place on the journal page, the keyboard with `¦` cursor placement, and the coach sheet's length.

@@ -6,7 +6,7 @@ import { resolve, type Doc, type Index } from "../../shared/index.ts";
 import { journalPath } from "../../shared/vault.ts";
 import {
   COURSE_WEEKS, DRILLS, LESSONS, WEEKS, courseDay, courseWeek, daysBetween, essayFormOf, journalDays, missTwice, pieceOf, plusDays,
-  weekInfo, weekProgress, weekRange, wordsByDay, type Lesson, type WeekProgress,
+  STAGES, courseWindow, stageOf, weekInfo, weekProgress, weekRange, wordsByDay, wordsByWeek, type Lesson, type WeekProgress,
 } from "../../shared/writing.ts";
 import { TRIGGERS, type Trigger } from "../../shared/reflect.ts";
 import { allSeeds, isOpenSeed, seedsBetween, type Seed } from "../../shared/seeds.ts";
@@ -15,15 +15,17 @@ import { IconCheck, IconJournal } from "../components/Icons";
 import { Menu, Seg } from "../components/ui";
 import { longDate, shortDate, todayISO } from "../lib/dates";
 import { docHref, go } from "../lib/route";
-import { useIndex } from "../state/store";
+import { allRecords, useIndex, useVault } from "../state/store";
+import { FEEDBACK_DIR, RUBRICS, calibration, readFeedback } from "../../shared/coach.ts";
 import { createDrill, createEssay, createInsight, dropSeed, growSeed, openLesson, seedToToday, seedsReviewed, setWritingPrefs, startCourse, useWritingPrefs } from "../state/writing";
 
-type Tab = "week" | "seeds" | "course" | "pieces";
+type Tab = "week" | "seeds" | "course" | "pieces" | "progress";
 const TABS: { id: Tab; label: string; href: string }[] = [
   { id: "week", label: "This week", href: "#writing" },
   { id: "seeds", label: "Seeds", href: "#writing/seeds" },
   { id: "course", label: "Course", href: "#writing/course" },
   { id: "pieces", label: "Pieces", href: "#writing/pieces" },
+  { id: "progress", label: "Progress", href: "#writing/progress" },
 ];
 
 /** Every seed in the journal and notes, newest first. */
@@ -81,6 +83,7 @@ export function Writing({ sub }: { sub?: string }) {
           {tab === "seeds" && <Seeds ix={ix} seeds={seeds} reviewed={prefs.reviewed} />}
           {tab === "course" && <Course docs={docs} week={week} />}
           {tab === "pieces" && <Pieces ix={ix} docs={pieces} />}
+          {tab === "progress" && <Progress ix={ix} docs={docs} started={started} />}
         </>
       )}
     </>
@@ -350,6 +353,69 @@ function Pieces({ ix, docs }: { ix: Index; docs: Doc[] }) {
           <ul className="item-list">{list.map((d) => <DocRow key={d.path} d={d} ix={ix} showTopics={false} />)}</ul>
         </section>
       ))}
+    </>
+  );
+}
+
+// ── progress ─────────────────────────────────────────────────
+function Progress({ ix, docs, started }: { ix: Index; docs: Doc[]; started: string }) {
+  useVault(); // the coach's files are .hub files
+  const today = todayISO();
+  const words = useMemo(() => wordsByDay(docs), [docs]);
+  const weeks = wordsByWeek(words, started, today);
+  const max = Math.max(1, ...weeks.map((w) => w.words));
+  const total = weeks.reduce((n, w) => n + w.words, 0);
+  const win = courseWindow(journalDays(docs), started, today);
+  const elapsed = win.days.filter((d) => !d.future).length;
+  const insights = docs.filter((d) => pieceOf(d.fm) === "insight");
+  const done = docs.filter((d) => pieceOf(d.fm) === "essay" && d.fm.stage === "done")
+    .sort((a, b) => String(b.fm.finished ?? "").localeCompare(String(a.fm.finished ?? "")));
+  const evergreen = insights.filter((d) => stageOf(d.fm) === "evergreen");
+  const files = allRecords().filter((r) => !r.deleted && r.path.startsWith(FEEDBACK_DIR + "/")).flatMap((r) => { const f = readFeedback(r.content); return f ? [f] : []; });
+  const cal = calibration(files);
+  const prios = files.flatMap((f) => f.rounds.flatMap((r) => (r.result?.mode === "feedback" ? r.result.out.priorities : [])));
+  const accepted = prios.filter((p) => p.answer === "accept").length, declined = prios.filter((p) => p.answer === "decline").length;
+  const crit = new Map(Object.values(RUBRICS).flat().map((c) => [c.id, c.name]));
+  return (
+    <>
+      <section className="card">
+        <div className="card-head"><h2>Words a week</h2><span className="muted small">{total.toLocaleString("en-GB")} in 12 weeks · {Math.round(total / 12).toLocaleString("en-GB")} a week</span></div>
+        <div className="write-bars" role="list" aria-label="Words written each week">
+          {weeks.map((w, i) => (
+            <div key={w.from} role="listitem" className={`write-bar-col${i === weeks.length - 1 ? " now" : ""}`} title={`${shortDate(w.from)} – ${shortDate(w.to)}: ${w.words} words`} aria-label={`${shortDate(w.from)} – ${shortDate(w.to)}: ${w.words} words`}>
+              <span className="write-bar-fill" style={{ height: `${(w.words / max) * 100}%` }} />
+            </div>
+          ))}
+        </div>
+        <p className="muted small">Each bar is a week of the course, this week last: the journal and every writing piece.</p>
+      </section>
+      <section className="card">
+        <div className="card-head"><h2>The 84 days</h2><span className="muted small">{win.wrote} of {elapsed} days written</span></div>
+        <div className="write-window" role="list" aria-label="The course's days">
+          {win.days.map((d) => <span key={d.day} role="listitem" className={`write-win-day${d.wrote ? " on" : ""}${d.future ? " future" : ""}${d.day === today ? " today" : ""}`} title={`${shortDate(d.day)}${d.future ? "" : d.wrote ? ": written" : ": not written"}`} />)}
+        </div>
+        <p className="small">Longest run: <b>{win.longest} {win.longest === 1 ? "day" : "days"}</b> · missed two in a row: <b>{win.twice === 0 ? "never" : win.twice === 1 ? "once" : `${win.twice} times`}</b></p>
+        <p className="muted small">A habit takes about 66 days. Missing a day doesn't matter; never miss two.</p>
+      </section>
+      <section className="card">
+        <div className="card-head"><h2>Portfolio</h2><span className="muted small">{done.length} finished · {evergreen.length} evergreen</span></div>
+        <p className="small muted">Insight notes: {STAGES.map((st) => `${insights.filter((d) => stageOf(d.fm) === st.id).length} ${st.name.toLowerCase()}`).join(" · ")}</p>
+        {done.length + evergreen.length > 0
+          ? <ul className="item-list">{[...done, ...evergreen].map((d) => <DocRow key={d.path} d={d} ix={ix} showTopics={false} />)}</ul>
+          : <p className="muted small">Finished essays and evergreen insight notes gather here.</p>}
+      </section>
+      <section className="card">
+        <div className="card-head"><h2>You and the coach</h2>{cal.rounds > 0 && <span className="muted small">{cal.rounds} {cal.rounds === 1 ? "round" : "rounds"}</span>}</div>
+        {cal.rounds === 0 ? <p className="muted small">Score a piece yourself and ask the coach for feedback: this shows how your scores compare with its, and whether the gap closes.</p> : (
+          <>
+            <p className="small">{Math.abs(cal.gap) < 0.25 ? "Your scores match the coach's, on average." : `You score yourself ${Math.abs(cal.gap).toFixed(1)} ${cal.gap > 0 ? "higher" : "lower"} than the coach, on average.`}</p>
+            <ul className="coach-whys small">
+              {Object.entries(cal.byCriterion).map(([id, g]) => <li key={id}>{crit.get(id) ?? id}: {Math.abs(g) < 0.25 ? "about the same" : `${g > 0 ? "+" : "−"}${Math.abs(g).toFixed(1)}`}</li>)}
+            </ul>
+            {prios.length > 0 && <p className="muted small">Priorities: {accepted} accepted, {declined} declined, {prios.length - accepted - declined} not answered.</p>}
+          </>
+        )}
+      </section>
     </>
   );
 }
