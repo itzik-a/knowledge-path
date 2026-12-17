@@ -3286,8 +3286,3 @@ button.write-tick { border: 1px solid var(--line); background: none; padding: 0;
   .crumbs a, .eyebrow > a { padding-block: 16px; }
   .sit-other input { padding-block: 12px; margin-block: -12px; }
 }
-
-/* The old address after the move (components/Moved.tsx, PLAN.md §43) */
-.moved { max-width: 34rem; margin: 0 auto; padding: max(48px, env(safe-area-inset-top)) 16px 32px; }
-.moved h1 { font-size: 1.4rem; margin: 0 0 12px; }
-.moved p { margin: 0 0 12px; line-height: 1.5; }

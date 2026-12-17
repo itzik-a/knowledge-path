@@ -1,8 +1,13 @@
 name: Deploy to GitHub Pages
 
+# The old address (https://itzik-a.github.io/knowledge-path/) only serves old-address/: a page that clears what the app
+# kept in this browser and points to https://minervault-hub.pages.dev, and a service worker that replaces the app's
+# and removes itself (PLAN.md §43). It goes away when GitHub Pages is turned off for the repo.
+
 on:
   push:
     branches: [main]
+    paths: [old-address/**, .github/workflows/deploy.yml]
   workflow_dispatch:
 
 permissions:
@@ -19,20 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-        env:
-          # PLAN.md §43: set the repo variable MOVED_TO (the new address) and this site only sends what a device has
-          # unsent, then says where the hub moved. Empty: the usual app.
-          VITE_MOVED_TO: ${{ vars.MOVED_TO }}
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: old-address
 
   deploy:
     needs: build
