@@ -2,11 +2,12 @@
    - localStorage `knowledgePath.finance.data`: the state, AES-GCM with a random key of this device's (`local`);
    - localStorage `knowledgePath.finance.lock`: that key, the gist token and the sync key (`Secrets`), AES-GCM with a
      key from the PIN (PBKDF2-SHA256, its own salt).
-   After the PIN they're in memory only, until Finance locks: when the app opens, after AUTO_LOCK_MS in the background,
+   After the PIN they're in memory only, until Finance locks: when the app opens, AUTO_LOCK_MS after going away,
    or from Lock. MAX_TRIES wrong PINs in a row and the device forgets Finance (the gist and passphrase bring it back).
    The store and the sync hook in with onOpen / onClose (src/finance/state/boot.ts wires them). */
 import { useSyncExternalStore } from "react";
 import { b64, unb64 } from "../lib/crypto";
+import { inMacApp, mac } from "../../lib/native";
 
 const LOCK = "knowledgePath.finance.lock";
 const TRIES = "knowledgePath.finance.tries";
@@ -80,6 +81,8 @@ function seal(): Promise<void> {
 
 /** `init`: the state to start from when this device has none yet (set up from Finance Path's copy). */
 async function open(init?: unknown) {
+  // opened while away (the launcher's PIN, the main window hidden): the time away starts now
+  if (awayAt) { awayAt = 0; away(); }
   localKey = await crypto.subtle.importKey("raw", unb64(secrets!.local), { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
   for (const f of opens) await f(init);
   set("open");
@@ -163,12 +166,27 @@ export function saveSyncCfg(c: SyncCfg | null): Promise<void> {
 }
 
 // ── locking by itself ─────────────────────────────────────────
-let hiddenAt = 0;
+// Away is the page hidden, the window losing the focus (a Mac window left visible behind other apps), or the Mac
+// app hiding its window (a hidden WKWebView doesn't always say so: lib.rs tells the page with kp:hidden). Locks
+// AUTO_LOCK_MS after going away (a timer, so numbers left on screen go too), or on coming back if that's later.
+let awayAt = 0;
+let awayTimer: ReturnType<typeof setTimeout> | undefined;
+function away() {
+  if (awayAt) return;
+  awayAt = Date.now();
+  clearTimeout(awayTimer);
+  awayTimer = setTimeout(() => { if (awayAt) lock(); }, AUTO_LOCK_MS);
+}
+function back() {
+  clearTimeout(awayTimer);
+  if (awayAt && Date.now() - awayAt > AUTO_LOCK_MS) lock();
+  awayAt = 0;
+}
 if (typeof document !== "undefined") {
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") hiddenAt = Date.now();
-    else if (hiddenAt && Date.now() - hiddenAt > AUTO_LOCK_MS) lock();
-  });
+  document.addEventListener("visibilitychange", () => (document.visibilityState === "hidden" ? away() : back()));
+  window.addEventListener("blur", away);
+  window.addEventListener("focus", back);
+  if (inMacApp()) void mac().then(({ listen }) => { void listen("kp:hidden", away); void listen("kp:shown", back); }).catch(() => {});
 }
 if (typeof window !== "undefined") {
   // another tab of the hub changed the PIN or forgot Finance: this one locks too
