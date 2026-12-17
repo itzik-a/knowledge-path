@@ -25,6 +25,8 @@ export const HUB = ".hub";
 /** Paths the app keeps in step with the vault: notes, and SVG drawings (text, so they sync like notes).
     Everything else (photos, PDFs, .obsidian settings, the workflow) is left alone. */
 export function isSynced(path: string): boolean {
+  // an empty, "." or ".." part: GitHub refuses the whole commit, so such a file stays on the device
+  if (path.split("/").some((x) => x === "" || x === "." || x === "..")) return false;
   if (/(^|\/)\.(obsidian|git|github|trash)(\/|$)/.test(path) || path.startsWith(".git") || path === "README.md") return false;
   if (path.startsWith(HUB + "/")) return /\.(md|json)$/.test(path);
   return path.endsWith(".md") || /\.svg$/i.test(path);
@@ -259,7 +261,9 @@ export function safeName(title: string): string {
 /** `folder/name.md`, or `folder/name 2.md` if taken. */
 export function uniquePath(folder: string, title: string, taken: (path: string) => boolean): string {
   const name = safeName(title);
-  const pre = folder ? folder + "/" : "";
+  // never an empty, "." or ".." part: GitHub won't take such a path, and the whole sync would fail on it
+  const dir = folder.split("/").map((x) => x.trim()).filter((x) => x && x !== "." && x !== "..").join("/");
+  const pre = dir ? dir + "/" : "";
   let p = `${pre}${name}.md`;
   for (let i = 2; taken(p); i++) p = `${pre}${name} ${i}.md`;
   return p;

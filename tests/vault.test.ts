@@ -384,3 +384,30 @@ describe("setFrontmatter on frontmatter that isn't valid YAML", () => {
     expect(out).toBe(`---\ntitle: "Secret"\nprivate: true\ntopics: [philosophy\npinned: 2026-12-17\nremind: "09:30"\n---\nbody\n`);
   });
 });
+
+describe("relative links (Obsidian's ../ and ./)", () => {
+  it("resolve from the linking file's folder, and never make a path the vault can't hold", async () => {
+    const { linkTarget } = await import("../shared/index.ts");
+    const { uniquePath } = await import("../shared/vault.ts");
+    const docs = new Map([["Notes/Ideas.md", "# Ideas\n"], ["Notes/Sub/Other.md", "x"]].map(([p, t]) => [p, parseDoc(p, t)]));
+    const ix = buildIndex(docs);
+    expect(resolve(ix, "../Ideas", "Notes/Sub/Other.md")).toBe("Notes/Ideas.md");
+    expect(resolve(ix, "./Other", "Notes/Sub/Other.md")).toBe("Notes/Sub/Other.md");
+    expect(resolve(ix, "../Ideas")).toBe("Notes/Ideas.md");
+    expect(linkTarget("../Missing", "Notes/Sub/Other.md")).toBe("Notes/Missing");
+    expect(linkTarget("../../../Missing", "Notes/Other.md")).toBe("Missing");
+    expect(linkTarget("Notes//Missing")).toBe("Notes/Missing");
+    expect(uniquePath("../x/./", "Missing", () => false)).toBe("x/Missing.md");
+    expect(uniquePath("..", "Missing", () => false)).toBe("Missing.md");
+  });
+});
+
+describe("isSynced and paths GitHub won't take", () => {
+  it("keeps them on the device instead of failing every sync", async () => {
+    const { isSynced } = await import("../shared/vault.ts");
+    expect(isSynced("../Ideas.md")).toBe(false);
+    expect(isSynced("./Ideas.md")).toBe(false);
+    expect(isSynced("Notes//Ideas.md")).toBe(false);
+    expect(isSynced("Notes/Ideas.md")).toBe(true);
+  });
+});

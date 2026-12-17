@@ -3,7 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { FileEmbed } from "./Attachments";
-import { resolve } from "../../shared/index.ts";
+import { linkTarget, resolve } from "../../shared/index.ts";
 import { isLockedName } from "../../shared/private.ts";
 import { renderMarkdown, sectionOf } from "../lib/markdown";
 import { linkInfoOf } from "../lib/linkinfo";
@@ -51,8 +51,11 @@ export function Markdown({ body, from, onToggle, className, empty }: { body: str
     const create = a?.getAttribute("data-create");
     if (create) {
       e.preventDefault();
-      const name = create.split("/").pop()!;
-      go(docHref(createNote({ title: name, folder: create.includes("/") ? create.slice(0, create.lastIndexOf("/")) : undefined })));
+      // [[../Ideas]] and the like: a path the vault can hold (a "../Ideas.md" file stopped every sync)
+      const t = linkTarget(create, from);
+      if (!t) return;
+      const name = t.split("/").pop()!;
+      go(docHref(createNote({ title: name, folder: t.includes("/") ? t.slice(0, t.lastIndexOf("/")) : undefined })));
     }
   }
 

@@ -141,8 +141,25 @@ export function parseDoc(path: string, content: string, mtime = 0): Doc {
 export const topicIdOf = (path: string) => path.slice(FOLDER.topics.length + 1).replace(/\.md$/i, "");
 
 /** Resolve a [[link]] target to a path, the way Obsidian does: by file name, or by path when it has a folder. */
-export function resolve(ix: Pick<Index, "byName" | "docs">, target: string, from?: string): string | undefined {
+/** A link's target as a vault path without ".md": `./` and `../` (Obsidian's relative links) worked out from the
+    linking file's folder (without one, dropped), empty and `.` parts dropped, so it's never a path the vault can't
+    hold. */
+export function linkTarget(target: string, from?: string): string {
   const t = target.replace(/\.md$/i, "").trim();
+  const segs = t.split("/");
+  if (!segs.some((x) => x === "" || x === "." || x === "..")) return t;
+  const relative = segs[0] === "." || segs[0] === "..";
+  const out = relative && from ? dirname(from).split("/").filter(Boolean) : [];
+  for (const x of segs) {
+    const s = x.trim();
+    if (!s || s === ".") continue;
+    if (s === "..") out.pop(); else out.push(s);
+  }
+  return out.join("/");
+}
+
+export function resolve(ix: Pick<Index, "byName" | "docs">, target: string, from?: string): string | undefined {
+  const t = linkTarget(target, from);
   if (!t) return undefined;
   const key = t.toLowerCase();
   if (key.includes("/")) {
