@@ -139,10 +139,6 @@ export function LockedBody() {
   );
 }
 
-export function PrivateBadge() {
-  return <span className="private-badge" title="Readable only with your passphrase"><IconLock /> Locked</span>;
-}
-
 /** How many locked files there are, what waits to go to the vault, and files no note uses any more. */
 function LockedFiles() {
   const v = useFilesVersion();

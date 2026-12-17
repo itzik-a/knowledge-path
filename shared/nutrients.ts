@@ -59,7 +59,6 @@ export const NUTRIENTS = [
 
 export type NutrientKey = (typeof NUTRIENTS)[number]["key"];
 export const NUTRIENT_KEYS: NutrientKey[] = NUTRIENTS.map((n) => n.key);
-export const nutrientOf = (key: NutrientKey): Nutrient => NUTRIENTS.find((n) => n.key === key)! as Nutrient;
 
 /** Amounts of each nutrient; a missing key is unknown, not zero. */
 export type Nutrients = Partial<Record<NutrientKey, number>>;

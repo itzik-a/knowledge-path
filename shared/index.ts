@@ -334,8 +334,3 @@ export function inbox(ix: Index): Doc[] {
 
 /** Taken out of the Inbox without a topic (`inbox: false`). */
 export const keptOutOfInbox = (d: Pick<Doc, "fm">) => d.fm.inbox === false;
-
-/** Top-level topic of an item (for its colour). */
-export function rootTopic(ix: Index, id: string): Topic | undefined {
-  return ancestry(ix, id)[0];
-}

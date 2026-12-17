@@ -569,22 +569,8 @@ export async function deviceKey(): Promise<{ key: CryptoKey; salt: string; iter:
   return { key: await getKey(), salt: cfg.salt, iter: cfg.iter ?? ITERATIONS };
 }
 
-export const hasToken = () => !!cfg;
 /** There's data to open with the passphrase (not a first device). */
 export const hasRemote = () => (onHub() ? hubFound : !!cfg?.gistId);
 /** Where this device syncs Finance. */
 export const syncsVia = (): "hub" | "gist" | null => (!cfg ? null : onHub() ? "hub" : "gist");
 
-/** Use a connection Finance Path already has in this browser: with its key no passphrase is asked; with only the
-    token it's like pasting it (the passphrase comes next). */
-export async function adopt(c: Cfg) {
-  if (!c.key || !c.gistId || !c.salt) { await probe(c.token); return; }
-  if (!cryptoReady()) throw new Error("Encryption isn't available on this page. Open the app from its https address (not the local network one).");
-  gen++;
-  cfg = { ...c };
-  key = null;
-  lastRead = null;
-  saveCfg();
-  setStatus({ kind: "busy", text: "Connecting…", detail: undefined });
-  await syncNow(true);
-}

@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from "react";
 import { buildIndex, parseDoc, type Doc, type Index } from "../../shared/index.ts";
 import { SEED } from "../../shared/seed.ts";
-import { basename, dirname, isSynced, renameLinks, touchUpdated, withUpdated } from "../../shared/vault.ts";
+import { basename, renameLinks, touchUpdated, withUpdated } from "../../shared/vault.ts";
 import { stampOf } from "../../shared/habits.ts";
 import { loadAll, saveFiles, type FileRec } from "./db";
 
@@ -214,8 +214,6 @@ export function renameFile(from: string, to: string): boolean {
   return true;
 }
 
-export const folderOf = dirname;
-
 // ── sync side ─────────────────────────────────────────────────
 
 /** Files from the vault: set text and bookkeeping without marking them dirty. `content: null` removes. */
@@ -292,5 +290,3 @@ export function markDirty(paths: string[]) {
   persist(paths);
   local();
 }
-
-export const syncedRecords = () => [...files.values()].filter((r) => isSynced(r.path));

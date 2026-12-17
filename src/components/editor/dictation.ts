@@ -3,7 +3,6 @@
    only, so nothing jumps); Hebrew when the line has Hebrew, else the device's language. One session at a time;
    tap again (or Done) to stop. Without speech recognition the button isn't shown. */
 import type { EditorView } from "@codemirror/view";
-import { useSyncExternalStore } from "react";
 import { showToast } from "../../lib/toast";
 
 interface Rec { lang: string; continuous: boolean; interimResults: boolean; start(): void; stop(): void;
@@ -13,12 +12,9 @@ type RecCtor = new () => Rec;
 const Ctor = (): RecCtor | undefined => (globalThis as unknown as { SpeechRecognition?: RecCtor; webkitSpeechRecognition?: RecCtor }).SpeechRecognition
   ?? (globalThis as unknown as { webkitSpeechRecognition?: RecCtor }).webkitSpeechRecognition;
 
-export const canDictate = () => !!Ctor();
-
 let rec: Rec | null = null;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
-export const useDictating = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => !!rec);
 
 export function stopDictation() { rec?.stop(); }
 

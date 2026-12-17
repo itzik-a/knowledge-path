@@ -30,8 +30,6 @@
    link, anything else kept), then ` — ` my words. Headings and text the app doesn't know are kept as written.
    No DOM or Node APIs. */
 
-export const TRIPS_FOLDER = "Trips";
-
 // ── Kinds of place ────────────────────────────────────────────
 
 export type PlaceKind = "see" | "eat" | "drink" | "shop" | "stay" | "do" | "other";

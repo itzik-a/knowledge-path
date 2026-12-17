@@ -14,8 +14,6 @@
 import type { Doc, Index } from "./index.ts";
 import { refTarget, strList } from "./vault.ts";
 
-export const PEOPLE_FOLDER = "People";
-
 export interface LifeDate { year: number; /** YYYY-MM-DD when known */ date?: string }
 export interface Person { born?: LifeDate; died?: LifeDate; aliases: string[]; role?: string; image?: string }
 

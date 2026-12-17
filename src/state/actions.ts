@@ -3,7 +3,7 @@
 import { resolve, topicIdOf } from "../../shared/index.ts";
 import { isPrivate, isSealed, newLockedName, withTitle } from "../../shared/private.ts";
 import {
-  addHighlight as addHl, FOLDER, journalPath, kindOf, replaceHighlight, resourceOf, safeName, setBody, setFrontmatter, splitFrontmatter,
+  addHighlight as addHl, FOLDER, kindOf, replaceHighlight, resourceOf, safeName, setBody, setFrontmatter, splitFrontmatter,
   toggleStep as toggle, todayISO, uniquePath, type Highlight, type ResourceType, type Status,
 } from "../../shared/vault.ts";
 import { addToLog, endTimerIn, fmtAmount, fmtHours, goalText, habitOf, hoursSince, newHabitBody, parseLog, setLogEntry, stampOf, type Goal } from "../../shared/habits.ts";
@@ -170,8 +170,6 @@ export function createPath(title: string, topics: string[]): string {
   writeFile(path, setFrontmatter("", { topics: topics.map(topicLink), created: todayISO() }) + "- [ ] \n");
   return path;
 }
-
-export const journalFor = (date = todayISO()) => journalPath(date);
 
 /** Tick a task. In notes, journal entries and topic pages a ticked item sinks to the bottom of its list (the setting in
    Vault & settings); a study path's steps keep their order. */
@@ -555,12 +553,6 @@ export function removeTopic(id: string) {
   const paths = [t.path, ...[...ix.topics.values()].filter((x) => x.id.startsWith(id + "/")).map((x) => x.path)];
   const undo = removeFiles(paths);
   showToast(`Deleted ${t.name}`, { label: "Undo", run: undo });
-}
-
-/** Edit a topic's overview (its note's body). */
-export function setTopicBody(id: string, body: string, opts: { lazy?: boolean } = {}) {
-  const t = getIndex().topics.get(id);
-  if (t) setBodyOf(t.path, body, opts);
 }
 
 /** Pin an item (`pinned:` the time, local, so the newest pin comes first) or unpin it; Undo puts back what was there.

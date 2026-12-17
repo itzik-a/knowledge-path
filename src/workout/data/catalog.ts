@@ -1497,7 +1497,6 @@ export const EXERCISES: Exercise[] = [
   },
 ];
 
-export const exerciseById = (id: string) => EXERCISES.find((e) => e.id === id);
 export const sectionById = (id: SectionId) => SECTIONS.find((s) => s.id === id)!;
 
 const STRENGTH_SECTIONS: SectionId[] = ["stances", "core", "push", "pull", "legs", "skills"];

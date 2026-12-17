@@ -11,7 +11,7 @@
    are books. */
 import { useSyncExternalStore } from "react";
 import {
-  bookKey, highlightKey, ID_KEY, isKindleHost, myCollections, readSeen, SEEN_PATH, writeSeen, planBooks, readAppleAnnotations, readAppleCollections, readAppleRows, readKindleItems, shelfIds, readKindleNotebook, SOURCE_NAME, withHighlights,
+  bookKey, highlightKey, isKindleHost, myCollections, readSeen, SEEN_PATH, writeSeen, planBooks, readAppleAnnotations, readAppleCollections, readAppleRows, readKindleItems, shelfIds, readKindleNotebook, SOURCE_NAME, withHighlights,
   type BookPlan, type BookSource, type Shelved, type SourceBook, type SourceHighlight,
 } from "../../shared/bookimport.ts";
 import { kindleScript } from "../../shared/kindle-script.ts";
@@ -67,7 +67,6 @@ const writeLocal = (l: Local) => { localStorage.setItem(LOCAL, JSON.stringify(l)
 /** Sync by itself when the Mac app starts (on unless turned off on this Mac). */
 export const autoSyncOn = () => readLocal().auto !== false;
 export const setAutoSync = (on: boolean) => writeLocal({ ...readLocal(), auto: on ? undefined : false });
-export const lastSync = (s: BookSource) => readLocal().last?.[s];
 
 // ── state of a sync ───────────────────────────────────────────
 
@@ -366,9 +365,4 @@ export function startBooks() {
     if (last["apple-books"]) await syncApple({ quiet: true });
     if (last.kindle) await syncKindle({ quiet: true });
   })(), 4000);
-}
-
-/** The id key a saved link has, for "From Kindle" lines. */
-export function sourcesOf(fm: Record<string, unknown>): BookSource[] {
-  return (Object.keys(ID_KEY) as BookSource[]).filter((s) => fm[ID_KEY[s]] != null && fm[ID_KEY[s]] !== "");
 }

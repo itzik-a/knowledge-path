@@ -26,8 +26,6 @@ export function setWordLangs(codes: string[]) {
 
 // ── Claude ───────────────────────────────────────────────────────────────────
 
-export const hasClaude = () => !!claudeKey();
-
 /** Claude's entries for a word (or English → `to`), from this device's key, the model for Words (Haiku by default). */
 export async function askWord(r: WordReq, signal?: AbortSignal): Promise<{ words: ClaudeWord[]; usd: number; model: string }> {
   if (!claudeKey()) throw new Error("Add a Claude key on this device first (Vault & settings → Claude).");

@@ -5,7 +5,7 @@ import { ESSAY_STAGES, essayId, rebuildBody, replaceParagraph, snapDir, snapPath
 import { KERNEL_SETS, drillBody, kernelBlock, kernelSet, withSection } from "../../shared/drills.ts";
 import { droppedLine, findSeedLine, grownLine, seedTitle, type Seed } from "../../shared/seeds.ts";
 import { journalPath, setBody, setFrontmatter, splitFrontmatter, todayISO } from "../../shared/vault.ts";
-import { COURSE_DIR, DRILLS_DIR, ESSAYS_DIR, INSIGHTS_DIR, drillName, lessonById, lessonPath, writingPrefsOf, type DrillKind, type EssayForm, type WritingPrefs } from "../../shared/writing.ts";
+import { DRILLS_DIR, ESSAYS_DIR, INSIGHTS_DIR, drillName, lessonById, lessonPath, writingPrefsOf, type DrillKind, type EssayForm, type WritingPrefs } from "../../shared/writing.ts";
 import { createNote } from "./actions";
 import { docHref, go } from "../lib/route";
 import { showToast } from "../lib/toast";
@@ -72,14 +72,6 @@ export function setLessonDone(path: string, done: boolean) {
   writeFile(path, setFrontmatter(before, { done: done ? todayISO() : undefined }));
   showToast(done ? "Lesson done" : "Lesson not done", { label: "Undo", run: () => writeFile(path, before) });
 }
-
-/** Take a lesson back out of the vault (it's written again from the app's copy when opened), with Undo. */
-export function resetLesson(path: string) {
-  const undo = removeFile(path);
-  showToast("Lesson removed; it comes back fresh when opened", { label: "Undo", run: undo });
-}
-
-export const isCoursePath = (path: string) => path.startsWith(COURSE_DIR + "/");
 
 // ── pieces ──────────────────────────────────────────────────
 /** A new insight note (`Writing/Insights/`): one idea, its title a claim; `seed` the seed it grows from (a journal

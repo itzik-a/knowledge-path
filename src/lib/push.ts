@@ -63,7 +63,6 @@ function save(next: PushConfig | null) {
 }
 export const getPushConfig = () => cfg;
 export const usePushConfig = () => useSyncExternalStore((l) => { ls.add(l); return () => { ls.delete(l); }; }, () => cfg);
-export function patchPushConfig(p: Partial<PushConfig>) { if (cfg) save({ ...cfg, ...p }); }
 
 // ── what this browser can do ──────────────────────────────────
 

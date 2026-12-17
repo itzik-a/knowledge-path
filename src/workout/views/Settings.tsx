@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { exportBackup, importBackup, readBackup } from "../lib/backup";
 import { getState, importWorkoutPath, useAppState, type AppState } from "../state/store";
-import { connectGist, forgetGist, GistError, readWorkoutPath, TOKEN_URL, useGist, watchAddress, workoutPathToken } from "../state/gist";
+import { connectGist, forgetGist, GistError, readWorkoutPath, TOKEN_URL, useGist, watchAddress } from "../state/gist";
 import { startWatchSync, switchOver, undoSwitchOver, useWatchStatus } from "../state/watchSync";
 import { confirmAsk } from "../../lib/confirm";
 import { IconExternal } from "../components/Icons";
@@ -22,7 +22,6 @@ function TokenForm() {
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const theirs = workoutPathToken();
   const connect = async (t: string) => {
     setBusy(true); setErr("");
     try { await connectGist(t); setToken(""); startWatchSync(); } catch (x) { setErr(x instanceof GistError ? x.message : String(x)); } finally { setBusy(false); }
@@ -34,9 +33,6 @@ function TokenForm() {
         Workout Path keeps everything in a private gist. Paste the token it uses (a classic token with the <code>gist</code> scope),
         once on each device that should reach the gist. It stays on this device.
       </p>
-      {theirs && (
-        <button type="button" className="btn primary" disabled={busy} onClick={() => void connect(theirs)}>Use the token Workout Path saved in this browser</button>
-      )}
       <form className="token-form" onSubmit={submit}>
         <input type="password" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="ghp_…" aria-label="Gist token"
           value={token} onChange={(e) => setToken(e.target.value)} />

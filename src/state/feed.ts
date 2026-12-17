@@ -38,7 +38,6 @@ const set = (x: Partial<FeedState>) => { state = { ...state, ...x }; subs.forEac
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 
 export const useFeed = () => useSyncExternalStore(subscribe, () => state);
-export const getFeed = () => state;
 
 /** Check the branch for a newer feed.json. */
 export function refreshFeed(): Promise<void> {

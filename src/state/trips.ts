@@ -110,8 +110,6 @@ export function saveTripPlace(path: string, p: Place, patch: PlacePatch, leg: st
   }, p.day !== day ? `Moved ${name} to ${where(day)}` : undefined);
 }
 
-export const editTripPlace = (path: string, p: Place, patch: PlacePatch) => change(path, (b) => updatePlace(b, p.line, patch, p.key));
-
 export const tickTripPlace = (path: string, p: Place) => change(path, (b) => updatePlace(b, p.line, { done: !p.done }, p.key));
 
 export function moveTripPlace(path: string, p: Place, day: number | null, index?: number, quiet = false) {
@@ -120,8 +118,6 @@ export function moveTripPlace(path: string, p: Place, day: number | null, index?
 }
 
 export const removeTripPlace = (path: string, p: Place) => change(path, (b) => removePlace(b, p.line, p.key), `Removed ${p.name}`);
-
-export const setTripLeg = (path: string, p: Place, text: string) => change(path, (b) => setLeg(b, p.line, text, p.key));
 
 /** Several legs at once (Claude's), with Undo; from the bottom up, so a leg added doesn't move the stops above. */
 export function setTripLegs(path: string, legs: { p: Place; text: string }[]): boolean {

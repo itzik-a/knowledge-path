@@ -33,8 +33,6 @@ export const liveRoutines = (s: AppState) => s.routines.filter((r) => !r.deleted
 /** Followed routines in the order of the routines list (which can be reordered by dragging). */
 export const followedRoutines = (s: AppState) => liveRoutines(s).filter((r) => s.following.includes(r.id));
 
-export const isFollowed = (s: AppState, id: string) => s.following.includes(id);
-
 /** The rotation's next workout: `pos`, moved forward past workouts that were deleted. */
 export function rotationNext(s: AppState, r: Routine): { i: number; w: Workout } | undefined {
   const order = r.order ?? [];

@@ -193,6 +193,3 @@ export function Menu({ label, items, up, icon, className, text, start }: {
     </div>
   );
 }
-
-/** Text that may be Hebrew or English: the browser picks the direction. */
-export const Auto = ({ children, className }: { children: ReactNode; className?: string }) => <span dir="auto" className={className}>{children}</span>;

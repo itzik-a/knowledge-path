@@ -153,23 +153,6 @@ describe("Finance's gist", { timeout: 60_000 }, () => {
     expect(gh.writes).toBe(writes);
     expect(gistText()).toBe(before);
   });
-
-  it("takes over Finance Path's connection from the same browser, with no passphrase", async () => {
-    await lock.setUp("2468");
-    await sync.probe("ghp_test");
-    await sync.unlock(PASS);
-    const cfg = lock.syncCfg()!;
-
-    await freshDevice();
-    mem.set("financePath.gist", JSON.stringify(cfg));
-    const fp = await import("../src/finance/state/finpath.ts");
-    await lock.setUp("2468", { sync: fp.financePathSync() });
-    await sync.syncNow(true);
-    expect(sync.hasRemote()).toBe(true);
-    await financePathEdits((s) => { s.txns.push({ id: "fp2", kind: "income", date: "2026-11-21", amount: 5, currency: "ILS", categoryId: "c-salary", updatedAt: Date.now() + 1000 }); });
-    await sync.syncNow(true);
-    expect(store.getState().txns.some((t) => t.id === "fp2")).toBe(true);
-  });
 });
 
 /** Another device's change on the service: open with the passphrase, add a transaction, seal, write. */

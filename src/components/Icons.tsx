@@ -177,9 +177,6 @@ export const IconOutdent = (p: P) => (
 export const IconKeyboardDown = (p: P) => (
   <svg {...base(p)}><rect x="3" y="4" width="18" height="11" rx="2.5" /><path d="M7 8h.01M10.5 8h.01M14 8h.01M17 8h.01M8 11.5h8M9 18.5l3 2 3-2" /></svg>
 );
-export const IconMic = (p: P) => (
-  <svg {...base(p)}><rect x="9" y="3.5" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" /></svg>
-);
 export const IconOutline = (p: P) => (
   <svg {...base(p)}><path d="M5 6h14M8 10h11M11 14h8M8 18h11" /></svg>
 );
@@ -257,9 +254,6 @@ export const IconHash = (p: P) => (
 export const IconFolder = (p: P) => (
   <svg {...base({ width: 20, height: 20, ...p })}><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" /></svg>
 );
-export const IconSort = (p: P) => (
-  <svg {...base({ width: 20, height: 20, ...p })}><path d="M8 4.5v15M4.5 8 8 4.5 11.5 8M16 19.5v-15M12.5 16l3.5 3.5 3.5-3.5" /></svg>
-);
 export const IconCloud = (p: P) => (
   <svg {...base({ width: 20, height: 20, ...p })}><path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.6 4.5 4.5 0 0 0 7 18.5Z" /></svg>
 );
@@ -284,10 +278,6 @@ export const IconBacklink = (p: P) => (
 /** Trips (PLAN.md §34): a suitcase. */
 export const IconTrip = (p: P) => (
   <svg {...base({ width: 20, height: 20, ...p })}><rect x="4" y="7.5" width="16" height="12" rx="2" /><path d="M9 7.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5.5v2M9 7.5v12M15 7.5v12" /></svg>
-);
-/** A folded map. */
-export const IconMap = (p: P) => (
-  <svg {...base({ width: 20, height: 20, ...p })}><path d="M9 5 4 7v12l5-2 6 2 5-2V5l-5 2-6-2Z" /><path d="M9 5v12M15 7v12" /></svg>
 );
 /** Directions: a turn arrow in a diamond. */
 export const IconDirections = (p: P) => (

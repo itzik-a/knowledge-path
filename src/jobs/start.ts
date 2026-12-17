@@ -9,9 +9,6 @@ import { onSynced, syncNow } from "../state/sync";
 let running = false;
 let lastRun = 0;
 let timer = 0;
-const listeners = new Set<() => void>();
-export const enricherRunning = () => running;
-export function onEnricher(f: () => void) { listeners.add(f); return () => { listeners.delete(f); }; }
 
 const waiting = () => [...getIndex().docs.values()].some((d) =>
   ((d.kind === "resource" || d.kind === "recipe") && d.fm.enrich === "pending") || (d.kind === "resource" && d.fm.book === "pending"));
@@ -22,7 +19,6 @@ async function run() {
   if (running || !hubActive() || document.visibilityState !== "visible" || !navigator.onLine || !waiting()) return;
   if (Date.now() - lastRun < 60_000) { schedule(60_000 - (Date.now() - lastRun)); return; }
   running = true; lastRun = Date.now();
-  listeners.forEach((f) => f());
   try {
     const { runEnricher } = await import("./enrich");
     const r = await runEnricher();
@@ -31,7 +27,6 @@ async function run() {
     console.warn("enricher:", e);
   } finally {
     running = false;
-    listeners.forEach((f) => f());
   }
 }
 

@@ -6,34 +6,28 @@ import { useState, type FormEvent } from "react";
 import { confirmAsk } from "../../lib/confirm";
 import { ago } from "../lib/dates";
 import {
-  TOKEN_URL, ServiceHasOther, adopt, changePassphrase, connectService, deleteOldGist, disconnect, hasRemote, moveToService, oldGist, probe,
+  TOKEN_URL, ServiceHasOther, changePassphrase, connectService, deleteOldGist, disconnect, hasRemote, moveToService, oldGist, probe,
   serviceAvailable, syncNow, syncsVia, unlock, useSyncStatus,
 } from "../state/sync";
-import { financePathSync, trainingToken } from "../state/finpath";
+import { trainingToken } from "../state/finpath";
 import { IconExternal, IconLock } from "./Icons";
 import { dotClass } from "./SyncPill";
 
-/** Connections this browser already has: Finance Path's (with its key, no passphrase) and Training's token. */
+/** Training's gist token, when this device has one. */
 function Shortcuts() {
-  const fp = financePathSync();
   const tr = trainingToken();
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  if (!fp && !tr) return null;
+  if (!tr) return null;
   const run = async (f: () => Promise<void>) => {
     setBusy(true); setErr("");
     try { await f(); } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
   };
   return (
     <div className="form-grid">
-      {fp && (
-        <button type="button" className="btn primary" disabled={busy} onClick={() => void run(() => adopt(fp))}>
-          {busy ? "Connecting…" : fp.key ? "Use Finance Path's sync from this browser" : "Use Finance Path's token from this browser"}
-        </button>
-      )}
       {tr && <button type="button" className="btn" disabled={busy} onClick={() => void run(async () => { await probe(tr); })}>Use Training's gist token</button>}
       {err && <p className="form-error" role="alert">{err}</p>}
-      <p className="muted small">{fp?.key ? "Finance Path is connected in this browser: its token and key come over, so no passphrase is needed." : "Then the passphrase."} Or paste a token:</p>
+      <p className="muted small">Then the passphrase. Or paste a token:</p>
     </div>
   );
 }

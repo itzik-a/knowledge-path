@@ -97,8 +97,6 @@ export function imageUrl(path: string): Promise<string> {
   return p;
 }
 
-export async function imageBlob(path: string): Promise<Blob> { return bytesOf(path); }
-
 export type ImageState =
   | { kind: "loading"; path?: string }
   | { kind: "ready"; path: string; url: string }

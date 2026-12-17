@@ -3,7 +3,7 @@
    doesn't offer to save a "password" for the hub. */
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { confirmAsk } from "../../lib/confirm";
-import { MAX_TRIES, WrongPin, changePin, forget, pinLength, setUp, triesLeft, unlock, validPin, type SyncCfg } from "../state/lock";
+import { MAX_TRIES, WrongPin, changePin, forget, pinLength, setUp, triesLeft, unlock, validPin } from "../state/lock";
 import { IconLock } from "./Icons";
 
 const digits = (v: string) => v.replace(/\D/g, "").slice(0, 8);
@@ -60,8 +60,8 @@ export function PinPad({ compact, onOpened }: { compact?: boolean; onOpened?: ()
   );
 }
 
-/** Choose a PIN: Finance set up on this device. `from` brings Finance Path's copy along (same browser). */
-export function PinSetup({ from, children }: { from?: () => { sync?: SyncCfg | null; state?: unknown } | null; children?: React.ReactNode }) {
+/** Choose a PIN: Finance set up on this device. */
+export function PinSetup() {
   const [pin, setPin] = useState("");
   const [again, setAgain] = useState("");
   const [err, setErr] = useState("");
@@ -72,7 +72,7 @@ export function PinSetup({ from, children }: { from?: () => { sync?: SyncCfg | n
     e.preventDefault();
     if (!ok) return;
     setBusy(true); setErr("");
-    try { await setUp(pin, from?.() ?? {}); }
+    try { await setUp(pin); }
     catch (x) { setErr((x as Error).message); setBusy(false); }
   }
   return (
@@ -80,7 +80,6 @@ export function PinSetup({ from, children }: { from?: () => { sync?: SyncCfg | n
       <span className="pin-icon"><IconLock width={22} height={22} /></span>
       <h1 className="display">Set up Finance</h1>
       <p className="muted">Balances, cash flow, loans and projections. Everything Finance keeps on this device is encrypted, and a PIN opens it: choose one for this device, 4 to 8 digits.</p>
-      {children}
       <PinInput value={pin} onChange={setPin} label="New PIN" autoFocus />
       <PinInput value={again} onChange={setAgain} label="The same PIN again" invalid={mismatch} />
       <p className={`small ${mismatch ? "form-error" : "muted"}`}>

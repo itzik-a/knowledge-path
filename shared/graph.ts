@@ -177,5 +177,3 @@ export function buildGraph(ix: Index, q: GraphQuery): Graph {
   const re = new Map(live.map((n, i) => [at.get(n.id)!, i]));
   return { nodes: live, edges: edges.map(([a, b]) => [re.get(a)!, re.get(b)!]) };
 }
-
-export const KIND_ORDER: NodeKind[] = ["note", "topic", "resource", "person", "journal", "chapter", "path", "habit", "recipe", "trip", "tag", "missing"];

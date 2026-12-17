@@ -121,9 +121,6 @@ export const SLASH: SlashCommand[] = [
     run: (v, from, to) => { v.dispatch({ changes: { from, to } }); toggleDictation(v); } },
 ];
 
-/** More commands from elsewhere (dictation, /ask): added once at start by the module that has them. */
-export function addSlash(...c: SlashCommand[]) { for (const x of c) if (!SLASH.some((y) => y.names[0] === x.names[0])) SLASH.push(x); }
-
 const GROUPS = ["Blocks", "Text", "Insert", "Dates", "Writing", "Templates", "Claude"];
 const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
 

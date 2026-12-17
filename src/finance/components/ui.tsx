@@ -22,17 +22,6 @@ export function useLocalState<T>(key: string, initial: T) {
   return [v, setV] as const;
 }
 
-export function useMedia(q: string) {
-  const [on, setOn] = useState(() => window.matchMedia(q).matches);
-  useEffect(() => {
-    const m = window.matchMedia(q);
-    const f = () => setOn(m.matches);
-    m.addEventListener("change", f);
-    return () => m.removeEventListener("change", f);
-  }, [q]);
-  return on;
-}
-
 export function Seg<T extends string | number>({ value, options, onChange, label, className }: { value: T; options: { id: T; label: ReactNode }[]; onChange: (v: T) => void; label: string; className?: string }) {
   return (
     <div className={`seg ${className ?? ""}`} role="group" aria-label={label}>

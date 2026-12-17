@@ -106,8 +106,6 @@ export const wrapOnType: Extension = EditorView.inputHandler.of((view, _from, _t
   return wrap(p[0], p[1])(view);
 });
 
-export const done: Cmd = (v) => { v.contentDOM.blur(); return true; };
-
 export const keys: KeyBinding[] = [
   { key: "Mod-b", run: wrap("**") },
   { key: "Mod-i", run: wrap("*") },

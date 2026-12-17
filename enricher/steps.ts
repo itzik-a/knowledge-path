@@ -33,16 +33,6 @@ export const MAX_PER_RUN = { links: 40, books: 3 };
 export const indexOf = (files: Map<string, string>) =>
   buildIndex(new Map([...files].filter(([p]) => p.endsWith(".md")).map(([p, c]) => [p, parseDoc(p, c)] as [string, Doc])));
 
-/** What's waiting: saved links and recipes to fill in, books to fetch. */
-export function pendingWork(files: Map<string, string>) {
-  const docs = [...indexOf(files).docs.values()];
-  return {
-    links: docs.filter((d) => d.kind === "resource" && d.fm.enrich === "pending"),
-    recipes: docs.filter((d) => d.kind === "recipe" && d.fm.enrich === "pending"),
-    books: docs.filter((d) => d.kind === "resource" && d.fm.book === "pending"),
-  };
-}
-
 export async function enrich(ctx: EnrichCtx, max = MAX_PER_RUN, only?: { books?: boolean }): Promise<EnrichCounts> {
   const { files, log } = ctx;
   let enriched = 0, failed = 0, recipesDone = 0, booksDone = 0;

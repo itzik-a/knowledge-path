@@ -1,8 +1,7 @@
 /* Workout Path's gist, read for the import (PLAN.md §11, milestone 35) and written for the Garmin watch (37).
    The hub's vault token can't reach gists, so this is a classic token with the `gist` scope (Workout Path's own),
    pasted once per device and kept in localStorage `knowledgePath.watchGist` with the gist found for it; never in the
-   vault or the code. The hub shares an origin with Workout Path (itzik-a.github.io), so in the same browser
-   Workout Path's saved token (`workoutPath.gist`) can be offered; a Home Screen app has its own storage. */
+   vault or the code. */
 import { useSyncExternalStore } from "react";
 import { normalize, type AppState } from "./store";
 import { getSecret, setSecret } from "../../lib/secrets";
@@ -30,11 +29,6 @@ function save(next: GistCfg | null) {
 export const getGist = () => cfg;
 export const useGist = () => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, getGist);
 export const forgetGist = () => save(null);
-
-/** Workout Path's token, if Workout Path was used in this same browser. */
-export function workoutPathToken(): string | undefined {
-  try { const c = JSON.parse(localStorage.getItem("workoutPath.gist") || "null") as { token?: unknown } | null; return typeof c?.token === "string" ? c.token : undefined; } catch { return undefined; }
-}
 
 /** The raw address the watch app downloads its files from. */
 export const watchAddress = (c: GistCfg | null = cfg) => (c?.gistId && c.owner ? `https://gist.githubusercontent.com/${c.owner}/${c.gistId}/raw/` : undefined);

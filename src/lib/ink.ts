@@ -7,7 +7,6 @@ import { outlineToPath } from "../../shared/sketch.ts";
 /** ballpoint: near-constant width (writing, maths); fountain: the width follows the pressure; pencil: thin graphite
     with a grain (a mask, shared/sketch.ts grainMarkup), the width following the pressure; highlighter: flat and wide */
 export type Brush = "ballpoint" | "fountain" | "pencil" | "highlighter";
-export const BRUSHES: Brush[] = ["ballpoint", "fountain", "pencil", "highlighter"];
 /** the pens the pressure setting applies to, and where each starts (per device after that) */
 export type Pen = "ballpoint" | "fountain" | "pencil";
 export const PENS: Pen[] = ["ballpoint", "fountain", "pencil"];

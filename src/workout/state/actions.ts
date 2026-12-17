@@ -1,17 +1,10 @@
 /* Every state change goes through here. */
-import type { Equipment, Exercise } from "../data/catalog";
+import type { Exercise } from "../data/catalog";
 import { TIMED_DEFAULT_S, cloneWorkout, defaultName, doseFields, fromTemplate, getExercise, newItem, tidy, uid } from "../lib/workout";
 import type { Template } from "../data/templates";
 import type { Suggestion } from "../lib/progress";
 import { followedRoutines, liveRoutines, rotationNext } from "../lib/routine";
 import { getState, update, type AppState, type Block, type Item, type Routine, type Session, type Workout } from "./store";
-
-export function toggleEquipment(e: Equipment) {
-  update((s) => {
-    const has = s.settings.equipment.includes(e);
-    s.settings.equipment = has ? s.settings.equipment.filter((x) => x !== e) : [...s.settings.equipment, e];
-  });
-}
 
 // ── Workouts ──────────────────────────────────────────────────────
 

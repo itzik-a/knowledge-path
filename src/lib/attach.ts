@@ -11,4 +11,3 @@ type AddImages = (note: string, files: File[] | null, o?: { end?: boolean }) => 
 let images: AddImages | null = null;
 export function registerImages(f: AddImages) { images = f; }
 export function addImagesTo(note: string, files: File[] | null = null, o?: { end?: boolean }) { images?.(note, files, o); }
-export const canAddImages = () => !!images;

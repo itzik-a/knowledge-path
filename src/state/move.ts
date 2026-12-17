@@ -195,6 +195,3 @@ export async function joinVault(pass?: string): Promise<boolean> {
   return true;
 }
 
-/** Whether a GitHub vault's file list carries the move's mark. */
-export const movedMark = (paths: Iterable<string>) => { for (const p of paths) if (p === MOVED_MARK) return true; return false; };
-

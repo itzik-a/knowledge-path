@@ -226,6 +226,3 @@ export function putMarket(m: Partial<Market>) {
   setMarket((x) => ({ quotes: { ...x.quotes, ...m.quotes }, closes: { ...x.closes, ...m.closes }, rates: { ...x.rates, ...m.rates } }));
   setStatus({ at: Date.now() });
 }
-
-/** For tests. */
-export const marketSaved = () => writing;

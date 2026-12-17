@@ -18,8 +18,6 @@ export const TYPE_LABEL: Record<ResourceType, string> = { article: "Article", vi
 export const TYPE_ICON: Record<ResourceType, IconName> = { article: "file", video: "video", book: "book", podcast: "headphones", paper: "file", course: "cap", site: "globe", other: "clip" };
 export const STATUS_LABEL: Record<Status, string> = { saved: "Saved", next: "Up next", "in-progress": "In progress", done: "Done" };
 
-export const topicColor = (t?: Topic) => (t?.color ? `var(--s${t.color})` : "var(--s-other)");
-
 /** A topic's line icon (PLAN.md §39): its `icon:` (a name, or an emoji mapped to one), else #. */
 export const topicIcon = (t?: Topic): IconName => iconOf(t?.icon) ?? "hash";
 

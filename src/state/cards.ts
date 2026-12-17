@@ -5,7 +5,7 @@ import { addPageCards, cardKey, CARDS_PATH, collectCards, parseCardLine, parseCa
 import { setBody, splitFrontmatter, todayISO } from "../../shared/vault.ts";
 import { review, type Grade } from "../lib/srs";
 import { showToast } from "../lib/toast";
-import { getIndex, readFile, useIndex, writeFile, writeFiles } from "./store";
+import { readFile, useIndex, writeFile, writeFiles } from "./store";
 
 export const readCards = (): CardMap => parseCards(readFile(CARDS_PATH));
 const save = (m: CardMap) => writeFile(CARDS_PATH, writeCards(m));
@@ -62,16 +62,6 @@ export function moveCard(path: string, from: string, to: string | null) {
   const rec = next[a];
   delete next[a];
   if (to != null) next[cardKey(to)] = { ...rec, src: path, at: Date.now() };
-  save(next);
-}
-
-/** Cards whose highlight is gone from every file (removed elsewhere, or in Obsidian). */
-export function forgetLostCards() {
-  const m = readCards();
-  const { lost } = collectCards(getIndex(), m);
-  if (!lost.length) return;
-  const next = { ...m };
-  for (const k of lost) delete next[k];
   save(next);
 }
 
