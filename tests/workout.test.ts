@@ -235,7 +235,7 @@ describe("the watch's files after the switch-over", () => {
     await ws.switchOver();
     expect(w.getState().switchedAt).toBeGreaterThan(0);
     expect(w.getState().workouts.map((x) => x.name)).toEqual(["Core"]); // brought in on the way
-    expect(JSON.parse(gist["workout-path-moved.json"]).to).toMatch(/knowledge-path\/#train$/);
+    expect(JSON.parse(gist["workout-path-moved.json"]).to).toMatch(/minervault-hub\.pages\.dev\/#train$/);
     expect(gist["wpw-wk.txt"]).toMatch(/^WP1\twk\n/);
     expect(gist["wpw-index.txt"]).toMatch(/\nW\twk\tCore\t/);
     expect("wpw-gone.txt" in gist).toBe(false);

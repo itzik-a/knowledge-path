@@ -11,6 +11,7 @@
     "dev": "vite --host",
     "build": "tsc --noEmit && tsc --noEmit -p enricher && tsc --noEmit -p feed && vite build",
     "preview": "vite preview --host",
+    "deploy:cf": "npm run build && WRANGLER_HIDE_BANNER=true npx wrangler@4 pages deploy dist --project-name minervault-hub --branch main --commit-dirty=true",
     "typecheck": "tsc --noEmit && tsc --noEmit -p enricher && tsc --noEmit -p feed",
     "mac": "tauri dev",
     "mac:build": "CI=true tauri build --bundles app,dmg",

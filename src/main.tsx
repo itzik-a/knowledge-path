@@ -21,6 +21,10 @@ import { startNative } from "./state/mac";
 import { startBooks } from "./state/books";
 import { Launcher } from "./components/Launcher";
 import { Scratchpad } from "./components/Scratchpad";
+import { Moved } from "./components/Moved";
+
+/** Set on the old address's last build (PLAN.md §43): where the hub moved. */
+const MOVED_TO = (import.meta.env.VITE_MOVED_TO as string | undefined)?.trim();
 
 // The Mac app's launcher window (src-tauri/, `?capture=mac`, PLAN.md §26): only the launcher; no vault, sync or service
 // worker of its own, so the main window stays the one copy of the store that writes.
@@ -29,6 +33,9 @@ if (isCaptureWindow()) {
 } else if (isScratchWindow()) {
   // the floating scratch note (PLAN.md §28): the same, for one note
   createRoot(document.getElementById("root")!).render(<StrictMode><Scratchpad /></StrictMode>);
+} else if (MOVED_TO && new URL(MOVED_TO).origin !== location.origin) {
+  if (import.meta.env.PROD && "serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+  createRoot(document.getElementById("root")!).render(<StrictMode><Moved to={MOVED_TO} /></StrictMode>);
 } else {
   startApp();
 }

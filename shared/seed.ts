@@ -123,7 +123,7 @@ The Republic, the Empire, and what Rome left behind.
 /** The vault's README (not synced by the app; for whoever opens the repo). */
 export const VAULT_README = `# Knowledge vault
 
-The data of [Knowledge Path](https://itzik-a.github.io/knowledge-path/): plain Markdown files, so it also opens
+The data of [Knowledge Hub](https://minervault-hub.pages.dev/): plain Markdown files, so it also opens
 in Obsidian (sync with the Obsidian Git plugin, not Obsidian Sync).
 
 | Folder | What's in it |

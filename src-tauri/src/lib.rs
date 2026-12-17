@@ -1,7 +1,7 @@
 //! Knowledge Hub for the Mac (PLAN.md §7): the live web app in a window, plus what a web page on the Mac can't do:
 //! quick capture from any app with a global shortcut, a menu bar icon, and links that open in the default browser.
 //!
-//! The main window loads the live site (https://itzik-a.github.io/knowledge-path/; `npm run mac` loads the dev
+//! The main window loads the live site (https://minervault-hub.pages.dev/; `npm run mac` loads the dev
 //! server instead, and `KP_URL` overrides both), so every deploy reaches the app without a new build. Only the main
 //! window holds the vault and syncs; the capture window (the same site with `?capture=mac`, which renders only the
 //! capture form) sends what's typed to it as an event. The page side of all this is `src/lib/native.ts`. The floating
@@ -22,7 +22,7 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
-const LIVE: &str = "https://itzik-a.github.io/knowledge-path/";
+const LIVE: &str = "https://minervault-hub.pages.dev/";
 const DEV: &str = "http://localhost:5173/";
 const DEFAULT_SHORTCUT: &str = "Control+Alt+Space";
 /// The floating scratch note's shortcut (PLAN.md §28).

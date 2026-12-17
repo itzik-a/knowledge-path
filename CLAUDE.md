@@ -78,4 +78,6 @@ Vite + React 19 + TypeScript. Node 22 (`.nvmrc`). On this Mac `npm start` runs `
 
 ## Deploy
 
-`.github/workflows/deploy.yml` builds and publishes to GitHub Pages on every push to `main` (Pages source = GitHub Actions). Live at https://itzik-a.github.io/knowledge-path/. The vault repo's workflow checks out this repo to run the enricher, so enricher changes take effect on push too.
+**The hub's own address** (PLAN.md §43): https://minervault-hub.pages.dev, a Cloudflare Pages project (classic Pages, made with `--force`; don't pass it again). Deploy by hand with `npm run deploy:cf` (outside the sandbox; wrangler is logged in on this Mac; no Cloudflare token in GitHub), after every pushed change. The Mac app loads this address.
+
+**The old address**: `.github/workflows/deploy.yml` still builds and publishes to GitHub Pages on every push to `main` (https://itzik-a.github.io/knowledge-path/), which shares its origin with the other github.io apps. With the repo variable `MOVED_TO` set to the new address, that build is only the Moved page (`src/components/Moved.tsx`): it sends a device's unsent changes and points to the new address. The vault repo's workflow checks out this repo to run the enricher, so enricher changes take effect on push too.

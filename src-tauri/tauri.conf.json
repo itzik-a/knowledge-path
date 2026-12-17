@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "identifier": "io.github.itzik-a.knowledgehub",
   "build": {
-    "frontendDist": "https://itzik-a.github.io/knowledge-path/",
+    "frontendDist": "https://minervault-hub.pages.dev/",
     "devUrl": "http://localhost:5173",
     "beforeDevCommand": "npm run dev"
   },

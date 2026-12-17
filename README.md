@@ -2,7 +2,7 @@
 
 My knowledge hub: topics of interest, the material I collect for each (articles, videos, books, podcasts), study paths and highlights, and my notes and journal, all filed under the same topics.
 
-- Installable web app for iPhone and Mac: https://itzik-a.github.io/knowledge-path/
+- Installable web app for iPhone and Mac: https://minervault-hub.pages.dev/ (it used to be https://itzik-a.github.io/knowledge-path/)
 - The data is a private GitHub repo of Markdown files (the vault) that also opens in Obsidian.
 - A GitHub Action in the vault fills in saved links and recipes, fetches books and EPUBs, and reads the feed's sources (a browser can't read other sites). It never calls Claude and needs no secret.
 - Claude is asked from each device with its own key (Vault & settings → Claude): Ask the vault, /ask, Explain, link summaries, profiles, Explore, flashcards, recipes, Nutrition, handwriting.

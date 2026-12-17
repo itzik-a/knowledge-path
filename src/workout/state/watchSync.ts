@@ -80,7 +80,7 @@ function schedule() {
 /** What Workout Path looks for in the gist: once it's there, it shows "Moved to Knowledge Hub", stays read-only and
     stops writing the watch's files. */
 export const MOVED_FILE = "workout-path-moved.json";
-const HUB_URL = "https://itzik-a.github.io/knowledge-path/#train";
+const HUB_URL = "https://minervault-hub.pages.dev/#train";
 
 /** Take over from Workout Path: bring in its latest once more, mark the switch (synced), tell Workout Path through
     the gist, and write the watch's files. */
