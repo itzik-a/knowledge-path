@@ -57,18 +57,23 @@ class FakeService {
   files = new Map<string, { ver: number; body: string | null; seq: number }>();
   seq = 0;
   pushes = 0;
+  epoch = "0";
   api(): Api {
     return (async (method: string, path: string, body?: any) => {
       const url = new URL("https://x" + path);
       if (method === "GET" && url.pathname === "/v/changes") {
         const since = Number(url.searchParams.get("since"));
         const changes = [...this.files].filter(([, f]) => f.seq > since).sort((a, b) => a[1].seq - b[1].seq).map(([id, f]) => ({ id, ver: f.ver, body: f.body, at: 0 }));
-        return { seq: this.seq, changes, more: false };
+        return { seq: this.seq, changes, more: false, epoch: this.epoch };
       }
       if (method === "POST" && url.pathname === "/v/push") {
         this.pushes++;
         const conflicts = body.changes.filter((c: { id: string; base: number }) => (this.files.get(c.id)?.ver ?? 0) !== c.base);
-        if (conflicts.length) throw new HubError("changed meanwhile", 409);
+        if (conflicts.length) {
+          const e = new HubError("changed meanwhile", 409) as HubError & { data?: unknown };
+          e.data = { conflicts: conflicts.map((c: { id: string }) => ({ id: c.id, ver: this.files.get(c.id)?.ver ?? 0 })) };
+          throw e;
+        }
         const vers: Record<string, number> = {};
         for (const c of body.changes) {
           const cur = this.files.get(c.id);
@@ -191,6 +196,58 @@ describe("two devices through the sync service", () => {
     expect((await svc.open(k))["Notes/Gone.md"]).toBeUndefined();
     await mac.sync();
     expect(mac.s.readFile("Notes/Gone.md")).toBeUndefined();
+
+    // a note by that name again, on either device: pushed from the deleted file's version, no conflict
+    mac.s.writeFile("Notes/Gone.md", "back\n");
+    await mac.sync();
+    expect((await svc.open(k))["Notes/Gone.md"]).toBe("back\n");
+    await phone.sync();
+    expect(phone.s.readFile("Notes/Gone.md")).toBe("back\n");
+    phone.s.removeFiles(["Notes/Gone.md"]);
+    await phone.sync();
+    await mac.sync();
+    expect(mac.s.readFile("Notes/Gone.md")).toBeUndefined();
+    phone.s.writeFile("Notes/Gone.md", "again\n");
+    await phone.sync();
+    await mac.sync();
+    expect(mac.s.readFile("Notes/Gone.md")).toBe("again\n");
+  });
+
+  it("learns a deleted file's version from a refused push (a mirror from before it kept them)", async () => {
+    const svc = new FakeService();
+    const k = await keysFrom(newMaster());
+    const mac = await device(svc, k);
+    mac.s.writeFile("Notes/Old.md", "one\n");
+    await mac.sync();
+    mac.s.removeFiles(["Notes/Old.md"]);
+    await mac.sync();
+    delete mac.mirror.gone; // as an older mirror would be
+    mac.mirror.seq = svc.seq; // and one that has read the deletion already
+    mac.s.writeFile("Notes/Old.md", "two\n");
+    const before = svc.pushes;
+    await mac.sync(); // refused, learnt, sent again within the one sync
+    expect(svc.pushes - before).toBe(2);
+    expect((await svc.open(k))["Notes/Old.md"]).toBe("two\n");
+  });
+
+  it("follows the service back in time (a roll-back): its files as they were, what's made since gone", async () => {
+    const svc = new FakeService();
+    const k = await keysFrom(newMaster());
+    const mac = await device(svc, k);
+    mac.s.writeFile("Notes/Keep.md", "old\n");
+    await mac.sync();
+    const then = { files: new Map([...svc.files].map(([id, f]) => [id, { ...f }])), seq: svc.seq };
+    mac.s.writeFile("Notes/Keep.md", "broken\n");
+    mac.s.writeFile("Notes/Since.md", "new\n");
+    await mac.sync();
+    svc.files = then.files; svc.seq = then.seq; svc.epoch = "1"; // hub-sync's point-in-time recovery
+    await mac.sync();
+    expect(mac.s.readFile("Notes/Keep.md")).toBe("old\n");
+    expect(mac.s.readFile("Notes/Since.md")).toBeUndefined();
+    // and syncing goes on from there
+    mac.s.writeFile("Notes/Keep.md", "fixed\n");
+    await mac.sync();
+    expect((await svc.open(k))["Notes/Keep.md"]).toBe("fixed\n");
   });
 
   it("lists a big file's manifest as a file the text sync doesn't carry", async () => {

@@ -42,6 +42,7 @@ import { LegsSheet } from "./components/LegsSheet";
 // loaded on first use (main.tsx fetches the small ones once the app is idle); lazyPart reloads onto a new
 // version when an app left open since an older one asks for a file the deploy removed (src/lib/lazy.ts)
 const SketchSheet = lazyPart(() => import("./components/SketchSheet").then((m) => ({ default: m.SketchSheet })));
+const VersionsSheet = lazyPart(() => import("./components/Versions").then((m) => ({ default: m.VersionsSheet })));
 const CookMode = lazyPart(() => import("./components/CookMode").then((m) => ({ default: m.CookMode })));
 const TimerDock = lazyPart(() => import("./components/CookMode").then((m) => ({ default: m.TimerDock })));
 const SitMode = lazyPart(() => import("./components/SitMode").then((m) => ({ default: m.SitMode })));
@@ -323,6 +324,7 @@ export function App() {
       {sheet?.kind === "askLink" && <AskLinkSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "pasteArticle" && <PasteArticleSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "mentions" && <MentionsSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
+      {sheet?.kind === "versions" && <Boundary><Suspense fallback={null}><VersionsSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} /></Suspense></Boundary>}
       {sheet?.kind === "claudeKey" && <ClaudeKeySheet onClose={closeSheetReq} />}
       {sheet?.kind === "explain" && <ExplainSheet key={sheet.target.quote} target={sheet.target} onClose={closeSheetReq} />}
       {sheet?.kind === "recipeAsk" && <RecipeAskSheet text={sheet.text} topics={sheet.topics} onClose={closeSheetReq} />}

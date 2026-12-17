@@ -198,6 +198,12 @@ export const signOutSession = (id: string) => hubApi()("DELETE", `/auth/sessions
 export interface PasskeyInfo { id: string; name: string; created: number; used: number }
 export const listPasskeys = async () => (await hubApi()<{ passkeys: PasskeyInfo[] }>("GET", "/auth/passkeys")).passkeys;
 export const removePasskey = (id: string) => hubApi()("DELETE", `/auth/passkeys/${encodeURIComponent(id)}`);
+/** Roll the whole vault back to `at` (hub-sync's point-in-time recovery; the setup code too). The service restarts,
+    so the request itself fails; whether it worked shows in the next sync. */
+export async function rollBackTo(at: number, setupCode: string): Promise<void> {
+  try { await hubApi()("POST", "/auth/restore-to", { at, setupCode }); }
+  catch (e) { if (e instanceof HubError && (e.status === 401 || e.status === 400)) throw e; }
+}
 
 /** Sign out here: the session ends on the service too; the device's copy of the vault stays. */
 export async function signOutHere() {
@@ -264,7 +270,18 @@ export async function rewrapVaultKey(oldPass: Pass, newPass: Pass): Promise<void
 
 // ── the mirror ────────────────────────────────────────────────
 export interface MirrorFile { ver: number; path: string; manifest?: string }
-export interface Mirror { seq: number; files: Record<string, MirrorFile> }
+export interface Mirror {
+  seq: number;
+  files: Record<string, MirrorFile>;
+  /** deleted files' last version: the service keeps the row, so making one at that path again pushes from it */
+  gone?: Record<string, number>;
+  /** the service's roll-back epoch (hub-sync's README): a new one means it went back in time */
+  epoch?: string;
+}
+/** The version a push of this file starts from (0: new). */
+const baseOf = (m: Mirror, id: string) => m.files[id]?.ver ?? m.gone?.[id] ?? 0;
+const setGone = (m: Mirror, id: string, ver: number) => { delete m.files[id]; (m.gone ??= {})[id] = ver; };
+const setFile = (m: Mirror, id: string, f: MirrorFile) => { m.files[id] = f; if (m.gone) delete m.gone[id]; };
 let mirror: Mirror | null = null;
 async function theMirror(): Promise<Mirror> {
   if (!mirror) mirror = ((await getMeta<Mirror>("hubMirror")) ?? null) || { seq: 0, files: {} };
@@ -287,12 +304,21 @@ export function serviceRemote(api: Api, k: VaultKeys, m: Mirror, save: () => Pro
   let bad = 0;
   async function pull() {
     for (;;) {
-      const r = await api<{ seq: number; changes: Change[]; more: boolean }>("GET", `/v/changes?since=${m.seq}`);
+      const r = await api<{ seq: number; changes: Change[]; more: boolean; epoch?: string }>("GET", `/v/changes?since=${m.seq}`);
+      const rolled = r.epoch != null && m.epoch != null && r.epoch !== m.epoch;
+      if (r.epoch != null) m.epoch = r.epoch;
+      if ((rolled || r.seq < m.seq) && m.seq > 0) {
+        // the service went back in time (rolled back, hub-sync's README): forget what this device knew of it and read
+        // it all again; the sync then takes its files as they are there, and sends what wasn't sent from here
+        m.seq = 0; m.files = {}; m.gone = {};
+        texts.clear();
+        continue;
+      }
       for (const c of r.changes) {
-        if (c.body == null) { delete m.files[c.id]; continue; }
+        if (c.body == null) { setGone(m, c.id, c.ver); continue; }
         try {
           const { path, text } = await openFileBody(k, c.id, unb64u(c.body));
-          m.files[c.id] = isSynced(path) ? { ver: c.ver, path } : { ver: c.ver, path, manifest: text };
+          setFile(m, c.id, isSynced(path) ? { ver: c.ver, path } : { ver: c.ver, path, manifest: text });
           texts.set(shaOf(c.id, c.ver), text);
         } catch { bad++; console.warn("A file on the sync service doesn't open with this vault's key:", c.id); }
       }
@@ -327,7 +353,7 @@ export function serviceRemote(api: Api, k: VaultKeys, m: Mirror, save: () => Pro
       const out: { id: string; base: number; body: string | null; path: string }[] = [];
       for (const c of changes) {
         const id = await fileIdOf(k, c.path);
-        out.push({ id, base: m.files[id]?.ver ?? 0, path: c.path, body: c.content == null ? null : b64u(await sealFileBody(k, id, c.path, c.content)) });
+        out.push({ id, base: baseOf(m, id), path: c.path, body: c.content == null ? null : b64u(await sealFileBody(k, id, c.path, c.content)) });
       }
       // in batches the service takes (a sealed file is up to 1.9 MB; a request up to 8 MB)
       let batch: typeof out = [], size = 0, seq = m.seq;
@@ -337,14 +363,21 @@ export function serviceRemote(api: Api, k: VaultKeys, m: Mirror, save: () => Pro
         try {
           r = await api("POST", "/v/push", { changes: batch.map(({ id, base, body }) => ({ id, base, body })) });
         } catch (e) {
-          if (e instanceof HubError && e.status === 409) throw new Moved("The vault changed meanwhile");
+          if (e instanceof HubError && e.status === 409) {
+            // a file this device doesn't know is there (made or deleted elsewhere since, or deleted before this mirror
+            // knew to keep it): learn its version, so the next try merges or pushes from it
+            const conflicts = ((e as HubError & { data?: { conflicts?: { id: string; ver: number }[] } }).data?.conflicts) ?? [];
+            for (const c of conflicts) if (!m.files[c.id] && c.ver) (m.gone ??= {})[c.id] = c.ver;
+            await save();
+            throw new Moved("The vault changed meanwhile");
+          }
           throw e;
         }
         for (const b of batch) {
           const ver = r.vers[b.id];
-          if (b.body == null) delete m.files[b.id];
+          if (b.body == null) setGone(m, b.id, ver ?? b.base);
           else if (ver) {
-            m.files[b.id] = { ver, path: b.path };
+            setFile(m, b.id, { ver, path: b.path });
             const text = changes.find((c) => c.path === b.path)?.content;
             if (text != null) texts.set(shaOf(b.id, ver), text);
           }
@@ -380,8 +413,8 @@ export async function hubQuickPush(path: string, content: string): Promise<numbe
   const m = await theMirror();
   const id = await fileIdOf(keys, path);
   const body = b64u(await sealFileBody(keys, id, path, content));
-  const r = await hubApi()<{ seq: number; vers: Record<string, number> }>("POST", "/v/push", { changes: [{ id, base: m.files[id]?.ver ?? 0, body }] }, { keepalive: body.length < 60_000 });
-  m.files[id] = { ver: r.vers[id], path };
+  const r = await hubApi()<{ seq: number; vers: Record<string, number> }>("POST", "/v/push", { changes: [{ id, base: baseOf(m, id), body }] }, { keepalive: body.length < 60_000 });
+  setFile(m, id, { ver: r.vers[id], path });
   await saveMirror();
   return r.vers[id];
 }
@@ -425,12 +458,12 @@ export async function hubPutFile(path: string, blob: Blob, progress?: (done: num
   const body = b64u(await sealFileBody(keys, id, path, text));
   let r: { seq: number; vers: Record<string, number> };
   try {
-    r = await api("POST", "/v/push", { changes: [{ id, base: m.files[id]?.ver ?? 0, body }] });
+    r = await api("POST", "/v/push", { changes: [{ id, base: baseOf(m, id), body }] });
   } catch (e) {
     void api("DELETE", `/f/${fid}`).catch(() => {});
     throw e;
   }
-  m.files[id] = { ver: r.vers[id], path, manifest: text };
+  setFile(m, id, { ver: r.vers[id], path, manifest: text });
   await saveMirror();
   if (old) void api("DELETE", `/f/${old.fid}`).catch(() => {});
   return shaOf(id, r.vers[id]);
@@ -444,9 +477,9 @@ export async function hubDeleteFile(path: string): Promise<void> {
   const f = m.files[id];
   if (!f) return;
   const api = hubApi();
-  await api("POST", "/v/push", { changes: [{ id, base: f.ver, body: null }] });
+  const r = await api<{ vers: Record<string, number> }>("POST", "/v/push", { changes: [{ id, base: f.ver, body: null }] });
   const man = f.manifest ? readManifest(f.manifest) : null;
-  delete m.files[id];
+  setGone(m, id, r.vers?.[id] ?? f.ver + 1);
   await saveMirror();
   if (man) void api("DELETE", `/f/${man.fid}`).catch(() => {});
 }
@@ -479,10 +512,10 @@ export async function startLive() {
   socket.onopen = () => { retry = 0; };
   socket.onmessage = (e) => {
     try {
-      const msg = JSON.parse(String(e.data)) as { type: string; seq?: number; by?: string };
+      const msg = JSON.parse(String(e.data)) as { type: string; seq?: number; by?: string; epoch?: string };
       if (msg.type === "changed" && msg.by !== hubConfig()?.id) onRemote();
       if (msg.type === "inbox") onInbox(); // a link shared from the phone (src/jobs/inbox.ts)
-      if ((msg.type === "hello" || msg.type === "pong") && mirror && msg.seq !== undefined && msg.seq > mirror.seq) onRemote();
+      if ((msg.type === "hello" || msg.type === "pong") && mirror && ((msg.seq !== undefined && msg.seq !== mirror.seq) || (msg.epoch != null && mirror.epoch != null && msg.epoch !== mirror.epoch))) onRemote();
     } catch { /* not ours */ }
   };
   socket.onclose = (e) => {

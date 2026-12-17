@@ -19,6 +19,7 @@ import { Menu, Seg, useMedia, type MenuItem } from "../components/ui";
 import { setFormatBar, useFormatBar } from "../lib/formatbar";
 import { layoutItems, usePanes, type Panes } from "../lib/panes";
 import { ReminderLine, remindItem } from "../components/NoteRemind";
+import { versionsItem } from "../components/versionsItem";
 import { PeriodLine, periodItem } from "../components/PeriodSheet";
 import { WordsLine } from "../components/Words";
 import { addDays, longDate, medDate } from "../lib/dates";
@@ -204,6 +205,7 @@ function noteMenu({ d, path, sealed, listen, panes, wide, extra = [], end = [] }
     !sealed && { label: d?.private ? "Unlock…" : "Lock", icon: d?.private ? <IconUnlock /> : <IconLock />, run: () => void togglePrivate(path, !!d?.private) },
     !sealed && { label: "Add a sketch", icon: <IconSketch />, run: () => openSheet({ kind: "sketch", note: path }) },
     !sealed && icon(attachItem(path), <IconPaperclip />),
+    versionsItem(path),
     ...extra,
     "-",
     ...layoutItems(panes, wide),
@@ -409,6 +411,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
           <Menu label="More" icon={<IconMore />} items={[
             findItem,
             pinItem(d),
+            versionsItem(d.path),
             remindItem(d),
             periodItem(d),
             inboxItem(d),
@@ -1042,6 +1045,7 @@ function PathPage({ d, ix }: { d: Doc; ix: Index }) {
           <Menu label="More" icon={<IconMore />} items={[
             findItem,
             pinItem(d),
+            versionsItem(d.path),
             remindItem(d),
             { label: editing ? "Show steps" : "Edit steps", run: () => setEditing((x) => !x) },
             cardsItem(d, cur >= 0 ? cur : undefined),

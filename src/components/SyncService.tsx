@@ -9,12 +9,14 @@ import { showToast } from "../lib/toast";
 import { useHasPassphrase } from "../lib/passphrase";
 import {
   HUB_SYNC_URL, addPasskey, hubApi, listPasskeys, listSessions, newRecoveryCode, pairCode, passkeysWork, recoverWithCode, removePasskey,
-  serviceHasVault, setUpService, signInWithCode, signInWithPasskey, signOutHere, signOutSession, useHubConfig,
+  rollBackTo, serviceHasVault, setUpService, signInWithCode, signInWithPasskey, signOutHere, signOutSession, useHubConfig,
   type PasskeyInfo, type SessionInfo,
 } from "../state/hubsync";
 import { joinVault, moveProblem, moveVault, type MoveProgress } from "../state/move";
 import { githubBackup, syncNow, useSyncStatus } from "../state/sync";
 import { How } from "./ui";
+import { DeletedFiles } from "./DeletedFiles";
+import { BackupSection } from "./Backup";
 
 const msg = (e: unknown) => (e as Error)?.message || String(e);
 
@@ -57,6 +59,8 @@ export function ServiceConnected() {
       <div className="dlg-actions">
         <button type="button" className="btn primary" disabled={s.kind === "busy"} onClick={() => void syncNow(true)}>Sync now</button>
       </div>
+      <BackupSection />
+      <DeletedFiles />
       {gh && <p className="small muted">GitHub: <a href={`https://github.com/${gh.owner}/${gh.repo}`} target="_blank" rel="noopener">{gh.owner}/{gh.repo}</a> is a read-only copy from the day the vault moved. This device no longer writes to it.</p>}
     </>
   );
@@ -262,7 +266,45 @@ function Devices() {
         <button type="button" className="btn ghost sm" onClick={async () => { if (await confirmAsk({ title: "Make a new recovery code?", body: "The old one stops working.", ok: "Make a new one" })) void run(async () => setRecovery(await newRecoveryCode())); }}>New recovery code</button>
       </div>
       {err && <p className="form-error" role="alert">{err}</p>}
+      <RollBack />
     </>
+  );
+}
+
+/** The whole vault as it was at a time in the last 30 days (hub-sync's point-in-time recovery). */
+function RollBack() {
+  const [open, setOpen] = useState(false);
+  const [when, setWhen] = useState("");
+  const [code, setCode] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!open) return <button type="button" className="text-btn small" onClick={() => setOpen(true)}>Roll the whole vault back…</button>;
+  const min = new Date(Date.now() - 30 * 86_400_000 + 3_600_000);
+  const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  async function go(e: FormEvent) {
+    e.preventDefault();
+    const at = new Date(when).getTime();
+    if (!(at > 0)) return;
+    if (!(await confirmAsk({ title: `Roll the whole vault back to ${new Date(at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}?`, body: "Every note, on every device, goes back to how it was then: what was changed since goes back, what was made since goes. Changes not yet sent from a device are kept. For one note, use its Versions… instead.", ok: "Roll back" }))) return;
+    setBusy(true); setErr("");
+    try {
+      await rollBackTo(at, code.trim());
+      showToast("Rolled back: syncing again");
+      setTimeout(() => void syncNow(true), 3000);
+      setOpen(false);
+    } catch (x) { setErr(msg(x)); } finally { setBusy(false); }
+  }
+  return (
+    <form className="sub-form form-grid" onSubmit={go}>
+      <p className="small">For when something went wrong everywhere. It needs the setup code (from hub-sync's setup).</p>
+      <input className="text-input" type="datetime-local" aria-label="Roll back to" min={local(min)} max={local(new Date())} value={when} onChange={(e) => setWhen(e.target.value)} />
+      <input className="text-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="Setup code" aria-label="Setup code" value={code} onChange={(e) => setCode(e.target.value)} />
+      <div className="btn-row">
+        <button className="btn primary sm danger" type="submit" disabled={busy || !when || !code.trim()}>{busy ? "Rolling back…" : "Roll back"}</button>
+        <button type="button" className="btn ghost sm" onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+      {err && <p className="form-error" role="alert">{err}</p>}
+    </form>
   );
 }
 

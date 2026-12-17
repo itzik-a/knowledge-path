@@ -1,5 +1,6 @@
 /* #habits: every habit with today's check and the last 7 days; and one habit's page (#doc/Habits/<name>.md):
    streaks, the last 7 days to tap, the calendar, the log, its description and topics. */
+import { versionsItem } from "../components/versionsItem";
 import { LineIcon } from "../components/LineIcons";
 import { useMemo, useState } from "react";
 import type { Doc, Index } from "../../shared/index.ts";
@@ -85,6 +86,7 @@ export function HabitPage({ d, ix }: { d: Doc; ix: Index }) {
             <button type="button" className="btn ghost sm" onClick={() => openSheet({ kind: "habit", path: d.path })}>Edit</button>
             <Menu label="More" icon={<IconMore />} items={[
               pinItem(d),
+              versionsItem(d.path),
               { label: h.archived ? "Back on Home" : "Archive", run: () => setArchived(d.path, !h.archived) },
               { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path], `“${d.title}” and its log`)) back("#habits"); } },
             ]} />

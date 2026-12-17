@@ -7,6 +7,7 @@ import { useVault } from "../state/store";
 import { fetchVaultFile } from "../state/sync";
 import { showToast } from "../lib/toast";
 import { IconDownload } from "./Icons";
+import { handOver } from "../lib/handover";
 import { hubActive } from "../state/hubsync";
 import { forgetEpubHere, makeEpubHere, useEpubHere } from "../jobs/epubHere";
 
@@ -36,24 +37,6 @@ export function EpubButton({ url, title, className = "btn ghost sm", label = "EP
 }
 
 const mb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
-
-/** Hand a file over within the tap: the share sheet on a touch screen (Books, Files), a download elsewhere. False when cancelled. */
-async function handOver(file: File, title?: string): Promise<boolean> {
-  const touch = matchMedia("(pointer: coarse)").matches;
-  if (touch && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title }); }
-    catch (e) { if ((e as Error).name === "AbortError") return false; throw e; }
-  } else {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(file);
-    a.download = file.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
-  }
-  return true;
-}
 
 /** The EPUB this device is making (on the sync service). */
 function EpubHereStatus({ url }: { url: string }) {

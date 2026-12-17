@@ -1,0 +1,77 @@
+/* Vault & sync → Backup (on the sync service): Back up now, Restore from a backup (src/state/backup.ts). The file is
+   made first, then Save hands it over from its own tap (iOS opens the share sheet only from a tap). */
+import { useRef, useState, type FormEvent } from "react";
+import { ago } from "../lib/dates";
+import { confirmAsk } from "../lib/confirm";
+import { handOver } from "../lib/handover";
+import { showToast } from "../lib/toast";
+import { backupMade, lastBackup, makeBackup, openBackup, restoreBackup, type Opened } from "../state/backup";
+import { mb } from "../state/pdfs";
+import { Switch } from "./ui";
+
+const msg = (e: unknown) => (e as Error)?.message || String(e);
+
+export function BackupSection() {
+  const [withFiles, setWithFiles] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [err, setErr] = useState("");
+  const [last, setLast] = useState(lastBackup());
+  const [pick, setPick] = useState<File | null>(null);
+  const [pass, setPass] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+
+  async function make() {
+    setErr(""); setFile(null); setBusy("Gathering");
+    try { setFile(await makeBackup(withFiles, setBusy)); } catch (e) { setErr(msg(e)); } finally { setBusy(""); }
+  }
+  async function save() {
+    if (!file) return;
+    if (!(await handOver(file))) return;
+    backupMade(); setLast(Date.now()); setFile(null);
+    showToast("Backup saved");
+  }
+  async function restore(f: File, typed?: string) {
+    setErr("");
+    try {
+      const o = await openBackup(f, typed ?? undefined);
+      if (!o) { setPick(f); if (typed) setErr("That passphrase doesn't open this backup."); return; }
+      setPick(null); setPass("");
+      await apply(o);
+    } catch (e) { setErr(msg(e)); }
+    finally { if (input.current) input.current.value = ""; }
+  }
+  async function apply(o: Opened) {
+    const n = o.add.length + o.change.length + o.bigAdd.length;
+    if (!n) { showToast("This device already has everything in that backup"); return; }
+    const parts = [o.add.length && `add ${o.add.length} files`, o.change.length && `put back ${o.change.length} as they were then`, o.bigAdd.length && `send ${o.bigAdd.length} PDFs and files`].filter(Boolean).join(", ");
+    if (!(await confirmAsk({ title: `Restore the backup from ${new Date(o.at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}?`, body: `It will ${parts}. Files made since are kept.`, ok: "Restore", danger: false }))) return;
+    setBusy("Restoring");
+    try {
+      const undo = await restoreBackup(o, setBusy);
+      showToast("Backup restored", { label: "Undo", run: undo });
+    } catch (e) { setErr(msg(e)); } finally { setBusy(""); }
+  }
+
+  return (
+    <>
+      <h4 className="hub-sub">Backup</h4>
+      <p className="muted small">A copy of the whole vault outside Cloudflare: to Files or iCloud Drive on the iPhone and iPad, to Downloads on the Mac (Time Machine keeps it). It's sealed: it opens with your passphrase. {last ? `Last one from this device: ${ago(last)}.` : "None made from this device yet."}</p>
+      <label className="row-between small"><span>With PDFs and files</span><Switch on={withFiles} onChange={setWithFiles} label="With PDFs and files" /></label>
+      <div className="btn-row">
+        {file
+          ? <button type="button" className="btn primary sm" onClick={() => void save()}>Save the backup ({mb(file.size)})</button>
+          : <button type="button" className="btn primary sm" disabled={!!busy} onClick={() => void make()}>{busy ? `${busy}…` : "Back up now"}</button>}
+        <button type="button" className="btn ghost sm" disabled={!!busy} onClick={() => input.current?.click()}>Restore from a backup</button>
+        <input ref={input} type="file" accept=".khbackup,application/octet-stream" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void restore(f); }} />
+      </div>
+      {pick && (
+        <form className="form-grid" onSubmit={(e: FormEvent) => { e.preventDefault(); void restore(pick, pass); }}>
+          <input className="text-input" type="password" autoComplete="current-password" placeholder="The passphrase it was made with" aria-label="Passphrase" value={pass} onChange={(e) => setPass(e.target.value)} />
+          <button className="btn ghost sm" type="submit" disabled={!pass}>Open it</button>
+        </form>
+      )}
+      {err && <p className="form-error" role="alert">{err}</p>}
+    </>
+  );
+}

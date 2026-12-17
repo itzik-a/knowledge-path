@@ -1,5 +1,6 @@
 /* #recipes: every recipe as a card (search by name or ingredient, filter by tag, sort); and one recipe's page
    (#doc/Recipes/<name>.md): photo, times, servings to scale by, ingredients, steps, notes, the days cooked. */
+import { versionsItem } from "../components/versionsItem";
 import { useMemo, useState } from "react";
 import type { Doc, Index } from "../../shared/index.ts";
 import { allIngredients, allSteps, parseRecipe, recipeTags } from "../../shared/recipes.ts";
@@ -140,6 +141,7 @@ export function RecipePage({ d, ix }: { d: Doc; ix: Index }) {
           </div>
           <Menu label="More" icon={<IconMore />} items={[
             pinItem(d),
+            versionsItem(d.path),
             remindItem(d),
             { label: "Edit details", run: () => setDetails(true) },
             { label: editing ? "Done editing" : "Edit the recipe", run: () => setEditing((x) => !x) },

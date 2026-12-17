@@ -60,6 +60,7 @@ export type SheetReq =
   | { kind: "claudeKey" }
   /** links to write in a note: the other pages it names without linking (components/Mentions.tsx) */
   | { kind: "mentions"; path: string }
+  | { kind: "versions"; path: string }
   /** Explain a selected passage (components/Explain.tsx) */
   | { kind: "explain"; target: import("../components/Explain").ExplainTarget }
   /** Ask Claude for a recipe from what I describe (components/RecipeAskSheet.tsx) */

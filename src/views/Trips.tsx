@@ -1,5 +1,6 @@
 /* #trips: trips under way, coming up, ideas, and past ones folded; and one trip's page (#doc/Trips/<name>.md, PLAN.md
    §34): its bookings, the places not on a day yet, the days with their stops and legs, and packing. */
+import { versionsItem } from "../components/versionsItem";
 import { Suspense, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import { lazyPart } from "../lib/lazy";
 import { Boundary } from "../components/Boundary";
@@ -111,6 +112,7 @@ export function TripPage({ d, ix }: { d: Doc; ix: Index }) {
             !d.sealed && { label: editing ? "Done editing" : "Edit as text", run: () => setEditing((x) => !x) },
             "-",
             pinItem(d),
+            versionsItem(d.path),
             remindItem(d),
             !d.sealed && { label: d.private ? "Unlock…" : "Lock", run: () => void togglePrivate(d.path, !!d.private) },
             "-",
