@@ -60,7 +60,7 @@ export function ServiceConnected() {
       {s.detail && s.kind !== "ok" && s.kind !== "busy" && <p className="small">{s.detail}</p>}
       <p className="muted small">Changes go a couple of seconds after you stop typing, and other devices' changes come in as they happen while the app is open.</p>
       <div className="dlg-actions">
-        <button type="button" className="btn primary" disabled={s.kind === "busy"} onClick={() => void syncNow()}>Sync now</button>
+        <button type="button" className="btn primary" disabled={s.kind === "busy"} onClick={() => void syncNow(true)}>Sync now</button>
       </div>
       <BackupSection />
       <ExportSection />
@@ -313,7 +313,7 @@ function RollBack() {
     try {
       await rollBackTo(at, code.trim());
       showToast("Rolled back: syncing again");
-      setTimeout(() => void syncNow(), 3000);
+      setTimeout(() => void syncNow(true), 3000);
       setOpen(false);
     } catch (x) { setErr(msg(x)); } finally { setBusy(false); }
   }

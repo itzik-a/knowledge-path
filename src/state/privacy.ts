@@ -44,7 +44,7 @@ export async function enterPassphrase(pass: string): Promise<boolean> {
   if (!sealed && !(await opensFilesKey(pass))) return false; // no locked note here to try it on: the files key tells
   await savePassphrase(pass);
   forgetAttachments(); // files shown as locked open now
-  void syncNow(); // private notes waiting for it go out; anything encrypted in the vault comes in readable
+  void syncNow(true); // private notes waiting for it go out; anything encrypted in the vault comes in readable
   return true;
 }
 
