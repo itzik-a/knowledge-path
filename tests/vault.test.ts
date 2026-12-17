@@ -411,3 +411,11 @@ describe("isSynced and paths GitHub won't take", () => {
     expect(isSynced("Notes/Ideas.md")).toBe(true);
   });
 });
+
+describe("renameLinks with $ in the new name", () => {
+  it("writes the name as it is", async () => {
+    const { renameLinks } = await import("../shared/vault.ts");
+    expect(renameLinks("See [[Budget]] and [[Budget|my plan]].", "Budget", "Save $$ fast")).toBe("See [[Save $$ fast]] and [[Save $$ fast|my plan]].");
+    expect(renameLinks("See [[Budget#Rent]].", "Budget", "Price $1 deal")).toBe("See [[Price $1 deal#Rent]].");
+  });
+});

@@ -554,7 +554,7 @@ export function excerpt(body: string, max = 160): string {
 /** Re-point every [[Old]] / [[Old|alias]] / [[Old#h]] link in a text to New. */
 export function renameLinks(text: string, oldName: string, newName: string): string {
   const esc = oldName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return text.replace(new RegExp(`(!?\\[\\[)(?:[^\\]|#\\n]*/)?${esc}((?:#[^\\]|\\n]*)?(?:\\|[^\\]\\n]*)?\\]\\])`, "gi"), `$1${newName}$2`);
+  return text.replace(new RegExp(`(!?\\[\\[)(?:[^\\]|#\\n]*/)?${esc}((?:#[^\\]|\\n]*)?(?:\\|[^\\]\\n]*)?\\]\\])`, "gi"), (_m, open: string, rest: string) => open + newName + rest); // a function: "$" in a name is just "$"
 }
 
 export const isHttpUrl = (u: unknown): u is string => typeof u === "string" && /^https?:\/\/\S+$/i.test(u.trim());
