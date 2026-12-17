@@ -63,7 +63,8 @@ export const SEED_SNAPSHOTS: Snapshot[] = Object.entries(SNAP_VALUES).flatMap(([
 );
 
 const rec = (r: Omit<Recurring, "updatedAt" | "example" | "start" | "end" | "every"> & Partial<Pick<Recurring, "every">>): Recurring => ({
-  every: "month", start: "2026-09-01", end: "2026-12-31", ...r, example: true, updatedAt: 0,
+  // no end: the examples keep coming due (with an end date in 2026 they ran out, and Overview went empty)
+  every: "month", start: "2026-09-01", ...r, example: true, updatedAt: 0,
 });
 
 export const SEED_RECURRING: Recurring[] = [
