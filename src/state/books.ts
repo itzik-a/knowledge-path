@@ -11,12 +11,12 @@
    are books. */
 import { useSyncExternalStore } from "react";
 import {
-  bookKey, highlightKey, ID_KEY, myCollections, readSeen, SEEN_PATH, writeSeen, planBooks, readAppleAnnotations, readAppleCollections, readAppleRows, readKindleItems, shelfIds, readKindleNotebook, SOURCE_NAME, withHighlights,
+  bookKey, highlightKey, ID_KEY, isKindleHost, myCollections, readSeen, SEEN_PATH, writeSeen, planBooks, readAppleAnnotations, readAppleCollections, readAppleRows, readKindleItems, shelfIds, readKindleNotebook, SOURCE_NAME, withHighlights,
   type BookPlan, type BookSource, type Shelved, type SourceBook, type SourceHighlight,
 } from "../../shared/bookimport.ts";
 import { kindleScript } from "../../shared/kindle-script.ts";
 import { FOLDER, safeName, setBody, setFrontmatter, splitFrontmatter, todayISO, uniquePath } from "../../shared/vault.ts";
-import { appleBooks, inMacApp, kindleClose, kindleOpen, kindleRun, onKindleData, onKindlePage } from "../lib/native";
+import { appleBooks, inMacApp, kindleClose, kindleOpen, kindleRun, onKindleClosed, onKindleData, onKindlePage } from "../lib/native";
 import { showToast } from "../lib/toast";
 import { changeSetting, readSettings, useSettings, writeSetting } from "./settings";
 import { getIndex, readFile, removeFiles, taken, writeFiles } from "./store";
@@ -308,15 +308,21 @@ export async function syncKindle(o: { quiet?: boolean } = {}) {
   const quiet = !!o.quiet;
   try {
     kindleOff.push(await onKindleData((d) => kindleMessage(d.kind, d.payload, quiet)));
+    // closed by hand while it waited for a sign-in or was reading: stop waiting
+    kindleOff.push(await onKindleClosed(() => {
+      if (states.kindle.phase !== "reading" && states.kindle.phase !== "signin") return;
+      set("kindle", { phase: "error", note: "The Kindle window was closed before the sync finished. Try again." });
+      finishKindle();
+    }));
     kindleOff.push(await onKindlePage((url) => {
       let u: URL;
       try { u = new URL(url); } catch { return; }
-      if (/^read\.amazon\./.test(u.hostname) && /^\/kindle-library/.test(u.pathname)) {
+      if (isKindleHost(u.hostname) && /^\/kindle-library/.test(u.pathname)) {
         if (ran && states.kindle.phase !== "signin") return;
         ran = true;
         set("kindle", { phase: "reading", note: "Reading your Kindle library…" });
         void kindleRun(kindleScript(WANT()), false);
-      } else if (/signin|\/ap\//.test(u.pathname) || !/^read\.amazon\./.test(u.hostname)) {
+      } else if (/signin|\/ap\//.test(u.pathname) || !isKindleHost(u.hostname)) {
         set("kindle", { phase: "signin", note: "Sign in to Amazon in the Kindle window." });
         if (!quiet) void kindleRun("", true).catch(() => {});
       } else if (!ran) {

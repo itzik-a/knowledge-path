@@ -14,11 +14,14 @@
 
 import { inMacApp, openOutside } from "./native";
 
-/** True when `href` points at a web page outside this app (another origin, http or https). */
+/** True when `href` points at a web page outside this app (http or https, and not under the app's own folder:
+    the other apps on itzik-a.github.io share its origin but are other sites). */
 export function isExternal(href: string, base: string): boolean {
   let url: URL;
   try { url = new URL(href, base); } catch { return false; }
-  return (url.protocol === "http:" || url.protocol === "https:") && url.origin !== new URL(base).origin;
+  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+  const app = new URL("./", base);
+  return url.origin !== app.origin || !url.pathname.startsWith(app.pathname);
 }
 
 /** The same page in Chrome on iOS: googlechromes:// for https, googlechrome:// for http. */

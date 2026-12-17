@@ -11,6 +11,9 @@ describe("isExternal", () => {
   it("is false for the app's own pages and other schemes", () => {
     expect(isExternal("#home", base)).toBe(false);
     expect(isExternal("https://itzik-a.github.io/knowledge-path/#notes", base)).toBe(false);
+    // the other apps on the same github.io origin are other sites
+    expect(isExternal("https://itzik-a.github.io/language-path/", base)).toBe(true);
+    expect(isExternal("https://itzik-a.github.io/", base)).toBe(true);
     expect(isExternal("mailto:a@b.c", base)).toBe(false);
     expect(isExternal("blob:https://itzik-a.github.io/1", base)).toBe(false);
   });

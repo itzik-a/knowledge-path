@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { byRecentlyUpdated, type Doc } from "../../shared/index.ts";
 import { parseHighlights, type Highlight } from "../../shared/vault.ts";
-import { highlightKey, ID_KEY, SOURCE_NAME, type BookSource } from "../../shared/bookimport.ts";
+import { highlightKey, ID_KEY, isKindleOrigin, SOURCE_NAME, type BookSource } from "../../shared/bookimport.ts";
 import { plainLinks } from "../../shared/books.ts";
 import { QuoteText } from "../components/bits";
 import { IconCards, IconPlus, IconRefresh, IconSearch } from "../components/Icons";
@@ -87,7 +87,7 @@ export function Books({ sub }: { sub?: string }) {
     if (!receiving) return;
     let heard = false;
     const onMsg = (e: MessageEvent) => {
-      if (!/^https:\/\/read\.amazon\.[a-z.]+$/.test(e.origin)) return;
+      if (!isKindleOrigin(e.origin)) return;
       const m = e.data as { kp?: string; kind?: string; payload?: string } | null;
       if (!m || m.kp !== "kindle" || typeof m.kind !== "string" || typeof m.payload !== "string") return;
       heard = true;

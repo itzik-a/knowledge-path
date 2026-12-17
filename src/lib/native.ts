@@ -73,6 +73,8 @@ export const kindleRun = async (script: string, show?: boolean) => (await mac())
 export const kindleClose = async () => (await mac()).invoke<void>("kindle_close");
 /** Pages the Kindle window finished loading, and what its script sends back. */
 export const onKindlePage = async (run: (url: string) => void) => (await mac()).listen<string>("kp:kindle-page", run);
+/** The Kindle window was closed by hand (its red button). */
+export const onKindleClosed = async (run: () => void) => (await mac()).listen("kp:kindle-closed", () => run());
 export const onKindleData = async (run: (d: { kind: string; payload: string }) => void) => (await mac()).listen<{ kind: string; payload: string }>("kp:kindle-data", run);
 export const autostartOn = async () => (await mac()).invoke<boolean>("plugin:autostart|is_enabled");
 export const setAutostart = async (on: boolean) => (await mac()).invoke<void>(on ? "plugin:autostart|enable" : "plugin:autostart|disable");

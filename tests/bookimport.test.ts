@@ -204,3 +204,14 @@ describe("highlights", () => {
     ]));
   });
 });
+
+describe("Kindle hosts", () => {
+  it("takes only Kindle's own reader origins", async () => {
+    const { isKindleOrigin } = await import("../shared/bookimport.ts");
+    expect(isKindleOrigin("https://read.amazon.com")).toBe(true);
+    expect(isKindleOrigin("https://read.amazon.co.uk")).toBe(true);
+    expect(isKindleOrigin("https://read.amazon.evil.com")).toBe(false);
+    expect(isKindleOrigin("http://read.amazon.com")).toBe(false);
+    expect(isKindleOrigin("https://read.amazon.com:8443")).toBe(false);
+  });
+});

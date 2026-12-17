@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The web app (the live site, or the dev server under npm run mac) may call the app's commands, open links in the browser, put text on the clipboard (the launcher's Copy) and turn launch at login on and off, open or hide the scratch note, follow a short Google Maps link, read Apple Books' library and run the Kindle window (PLAN.md §38), and drag the window by its top (data-tauri-drag-region). Nothing else gets the bridge.",
+  "description": "The web app (the live site; under npm run mac the dev server, which capabilities/dev.json adds) may call the app's commands, open links in the browser, put text on the clipboard (the launcher's Copy) and turn launch at login on and off, open or hide the scratch note, follow a short Google Maps link, read Apple Books' library and run the Kindle window (PLAN.md §38), and drag the window by its top (data-tauri-drag-region). Nothing else gets the bridge.",
   "windows": [
     "main",
     "capture",
@@ -9,8 +9,7 @@
   ],
   "remote": {
     "urls": [
-      "https://itzik-a.github.io/*",
-      "http://localhost:5173/*"
+      "https://itzik-a.github.io/knowledge-path/*"
     ]
   },
   "permissions": [

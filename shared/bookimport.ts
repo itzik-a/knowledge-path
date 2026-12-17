@@ -401,3 +401,15 @@ export function mergeSeen(_base: string, mine: string, theirs: string): string {
   for (const [k, set] of readSeen(theirs)) m.set(k, new Set([...(m.get(k) ?? []), ...set]));
   return writeSeen(m);
 }
+
+/** Kindle's web reader hosts (the Mac app's capabilities/kindle.json and KINDLE_HOSTS in lib.rs have the same list):
+    only these may hand the app a Kindle library. */
+export const KINDLE_HOSTS = [
+  "read.amazon.com", "read.amazon.co.uk", "read.amazon.de", "read.amazon.ca", "read.amazon.com.au",
+  "read.amazon.in", "read.amazon.co.jp", "read.amazon.fr", "read.amazon.es", "read.amazon.it",
+];
+export const isKindleHost = (host: string) => KINDLE_HOSTS.includes(host.toLowerCase());
+/** An origin (`https://read.amazon.com`) the Kindle bookmarklet may post from. */
+export function isKindleOrigin(origin: string): boolean {
+  try { const u = new URL(origin); return u.protocol === "https:" && !u.port && isKindleHost(u.hostname) && u.origin === origin; } catch { return false; }
+}

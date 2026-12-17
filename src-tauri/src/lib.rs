@@ -142,7 +142,7 @@ fn web_window<'a>(app: &'a AppHandle, label: &str, url: Url) -> WebviewWindowBui
   WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
     // target="_blank" and window.open: other sites open in the default browser; the app's own pages in the main window
     .on_new_window(move |url, _| {
-      if url.origin() == base.origin() {
+      if is_app_page(&url, &base) {
         if let Some(w) = h.get_webview_window("main") { let _ = w.navigate(url); show_main(&h); }
       } else {
         open_outside(&h, &url);
@@ -595,10 +595,22 @@ async fn apple_books() -> Result<serde_json::Value, String> {
 /// Kindle's web reader, where its library and notebook can be read with my Amazon login (kept in this window's
 /// cookies). The main window runs the reading script in it (`kindle_run`); the script sends what it found back
 /// with `kindle_data`, the only command that page may call (capabilities/kindle.json).
+/// Kindle's web reader hosts: the same list as capabilities/kindle.json (a prefix check let read.amazon.<anything> in).
+const KINDLE_HOSTS: &[&str] = &[
+  "read.amazon.com", "read.amazon.co.uk", "read.amazon.de", "read.amazon.ca", "read.amazon.com.au",
+  "read.amazon.in", "read.amazon.co.jp", "read.amazon.fr", "read.amazon.es", "read.amazon.it",
+];
+
 fn kindle_url(url: Option<String>) -> Option<Url> {
   let u = Url::parse(url.as_deref().unwrap_or("https://read.amazon.com/kindle-library")).ok()?;
   let host = u.host_str()?.to_string();
-  (u.scheme() == "https" && host.starts_with("read.amazon.")).then_some(u)
+  (u.scheme() == "https" && KINDLE_HOSTS.contains(&host.as_str())).then_some(u)
+}
+
+/// A page of this app: the same origin and under the app's own path. Other apps on the same github.io origin
+/// (/piano-path/, /language-path/) are other sites.
+fn is_app_page(url: &Url, base: &Url) -> bool {
+  url.origin() == base.origin() && url.path().starts_with(base.path())
 }
 
 #[tauri::command]
@@ -631,9 +643,11 @@ fn kindle_run(app: AppHandle, script: String, show: Option<bool>) -> Result<(), 
   w.eval(&script).map_err(|e| e.to_string())
 }
 
+/// `destroy`, not `close`: close() asks first (CloseRequested), and the window event handler would take that ask for
+/// another window's.
 #[tauri::command]
 fn kindle_close(app: AppHandle) {
-  if let Some(w) = app.get_webview_window("kindle") { let _ = w.close(); }
+  if let Some(w) = app.get_webview_window("kindle") { let _ = w.destroy(); }
 }
 
 /// From the Kindle window's page: what the script read, handed to the main window.
@@ -761,6 +775,17 @@ fn on_menu(app: &AppHandle, ev: MenuEvent) {
   }
 }
 
+/// capabilities/default.json again, for the page `base_url()` loads when that isn't the live site.
+fn dev_capability(app: &AppHandle) {
+  let base = base_url();
+  if base.as_str() == LIVE { return; }
+  let Ok(v) = serde_json::from_str::<serde_json::Value>(include_str!("../capabilities/default.json")) else { return };
+  let mut c = tauri::ipc::CapabilityBuilder::new("dev").remote(format!("{}*", base.as_str()));
+  for w in v["windows"].as_array().into_iter().flatten().filter_map(|w| w.as_str()) { c = c.window(w); }
+  for p in v["permissions"].as_array().into_iter().flatten().filter_map(|p| p.as_str()) { c = c.permission(p); }
+  if let Err(e) = app.add_capability(c) { eprintln!("Couldn't allow {base}: {e}"); }
+}
+
 // ── the app ─────────────────────────────────────────────────────────────────
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -780,6 +805,8 @@ pub fn run() {
     ])
     .setup(|app| {
       let h = app.handle().clone();
+      // `npm run mac` (or KP_URL): the same bridge for the page it loads; a release build gives it only to the live site
+      if cfg!(debug_assertions) || std::env::var("KP_URL").is_ok() { dev_capability(&h); }
       let prefs = load_prefs(&h);
       let label = shortcut_label(&prefs.shortcut);
       let scratch_label = shortcut_label(&prefs.scratch_shortcut);
@@ -835,11 +862,13 @@ pub fn run() {
     })
     .on_window_event(|w, ev| {
       if let WindowEvent::CloseRequested { api, .. } = ev {
-        api.prevent_close();
         match w.label() {
-          "main" => hide_main(w),
-          "scratch" => hide_scratch(w.app_handle()),
-          _ => close_capture(w.app_handle()),
+          "main" => { api.prevent_close(); hide_main(w) }
+          "scratch" => { api.prevent_close(); hide_scratch(w.app_handle()) }
+          "capture" => { api.prevent_close(); close_capture(w.app_handle()) }
+          // the Kindle window really closes (its sign-in stays in the cookies); the page hears it's gone
+          "kindle" => if let Some(m) = w.app_handle().get_webview_window("main") { let _ = m.emit("kp:kindle-closed", ()); },
+          _ => {}
         }
       }
       if let WindowEvent::Focused(false) = ev {
@@ -864,6 +893,22 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn kindle_hosts_are_exact() {
+    assert!(kindle_url(None).is_some());
+    assert!(kindle_url(Some("https://read.amazon.co.uk/notebook".into())).is_some());
+    assert!(kindle_url(Some("https://read.amazon.evil.com/".into())).is_none());
+    assert!(kindle_url(Some("http://read.amazon.com/".into())).is_none());
+  }
+
+  #[test]
+  fn other_apps_on_the_same_origin_are_other_sites() {
+    let base = Url::parse("https://itzik-a.github.io/knowledge-path/").unwrap();
+    assert!(is_app_page(&Url::parse("https://itzik-a.github.io/knowledge-path/#home").unwrap(), &base));
+    assert!(!is_app_page(&Url::parse("https://itzik-a.github.io/language-path/").unwrap(), &base));
+    assert!(!is_app_page(&Url::parse("https://example.com/knowledge-path/").unwrap(), &base));
+  }
 
   #[test]
   fn clip_text_cuts_a_long_clipboard_instead_of_dropping_it() {
