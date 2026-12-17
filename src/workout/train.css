@@ -353,8 +353,6 @@ html.playing body { padding-bottom: 0; }
 .train .player-secondary .btn { justify-self: stretch; padding: 10px 8px; }
 .train .player-next { text-align: center; font-size: .9rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .train .player-next .eyebrow { margin-right: 4px; }
-.train .garmin-sheet { display: grid; gap: 14px; max-height: calc(100dvh - 32px); overflow-y: auto; }
-.train .garmin-sheet h2 { margin: 0; }
 
 .train .player-summary { grid-template-rows: none; align-content: start; padding-top: calc(16px + env(safe-area-inset-top)); }
 .train .summary { display: grid; gap: 14px; padding-bottom: 24px; -webkit-user-select: text; user-select: text; }
@@ -597,15 +595,6 @@ html.playing body { padding-bottom: 0; }
 .train .move figcaption span { color: var(--muted); font-size: .82rem; line-height: 1.35; }
 .train .player-anim { width: min(60vw, 26vh, 230px); }
 .train .player-ring.with-anim { width: min(64vw, 28vh, 270px); }
-.train .garmin-summary { display: grid; gap: 6px; }
-.train .garmin-summary p { margin: 0; }
-.train .garmin-more { border-top: 1px solid var(--line); padding-top: 10px; }
-.train .garmin-more summary { cursor: pointer; font-weight: 600; font-size: .9rem; min-height: 32px; display: flex; align-items: center; }
-.train .garmin-more-body { display: grid; gap: 10px; padding-top: 6px; }
-.train .garmin-more-body p { margin: 0; }
-.train .btn.bookmarklet { justify-self: start; cursor: grab; border: 1.5px dashed var(--accent); color: var(--accent); }
-.train .train-days { display: grid; gap: 8px; margin-top: 12px; }
-.train .train-days p { margin: 0; }
 
 /* Sync sheet: the Garmin watch app's download address */
 .train .watch-address { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
@@ -648,7 +637,7 @@ html.playing body { padding-bottom: 0; }
 .train .group-card { padding: 4px 0 4px 12px; border-radius: 0; background: none; border-inline-start: 3px solid var(--accent); margin-block: 6px; }
 .train .group-card.drop-target { background: var(--accent-soft); }
 .train .routine-card.active, .train .rot-row.next { box-shadow: none; border-inline-start: 3px solid var(--accent); padding-inline-start: 10px; }
-/* heads: Send to Garmin, Templates and the rest as quiet words */
+/* heads: Templates and the rest as quiet words */
 .train .page-head .row-btns { gap: 2px; }
 .train .page-head .row-btns .btn:not(.primary) { box-shadow: none; background: none; color: var(--muted); padding-inline: 10px; }
 .train .page-head .row-btns .btn:not(.primary):hover { background: var(--side-hover); color: var(--ink); }

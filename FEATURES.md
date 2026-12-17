@@ -190,7 +190,7 @@ The former Workout Path app, built in:
 
 - **Today**, workouts, routines, an exercise library (with notes as vault notes), history per session and per exercise.
 - A full-screen **workout player** with timers and beeps that mix with music; a **Resume** bar if you leave mid-workout.
-- **Garmin watch** app kept in sync through a gist, and Send to Garmin Connect.
+- **Garmin watch** app kept in sync through a gist: Training writes the watch's files after each change, and Update on the watch pulls them.
 - A Home card with today's or the next workout per followed routine.
 - Data stored in the vault (`.hub/workout/`) and merged item by item across devices.
 

@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { exportBackup, importBackup, readBackup } from "../lib/backup";
 import { getState, importWorkoutPath, useAppState, type AppState } from "../state/store";
 import { connectGist, forgetGist, GistError, readWorkoutPath, TOKEN_URL, useGist, watchAddress, workoutPathToken } from "../state/gist";
-import { sendWatchNow, startWatchSync, switchOver, undoSwitchOver, useWatchStatus } from "../state/watchSync";
+import { startWatchSync, switchOver, undoSwitchOver, useWatchStatus } from "../state/watchSync";
 import { confirmAsk } from "../../lib/confirm";
 import { IconExternal } from "../components/Icons";
 
@@ -195,7 +195,7 @@ function WatchCard() {
   return (
     <section className="card">
       <h2>Garmin watch</h2>
-      <p className="muted small">Moved over from Workout Path on {when(s.switchedAt)}. The watch app downloads your workouts and routines from the gist; Training updates them there a moment after a change, from devices with the gist token.</p>
+      <p className="muted small">Moved over from Workout Path on {when(s.switchedAt)}. The watch app downloads your workouts and routines from the gist when you choose Update on the watch; Training writes them there by itself a moment after a change, from devices with the gist token.</p>
       {!gist?.gistId ? <TokenForm /> : (
         <>
           <p className="small" role="status">
@@ -204,9 +204,6 @@ function WatchCard() {
               : st.kind === "error" ? st.text
               : st.at ? `Watch files up to date (${when(st.at)}).` : "Watch files up to date."}
           </p>
-          <div className="row-btns">
-            <button type="button" className="btn" disabled={st.kind === "busy"} onClick={() => void sendWatchNow(true)}>Update the watch now</button>
-          </div>
           {url && (
             <div className="watch-address">
               <span className="muted small">Watch app address (already in the watch's settings: Connect IQ app on the phone → Workout Path → Settings):</span>
