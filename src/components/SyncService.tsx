@@ -16,7 +16,7 @@ import { joinVault, moveProblem, moveVault, type MoveProgress } from "../state/m
 import { githubBackup, syncNow, useSyncStatus } from "../state/sync";
 import { How } from "./ui";
 import { DeletedFiles } from "./DeletedFiles";
-import { BackupSection } from "./Backup";
+import { BackupSection, ExportSection } from "./Backup";
 import { DeviceStorage } from "./Storage";
 
 const msg = (e: unknown) => (e as Error)?.message || String(e);
@@ -64,6 +64,7 @@ export function ServiceConnected() {
         <button type="button" className="btn primary" disabled={s.kind === "busy"} onClick={() => void syncNow(true)}>Sync now</button>
       </div>
       <BackupSection />
+      <ExportSection />
       <DeviceStorage />
       <DeletedFiles />
       {gh && <p className="small muted">GitHub: <a href={`https://github.com/${gh.owner}/${gh.repo}`} target="_blank" rel="noopener">{gh.owner}/{gh.repo}</a> is a read-only copy from the day the vault moved. This device no longer writes to it.</p>}

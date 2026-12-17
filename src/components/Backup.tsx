@@ -1,4 +1,5 @@
-/* Vault & sync → Backup (on the sync service): Back up now, Restore from a backup (src/state/backup.ts). The file is
+/* Vault & sync → Backup (on the sync service): Back up now, Restore from a backup (src/state/backup.ts), and Export as
+   Markdown (src/state/exportmd.ts). The file is
    made first, then Save hands it over from its own tap (iOS opens the share sheet only from a tap). */
 import { useRef, useState, type FormEvent } from "react";
 import { ago } from "../lib/dates";
@@ -6,6 +7,7 @@ import { confirmAsk } from "../lib/confirm";
 import { handOver } from "../lib/handover";
 import { showToast } from "../lib/toast";
 import { backupMade, lastBackup, makeBackup, openBackup, restoreBackup, type Opened } from "../state/backup";
+import { exportMarkdown, type Exported } from "../state/exportmd";
 import { mb } from "../state/pdfs";
 import { Switch } from "./ui";
 
@@ -71,6 +73,45 @@ export function BackupSection() {
           <button className="btn ghost sm" type="submit" disabled={!pass}>Open it</button>
         </form>
       )}
+      {err && <p className="form-error" role="alert">{err}</p>}
+    </>
+  );
+}
+
+/** Vault & sync → Export as Markdown (src/state/exportmd.ts): made first, then Save from its own tap. */
+export function ExportSection() {
+  const [withFiles, setWithFiles] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [made, setMade] = useState<Exported | null>(null);
+  const [err, setErr] = useState("");
+
+  async function make() {
+    setErr(""); setMade(null); setBusy("Gathering");
+    try { setMade(await exportMarkdown(withFiles, setBusy)); } catch (e) { setErr(msg(e)); } finally { setBusy(""); }
+  }
+  async function save() {
+    if (!made) return;
+    if (!(await handOver(made.file))) return;
+    setMade(null);
+    showToast("Export saved");
+  }
+
+  return (
+    <>
+      <h4 className="hub-sub">Export as Markdown</h4>
+      <p className="muted small">Every note as a plain .md file in its folders, in a .zip, to open in Obsidian or any editor. Locked notes stay locked (Obsidian's Meld Encrypt plugin opens them with your passphrase); everything else in it is readable, so keep the file somewhere private.</p>
+      <label className="row-between small"><span>With PDFs and files</span><Switch on={withFiles} onChange={setWithFiles} label="Export with PDFs and files" /></label>
+      {made && (
+        <p className="small" role="status">
+          {made.files} files{made.locked ? `, ${made.locked} of them locked` : ""}.
+          {made.left.length > 0 && ` ${made.left.length} locked ${made.left.length === 1 ? "note isn't" : "notes aren't"} in it: this device has no passphrase to keep ${made.left.length === 1 ? "it" : "them"} locked.`}
+        </p>
+      )}
+      <div className="btn-row">
+        {made
+          ? <button type="button" className="btn primary sm" onClick={() => void save()}>Save the export ({mb(made.file.size)})</button>
+          : <button type="button" className="btn ghost sm" disabled={!!busy} onClick={() => void make()}>{busy ? `${busy}…` : "Export as Markdown"}</button>}
+      </div>
       {err && <p className="form-error" role="alert">{err}</p>}
     </>
   );
