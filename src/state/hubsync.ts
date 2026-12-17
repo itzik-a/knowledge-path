@@ -119,31 +119,46 @@ const unb64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(
 
 export const passkeysWork = () => typeof window !== "undefined" && !!window.PublicKeyCredential && !("__TAURI_INTERNALS__" in window);
 
-async function makePasskey(begin: { challenge: string; user: string; exclude: string[] }) {
-  const cred = (await navigator.credentials.create({
-    publicKey: {
-      challenge: unb64u(begin.challenge) as BufferSource,
-      rp: { name: "Knowledge Hub", id: location.hostname },
-      user: { id: unb64u(begin.user) as BufferSource, name: "Knowledge Hub", displayName: "Knowledge Hub" },
-      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
-      authenticatorSelection: { residentKey: "required", userVerification: "required" },
-      attestation: "none",
-      excludeCredentials: begin.exclude.map((id) => ({ type: "public-key" as const, id: unb64u(id) as BufferSource })),
-      timeout: 120_000,
-    },
-  })) as PublicKeyCredential | null;
+async function makePasskey(begin: { challenge: string; user?: string; exclude?: string[] }) {
+  let cred: PublicKeyCredential | null;
+  try {
+    cred = (await navigator.credentials.create({
+      publicKey: {
+        challenge: unb64u(begin.challenge) as BufferSource,
+        rp: { name: "Knowledge Hub", id: location.hostname },
+        user: { id: unb64u(begin.user ?? "") as BufferSource, name: "Knowledge Hub", displayName: "Knowledge Hub" },
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+        authenticatorSelection: { residentKey: "required", userVerification: "required" },
+        attestation: "none",
+        excludeCredentials: (begin.exclude ?? []).map((id) => ({ type: "public-key" as const, id: unb64u(id) as BufferSource })),
+        timeout: 120_000,
+      },
+    })) as PublicKeyCredential | null;
+  } catch (e) { throw passkeyError(e, "made"); }
   if (!cred) throw new Error("No passkey was made");
   const r = cred.response as AuthenticatorAttestationResponse;
   return { id: cred.id, clientDataJSON: b64u(r.clientDataJSON), attestationObject: b64u(r.attestationObject) };
 }
 
 async function usePasskey(challenge: string) {
-  const cred = (await navigator.credentials.get({
-    publicKey: { challenge: unb64u(challenge) as BufferSource, rpId: location.hostname, userVerification: "required", timeout: 120_000 },
-  })) as PublicKeyCredential | null;
+  let cred: PublicKeyCredential | null;
+  try {
+    cred = (await navigator.credentials.get({
+      publicKey: { challenge: unb64u(challenge) as BufferSource, rpId: location.hostname, userVerification: "required", timeout: 120_000 },
+    })) as PublicKeyCredential | null;
+  } catch (e) { throw passkeyError(e, "used"); }
   if (!cred) throw new Error("No passkey was chosen");
   const r = cred.response as AuthenticatorAssertionResponse;
   return { id: cred.id, clientDataJSON: b64u(r.clientDataJSON), authenticatorData: b64u(r.authenticatorData), signature: b64u(r.signature) };
+}
+
+/** The browser's passkey errors in words. */
+function passkeyError(e: unknown, what: "made" | "used"): Error {
+  const name = (e as DOMException)?.name;
+  if (name === "NotAllowedError") return new Error(`No passkey was ${what}: it was cancelled, took too long, or the browser wanted it straight from a tap. Try again.`);
+  if (name === "InvalidStateError") return new Error("This device already has a passkey for your vault: sign in with it.");
+  if (name === "SecurityError") return new Error("Passkeys work only at the app's own address (minervault-hub.pages.dev).");
+  return e instanceof Error ? e : new Error(String(e));
 }
 
 async function startSession(s: { session: string; id: string }, name: string) {
@@ -151,31 +166,43 @@ async function startSession(s: { session: string; id: string }, name: string) {
   await setHubConfig({ url: prev?.url ?? HUB_SYNC_URL, session: s.session, id: s.id, name, active: prev?.active });
 }
 
-/** The first passkey, with the service's setup code. Returns the recovery code (shown once). */
-export async function setUpService(setupCode: string): Promise<string> {
-  const api = hubApi({ url: HUB_SYNC_URL });
-  const begin = await api("POST", "/auth/register/begin", { setupCode });
-  const name = deviceName();
-  const r = await api<{ session: string; id: string; recoveryCode: string }>("POST", "/auth/register/finish", { challengeId: begin.challengeId, credential: await makePasskey(begin), name, passkeyName: name });
-  await startSession(r, name);
-  return r.recoveryCode;
+/** A challenge from the service, fetched one tap before the passkey: Safari wants a passkey asked for straight from
+ *  a tap, and a request to the service in between can lose it. The service keeps a challenge 5 minutes. */
+export interface Begun { challengeId: string; challenge: string; user?: string; exclude?: string[]; at: number }
+const CHALLENGE_MS = 4 * 60_000;
+export const freshChallenge = (b: Begun | null): b is Begun => !!b && Date.now() - b.at < CHALLENGE_MS;
+
+/** Step one of a new passkey: with the setup code (the first passkey), the recovery code, or (null) this signed-in
+ *  device's session (another passkey). Checks the code. */
+export async function beginRegister(how: { setupCode: string } | { recoveryCode: string } | null): Promise<Begun> {
+  const api = how ? hubApi({ url: HUB_SYNC_URL }) : hubApi();
+  return { ...(await api<Omit<Begun, "at">>("POST", "/auth/register/begin", how ?? {})), at: Date.now() };
 }
 
-/** A new passkey from the recovery code (every passkey lost). Returns the new recovery code. */
-export async function recoverWithCode(recoveryCode: string): Promise<string> {
-  const api = hubApi({ url: HUB_SYNC_URL });
-  const begin = await api("POST", "/auth/register/begin", { recoveryCode });
+/** Step two, called straight from the tap: makes the passkey first, then tells the service. With the setup or
+ *  recovery code this signs the device in, and the new recovery code is shown (`useNewRecoveryCode`) before the
+ *  section changes to signed in. */
+export async function finishRegister(begin: Begun, how: "code" | "add"): Promise<void> {
+  const credential = await makePasskey(begin);
   const name = deviceName();
-  const r = await api<{ session: string; id: string; recoveryCode: string }>("POST", "/auth/register/finish", { challengeId: begin.challengeId, credential: await makePasskey(begin), name, passkeyName: name });
+  if (how === "add") {
+    await hubApi()("POST", "/auth/register/finish", { challengeId: begin.challengeId, credential, passkeyName: name });
+    return;
+  }
+  const r = await hubApi({ url: HUB_SYNC_URL })<{ session: string; id: string; recoveryCode: string }>("POST", "/auth/register/finish", { challengeId: begin.challengeId, credential, name, passkeyName: name });
+  showRecoveryCode(r.recoveryCode);
   await startSession(r, name);
-  return r.recoveryCode;
 }
 
-export async function signInWithPasskey(): Promise<void> {
-  const api = hubApi({ url: HUB_SYNC_URL });
-  const begin = await api("POST", "/auth/login/begin", {});
+export async function beginLogin(): Promise<Begun> {
+  return { ...(await hubApi({ url: HUB_SYNC_URL })<Omit<Begun, "at">>("POST", "/auth/login/begin", {})), at: Date.now() };
+}
+
+/** Signs in with a passkey: the passkey is asked for first thing, so call it straight from the tap. */
+export async function finishLogin(begin: Begun): Promise<void> {
+  const credential = await usePasskey(begin.challenge);
   const name = deviceName();
-  await startSession(await api("POST", "/auth/login/finish", { challengeId: begin.challengeId, credential: await usePasskey(begin.challenge), name }), name);
+  await startSession(await hubApi({ url: HUB_SYNC_URL })("POST", "/auth/login/finish", { challengeId: begin.challengeId, credential, name }), name);
 }
 
 export async function signInWithCode(code: string): Promise<void> {
@@ -183,12 +210,11 @@ export async function signInWithCode(code: string): Promise<void> {
   await startSession(await hubApi({ url: HUB_SYNC_URL })("POST", "/auth/pair/finish", { code, name }), name);
 }
 
-/** Another passkey for this vault, from a signed-in device. */
-export async function addPasskey(): Promise<void> {
-  const api = hubApi();
-  const begin = await api("POST", "/auth/register/begin", {});
-  await api("POST", "/auth/register/finish", { challengeId: begin.challengeId, credential: await makePasskey(begin), passkeyName: deviceName() });
-}
+// The recovery code just made, until "I've kept it": outside the component, which unmounts when the device signs in.
+let recoveryCode: string | null = null;
+const recoveryListeners = new Set<() => void>();
+export function showRecoveryCode(code: string | null) { recoveryCode = code; recoveryListeners.forEach((f) => f()); }
+export const useNewRecoveryCode = () => useSyncExternalStore((f) => { recoveryListeners.add(f); return () => { recoveryListeners.delete(f); }; }, () => recoveryCode);
 
 export const pairCode = () => hubApi()<{ code: string; minutes: number }>("POST", "/auth/pair/begin", {});
 export const newRecoveryCode = async () => (await hubApi()<{ recoveryCode: string }>("POST", "/auth/recovery", {})).recoveryCode;

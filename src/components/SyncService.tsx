@@ -2,15 +2,15 @@
    Signed out: set it up (the setup code, a passkey, the recovery code shown once), sign in with a passkey or a code
    from a signed-in device, or recover with the recovery code. Signed in: move the vault there (once) or use it on this
    device, then this device's sync state, devices and passkeys. */
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { confirmAsk } from "../lib/confirm";
 import { ago } from "../lib/dates";
 import { showToast } from "../lib/toast";
 import { useHasPassphrase } from "../lib/passphrase";
 import {
-  HUB_SYNC_URL, addPasskey, hubApi, listPasskeys, listSessions, newRecoveryCode, pairCode, passkeysWork, recoverWithCode, removePasskey,
-  rollBackTo, serviceHasVault, setUpService, signInWithCode, signInWithPasskey, signOutHere, signOutSession, useHubConfig,
-  type PasskeyInfo, type SessionInfo,
+  HUB_SYNC_URL, beginLogin, beginRegister, finishLogin, finishRegister, freshChallenge, hubApi, listPasskeys, listSessions, newRecoveryCode,
+  pairCode, passkeysWork, removePasskey, rollBackTo, serviceHasVault, showRecoveryCode, signInWithCode, signOutHere, signOutSession,
+  useHubConfig, useNewRecoveryCode, type Begun, type PasskeyInfo, type SessionInfo,
 } from "../state/hubsync";
 import { joinVault, moveProblem, moveVault, type MoveProgress } from "../state/move";
 import { githubBackup, syncNow, useSyncStatus } from "../state/sync";
@@ -27,13 +27,16 @@ export const HUB_HOME = "https://minervault-hub.pages.dev";
 
 export function SyncServiceSection() {
   const cfg = useHubConfig();
+  const recovery = useNewRecoveryCode();
   const home = location.origin === HUB_HOME || "__TAURI_INTERNALS__" in window || "__audit" in window;
   return (
     <section className="dlg-section" aria-labelledby="hub-title">
       <h3 id="hub-title">Sync service</h3>
       {!home && !cfg?.session && <p className="small">The sync service works from the app's own address: open <a href={HUB_HOME}>{HUB_HOME.replace("https://", "")}</a> (and add that one to the Home Screen).</p>}
-      {home && (!cfg?.session ? <SignedOut /> : !cfg.active ? <NotYetHere /> : null)}
-      {cfg?.session && <Devices />}
+      {recovery ? <RecoveryCode code={recovery} onDone={() => showRecoveryCode(null)} /> : <>
+        {home && (!cfg?.session ? <SignedOut /> : !cfg.active ? <NotYetHere /> : null)}
+        {cfg?.session && <Devices />}
+      </>}
       <How label="What it is">
         <p>Your own sync service on Cloudflare: changes reach your other devices within seconds, and PDFs and other big files have room. Every file is sealed on the device before it leaves, with a key only your passphrase opens: the service keeps sealed data and never sees a key, a file name or a word of your notes.</p>
         <p>Each device keeps its own readable copy. The GitHub vault stays as a read-only copy from the day it moved.</p>
@@ -73,8 +76,10 @@ function SignedOut() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
-  const [recovery, setRecovery] = useState<string | null>(null);
   const [mode, setMode] = useState<"in" | "recover">("in");
+  const [begun, setBegun] = useState<Begun | null>(null);
+  const login = useRef<Begun | null>(null);
+  const works = passkeysWork();
   useEffect(() => {
     let live = true;
     hubApi({ url: HUB_SYNC_URL })<{ setUp: boolean }>("GET", "/auth/state")
@@ -82,49 +87,87 @@ function SignedOut() {
       .catch((e) => { if (live) setErr(`Couldn't reach the sync service: ${msg(e)}`); });
     return () => { live = false; };
   }, []);
+  // a sign-in challenge ready before the tap (and again every few minutes), so the passkey comes straight from it
+  const prefetch = () => { beginLogin().then((b) => { login.current = b; }).catch(() => { login.current = null; }); };
+  useEffect(() => {
+    if (!setUp || !works) return;
+    prefetch();
+    const t = setInterval(prefetch, 3 * 60_000);
+    return () => clearInterval(t);
+  }, [setUp, works]);
 
   const run = async (f: () => Promise<void>) => {
     setBusy(true); setErr("");
     try { await f(); } catch (e) { setErr(msg(e)); } finally { setBusy(false); }
   };
+  // step one checks the code and gets a challenge; step two (its own tap) makes the passkey
+  const check = (how: { setupCode: string } | { recoveryCode: string }) => (e: FormEvent) => {
+    e.preventDefault();
+    void run(async () => setBegun(await beginRegister(how)));
+  };
+  const makeIt = () => {
+    if (!freshChallenge(begun)) { setBegun(null); setErr("That took a while: continue again."); return; }
+    const b = begun;
+    void run(async () => { try { await finishRegister(b, "code"); } catch (e) { setBegun(null); throw e; } });
+  };
+  const signIn = () => {
+    const b = login.current;
+    login.current = null;
+    void run(async () => { try { await finishLogin(freshChallenge(b) ? b : await beginLogin()); } finally { prefetch(); } });
+  };
 
-  if (recovery) return <RecoveryCode code={recovery} onDone={() => setRecovery(null)} />;
   if (setUp == null) return err ? <p className="form-error" role="alert">{err}</p> : <p className="muted small">Checking the sync service…</p>;
 
+  const noPasskeys = !works && (
+    <p className="small">Passkeys can't be made in the Mac app. Set the service up in Safari at <a href={HUB_HOME} target="_blank" rel="noopener">{HUB_HOME.replace("https://", "")}</a>, then sign this app in with a code from there (Sync service → Add a device with a code).</p>
+  );
+  const makeStep = (
+    <div className="form-grid">
+      <p className="small">The code is right. Now make the passkey with Face ID, Touch ID or your device's code.</p>
+      <div className="btn-row">
+        <button type="button" className="btn primary" disabled={busy} onClick={makeIt}>{busy ? "Making the passkey…" : "Make the passkey"}</button>
+        <button type="button" className="btn ghost" disabled={busy} onClick={() => { setBegun(null); setErr(""); }}>Back</button>
+      </div>
+      {err && <p className="form-error" role="alert">{err}</p>}
+    </div>
+  );
+
   if (!setUp) {
+    if (!works) return noPasskeys;
+    if (begun) return makeStep;
     return (
-      <form className="form-grid" onSubmit={(e: FormEvent) => { e.preventDefault(); void run(async () => setRecovery(await setUpService(code.trim()))); }}>
+      <form className="form-grid" onSubmit={check({ setupCode: code.trim() })}>
         <p className="small">Set it up from this device: type the setup code (from hub-sync's setup), then make a passkey with Face ID, Touch ID or your device's code.</p>
-        {!passkeysWork() && <p className="small form-error">This app can't make passkeys here: set it up in Safari or the Home Screen app.</p>}
         <input className="text-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="Setup code" aria-label="Setup code" value={code} onChange={(e) => setCode(e.target.value)} />
-        <button className="btn primary" type="submit" disabled={busy || !code.trim() || !passkeysWork()}>{busy ? "Setting up…" : "Set up with a passkey"}</button>
+        <button className="btn primary" type="submit" disabled={busy || !code.trim()}>{busy ? "Checking…" : "Continue"}</button>
         {err && <p className="form-error" role="alert">{err}</p>}
       </form>
     );
   }
 
+  if (mode === "recover" && begun) return makeStep;
   return (
     <>
-      {passkeysWork() && (
+      {works && mode === "in" && (
         <div className="dlg-actions">
-          <button type="button" className="btn primary" disabled={busy} onClick={() => void run(signInWithPasskey)}>{busy ? "Signing in…" : "Sign in with a passkey"}</button>
+          <button type="button" className="btn primary" disabled={busy} onClick={signIn}>{busy ? "Signing in…" : "Sign in with a passkey"}</button>
         </div>
       )}
       {mode === "in" ? (
         <form className="form-grid" onSubmit={(e: FormEvent) => { e.preventDefault(); void run(() => signInWithCode(code.trim())); }}>
-          <p className="small muted">{passkeysWork() ? "Or with" : "Sign in with"} a code from a signed-in device (Vault & sync → Sync service → Add a device there).</p>
+          <p className="small muted">{works ? "Or with" : "Sign in with"} a code from a signed-in device (Vault & sync → Sync service → Add a device with a code there).</p>
           <input className="text-input" autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} placeholder="Code from another device" aria-label="Code from another device" value={code} onChange={(e) => setCode(e.target.value)} />
           <button className="btn ghost" type="submit" disabled={busy || !code.trim()}>Sign in with the code</button>
         </form>
-      ) : (
-        <form className="form-grid" onSubmit={(e: FormEvent) => { e.preventDefault(); void run(async () => setRecovery(await recoverWithCode(code.trim()))); }}>
+      ) : works ? (
+        <form className="form-grid" onSubmit={check({ recoveryCode: code.trim() })}>
           <p className="small">The recovery code makes a new passkey on this device. It's then used up, and you get a new one.</p>
           <input className="text-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="Recovery code" aria-label="Recovery code" value={code} onChange={(e) => setCode(e.target.value)} />
-          <button className="btn ghost" type="submit" disabled={busy || !code.trim() || !passkeysWork()}>Make a new passkey</button>
+          <button className="btn ghost" type="submit" disabled={busy || !code.trim()}>{busy ? "Checking…" : "Continue"}</button>
         </form>
-      )}
+      ) : noPasskeys}
       {err && <p className="form-error" role="alert">{err}</p>}
-      <button type="button" className="text-btn small" onClick={() => { setMode(mode === "in" ? "recover" : "in"); setCode(""); setErr(""); }}>
+      <button type="button" className="text-btn small" onClick={() => { setMode(mode === "in" ? "recover" : "in"); setCode(""); setErr(""); setBegun(null); }}>
         {mode === "in" ? "Lost every passkey? Use the recovery code" : "Back to signing in"}
       </button>
     </>
@@ -213,7 +256,7 @@ function Devices() {
   const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
   const [keys, setKeys] = useState<PasskeyInfo[] | null>(null);
   const [pair, setPair] = useState<{ code: string; minutes: number } | null>(null);
-  const [recovery, setRecovery] = useState<string | null>(null);
+  const [adding, setAdding] = useState<Begun | null>(null);
   const [err, setErr] = useState("");
   const [n, setN] = useState(0);
   useEffect(() => {
@@ -225,7 +268,13 @@ function Devices() {
   }, [n]);
   const run = async (f: () => Promise<unknown>) => { setErr(""); try { await f(); setN((x) => x + 1); } catch (e) { setErr(msg(e)); } };
 
-  if (recovery) return <RecoveryCode code={recovery} onDone={() => setRecovery(null)} />;
+  // two taps, like setting up: the challenge first, then the passkey straight from the second tap (Safari)
+  const makeIt = () => {
+    const b = adding;
+    setAdding(null);
+    if (!freshChallenge(b)) { setErr("That took a while: try again."); return; }
+    void run(async () => { await finishRegister(b, "add"); showToast("Passkey added"); });
+  };
   return (
     <>
       <h4 className="hub-sub">Devices</h4>
@@ -264,8 +313,10 @@ function Devices() {
         </ul>
       )}
       <div className="btn-row">
-        {passkeysWork() && <button type="button" className="btn ghost sm" onClick={() => void run(async () => { await addPasskey(); showToast("Passkey added"); })}>Add a passkey here</button>}
-        <button type="button" className="btn ghost sm" onClick={async () => { if (await confirmAsk({ title: "Make a new recovery code?", body: "The old one stops working.", ok: "Make a new one" })) void run(async () => setRecovery(await newRecoveryCode())); }}>New recovery code</button>
+        {passkeysWork() && (adding
+          ? <button type="button" className="btn primary sm" onClick={makeIt}>Make the passkey</button>
+          : <button type="button" className="btn ghost sm" onClick={() => void run(async () => setAdding(await beginRegister(null)))}>Add a passkey here</button>)}
+        <button type="button" className="btn ghost sm" onClick={async () => { if (await confirmAsk({ title: "Make a new recovery code?", body: "The old one stops working.", ok: "Make a new one" })) void run(async () => showRecoveryCode(await newRecoveryCode())); }}>New recovery code</button>
       </div>
       {err && <p className="form-error" role="alert">{err}</p>}
       <RollBack />
