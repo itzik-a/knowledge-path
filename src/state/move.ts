@@ -24,7 +24,7 @@ import { isSynced } from "../../shared/vault.ts";
 import { makeCodec } from "../../shared/private.ts";
 import { fileIdOf, openFileBody, sealFileBody } from "../../shared/sealed.ts";
 import {
-  HubError, createVaultKey, currentMirror, resetMirror, hubApi, hubConfig, hubPutFile, loadVaultKeys, openVaultKey, serviceHasVault, setHubConfig, startLive, vaultKeys,
+  HubError, createVaultKey, currentMirror, resetMirror, hubApi, hubConfig, hubPutFile, loadVaultKeys, openVaultKey, serviceVault, setHubConfig, startLive, vaultKeys,
   type Change, type Mirror,
 } from "./hubsync";
 import { fetchBranchText, fetchVaultFile, getConfig, makeGithubReadOnly, otherFiles, refreshSyncStatus, syncNow, syncStatusNow, whenIdle } from "./sync";
@@ -45,7 +45,7 @@ export async function moveProblem(): Promise<string | null> {
   if (!hubConfig()?.session) return "Sign in to the sync service first.";
   if (!getConfig()) return "This device isn't connected to the GitHub vault, so there's nothing here to move.";
   if (!getPassphrase()) return "Choose your passphrase first (Locked notes, below): it's what opens the vault on your other devices.";
-  if (await serviceHasVault()) return "The sync service has a vault already: use it on this device instead.";
+  if ((await serviceVault()) === "ready") return "The sync service has a vault already: use it on this device instead.";
   if (Object.keys(otherFiles()).length) {
     try { await hubApi()("GET", "/f"); } catch (e) {
       if (e instanceof HubError && e.status === 503) return "The vault has PDFs and files, and the sync service's file storage (R2) isn't turned on yet: see hub-sync's README.";
@@ -60,18 +60,23 @@ export async function moveVault(progress: (p: MoveProgress) => void): Promise<vo
   const problem = await moveProblem();
   if (problem) throw new Error(problem);
 
-  progress({ step: "Sending the last changes to GitHub" });
+  // a move that stopped after its mark reached GitHub (and maybe after the key reached the service) carries on: GitHub
+  // refuses pushes once the mark is there, so changes made here since come along in the move instead
+  const marked = readFile(MOVED_MARK) != null;
+  progress({ step: marked ? "Reading the last changes from GitHub" : "Sending the last changes to GitHub" });
   await syncNow();
   await whenIdle();
-  const st = syncStatusNow();
-  if (st.kind === "error" || st.kind === "offline") throw new Error(`GitHub: ${st.detail ?? st.text}`);
-  if (allRecords().some((r) => r.dirty && isSynced(r.path))) throw new Error("Some changes here haven't reached GitHub yet (a locked note without the passphrase?). Sync, then try again.");
+  if (!marked) {
+    const st = syncStatusNow();
+    if (st.kind === "error" || st.kind === "offline") throw new Error(`GitHub: ${st.detail ?? st.text}`);
+    if (allRecords().some((r) => r.dirty && isSynced(r.path))) throw new Error("Some changes here haven't reached GitHub yet (a locked note without the passphrase?). Sync, then try again.");
 
-  progress({ step: "Telling your other devices to stop writing to GitHub" });
-  writeFile(MOVED_MARK, JSON.stringify({ movedTo: "hub-sync", at: new Date().toISOString(), note: "This vault now lives on Knowledge Hub's sync service (PLAN.md §43). This copy is read-only." }, null, 2) + "\n");
-  await syncNow();
-  await whenIdle();
-  if (allRecords().some((r) => r.dirty && isSynced(r.path))) throw new Error("Couldn't write the move's mark to GitHub. Try again.");
+    progress({ step: "Telling your other devices to stop writing to GitHub" });
+    writeFile(MOVED_MARK, JSON.stringify({ movedTo: "hub-sync", at: new Date().toISOString(), note: "This vault now lives on Knowledge Hub's sync service (PLAN.md §43). This copy is read-only." }, null, 2) + "\n");
+    await syncNow();
+    await whenIdle();
+    if (allRecords().some((r) => r.dirty && isSynced(r.path))) throw new Error("Couldn't write the move's mark to GitHub. Try again.");
+  }
 
   // the feed's last run comes along (on the service it's a vault file: src/jobs/feed.ts)
   for (const [file, path] of [[FEED_FILE, FEED_DATA_PATH], [STATE_FILE, FEED_STATE_PATH]] as const) {
@@ -79,7 +84,10 @@ export async function moveVault(progress: (p: MoveProgress) => void): Promise<vo
   }
 
   progress({ step: "Making the vault's key" });
-  await createVaultKey();
+  if ((await serviceVault()) === "started") {
+    // the key an earlier try sent, nothing else yet: use it
+    if (!(await openVaultKey())) throw new Error("The sync service has a vault key from an earlier try that this device's passphrase doesn't open. Enter the passphrase you had then under Locked notes, and try again.");
+  } else await createVaultKey();
   const keys = vaultKeys()!;
   const api = hubApi();
 

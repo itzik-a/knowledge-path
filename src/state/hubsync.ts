@@ -240,24 +240,52 @@ export async function signOutHere() {
 }
 
 // ── the vault key ─────────────────────────────────────────────
+// Kept as two CryptoKeys in IndexedDB meta "vaultKeys". WebKit outside Safari (the Mac app's window) can't keep a
+// CryptoKey there ("The object can not be cloned"): then the keys stay in memory only and are made again at each
+// start from the vault key as wrapped by the passphrase (meta "vaultWrapped", a copy of the service's, so a start
+// offline works too) and this device's passphrase.
 let keys: VaultKeys | null = null;
-let keysLoaded: Promise<void> | null = null;
+let loading: Promise<void> | null = null;
+let fetchedAt = 0;
 
 export function loadVaultKeys(): Promise<void> {
-  return (keysLoaded ??= (async () => {
+  if (keys) return Promise.resolve();
+  return (loading ??= (async () => {
     try {
-      const k = await getMeta<VaultKeys>("vaultKeys");
-      if (k?.enc && k.ids) keys = k;
-    } catch { /* none */ }
+      try {
+        const k = await getMeta<VaultKeys>("vaultKeys");
+        if (k?.enc && k.ids) { keys = k; return; }
+      } catch { /* none */ }
+      const pass = getPassphrase();
+      if (!pass) return;
+      const kept = await getMeta<string>("vaultWrapped").catch(() => null);
+      let master = kept ? await unwrapMaster(kept, pass).catch(() => null) : null;
+      if (!master && signedIn() && Date.now() - fetchedAt > 60_000) {
+        fetchedAt = Date.now();
+        const r = await hubApi()<{ wrapped: string | null }>("GET", "/v/keys").catch(() => null);
+        if (r?.wrapped) {
+          master = await unwrapMaster(r.wrapped, pass).catch(() => null);
+          if (master) await setMeta("vaultWrapped", r.wrapped).catch(() => {});
+        }
+      }
+      if (master) { keys = await keysFrom(master); master.fill(0); }
+    } finally { loading = null; }
   })());
 }
 export const vaultKeys = () => keys;
-async function keepKeys(k: VaultKeys) { keys = k; keysLoaded = Promise.resolve(); await setMeta("vaultKeys", k); }
-export async function forgetVaultKeys() { keys = null; keysLoaded = Promise.resolve(); await setMeta("vaultKeys", null); await setMeta("hubMirror", null); mirror = null; }
+async function keepKeys(k: VaultKeys, wrapped: string) {
+  keys = k;
+  await setMeta("vaultWrapped", wrapped);
+  try { await setMeta("vaultKeys", k); } catch { await setMeta("vaultKeys", null).catch(() => {}); /* in memory only (above) */ }
+}
+export async function forgetVaultKeys() { keys = null; await setMeta("vaultKeys", null); await setMeta("vaultWrapped", null); await setMeta("hubMirror", null); mirror = null; }
 
-/** Whether the service has a vault key yet (none: the vault hasn't been moved there). */
-export async function serviceHasVault(): Promise<boolean> {
-  return !!(await hubApi()<{ wrapped: string | null }>("GET", "/v/keys")).wrapped;
+/** Where the service's vault is: none yet, "started" (a move made its key and sent nothing yet), or ready. */
+export async function serviceVault(): Promise<"none" | "started" | "ready"> {
+  const api = hubApi();
+  if (!(await api<{ wrapped: string | null }>("GET", "/v/keys")).wrapped) return "none";
+  const r = await api<{ changes: unknown[]; more: boolean }>("GET", "/v/changes?since=0");
+  return r.changes.length || r.more ? "ready" : "started";
 }
 
 /** Open the service's vault key with the passphrase (this device's, or one typed). False when it doesn't open. */
@@ -267,7 +295,7 @@ export async function openVaultKey(pass: Pass | null = getPassphrase()): Promise
   if (!wrapped) throw new HubError("The vault isn't on the sync service yet", 404);
   const master = await unwrapMaster(wrapped, pass);
   if (!master) return false;
-  await keepKeys(await keysFrom(master));
+  await keepKeys(await keysFrom(master), wrapped);
   master.fill(0);
   return true;
 }
@@ -277,8 +305,9 @@ export async function createVaultKey(): Promise<void> {
   const pass = getPassphrase();
   if (!pass) throw new Error("Choose a passphrase first (Locked notes): it opens the vault on your other devices");
   const master = newMaster();
-  await hubApi()("PUT", "/v/keys", { wrapped: await wrapMaster(master, pass), base: null });
-  await keepKeys(await keysFrom(master));
+  const wrapped = await wrapMaster(master, pass);
+  await hubApi()("PUT", "/v/keys", { wrapped, base: null });
+  await keepKeys(await keysFrom(master), wrapped);
   master.fill(0);
 }
 
@@ -290,7 +319,9 @@ export async function rewrapVaultKey(oldPass: Pass, newPass: Pass): Promise<void
   if (!wrapped) return;
   const master = await unwrapMaster(wrapped, oldPass);
   if (!master) return;
-  await api("PUT", "/v/keys", { wrapped: await wrapMaster(master, newPass), base: wrapped });
+  const again = await wrapMaster(master, newPass);
+  await api("PUT", "/v/keys", { wrapped: again, base: wrapped });
+  await setMeta("vaultWrapped", again).catch(() => {});
   master.fill(0);
 }
 

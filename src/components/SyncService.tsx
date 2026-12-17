@@ -9,7 +9,7 @@ import { showToast } from "../lib/toast";
 import { useHasPassphrase } from "../lib/passphrase";
 import {
   HUB_SYNC_URL, beginLogin, beginRegister, finishLogin, finishRegister, freshChallenge, hubApi, listPasskeys, listSessions, newRecoveryCode,
-  pairCode, passkeysWork, removePasskey, rollBackTo, serviceHasVault, showRecoveryCode, signInWithCode, signOutHere, signOutSession,
+  pairCode, passkeysWork, removePasskey, rollBackTo, serviceVault, showRecoveryCode, signInWithCode, signOutHere, signOutSession,
   useHubConfig, useNewRecoveryCode, type Begun, type PasskeyInfo, type SessionInfo,
 } from "../state/hubsync";
 import { joinVault, moveProblem, moveVault, type MoveProgress } from "../state/move";
@@ -190,7 +190,7 @@ function RecoveryCode({ code, onDone }: { code: string; onDone: () => void }) {
 
 /** Signed in, but this device still syncs with GitHub: move the vault, or use the service's. */
 function NotYetHere() {
-  const [has, setHas] = useState<boolean | null>(null);
+  const [has, setHas] = useState<"none" | "started" | "ready" | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<MoveProgress | null>(null);
@@ -198,7 +198,7 @@ function NotYetHere() {
   const hasPass = useHasPassphrase();
   useEffect(() => {
     let live = true;
-    serviceHasVault().then((v) => { if (live) setHas(v); }).catch((e) => { if (live) setErr(msg(e)); });
+    serviceVault().then((v) => { if (live) setHas(v); }).catch((e) => { if (live) setErr(msg(e)); });
     return () => { live = false; };
   }, []);
 
@@ -231,12 +231,14 @@ function NotYetHere() {
   }
 
   if (has == null) return err ? <p className="form-error" role="alert">{err}</p> : <p className="muted small">Signed in. Checking for the vault…</p>;
-  if (!has) {
+  if (has !== "ready") {
     return (
       <>
-        <p className="small">Signed in. The vault isn't on the sync service yet: move it from the device with the most up-to-date copy (best the Mac).</p>
+        <p className="small">{has === "started"
+          ? "Signed in. A move to the sync service started but didn't finish. Finish it from a device connected to the GitHub vault, with your passphrase: nothing is lost, and GitHub keeps refusing changes until it's done."
+          : "Signed in. The vault isn't on the sync service yet: move it from the device with the most up-to-date copy (best the Mac)."}</p>
         {progress && <p className="small" role="status">{progress.step}{progress.of ? ` · ${progress.done ?? 0} of ${progress.of}` : "…"}</p>}
-        <div className="dlg-actions"><button type="button" className="btn primary" disabled={busy} onClick={() => void move()}>{busy ? "Moving…" : "Move the vault here"}</button></div>
+        <div className="dlg-actions"><button type="button" className="btn primary" disabled={busy} onClick={() => void move()}>{busy ? "Moving…" : has === "started" ? "Finish the move here" : "Move the vault here"}</button></div>
         {err && <p className="form-error" role="alert">{err}</p>}
       </>
     );
