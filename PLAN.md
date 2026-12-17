@@ -1340,7 +1340,12 @@ A small sync service of my own on Cloudflare (where the push Worker already runs
 
 What stays the same: the data is still **Markdown files with paths** (Obsidian's format, app data in `.hub/`); the app keeps the vault on the device (IndexedDB) and works offline; `merge3` and the per-kind merges (sketches, cards, habit logs, feed, foods, workout) still decide conflicts; Claude still runs only from the device, only on a tap.
 
-What changes: GitHub stops being where the vault lives (it becomes a read-only backup, then goes); git history becomes the service's version history; Obsidian reads a plain copy on the Mac instead of Obsidian Git.
+What changes: GitHub stops being where the vault lives (it becomes a read-only backup, then goes); git history becomes the service's version history; Obsidian Git stops working on the vault. Obsidian isn't a deciding factor (the user, 2026-12-17): the app is enough, and the files staying Markdown means an export can open in Obsidian or anything else later.
+
+**Where the vault lives, encrypted or not** (asked 2026-12-17):
+- **In Cloudflare**: only sealed. The service never holds a key, a passphrase or a plain path.
+- **On my devices**: the text vault in full and the files I've opened, in IndexedDB, **plain** as now (locked notes and locked files stay sealed), so search, links and the graph work at once. What guards it: the device's own encryption (FileVault, the iPhone's passcode), and from 168 an origin no other app shares. Sealing the device copy too, behind a PIN like Finance, is open question 2.
+- **On GitHub**: the read-only vault keeps everything as it was at the move, **plain**, history included, until the repo is deleted. Only then is the vault sealed everywhere outside my devices.
 
 One limit no web app escapes: on iOS it can't sync while closed (Safari has no silent push or background sync). With the change log it catches up within a second or two of opening. "Already current when I open it" would take a native shell (Tauri on iOS, plus the $99/yr account) on the same service, a later step, not a different design.
 
@@ -1354,39 +1359,46 @@ One limit no web app escapes: on iOS it can't sync while closed (Safari has no s
 - **Encryption** (Web Crypto only, like the rest):
   - One random **vault key** (AES-256-GCM). Each file goes up as one sealed blob holding its path and its text, so the service sees only a random-looking id, a size and times. The id is an HMAC of the path under the vault key, so two devices making the same path meet on one id; a rename is a removal plus a new file, as in git.
   - The vault key is wrapped by the passphrase (PBKDF2-SHA-256, 600,000 rounds) in the service for setting up a new device. On each device it's kept as a **non-extractable CryptoKey** in IndexedDB, so the app can use it but nothing can read it out, and **the passphrase is never stored**. Forget this device clears it.
-  - Locked (`private: true`) notes keep their meaning: never in plain text outside the app (the Mac copy keeps them in Meld Encrypt's format), never to Explore or Claude.
-- **Sign-in**: a **passkey** on the hub's own domain (Face ID / Touch ID); the Worker checks it with Web Crypto and gives a session that lasts 30 days on that device. Adding a device: sign in with the passkey (iCloud Keychain carries it to my other Apple devices), then type the passphrase once. A printed recovery code in case every passkey is lost. No GitHub tokens on devices for the vault.
+  - Locked (`private: true`) notes keep their meaning: sealed on the device too (a device without the passphrase can't open them), kept in Meld Encrypt's format in an export, never to Explore or Claude.
+- **Sign-in**: a **passkey** on the hub's own address (Face ID / Touch ID); the Worker checks it with Web Crypto and gives a session that lasts 30 days on that device. Adding a device: sign in with the passkey (iCloud Keychain carries it to my other Apple devices), then type the passphrase once. A printed recovery code in case every passkey is lost. No GitHub tokens on devices for the vault.
 - **Files in R2**:
   - Any file (book, PDF, image, audio, anything else) is encrypted on the device in 8 MiB chunks, each sealed separately, and uploaded as an R2 multipart upload through the Worker (each part well under the Workers 100 MB request limit), which can resume after a break. Its vault entry is a small **manifest** (name, type, size, chunk ids, the file's own key, sealed like any file), so it syncs like a note.
   - **Downloaded when opened**, kept in a device cache with **Keep offline** per file, book or folder; the rest is cleared, oldest first, when the cache passes a size set per device. The iPhone copy is only a cache (Safari gives a Home Screen app plenty of room but can still clear it); the service is the real copy.
   - The 20 MB limits go; device-only PDFs (`pdfLocal`) go up like the rest; EPUBs are kept as files instead of temporary branches.
-- **Backups**: a weekly encrypted snapshot of the vault (all files' sealed bodies plus the log) to R2, kept for 6 months, made by the Durable Object only when something changed since the last one; it writes nothing to my notes and calls nothing outside Cloudflare. And the **Mac copy**: the Mac app writes the vault as plain Markdown to a folder I choose, which Obsidian, Spotlight and Time Machine see.
+- **Backups, only on a tap** (the user's choice: nothing scheduled). Sync isn't a backup: it copies a mistake everywhere within a second (a bulk delete, a bug that empties notes, a wrong key), and everything sits in one Cloudflare account. So there are three layers:
+  - **Versions** in the service (90 days, More → Versions…): for "I changed or deleted the wrong thing".
+  - **Cloudflare's own point-in-time recovery** of the Durable Object (30 days): for a bug that breaks the service's data; restored by hand.
+  - **Back up now** (Vault & settings): one encrypted file of the whole vault, written **outside Cloudflare**: the Mac app saves it to a folder (Time Machine then keeps it); on the iPhone/iPad it goes to the share sheet (Files, iCloud Drive). Sealed with the vault key, opened by the passphrase; files (books, PDFs) included or not, my choice per backup. Restore from one reads it back and sends what's missing or different. Settings show when the last one was made. This is the copy that survives losing the Cloudflare account.
 - **The Actions jobs move to the Worker**, still only on a tap: reading a link's page (the fetch proxy), Run now for the feed (the feed's entries become vault files instead of the `feed` branch), and rsarchive books. The vault's workflows are then removed.
 - **Cost**: Durable Objects on the Workers free plan (SQLite-backed; 5 GB per account, 100,000 requests a day); R2 free up to 10 GB, then $0.015 per GB a month (100 GB ≈ $1.35), downloads free.
 
-### Milestones (168–179)
-168. **The hub's own domain**: deploy from Cloudflare Pages to a domain I own (e.g. `hub.<domain>`), the GitHub Pages site kept until the switch. The Mac app's address and capability (`tauri.conf.json`, `capabilities/default.json`) and the push Worker's allowed origin move with it. A last github.io release (like Finance Path's) sends any unsent changes, then says "Moved to <address>" and writes nothing. Each device sets up once more on the new address: vault token, passphrase, Home Screen icon, reminders. Piano Path and Language Path move to their own addresses later, the same way.
+### Milestones (168–178)
+168. **The hub's own address**: deploy from Cloudflare Pages to a free `pages.dev` address (e.g. `knowledge-hub.pages.dev`; `pages.dev` is a public suffix, so each project is its own origin and passkeys can belong to it). No domain to buy (the user, 2026-12-17); a bought domain can come later, but moving again means setting up each device and passkey again. The GitHub Pages site is kept until the switch. The Mac app's address and capability (`tauri.conf.json`, `capabilities/default.json`) and the push Worker's allowed origin move with it. A last github.io release (like Finance Path's) sends any unsent changes, then says "Moved to <address>" and writes nothing. Each device sets up once more on the new address: vault token, passphrase, Home Screen icon, reminders. Piano Path and Language Path move to their own addresses later, the same way.
 169. **No passphrase in localStorage**: the locked-notes key and the files key become non-extractable CryptoKeys in IndexedDB; the stored passphrase is removed on first start. The Claude key and the vault token sealed under a per-device key the same way. Settings say what's kept on this device.
 170. **The service**: `hub-sync` Worker + Durable Object (files, log, versions), `/changes`, `/push` with the version check, `/live`; tests against Miniflare with two pretend devices (refused stale write, merge and resend, removal, a burst of changes, reconnecting after a gap). Private repo created and deployed with my OK.
 171. **Passkey sign-in**: register, sign in, sessions, a recovery code, a list of signed-in devices with Sign out; adding a device.
 172. **Sealing**: `shared/sealed.ts`: the vault key, ids by HMAC of the path, seal / open of path + text, the passphrase wrap; tests (round trips, wrong key, tampered bytes, the same path on two devices meets on one id).
 173. **Syncing through the service**: the new `Remote`, the change number kept in IndexedDB, the live connection with reconnecting, changes out a second or two after typing stops; the per-kind merges unchanged; a switch in Vault & settings between GitHub and the service while both exist.
 174. **Files in R2**: chunked sealing, resumable multipart uploads, manifests, download on opening, the cache with Keep offline and a size per device, Storage in settings (what's here, what's kept offline, what waits to go up); attachments, PDFs and EPUBs move to it; the 20 MB limits go.
-175. **Moving the vault over**: on the Mac, one run reads the whole GitHub vault (attachments included, decrypted with the files key and sealed again as R2 files), uploads it sealed, and checks every file back. The GitHub vault becomes read-only (the token made read-only, the app stops writing) and stays as a backup until I say it can go.
-176. **History**: a note's earlier versions (More → Versions…) with Restore; deleted files for 90 days; the weekly encrypted snapshot to R2 and a way to restore one.
-177. **The Mac copy**: the Mac app writes the vault as plain Markdown to a chosen folder (locked notes as Meld Encrypt blocks, files decrypted only if I choose), kept up to date while the app runs; Obsidian opens that folder. One way at first.
-178. **Jobs on the Worker**: the fetch proxy for reading links, the feed's Run now, rsarchive books; the enricher and feed code move from the vault's Actions; the vault's workflows removed (with my OK).
-179. **Wrap-up**: GitHub vault code paths and token settings removed once the service has run for a while; FEATURES.md, CLAUDE.md, README; audit screens for the new settings, Storage, Versions, the passkey and passphrase sheets; deploy and a new .dmg.
+175. **Moving the vault over**: on the Mac, one run reads the whole GitHub vault (attachments included, decrypted with the files key and sealed again as R2 files), uploads it sealed, and checks every file back. The GitHub vault becomes read-only (the token made read-only, the app stops writing) and stays as a backup until I decide (the user, 2026-12-17: decide later, read-only for now).
+176. **History and backups**: a note's earlier versions (More → Versions…) with Restore; deleted files for 90 days; Back up now (the Mac app to a folder, the share sheet on touch screens), with or without files; Restore from a backup; when the last backup was made, in settings. How to use Cloudflare's point-in-time recovery written in hub-sync's README.
+177. **Jobs on the Worker**: the fetch proxy for reading links, the feed's Run now, rsarchive books; the enricher and feed code move from the vault's Actions; the vault's workflows removed (with my OK).
+178. **Wrap-up**: GitHub vault code paths and token settings removed once the service has run for a while; FEATURES.md, CLAUDE.md, README; audit screens for the new settings, Storage, Versions, the passkey and passphrase sheets; deploy and a new .dmg.
 
 ### Later, if wanted
 - Finance's gist, Language Path's and Piano Path's on the same service (one service for all apps, like the push Worker); the watch's gist stays as it is.
-- Edits made in Obsidian on the Mac flowing back (a folder watcher in the Mac app).
+- Export as Markdown on a tap (a folder or a zip, plain, for Obsidian or another app); a live Mac copy of the vault for Obsidian, Spotlight and Time Machine (not wanted for now, 2026-12-17).
+- A domain of my own instead of `pages.dev`.
 - Face ID unlocking the vault key through the passkey (the WebAuthn PRF extension; iOS / macOS 18+, uneven reports, to try on my devices first).
 - A native shell on iOS for syncing while closed, a share sheet and widgets ($99/yr Apple developer account).
 
+### Decided 2026-12-17
+- **Address**: a free `pages.dev` one, no domain bought.
+- **The service**: its own Worker and private repo, `hub-sync` (not inside push-worker).
+- **Backups**: only on a tap, nothing scheduled; the backup file goes outside Cloudflare.
+- **The GitHub vault**: read-only after the move; how long it stays is decided later.
+- **No Mac copy**: only the app needs to see the vault; the files stay Markdown so an export can open elsewhere later.
+
 ### Open questions
-1. **The domain**: which one (it has to be bought, ~$10/yr; passkeys are tied to it, so one I'll keep)?
-2. **Where the service lives**: its own Worker and private repo `hub-sync` (my suggestion), or inside `push-worker`?
-3. **The weekly snapshot**: it's a scheduled run (a Durable Object alarm, nothing on GitHub, no Claude, no writes to my notes). OK, or only on a tap?
-4. **Keeping the GitHub vault**: as a read-only backup for how long after the move: a month, or until I say so?
-5. **Files in the Mac copy**: books and images decrypted into the folder (Obsidian and Spotlight see them, so plain copies on the Mac's disk), or left out?
+1. **The `pages.dev` name**: `knowledge-hub` (Cloudflare adds a few letters if it's taken), or another?
+2. **The device copy**: plain in IndexedDB as now (locked notes sealed), or the whole vault sealed on the device too, opened by a PIN or the passphrase each time the app starts, like Finance?
