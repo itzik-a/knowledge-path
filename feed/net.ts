@@ -8,22 +8,28 @@ const MAX_BYTES = 4 * 1024 * 1024;
 
 export interface Got { url: string; status: number; type: string; text: string }
 
-/** GET a page or feed as text, decoded with its declared charset (some Hebrew sites still use windows-1255). */
-export async function getText(url: string, opts: { timeoutMs?: number; accept?: string } = {}): Promise<Got> {
+/** How a page is fetched: straight from Node (the vault's Actions), or through the sync service in the app
+    (src/jobs/proxy.ts, PLAN.md §43), where a browser can't read other sites itself. */
+export type PageFetch = (url: string, o: { accept: string; timeoutMs: number }) => Promise<{ url: string; status: number; type: string; data: Uint8Array }>;
+
+const direct: PageFetch = async (url, o) => {
   const res = await fetch(url, {
     redirect: "follow",
-    signal: AbortSignal.timeout(opts.timeoutMs ?? 20_000),
-    headers: {
-      "User-Agent": UA,
-      Accept: opts.accept ?? "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      "Accept-Language": "en-US,en;q=0.9,he;q=0.8",
-    },
+    signal: AbortSignal.timeout(o.timeoutMs),
+    headers: { "User-Agent": UA, Accept: o.accept, "Accept-Language": "en-US,en;q=0.9,he;q=0.8" },
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-  const buf = new Uint8Array(await res.arrayBuffer());
+  return { url: res.url || url, status: res.status, type: res.headers.get("content-type") ?? "", data: new Uint8Array(await res.arrayBuffer()) };
+};
+let pageFetch: PageFetch = direct;
+export function setPageFetch(f: PageFetch) { pageFetch = f; }
+
+/** GET a page or feed as text, decoded with its declared charset (some Hebrew sites still use windows-1255). */
+export async function getText(url: string, opts: { timeoutMs?: number; accept?: string } = {}): Promise<Got> {
+  const res = await pageFetch(url, { timeoutMs: opts.timeoutMs ?? 20_000, accept: opts.accept ?? "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" });
+  if (res.status < 200 || res.status > 299) throw new Error(`HTTP ${res.status} for ${url}`);
+  const buf = res.data;
   if (buf.byteLength > MAX_BYTES) throw new Error(`Too large (${Math.round(buf.byteLength / 1024)} KB): ${url}`);
-  const type = res.headers.get("content-type") ?? "";
-  return { url: res.url || url, status: res.status, type, text: decode(buf, type) };
+  return { url: res.url || url, status: res.status, type: res.type, text: decode(buf, res.type) };
 }
 
 function decode(buf: Uint8Array, type: string): string {

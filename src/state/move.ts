@@ -15,7 +15,8 @@
    passphrase, GitHub read-only, and a fresh sync with the service: files the same on both sides just take the
    service's version number; an edit made here and never sent merges with the service's copy (its GitHub copy is
    the common ancestor). */
-import { allRecords, applyRemote, readFile, writeFile } from "./store";
+import { allRecords, applyRemote, readFile, unstamped, writeFile } from "./store";
+import { FEED_BRANCH, FEED_DATA_PATH, FEED_FILE, FEED_STATE_PATH, STATE_FILE } from "../../shared/feed.ts";
 import { setMeta } from "./db";
 import { getPassphrase, savePassphrase } from "../lib/passphrase";
 import { lockedSketches } from "./sketches";
@@ -26,7 +27,7 @@ import {
   HubError, createVaultKey, currentMirror, resetMirror, hubApi, hubConfig, hubPutFile, loadVaultKeys, openVaultKey, serviceHasVault, setHubConfig, startLive, vaultKeys,
   type Change, type Mirror,
 } from "./hubsync";
-import { fetchVaultFile, getConfig, makeGithubReadOnly, otherFiles, refreshSyncStatus, syncNow, syncStatusNow, whenIdle } from "./sync";
+import { fetchBranchText, fetchVaultFile, getConfig, makeGithubReadOnly, otherFiles, refreshSyncStatus, syncNow, syncStatusNow, whenIdle } from "./sync";
 
 export const MOVED_MARK = ".hub/moved.json";
 
@@ -71,6 +72,11 @@ export async function moveVault(progress: (p: MoveProgress) => void): Promise<vo
   await syncNow();
   await whenIdle();
   if (allRecords().some((r) => r.dirty && isSynced(r.path))) throw new Error("Couldn't write the move's mark to GitHub. Try again.");
+
+  // the feed's last run comes along (on the service it's a vault file: src/jobs/feed.ts)
+  for (const [file, path] of [[FEED_FILE, FEED_DATA_PATH], [STATE_FILE, FEED_STATE_PATH]] as const) {
+    try { const r = await fetchBranchText(file, FEED_BRANCH); if (r?.text) unstamped(() => writeFile(path, r.text)); } catch { /* no feed yet */ }
+  }
 
   progress({ step: "Making the vault's key" });
   await createVaultKey();

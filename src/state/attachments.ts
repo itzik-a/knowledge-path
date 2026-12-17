@@ -21,6 +21,7 @@ import { showToast } from "../lib/toast";
 import { allBlobs, deleteBlob, getBlob, putBlob, type BlobRec } from "./db";
 import { allRecords, readFile, removeFiles, writeFile } from "./store";
 import { deleteVaultFile, fetchVaultFile, vaultConnected, onSynced, otherFiles, putVaultFile, syncNow } from "./sync";
+import { HUB_FILE_LIMIT, hubActive } from "./hubsync";
 
 export { fileKind, ATTACH_LIMIT };
 export type { FileMeta };
@@ -226,9 +227,10 @@ export async function attachFromPicker(note: string) {
 export async function attachFiles(note: string, files: File[]): Promise<string[]> {
   const pass = getPassphrase();
   if (!pass) { openSheet({ kind: "private" }); return []; }
-  const big = files.filter((f) => f.size > ATTACH_LIMIT);
-  if (big.length) showToast(`${big.map((f) => f.name).join(", ")}: more than the vault takes (${mb(ATTACH_LIMIT)}), not added`);
-  const ok = files.filter((f) => f.size <= ATTACH_LIMIT);
+  const limit = hubActive() ? HUB_FILE_LIMIT : ATTACH_LIMIT;
+  const big = files.filter((f) => f.size > limit);
+  if (big.length) showToast(`${big.map((f) => f.name).join(", ")}: more than the vault takes (${mb(limit)}), not added`);
+  const ok = files.filter((f) => f.size <= limit);
   if (!ok.length) return [];
   let k: { id: string; key: CryptoKey };
   try {

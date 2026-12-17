@@ -24,6 +24,8 @@ import {
 } from "../../shared/sealed.ts";
 import { Moved, type Head, type Remote, type TreeEntry } from "../lib/vaultsync";
 
+/** The biggest file the sync service takes (sent in 8 MiB chunks; R2's free 10 GB is the real bound). */
+export const HUB_FILE_LIMIT = 512 * 1024 * 1024;
 export const HUB_SYNC_URL = "https://hub-sync.knowledge-hub-worker-ia.workers.dev";
 const LS = "knowledgePath.hubSync";
 
@@ -457,6 +459,9 @@ let pingTimer = 0;
 let onRemote: () => void = () => {};
 /** What to do when another device changed something (src/state/sync.ts: sync now). */
 export function whenRemoteChanges(f: () => void) { onRemote = f; }
+let onInbox = () => {};
+/** What to do when a link was shared to the capture inbox (src/jobs/start.ts: file it). */
+export function whenInbox(f: () => void) { onInbox = f; }
 
 export async function startLive() {
   if (ws || !hubActive() || !signedIn() || document.visibilityState !== "visible") return;
@@ -476,6 +481,7 @@ export async function startLive() {
     try {
       const msg = JSON.parse(String(e.data)) as { type: string; seq?: number; by?: string };
       if (msg.type === "changed" && msg.by !== hubConfig()?.id) onRemote();
+      if (msg.type === "inbox") onInbox(); // a link shared from the phone (src/jobs/inbox.ts)
       if ((msg.type === "hello" || msg.type === "pong") && mirror && msg.seq !== undefined && msg.seq > mirror.seq) onRemote();
     } catch { /* not ours */ }
   };

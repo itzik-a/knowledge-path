@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from "node:path";
 import {
   FEED_BRANCH, FEED_FILE, FEED_REQUEST_DIR, FEED_REQUEST_PREFIX, FEED_SETTINGS_PATH, STATE_FILE,
-  normalizeState, parseFeed, parseFeedSettings, type CollectorState, type FeedFile, type FeedSettings,
+  normalizeState, parseFeed, parseFeedSettings, type FeedSettings,
 } from "../shared/feed.ts";
 
 const git = (cwd: string, args: string[], input?: string) =>
@@ -35,7 +35,8 @@ export function readRequests(vault: string): string[] {
   return readdirSync(dir).filter((f) => f.startsWith(FEED_REQUEST_PREFIX) && f.endsWith(".json")).map((f) => f.slice(FEED_REQUEST_PREFIX.length, -".json".length));
 }
 
-export interface Data { feed: FeedFile; state: CollectorState }
+import type { Data } from "./collect.ts";
+export type { Data };
 
 /** feed.json and collector.json from the `feed` branch (empty when it doesn't exist yet). */
 export function readBranch(vault: string): Data {

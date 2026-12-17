@@ -109,6 +109,8 @@ const nowStamp = () => stampOf(new Date());
 let stamping = true;
 /** Tests: write files exactly as given, without `updated:` stamps. */
 export function noStamps() { stamping = false; }
+/** Writes inside `f` aren't stamped `updated:` (the enricher's, like the sync's). */
+export function unstamped<T>(f: () => T): T { const was = stamping; stamping = false; try { return f(); } finally { stamping = was; } }
 const stamped = (path: string, before: string | undefined, after: string, now: string) => (stamping ? withUpdated(path, before, after, now) : after);
 
 export function writeFile(path: string, content: string, opts: { lazy?: boolean } = {}) {

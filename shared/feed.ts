@@ -24,6 +24,17 @@ export const FEED_TZ = "Asia/Jerusalem";
 
 export const isFeedSettingsPath = (p: string) => p === FEED_SETTINGS_PATH;
 export const isFeedMarksPath = (p: string) => p === FEED_MARKS_PATH;
+/** On the sync service (PLAN.md §43) the collector runs on a device and its two files are vault files, sealed and
+    synced like the rest (no `feed` branch there). */
+export const FEED_DATA_PATH = ".hub/feed/feed.json";
+export const FEED_STATE_PATH = ".hub/feed/collector.json";
+export const isFeedDataPath = (p: string) => p === FEED_DATA_PATH || p === FEED_STATE_PATH;
+/** Two devices ran the feed before syncing: the later run's feed.json wins; collector.json is the other side's. */
+export function mergeFeedData(path: string, mine: string, theirs: string): string {
+  if (path !== FEED_DATA_PATH) return theirs;
+  const at = (t: string) => { try { return Number((JSON.parse(t) as { updatedAt?: number }).updatedAt) || 0; } catch { return 0; } };
+  return at(mine) > at(theirs) ? mine : theirs;
+}
 export const isFeedRequestPath = (p: string) => p.startsWith(`${FEED_REQUEST_DIR}/${FEED_REQUEST_PREFIX}`) && p.endsWith(".json");
 export const feedRequestPath = (id: string) => `${FEED_REQUEST_DIR}/${FEED_REQUEST_PREFIX}${id}.json`;
 export const feedRequestId = (p: string) => p.slice(`${FEED_REQUEST_DIR}/${FEED_REQUEST_PREFIX}`.length, -".json".length);

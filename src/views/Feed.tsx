@@ -10,7 +10,7 @@ import { IconCheck, IconClose, IconExternal, IconRefresh, IconSliders, IconThumb
 import { Seg, Sheet, closeSheet, useSessionState } from "../components/ui";
 import { dismissEntries, keepEntries, runNow, useFeed, useFeedMarks, useFeedSettings, useRunning, useWaiting, vote } from "../state/feed";
 import { useIndex } from "../state/store";
-import { getConfig } from "../state/sync";
+import { vaultConnected } from "../state/sync";
 
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
@@ -61,7 +61,7 @@ export function FeedTab() {
   const toggleSel = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const picked = sel ? shown.filter((e) => sel.has(e.id)) : [];
 
-  if (!getConfig()) return <div className="card empty"><p className="muted">Connect the vault (Vault &amp; settings) to read the feed.</p></div>;
+  if (!vaultConnected()) return <div className="card empty"><p className="muted">Connect the vault (Vault &amp; settings) to read the feed.</p></div>;
 
   const groups: { label: string; items: Entry[] }[] = [];
   if (sort === "latest") for (const e of shown) { const l = dayLabel(e.publishedAt); const g = groups.at(-1); if (g?.label === l) g.items.push(e); else groups.push({ label: l, items: [e] }); }

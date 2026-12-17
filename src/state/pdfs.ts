@@ -2,7 +2,8 @@
    IndexedDB ("blobs") and, when it's at most PDF_LIMIT, put in the vault with its own commit (the contents
    API); a bigger one stays on this device (`pdfLocal: true`). Opened on another device, it's downloaded
    from the vault once and kept. Uploads that couldn't go (offline, not connected yet) go on the next try:
-   at start, after each sync, and when the browser is back online. */
+   at start, after each sync, and when the browser is back online. On the sync service (PLAN.md §43) the limit is
+   HUB_FILE_LIMIT, and PDFs that were too big for GitHub go up too. */
 import { useEffect, useState } from "react";
 import type { Status } from "../../shared/vault.ts";
 import { isPdfPath, pdfOf, pdfLink, pdfPathFor, PDF_LIMIT } from "../../shared/pdfs.ts";
@@ -10,7 +11,11 @@ import { showToast } from "../lib/toast";
 import { createResource, patchResource } from "./actions";
 import { allBlobs, deleteBlob, getBlob, putBlob, type BlobRec } from "./db";
 import { getIndex } from "./store";
+import { HUB_FILE_LIMIT, hubActive } from "./hubsync";
 import { deleteVaultFile, fetchVaultFile, vaultConnected, onSynced, otherFiles, putVaultFile } from "./sync";
+
+/** The biggest PDF the vault takes: GitHub's contents API, or the sync service. */
+export const pdfLimit = () => (hubActive() ? HUB_FILE_LIMIT : PDF_LIMIT);
 
 export const mb = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`);
 
@@ -20,11 +25,11 @@ export async function addPdf(file: File, o: { topics?: string[]; status?: Status
   const kept = new Set((await allBlobs()).map((b) => b.path.toLowerCase()));
   const other = otherFiles();
   const path = pdfPathFor(title, (p) => kept.has(p.toLowerCase()) || p in other);
-  const local = file.size > PDF_LIMIT;
+  const local = file.size > pdfLimit();
   await putBlob({ path, blob: file, size: file.size, uploaded: false, local, added: Date.now() });
   const res = createResource({ title, type: "paper", topics: o.topics ?? [], status: o.status });
   patchResource(res, { pdf: pdfLink(path), pdfSize: file.size, pdfLocal: local || undefined });
-  if (local) showToast(`${mb(file.size)} is more than the vault takes (${mb(PDF_LIMIT)}): it's only on this device`);
+  if (local) showToast(`${mb(file.size)} is more than the vault takes (${mb(pdfLimit())}): it's only on this device`);
   else void uploadPending();
   return res;
 }
@@ -38,11 +43,13 @@ export function uploadPending(): Promise<void> {
     try {
       if (!vaultConnected()) return;
       for (const b of await allBlobs()) {
-        if (b.uploaded || b.local || !isPdfPath(b.path)) continue;
+        if (b.uploaded || !isPdfPath(b.path)) continue;
+        if (b.local && b.size > pdfLimit()) continue; // too big for the vault: stays here
         if (!referenced(b.path)) continue; // its page was deleted before it went
         try {
           await putVaultFile(b.path, b.blob, `Add ${b.path}`);
-          await putBlob({ ...b, uploaded: true });
+          await putBlob({ ...b, uploaded: true, local: false });
+          if (b.local) for (const d of getIndex().docs.values()) if (pdfOf(d.fm) === b.path && d.fm.pdfLocal) patchResource(d.path, { pdfLocal: undefined });
           notify();
         } catch (e) {
           showToast(`Couldn't send ${b.path.split("/").pop()} to the vault: ${(e as Error).message}. It's kept here and tried again later.`);

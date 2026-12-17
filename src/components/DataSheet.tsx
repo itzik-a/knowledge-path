@@ -32,6 +32,8 @@ import { PrivateForm } from "./PrivateNotes";
 import { How, Sheet, Switch, closeSheet } from "./ui";
 import { useFeed } from "../state/feed";
 import { secretsSealed } from "../lib/secrets";
+import { CaptureShortcutSteps, ServiceConnected, SyncServiceSection } from "./SyncService";
+import { hubActive, useHubConfig } from "../state/hubsync";
 
 const dotClass = (s: SyncStatus) => (s.kind === "ok" ? "ok" : s.kind === "busy" ? "busy" : s.kind === "pending" ? "pending" : s.kind === "error" ? "err" : "");
 
@@ -95,6 +97,7 @@ export function DataSheet({ onClose, section }: { onClose: () => void; section?:
             <button type="button" className="text-btn settings-back" onClick={() => go(null)}><IconBack width={16} height={16} /> All settings</button>
             {page === "vault" && <>
               <SyncSection />
+              <SyncServiceSection />
               <section className="dlg-section" aria-labelledby="priv-title">
                 <h3 id="priv-title">Locked notes</h3>
                 <PrivateForm />
@@ -148,9 +151,10 @@ function SettingsMenu({ onPick }: { onPick: (p: Page) => void }) {
   const booksLast = useBooksLocal().last ?? {};
   const books = [booksLast["apple-books"] && "Apple Books", booksLast.kindle && "Kindle"].filter((x): x is string => !!x);
   const cfg = getConfig();
+  const hubCfg = useHubConfig();
   const repo = cfg ? `${cfg.owner}/${cfg.repo}` : undefined;
   const sub: Record<Page, string> = {
-    vault: repo ? `${sync.text} · ${repo}` : "Not connected: notes stay on this device",
+    vault: hubCfg?.active ? `${sync.text} · sync service` : repo ? `${sync.text} · ${repo}` : "Not connected: notes stay on this device",
     claude: key ? `Key on this device · ${usd(spent)} this month` : "No key on this device",
     voices: !gKey ? "This device's own voices" : gOn ? `Google voices on · ${gChars.toLocaleString()} characters this month` : "Google voices off: this device's own",
     reminders: !push ? "Not set up on this device" : push.device ? `On here · ${push.name ?? "this device"}` : "Off on this device",
@@ -272,10 +276,11 @@ function HomeSection() {
 
 function SyncSection() {
   const s = useSyncStatus();
+  const hub = useHubConfig();
   return (
     <section className="dlg-section" aria-labelledby="sync-title">
       <h3 id="sync-title">Your vault</h3>
-      {s.kind === "off" ? <Connect /> : <Connected />}
+      {hub?.active ? <ServiceConnected /> : s.kind === "off" ? <Connect /> : <Connected />}
       <p className="small muted">{secretsSealed()
         ? "On this device the vault token, your Claude and Google keys and your passphrase are kept sealed with a key that never leaves this browser (not as readable text)."
         : "This browser can't keep keys in its storage, so the vault token and keys are kept here as readable text."}</p>
@@ -377,17 +382,24 @@ function EnricherSection() {
   return (
     <section className="dlg-section" aria-labelledby="en-title">
       <h3 id="en-title">Filling in saved links</h3>
-      <p className="muted small">A GitHub Action in the vault fills in each new link's title, author, image and text after a sync.</p>
-      <How>
-        <p>A browser can't read other sites, so the Action fetches them. It never asks Claude: for a summary and the topics a link fits, tap Summarise on the link, which asks Claude from this device with its own key.</p>
-      </How>
+      {hubActive() ? <>
+        <p className="muted small">The app fills in each new link's title, author, image and text itself, on whichever device is open, reading the page through your sync service. Books from rsarchive.org are fetched the same way, and the feed runs on this device when you tap Run now.</p>
+        <How>
+          <p>A browser can't read other sites, so the sync service fetches the page for a signed-in device and passes it on: it sees the address and the page, and keeps nothing. Nothing here asks Claude: for a summary and the topics a link fits, tap Summarise on the link.</p>
+        </How>
+      </> : <>
+        <p className="muted small">A GitHub Action in the vault fills in each new link's title, author, image and text after a sync.</p>
+        <How>
+          <p>A browser can't read other sites, so the Action fetches them. It never asks Claude: for a summary and the topics a link fits, tap Summarise on the link, which asks Claude from this device with its own key.</p>
+        </How>
+      </>}
       {st ? (
         <p className="small">
           Links: last run {st.at ? ago(Date.parse(st.at)) : "—"}{st.enriched ? ` · filled in ${st.enriched}` : ""}{st.failed ? ` · ${st.failed} couldn't be read` : ""}
           {st.error && <><br /><span className="form-error">{st.error}</span></>}
         </p>
       ) : (
-        <p className="muted small">Links: it hasn't run yet{cfg ? "" : " (connect the vault first)"}.</p>
+        <p className="muted small">Links: it hasn't run yet{cfg || hubActive() ? "" : " (connect the vault first)"}.</p>
       )}
       <FeedUsage />
       <div className="btn-row">
@@ -423,7 +435,8 @@ function CaptureSection() {
       <a className="btn ghost bookmarklet" href={bookmarklet} onClick={(e) => { e.preventDefault(); showToast("Drag it to the bookmarks bar"); }}>＋ Knowledge Hub</a>
       <p className="small"><b>iPhone:</b> a Shortcut in the Share sheet that saves the link straight into the vault.</p>
       <button type="button" className="text-btn" onClick={() => setShow((x) => !x)}>{show ? "Hide the steps" : "Show how to make it"}</button>
-      {show && (
+      {show && hubActive() && <CaptureShortcutSteps />}
+      {show && !hubActive() && (
         <ol className="steps small">
           <li>In <b>Shortcuts</b>, make a new shortcut. Tap ⓘ → <i>Show in Share Sheet</i>; set it to receive <i>URLs</i> and <i>Safari web pages</i>.</li>
           <li>Add <b>Text</b> with exactly:<pre className="code">{`---\nurl: "Shortcut Input"\nstatus: saved\nadded: "Current Date"\nenrich: pending\nprovisional: true\n---\n`}</pre>
