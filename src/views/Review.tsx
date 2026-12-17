@@ -2,6 +2,7 @@
    due now, one at a time: the front (a cloze with its words hidden, a question, or where a passage is from and my
    comment), Show, then how well I remembered (Again / Hard / Good / Easy, FSRS picks when it comes back). "Type the
    answer" (this session) asks for a question's answer first, then shows both. Below, every card by source. */
+import { todayISO } from "../../shared/vault.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { clozeParts, isCloze, isNew, reviewQueue, type Card } from "../../shared/cards.ts";
 import { plainLinks } from "../../shared/books.ts";
@@ -232,5 +233,5 @@ function dueText(c: Card, now: number) {
   if (!c.rec.srs || c.rec.srs.state === 0) return "New";
   const d = c.rec.srs.due - now;
   if (d <= 0) return "Due";
-  return d < 7 * 86_400_000 ? `In ${spanText(d)}` : medDate(new Date(c.rec.srs.due).toISOString().slice(0, 10));
+  return d < 7 * 86_400_000 ? `In ${spanText(d)}` : medDate(todayISO(new Date(c.rec.srs.due)));
 }

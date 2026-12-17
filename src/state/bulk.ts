@@ -1,5 +1,5 @@
 /* Actions on several selected items at once (the select bar's menu), each with one Undo for the lot. */
-import { basename, dirname, FOLDER, kindOf, parseStages, refTarget, safeName, setFrontmatter, splitFrontmatter, strList, uniquePath, type Status } from "../../shared/vault.ts";
+import { basename, dirname, FOLDER, kindOf, parseStages, refTarget, safeName, setFrontmatter, splitFrontmatter, strList, todayISO, uniquePath, type Status } from "../../shared/vault.ts";
 import { stampOf } from "../../shared/habits.ts";
 import { isPrivate } from "../../shared/private.ts";
 import { showToast } from "../lib/toast";
@@ -130,7 +130,7 @@ export function bulkToPath(paths: string[], target: { title: string } | { path: 
     if (!add.length) { showToast("They're all in that path already"); return target.path; }
     // a roadmap in stages gets them as a stage of their own at the end, not tucked into its last stage
     const staged = parseStages(splitFrontmatter(c).body).stages.length > 0;
-    const head = staged ? `\n## Added ${new Date().toISOString().slice(0, 10)}\n` : "";
+    const head = staged ? `\n## Added ${todayISO()}\n` : "";
     writeFile(target.path, c.replace(/\n*$/, "\n") + head + add.map((p) => `- [ ] ${linkOf(p)}`).join("\n") + "\n");
     showToast(`Added ${plural(add.length, "step")} to ${basename(target.path)}`, { label: "Undo", run: () => writeFile(target.path, c) });
     return target.path;
@@ -142,7 +142,7 @@ export function bulkToPath(paths: string[], target: { title: string } | { path: 
   const ix = getIndex();
   const shared = paths.map((p) => new Set(ix.topicsOf.get(p) ?? [])).reduce<Set<string> | null>((acc, s) => (acc ? new Set([...acc].filter((x) => s.has(x))) : s), null);
   const topics = shared ? [...shared].slice(0, 1).map(topicLink) : [];
-  writeFile(file, setFrontmatter("", { topics, created: new Date().toISOString().slice(0, 10) }) + steps + "\n");
+  writeFile(file, setFrontmatter("", { topics, created: todayISO() }) + steps + "\n");
   showToast(`Made the study path “${basename(file)}”`, { label: "Undo", run: () => { removeFiles([file]); } });
   return file;
 }
