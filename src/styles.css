@@ -825,7 +825,7 @@ html.sheet-open .edit-float { display: none; }
 :root[data-align="justify"] .prose :is(p, li) { text-align: justify; -webkit-hyphens: auto; hyphens: auto; }
 
 /* lists of items */
-.item-list { display: grid; }
+.item-list { display: grid; gap: 0; } /* not the card's 12px: the rows have their own padding, around the line between them */
 .card.item-list { padding: 4px 14px; }
 .item-list > li + li { border-top: 1px solid var(--line); }
 .item-row { display: flex; align-items: flex-start; gap: 12px; padding: 11px 0; color: var(--ink); min-height: 56px; }

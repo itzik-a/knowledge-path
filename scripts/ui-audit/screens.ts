@@ -330,6 +330,9 @@ export const SCREENS: Screen[] = [
     if (wide !== there) return fail(wide ? "The note isn't beside the list" : "The note is beside the list on a narrow screen");
     if (!wide) return;
     if (!(await p.eval<boolean>(`document.querySelector(".nlist-row[aria-current]")?.textContent.includes("Meeting notes")`))) fail("The open note's row isn't marked");
+    // rows touch: only the line between them, no gap from the card (a gap showed between the open row and the next)
+    const gap = await p.eval<number>(`(() => { const li = [...document.querySelectorAll(".nlist-rows > li")]; return li.length < 2 ? 0 : Math.max(...li.slice(1).map((x, i) => x.getBoundingClientRect().top - li[i].getBoundingClientRect().bottom)); })()`);
+    if (gap > 0.5) fail(`A ${Math.round(gap)}px gap between the list's rows`);
     // another note from the list: the list stays (same element, same scroll), the note changes
     await p.eval(`document.querySelector(".notes-list-col").dataset.mark = "1"`);
     if (!(await p.tapText("Remind me", ".notes-list-col"))) return fail("No Remind me row in the list");
