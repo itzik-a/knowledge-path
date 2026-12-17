@@ -24,30 +24,48 @@ import { isPrivate } from "../../shared/private.ts";
 import { isSketchPath } from "../../shared/sketch.ts";
 import { isSynced } from "../../shared/vault.ts";
 import { getSecret, setSecret } from "../lib/secrets";
+import { HubError, currentMirror, hubActive, hubDeleteFile, hubFetchFile, hubPutFile, hubQuickPush, hubRemote, loadVaultKeys, startLive, stopLive, vaultKeys, whenRemoteChanges, whenSignedOut } from "./hubsync";
 
 const LS = "knowledgePath.vault";
 const API = "https://api.github.com";
 export const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?name=Knowledge%20Path&description=Read%20and%20write%20my%20knowledge%20vault&contents=write";
 export const DEFAULT_REPO = "itzik-a/knowledge-vault";
 
-export interface Config { token: string; owner: string; repo: string; branch: string }
+export interface Config { token: string; owner: string; repo: string; branch: string; readOnly?: boolean }
 
+/** The GitHub vault this device syncs with; null when there's none, or when it's only kept as a read-only backup
+    since the vault moved to the sync service (PLAN.md §43). */
 export function getConfig(): Config | null {
+  const c = githubBackup();
+  return c && !c.readOnly ? c : null;
+}
+/** The GitHub vault's connection, read-only or not. */
+export function githubBackup(): Config | null {
   try {
     const c = JSON.parse(getSecret(LS) || "null") as Config | null;
     return c?.token && c.owner && c.repo ? { ...c, branch: c.branch || "main" } : null;
   } catch { return null; }
 }
+/** Stop writing to the GitHub vault on this device (it stays as a read-only backup). */
+export async function makeGithubReadOnly() {
+  const c = githubBackup();
+  if (c) await setSecret(LS, JSON.stringify({ ...c, readOnly: true }));
+}
+/** The vault syncs somewhere: the sync service, or GitHub. */
+export const vaultConnected = () => hubActive() || !!getConfig();
 
 // ── status ────────────────────────────────────────────────────
 export interface SyncStatus { kind: "off" | "ok" | "busy" | "pending" | "error" | "offline"; text: string; detail?: string; last?: number }
-let status: SyncStatus = getConfig() ? { kind: "ok", text: "Saved" } : { kind: "off", text: "On this device" };
+let status: SyncStatus = vaultConnected() ? { kind: "ok", text: "Saved" } : { kind: "off", text: "On this device" };
 const sl = new Set<() => void>();
 function setStatus(s: Partial<SyncStatus> & { kind: SyncStatus["kind"] }) {
   status = { last: status.last, ...s, text: s.text ?? TEXT[s.kind] };
   sl.forEach((l) => l());
 }
+export function refreshSyncStatus() { setStatus({ kind: vaultConnected() ? (allRecords().some((x) => x.dirty) ? "pending" : "ok") : "off" }); }
 const TEXT: Record<SyncStatus["kind"], string> = { off: "On this device", ok: "Saved", busy: "Syncing…", pending: "Unsaved changes", error: "Sync failed", offline: "Offline" };
+/** The status as it is now (outside React). */
+export const syncStatusNow = () => status;
 export function useSyncStatus() {
   return useSyncExternalStore((l) => { sl.add(l); return () => { sl.delete(l); }; }, () => status);
 }
@@ -109,6 +127,7 @@ let headEtag: { etag: string; sha: string } | null = null;
     can: GitHub's download redirects carry no CORS headers), raw, so files over 1 MB come whole.
     `ref`: a branch other than the vault's own (an EPUB waits on epub/<id>). */
 export async function fetchVaultFile(path: string, ref?: string): Promise<Blob> {
+  if (hubActive() && !ref) return hubFetchFile(path);
   const cfg = getConfig();
   if (!cfg) throw new GitHubError("Connect the vault first (Vault & settings)", 0);
   const url = `${API}${repoPath(cfg)}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(ref ?? cfg.branch)}`;
@@ -150,6 +169,7 @@ async function vaultSha(cfg: Config, path: string): Promise<string | undefined> 
     `null` when it hasn't changed (a 304, which doesn't count against GitHub's rate limit), `undefined` when the file
     or the branch isn't there. */
 export async function fetchBranchText(path: string, branch: string, etag?: string): Promise<{ text: string; etag?: string } | null | undefined> {
+  if (hubActive()) return undefined; // the vault has no branches on the sync service
   const cfg = getConfig();
   if (!cfg) return undefined;
   const url = `${API}${repoPath(cfg)}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(branch)}`;
@@ -170,6 +190,13 @@ export async function fetchBranchText(path: string, branch: string, etag?: strin
 
 /** Put a file the text sync doesn't carry into the vault (its own commit); its blob sha there. */
 export async function putVaultFile(path: string, blob: Blob, message: string): Promise<string> {
+  if (hubActive()) {
+    await whenIdle();
+    const sha = await hubPutFile(path, blob);
+    setOther({ ...lastOther, [path]: sha });
+    void syncNow();
+    return sha;
+  }
   const cfg = getConfig();
   if (!cfg) throw new GitHubError("Connect the vault first (Vault & settings)", 0);
   await whenIdle();
@@ -185,6 +212,14 @@ export async function putVaultFile(path: string, blob: Blob, message: string): P
 
 /** Take such a file out of the vault (gone already is fine). */
 export async function deleteVaultFile(path: string, message: string): Promise<void> {
+  if (hubActive()) {
+    await whenIdle();
+    await hubDeleteFile(path);
+    const { [path]: _gone, ...rest } = lastOther;
+    setOther(rest);
+    void syncNow();
+    return;
+  }
   const cfg = getConfig();
   if (!cfg) return;
   await whenIdle();
@@ -213,7 +248,13 @@ export async function deleteVaultBranch(branch: string): Promise<void> {
   }
 }
 
+/** The move's mark in the GitHub vault (src/state/move.ts): synced like any .hub file, so a sync that brings it in
+    has it here before it would push. */
+const MOVED_MARK = ".hub/moved.json";
+const vaultMoved = () => { const r = getRecord(MOVED_MARK); return !!r && !r.dirty && !r.deleted; };
+
 export function githubRemote(cfg: Config): Remote {
+  let sawMark = false; // the tree this sync read has the move's mark
   const rp = repoPath(cfg);
   return {
     async head(known) {
@@ -242,6 +283,7 @@ export function githubRemote(cfg: Config): Remote {
     async tree(sha) {
       const t = await gh<{ tree: { path: string; type: string; sha: string; size?: number }[]; truncated: boolean }>(cfg, `${rp}/git/trees/${sha}?recursive=1`);
       if (t.data.truncated) throw new GitHubError("The vault has too many files to list in one go", 0);
+      if (t.data.tree.some((e) => e.path === MOVED_MARK)) sawMark = true;
       return t.data.tree.filter((e) => e.type === "blob").map((e): TreeEntry => ({ path: e.path, sha: e.sha, size: e.size }));
     },
     async blob(sha) {
@@ -249,6 +291,8 @@ export function githubRemote(cfg: Config): Remote {
       return b.data.encoding === "base64" ? b64ToText(b.data.content) : b.data.content;
     },
     async commit(parent: Head, changes, message) {
+      // the vault moved to the sync service (src/state/move.ts): nothing more goes to GitHub, the edits wait here
+      if (sawMark || vaultMoved()) throw new GitHubError("The vault moved to the sync service: switch this device in Vault & settings → Sync. Your changes wait here.", 410);
       const tree = await gh<{ sha: string }>(cfg, `${rp}/git/trees`, {
         method: "POST",
         body: JSON.stringify({
@@ -329,7 +373,8 @@ export function onSynced(l: () => void) { syncListeners.add(l); return () => { s
 
 export function syncNow(force = false): Promise<void> {
   const cfg = getConfig();
-  if (!cfg) return Promise.resolve();
+  const hub = hubActive();
+  if (!cfg && !hub) return Promise.resolve();
   if (running) { again = true; return running; }
   clearTimeout(pushTimer);
   firstChange = 0;
@@ -339,7 +384,16 @@ export function syncNow(force = false): Promise<void> {
       const prev = ((await getMeta<SyncState>("sync")) ?? {}) as SyncState;
       let locked: Set<string> | undefined; // worked out once per sync, if a sketch goes out
       const codec = makeCodec(getPassphrase, (p) => (locked ??= lockedSketches()).has(p));
-      const r = await syncOnce(githubRemote(cfg), localStore, prev, { force, codec });
+      let remote: Remote;
+      if (hub) {
+        const hr = await hubRemote();
+        if (!hr) {
+          await loadVaultKeys();
+          throw new HubError(vaultKeys() ? "Signed out of the sync service: sign in again (Vault & settings → Sync)" : "Type your passphrase to open the vault here (Vault & settings → Sync)", 401);
+        }
+        remote = hr;
+      } else remote = githubRemote(cfg!);
+      const r = await syncOnce(remote, localStore, prev, { force, codec });
       await setMeta("sync", r.state);
       if (Object.keys(r.other).length || force) setOther(r.other);
       status.last = Date.now();
@@ -351,7 +405,7 @@ export function syncNow(force = false): Promise<void> {
       if (r.pulled) syncListeners.forEach((l) => l());
     } catch (e) {
       const msg = (e as Error).message;
-      setStatus(e instanceof GitHubError && e.status === 0 && !navigator.onLine ? { kind: "offline", detail: "Changes are saved here and go out when you're back online." } : { kind: "error", detail: msg });
+      setStatus((e instanceof GitHubError || e instanceof HubError) && e.status === 0 && !navigator.onLine ? { kind: "offline", detail: "Changes are saved here and go out when you're back online." } : { kind: "error", detail: msg });
     } finally {
       running = null;
       if (again) { again = false; void syncNow(); }
@@ -378,7 +432,16 @@ let idleTimer = 0;
 
 /** A change was made here: it goes out a minute after the last change (or with the next save, leaving the page or
     the app), at the latest in 10 minutes; at once when it asks the vault's Action for something. */
+/** On the sync service a change goes out this long after the last one (a small message, not a commit). */
+const HUB_IDLE_MS = 2000;
+
 function schedulePush() {
+  if (hubActive()) {
+    if (status.kind === "ok") setStatus({ kind: "pending" });
+    clearTimeout(idleTimer);
+    idleTimer = window.setTimeout(uploadNow, HUB_IDLE_MS);
+    return;
+  }
   if (!getConfig()) return;
   if (status.kind === "ok") setStatus({ kind: "pending" });
   clearTimeout(idleTimer);
@@ -397,14 +460,14 @@ function schedulePush() {
 
 /** Send what's unsent now (Done, leaving a page). */
 export function uploadNow() {
-  if (getConfig() && unsent()) void syncNow();
+  if (vaultConnected() && unsent()) void syncNow();
 }
 
 /** ⌘S: everything is on the device already; send what's unsent to the vault and say how it went. Only uploads:
     with nothing unsent it doesn't read the vault (to send, the sync does read what changed there, to merge it). */
 export async function saveNow() {
   await flush();
-  if (!getConfig()) { showToast("Saved on this device"); return; }
+  if (!vaultConnected()) { showToast("Saved on this device"); return; }
   if (!unsent()) { showToast("Everything's saved"); return; }
   await syncNow();
   await whenIdle();
@@ -416,7 +479,7 @@ export async function saveNow() {
 
 /** ⌘⇧S: read the vault now (and send what's unsent, as every sync does), and say what came in. */
 export async function pullNow() {
-  if (!getConfig()) { showToast("No vault is connected on this device"); return; }
+  if (!vaultConnected()) { showToast("No vault is connected on this device"); return; }
   await whenIdle(); // a sync already running may have read the vault before the change I'm after
   pulledCount = 0;
   await syncNow();
@@ -470,8 +533,42 @@ function quickPush(cfg: Config): boolean {
   return true;
 }
 
+/** The same on the sync service: one push with `keepalive`. */
+function hubQuick(): boolean {
+  if (!syncedOnce || running || !vaultKeys()) return false;
+  let locked: Set<string> | undefined;
+  const r = quickPushOf(allRecords(), (x) =>
+    !(x.path.endsWith(".md") && isPrivate(x.content)) && !(isSketchPath(x.path) && (locked ??= lockedSketches()).has(x.path)));
+  if (!r) return false;
+  const { path, content, rev } = r;
+  markSent([{ path, content }]);
+  clearTimeout(idleTimer);
+  running = (async () => {
+    setStatus({ kind: "busy" });
+    try {
+      const ver = await hubQuickPush(path, content);
+      // its "sha" as the service remote names it: the next sync sees it unchanged
+      const id = Object.entries(currentMirror()?.files ?? {}).find(([, f]) => f.path === path)?.[0];
+      settle([{ path, rev, content, sha: id ? `${id}.${ver}` : undefined }]);
+      status.last = Date.now();
+      setStatus({ kind: unsent() ? "pending" : "ok" });
+    } catch {
+      setStatus({ kind: "pending" });
+    } finally {
+      running = null;
+      if (again) { again = false; void syncNow(); }
+    }
+  })();
+  return true;
+}
+
 /** The app is going away (hidden, closed): send what's unsent, the quick way when it can. */
 function leave() {
+  if (hubActive()) {
+    stopLive();
+    if (unsent() && !hubQuick()) void syncNow();
+    return;
+  }
   const cfg = getConfig();
   if (!cfg || !unsent()) return;
   if (!quickPush(cfg)) void syncNow();
@@ -480,12 +577,15 @@ function leave() {
 export function startSync() {
   void getMeta<Record<string, string>>("other").then((o) => { if (o && !Object.keys(lastOther).length) { lastOther = o; syncListeners.forEach((l) => l()); } });
   onLocalChange(schedulePush);
-  if (getConfig()) void syncNow();
+  whenRemoteChanges(() => void syncNow());
+  whenSignedOut(() => { stopLive(); setStatus({ kind: "error", detail: "Signed out of the sync service: sign in again (Vault & settings → Sync)" }); });
+  if (hubActive()) void loadVaultKeys().then(() => { void syncNow(); void startLive(); });
+  else if (getConfig()) void syncNow();
   // the vault's Action owes an answer: look for it now and then
-  setInterval(() => { if (getConfig() && document.visibilityState === "visible" && !running && allRecords().some(waitsOnVault)) void syncNow(); }, WAIT_POLL_MS);
+  setInterval(() => { if (getConfig() && !hubActive() && document.visibilityState === "visible" && !running && allRecords().some(waitsOnVault)) void syncNow(); }, WAIT_POLL_MS);
   document.addEventListener("visibilitychange", () => {
-    if (!getConfig()) return;
-    if (document.visibilityState === "visible") void syncNow();
+    if (!vaultConnected()) return;
+    if (document.visibilityState === "visible") { void syncNow(); if (hubActive()) void startLive(); }
     else leave();
   });
   window.addEventListener("pagehide", leave);
@@ -511,5 +611,5 @@ export function startSync() {
     const shift = e.shiftKey;
     window.setTimeout(() => void (shift ? pullNow() : saveNow()), 0);
   }, true);
-  window.addEventListener("online", () => { if (getConfig()) void syncNow(); });
+  window.addEventListener("online", () => { if (vaultConnected()) void syncNow(); if (hubActive()) void startLive(); });
 }

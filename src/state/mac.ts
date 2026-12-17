@@ -24,7 +24,7 @@ import { openSheet } from "../lib/sheets";
 import { createNote, createResource } from "./actions";
 import { readCards } from "./cards";
 import { flush, getIndex, subscribe } from "./store";
-import { getConfig, syncNow, uploadNow } from "./sync";
+import { syncNow, uploadNow, vaultConnected } from "./sync";
 
 type Invoke = Awaited<ReturnType<typeof mac>>["invoke"];
 
@@ -54,14 +54,14 @@ export async function startNative(): Promise<void> {
     showToast("Knowledge Hub was updated", { label: "Reload", run: () => { uploadNow(); void reloadForUpdate(); } });
   };
   void listen("kp:hidden", () => { shown = false; void flush(); uploadNow(); void update(0); });
-  void listen("kp:shown", () => { shown = true; if (getConfig()) void syncNow(); void update(5 * 60_000); });
+  void listen("kp:shown", () => { shown = true; if (vaultConnected()) void syncNow(); void update(5 * 60_000); });
   // the launcher asks each time it opens (it reloads itself)
   void listen("kp:update-check", () => void update(5 * 60_000));
   setInterval(() => { if (!shown) void update(0); }, 30 * 60_000);
   void listen("kp:quit", async () => {
     try {
       await flush();
-      if (getConfig()) await Promise.race([syncNow(), new Promise((r) => setTimeout(r, 4000))]);
+      if (vaultConnected()) await Promise.race([syncNow(), new Promise((r) => setTimeout(r, 4000))]);
     } finally {
       await invoke("quit_now");
     }

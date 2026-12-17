@@ -19,7 +19,7 @@ import {
 } from "../lib/push";
 import { getSit, subscribeSit } from "./sit";
 import { getIndex, onLocalChange } from "./store";
-import { getConfig, onSynced, whenIdle } from "./sync";
+import { onSynced, vaultConnected, whenIdle } from "./sync";
 
 // ── keyed hashes: ids and content the Worker can't read back ──
 
@@ -203,7 +203,7 @@ export function startReminders() {
   let timer = 0;
   const soon = (ms: number) => { if (!ready) return; clearTimeout(timer); timer = window.setTimeout(() => void syncReminders(), ms); };
   void (async () => {
-    if (getConfig()) await whenIdle(); // the first sync of the session, so the schedule starts from the vault as it is
+    if (vaultConnected()) await whenIdle(); // the first sync of the session, so the schedule starts from the vault as it is
     ready = true;
     void syncReminders({ fresh: true });
   })();

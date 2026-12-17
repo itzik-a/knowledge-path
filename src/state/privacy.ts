@@ -11,6 +11,7 @@ import { allRecords, markDirty, readFile, renameFile, replaceTexts, taken, write
 import { lockedSketches, sketchesOf } from "./sketches";
 import { syncNow, whenIdle } from "./sync";
 import { forgetAttachments, opensFilesKey, rewrapFilesKey } from "./attachments";
+import { rewrapVaultKey } from "./hubsync";
 
 export const MIN_PASSPHRASE = 8;
 
@@ -53,6 +54,7 @@ export async function changePassphrase(pass: string) {
   await savePassphrase(pass);
   forgetKeys();
   if (old) void rewrapFilesKey(old, pass); // locked files: only their key is wrapped again
+  if (old) void rewrapVaultKey(old, pass).catch((e) => showToast(`The sync service's vault key wasn't wrapped with the new passphrase: ${(e as Error).message}`)); // PLAN.md §43
   markDirty([...md().filter((r) => isPrivate(r.content) && !isSealed(r.content)).map((r) => r.path), ...lockedSketches()]);
   void syncNow();
   showToast("Passphrase changed: type the new one on your other devices");

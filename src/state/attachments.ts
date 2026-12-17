@@ -20,7 +20,7 @@ import { openSheet } from "../lib/sheets";
 import { showToast } from "../lib/toast";
 import { allBlobs, deleteBlob, getBlob, putBlob, type BlobRec } from "./db";
 import { allRecords, readFile, removeFiles, writeFile } from "./store";
-import { deleteVaultFile, fetchVaultFile, getConfig, onSynced, otherFiles, putVaultFile, syncNow } from "./sync";
+import { deleteVaultFile, fetchVaultFile, vaultConnected, onSynced, otherFiles, putVaultFile, syncNow } from "./sync";
 
 export { fileKind, ATTACH_LIMIT };
 export type { FileMeta };
@@ -54,7 +54,7 @@ async function keyById(id: string, pass: Pass): Promise<CryptoKey | null> {
 
 /** The key new files are encrypted with: the vault's (made the first time, after a sync). */
 async function currentKey(pass: Pass): Promise<{ id: string; key: CryptoKey }> {
-  if (!allKeys().length && getConfig()) await syncNow().catch(() => {});
+  if (!allKeys().length && vaultConnected()) await syncNow().catch(() => {});
   const keys = allKeys();
   for (const k of keys) {
     const key = await keyById(k.id, pass);
@@ -141,7 +141,7 @@ async function decrypt(path: string): Promise<Opened> {
     const id = keyIdOf(bytes);
     if (!id) throw new FileError("damaged", "This file is damaged.");
     if (!allKeys().some((k) => k.id === id)) {
-      if (attempt === 0 && getConfig()) { await syncNow().catch(() => {}); continue; }
+      if (attempt === 0 && vaultConnected()) { await syncNow().catch(() => {}); continue; }
       throw new FileError("nokey", "The key for this file hasn't reached this device yet. Sync and try again.");
     }
     const key = await keyById(id, pass);
@@ -266,7 +266,7 @@ export function uploadAttachments(): Promise<void> {
   if (uploading) return uploading;
   uploading = (async () => {
     try {
-      if (!getConfig()) return;
+      if (!vaultConnected()) return;
       for (const b of await allBlobs()) {
         if (b.uploaded || !isAttachmentPath(b.path)) continue;
         try {

@@ -1,0 +1,503 @@
+/* The vault through Knowledge Hub's own sync service, hub-sync (PLAN.md §43, milestones 171–174; the service is
+   ~/Documents/Projects/hub-sync). Everything leaves this device sealed (shared/sealed.ts); the service sees ids,
+   sizes and times.
+
+   - **Signing in**: a passkey (Face ID / Touch ID), or a short code from a device that's signed in (the Mac app's
+     window can't use passkeys). The session is a secret on this device (src/lib/secrets.ts, "knowledgePath.hubSync").
+   - **The vault key**: wrapped with the passphrase on the service; opened once per device into two keys kept in
+     IndexedDB that can't be read out (meta "vaultKeys").
+   - **The mirror** (meta "hubMirror"): what this device knows of the service: the last change number and, per
+     file id, its version and path (and a big file's manifest). `serviceRemote` puts it behind the sync engine's
+     `Remote` (src/lib/vaultsync.ts), so merges, conflict copies and `sent` work as they did with GitHub: the change
+     number is the "head", the mirror the "tree", a file's "sha" is `<id>.<version>`.
+   - **Big files**: a manifest in the vault and sealed chunks in R2.
+   - **Live**: while the app is in front, a WebSocket says when another device changed something. */
+import { useSyncExternalStore } from "react";
+import { getSecret, setSecret } from "../lib/secrets";
+import { getPassphrase } from "../lib/passphrase";
+import { getMeta, setMeta } from "./db";
+import { isSynced } from "../../shared/vault.ts";
+import type { Pass } from "../../shared/private.ts";
+import {
+  CHUNK, fileIdOf, keysFrom, manifestText, newFid, newMaster, openChunk, openFileBody, readManifest, sealChunk, sealFileBody, unwrapMaster, wrapMaster,
+  type VaultKeys,
+} from "../../shared/sealed.ts";
+import { Moved, type Head, type Remote, type TreeEntry } from "../lib/vaultsync";
+
+export const HUB_SYNC_URL = "https://hub-sync.knowledge-hub-worker-ia.workers.dev";
+const LS = "knowledgePath.hubSync";
+
+// ── this device's connection ──────────────────────────────────
+export interface HubCfg {
+  url: string;
+  session: string;
+  /** this session's id (to tell my own changes from others' on the live connection) */
+  id: string;
+  name: string;
+  /** this device keeps its vault here (not on GitHub) */
+  active?: boolean;
+}
+const ls = new Set<() => void>();
+let cfgCache: HubCfg | null | undefined;
+export function hubConfig(): HubCfg | null {
+  if (cfgCache === undefined) {
+    try { cfgCache = JSON.parse(getSecret(LS) || "null") as HubCfg | null; } catch { cfgCache = null; }
+  }
+  return cfgCache;
+}
+export async function setHubConfig(c: HubCfg | null) {
+  cfgCache = c;
+  await setSecret(LS, c ? JSON.stringify(c) : null);
+  ls.forEach((l) => l());
+}
+export const useHubConfig = () => useSyncExternalStore((l) => { ls.add(l); return () => { ls.delete(l); }; }, hubConfig);
+/** This device syncs through the service. */
+export const hubActive = () => !!hubConfig()?.active;
+
+export function deviceName(): string {
+  if ("__TAURI_INTERNALS__" in window) return "Mac app";
+  const ua = navigator.userAgent;
+  if (/iPhone/.test(ua)) return "iPhone";
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "iPad";
+  const browser = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : "Safari";
+  return /Macintosh/.test(ua) ? `Mac (${browser})` : browser;
+}
+
+// ── calling the service ───────────────────────────────────────
+export class HubError extends Error {
+  status: number;
+  constructor(msg: string, status: number) { super(msg); this.status = status; }
+}
+
+export type Api = <T = any>(method: string, path: string, body?: unknown, opts?: { raw?: boolean; keepalive?: boolean }) => Promise<T>;
+
+export function hubApi(cfg: Pick<HubCfg, "url"> & { session?: string } = hubConfig() ?? { url: HUB_SYNC_URL }): Api {
+  return async (method, path, body, opts = {}) => {
+    const headers: Record<string, string> = {};
+    if (cfg.session) headers.Authorization = `Bearer ${cfg.session}`;
+    let payload: BodyInit | undefined;
+    if (body instanceof Uint8Array) payload = body as unknown as BodyInit;
+    else if (body !== undefined) { headers["Content-Type"] = "application/json"; payload = JSON.stringify(body); }
+    let res: Response;
+    try {
+      res = await fetch(cfg.url + path, { method, headers, body: payload, cache: "no-store", keepalive: opts.keepalive });
+    } catch {
+      throw new HubError("Can't reach the sync service", 0);
+    }
+    if (opts.raw && res.ok) return new Uint8Array(await res.arrayBuffer()) as never;
+    const text = await res.text();
+    let data: any = null;
+    try { data = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
+    if (!res.ok) {
+      if (res.status === 401 && cfg.session && path !== "/auth/pair/finish") signedOut();
+      const err = new HubError(data?.error ?? `The sync service answered ${res.status}`, res.status);
+      (err as HubError & { data?: unknown }).data = data;
+      throw err;
+    }
+    return data;
+  };
+}
+
+let onSignedOut: () => void = () => {};
+export function whenSignedOut(f: () => void) { onSignedOut = f; }
+function signedOut() {
+  const c = hubConfig();
+  if (c?.session) { void setHubConfig({ ...c, session: "" }); onSignedOut(); }
+}
+export const signedIn = () => !!hubConfig()?.session;
+
+// ── passkeys ──────────────────────────────────────────────────
+const b64u = (b: ArrayBuffer | Uint8Array) => {
+  const bytes = b instanceof Uint8Array ? b : new Uint8Array(b);
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+const unb64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+
+export const passkeysWork = () => typeof window !== "undefined" && !!window.PublicKeyCredential && !("__TAURI_INTERNALS__" in window);
+
+async function makePasskey(begin: { challenge: string; user: string; exclude: string[] }) {
+  const cred = (await navigator.credentials.create({
+    publicKey: {
+      challenge: unb64u(begin.challenge) as BufferSource,
+      rp: { name: "Knowledge Hub", id: location.hostname },
+      user: { id: unb64u(begin.user) as BufferSource, name: "Knowledge Hub", displayName: "Knowledge Hub" },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      authenticatorSelection: { residentKey: "required", userVerification: "required" },
+      attestation: "none",
+      excludeCredentials: begin.exclude.map((id) => ({ type: "public-key" as const, id: unb64u(id) as BufferSource })),
+      timeout: 120_000,
+    },
+  })) as PublicKeyCredential | null;
+  if (!cred) throw new Error("No passkey was made");
+  const r = cred.response as AuthenticatorAttestationResponse;
+  return { id: cred.id, clientDataJSON: b64u(r.clientDataJSON), attestationObject: b64u(r.attestationObject) };
+}
+
+async function usePasskey(challenge: string) {
+  const cred = (await navigator.credentials.get({
+    publicKey: { challenge: unb64u(challenge) as BufferSource, rpId: location.hostname, userVerification: "required", timeout: 120_000 },
+  })) as PublicKeyCredential | null;
+  if (!cred) throw new Error("No passkey was chosen");
+  const r = cred.response as AuthenticatorAssertionResponse;
+  return { id: cred.id, clientDataJSON: b64u(r.clientDataJSON), authenticatorData: b64u(r.authenticatorData), signature: b64u(r.signature) };
+}
+
+async function startSession(s: { session: string; id: string }, name: string) {
+  const prev = hubConfig();
+  await setHubConfig({ url: prev?.url ?? HUB_SYNC_URL, session: s.session, id: s.id, name, active: prev?.active });
+}
+
+/** The first passkey, with the service's setup code. Returns the recovery code (shown once). */
+export async function setUpService(setupCode: string): Promise<string> {
+  const api = hubApi({ url: HUB_SYNC_URL });
+  const begin = await api("POST", "/auth/register/begin", { setupCode });
+  const name = deviceName();
+  const r = await api<{ session: string; id: string; recoveryCode: string }>("POST", "/auth/register/finish", { challengeId: begin.challengeId, credential: await makePasskey(begin), name, passkeyName: name });
+  await startSession(r, name);
+  return r.recoveryCode;
+}
+
+/** A new passkey from the recovery code (every passkey lost). Returns the new recovery code. */
+export async function recoverWithCode(recoveryCode: string): Promise<string> {
+  const api = hubApi({ url: HUB_SYNC_URL });
+  const begin = await api("POST", "/auth/register/begin", { recoveryCode });
+  const name = deviceName();
+  const r = await api<{ session: string; id: string; recoveryCode: string }>("POST", "/auth/register/finish", { challengeId: begin.challengeId, credential: await makePasskey(begin), name, passkeyName: name });
+  await startSession(r, name);
+  return r.recoveryCode;
+}
+
+export async function signInWithPasskey(): Promise<void> {
+  const api = hubApi({ url: HUB_SYNC_URL });
+  const begin = await api("POST", "/auth/login/begin", {});
+  const name = deviceName();
+  await startSession(await api("POST", "/auth/login/finish", { challengeId: begin.challengeId, credential: await usePasskey(begin.challenge), name }), name);
+}
+
+export async function signInWithCode(code: string): Promise<void> {
+  const name = deviceName();
+  await startSession(await hubApi({ url: HUB_SYNC_URL })("POST", "/auth/pair/finish", { code, name }), name);
+}
+
+/** Another passkey for this vault, from a signed-in device. */
+export async function addPasskey(): Promise<void> {
+  const api = hubApi();
+  const begin = await api("POST", "/auth/register/begin", {});
+  await api("POST", "/auth/register/finish", { challengeId: begin.challengeId, credential: await makePasskey(begin), passkeyName: deviceName() });
+}
+
+export const pairCode = () => hubApi()<{ code: string; minutes: number }>("POST", "/auth/pair/begin", {});
+export const newRecoveryCode = async () => (await hubApi()<{ recoveryCode: string }>("POST", "/auth/recovery", {})).recoveryCode;
+export interface SessionInfo { id: string; name: string; created: number; used: number; current: boolean }
+export const listSessions = async () => (await hubApi()<{ sessions: SessionInfo[] }>("GET", "/auth/sessions")).sessions;
+export const signOutSession = (id: string) => hubApi()("DELETE", `/auth/sessions/${encodeURIComponent(id)}`);
+export interface PasskeyInfo { id: string; name: string; created: number; used: number }
+export const listPasskeys = async () => (await hubApi()<{ passkeys: PasskeyInfo[] }>("GET", "/auth/passkeys")).passkeys;
+export const removePasskey = (id: string) => hubApi()("DELETE", `/auth/passkeys/${encodeURIComponent(id)}`);
+
+/** Sign out here: the session ends on the service too; the device's copy of the vault stays. */
+export async function signOutHere() {
+  try { await hubApi()("DELETE", "/auth/sessions/me"); } catch { /* offline or already out */ }
+  stopLive();
+  await setHubConfig(null);
+  await forgetVaultKeys();
+}
+
+// ── the vault key ─────────────────────────────────────────────
+let keys: VaultKeys | null = null;
+let keysLoaded: Promise<void> | null = null;
+
+export function loadVaultKeys(): Promise<void> {
+  return (keysLoaded ??= (async () => {
+    try {
+      const k = await getMeta<VaultKeys>("vaultKeys");
+      if (k?.enc && k.ids) keys = k;
+    } catch { /* none */ }
+  })());
+}
+export const vaultKeys = () => keys;
+async function keepKeys(k: VaultKeys) { keys = k; keysLoaded = Promise.resolve(); await setMeta("vaultKeys", k); }
+export async function forgetVaultKeys() { keys = null; keysLoaded = Promise.resolve(); await setMeta("vaultKeys", null); await setMeta("hubMirror", null); mirror = null; }
+
+/** Whether the service has a vault key yet (none: the vault hasn't been moved there). */
+export async function serviceHasVault(): Promise<boolean> {
+  return !!(await hubApi()<{ wrapped: string | null }>("GET", "/v/keys")).wrapped;
+}
+
+/** Open the service's vault key with the passphrase (this device's, or one typed). False when it doesn't open. */
+export async function openVaultKey(pass: Pass | null = getPassphrase()): Promise<boolean> {
+  if (!pass) return false;
+  const { wrapped } = await hubApi()<{ wrapped: string | null }>("GET", "/v/keys");
+  if (!wrapped) throw new HubError("The vault isn't on the sync service yet", 404);
+  const master = await unwrapMaster(wrapped, pass);
+  if (!master) return false;
+  await keepKeys(await keysFrom(master));
+  master.fill(0);
+  return true;
+}
+
+/** A new vault key, wrapped with this device's passphrase, on the service (the move, milestone 175). */
+export async function createVaultKey(): Promise<void> {
+  const pass = getPassphrase();
+  if (!pass) throw new Error("Choose a passphrase first (Locked notes): it opens the vault on your other devices");
+  const master = newMaster();
+  await hubApi()("PUT", "/v/keys", { wrapped: await wrapMaster(master, pass), base: null });
+  await keepKeys(await keysFrom(master));
+  master.fill(0);
+}
+
+/** The passphrase changed: the vault key is wrapped again (nothing else changes). */
+export async function rewrapVaultKey(oldPass: Pass, newPass: Pass): Promise<void> {
+  if (!signedIn()) return;
+  const api = hubApi();
+  const { wrapped } = await api<{ wrapped: string | null }>("GET", "/v/keys");
+  if (!wrapped) return;
+  const master = await unwrapMaster(wrapped, oldPass);
+  if (!master) return;
+  await api("PUT", "/v/keys", { wrapped: await wrapMaster(master, newPass), base: wrapped });
+  master.fill(0);
+}
+
+// ── the mirror ────────────────────────────────────────────────
+export interface MirrorFile { ver: number; path: string; manifest?: string }
+export interface Mirror { seq: number; files: Record<string, MirrorFile> }
+let mirror: Mirror | null = null;
+async function theMirror(): Promise<Mirror> {
+  if (!mirror) mirror = ((await getMeta<Mirror>("hubMirror")) ?? null) || { seq: 0, files: {} };
+  return mirror;
+}
+const saveMirror = () => setMeta("hubMirror", mirror);
+/** The mirror as it is (for Storage and tests). */
+export const currentMirror = () => mirror;
+/** Start the mirror afresh (moving the vault, or switching a device over). */
+export async function resetMirror(m: Mirror) { mirror = m; await saveMirror(); }
+
+// ── behind the sync engine ────────────────────────────────────
+const shaOf = (id: string, ver: number) => `${id}.${ver}`;
+
+export interface Change { id: string; ver: number; body: string | null; at: number }
+
+/** The sync engine's Remote over the service. `m` is kept up to date in place; `save` keeps it. */
+export function serviceRemote(api: Api, k: VaultKeys, m: Mirror, save: () => Promise<void> | void = () => {}): Remote {
+  const texts = new Map<string, string>();
+  let bad = 0;
+  async function pull() {
+    for (;;) {
+      const r = await api<{ seq: number; changes: Change[]; more: boolean }>("GET", `/v/changes?since=${m.seq}`);
+      for (const c of r.changes) {
+        if (c.body == null) { delete m.files[c.id]; continue; }
+        try {
+          const { path, text } = await openFileBody(k, c.id, unb64u(c.body));
+          m.files[c.id] = isSynced(path) ? { ver: c.ver, path } : { ver: c.ver, path, manifest: text };
+          texts.set(shaOf(c.id, c.ver), text);
+        } catch { bad++; console.warn("A file on the sync service doesn't open with this vault's key:", c.id); }
+      }
+      m.seq = r.seq;
+      if (!r.more) break;
+    }
+    await save();
+  }
+  return {
+    async head(known) {
+      await pull();
+      const s = String(m.seq);
+      return known === s ? "unchanged" : { commit: s, tree: s };
+    },
+    async tree() {
+      // two files can't share a path (the id is the path's HMAC), but a damaged mirror could: the newer one wins
+      const out = new Map<string, TreeEntry>();
+      for (const [id, f] of Object.entries(m.files)) out.set(f.path, { path: f.path, sha: shaOf(id, f.ver) });
+      return [...out.values()];
+    },
+    async blob(sha) {
+      const have = texts.get(sha);
+      if (have != null) return have;
+      const [id, ver] = sha.split(".");
+      const r = await api<{ body: string | null }>("GET", `/v/version?id=${id}&ver=${ver}`);
+      if (!r.body) throw new HubError("That version is gone from the sync service", 404);
+      const { text } = await openFileBody(k, id, unb64u(r.body));
+      texts.set(sha, text);
+      return text;
+    },
+    async commit(_parent: Head, changes) {
+      const out: { id: string; base: number; body: string | null; path: string }[] = [];
+      for (const c of changes) {
+        const id = await fileIdOf(k, c.path);
+        out.push({ id, base: m.files[id]?.ver ?? 0, path: c.path, body: c.content == null ? null : b64u(await sealFileBody(k, id, c.path, c.content)) });
+      }
+      // in batches the service takes (a sealed file is up to 1.9 MB; a request up to 8 MB)
+      let batch: typeof out = [], size = 0, seq = m.seq;
+      const send = async () => {
+        if (!batch.length) return;
+        let r: { seq: number; vers: Record<string, number> };
+        try {
+          r = await api("POST", "/v/push", { changes: batch.map(({ id, base, body }) => ({ id, base, body })) });
+        } catch (e) {
+          if (e instanceof HubError && e.status === 409) throw new Moved("The vault changed meanwhile");
+          throw e;
+        }
+        for (const b of batch) {
+          const ver = r.vers[b.id];
+          if (b.body == null) delete m.files[b.id];
+          else if (ver) {
+            m.files[b.id] = { ver, path: b.path };
+            const text = changes.find((c) => c.path === b.path)?.content;
+            if (text != null) texts.set(shaOf(b.id, ver), text);
+          }
+        }
+        seq = r.seq;
+        await save();
+        batch = []; size = 0;
+      };
+      for (const o of out) {
+        const n = (o.body?.length ?? 0) + 200;
+        if (batch.length && (size + n > 6_000_000 || batch.length >= 500)) await send();
+        batch.push(o); size += n;
+      }
+      await send();
+      // not m.seq: other devices' changes may sit between the last one read and this push's; the next head reads them
+      const h = `${seq}~${m.seq}`;
+      return { commit: h, tree: h };
+    },
+  };
+}
+
+/** The Remote for this device (keys and mirror loaded), or null when it can't sync through the service yet. */
+export async function hubRemote(): Promise<Remote | null> {
+  await loadVaultKeys();
+  if (!keys || !signedIn()) return null;
+  const m = await theMirror();
+  return serviceRemote(hubApi(), keys, m, saveMirror);
+}
+
+/** The keepalive push for one small change when the app goes away (src/state/sync.ts quickPush). */
+export async function hubQuickPush(path: string, content: string): Promise<number> {
+  if (!keys) throw new HubError("No vault key here", 0);
+  const m = await theMirror();
+  const id = await fileIdOf(keys, path);
+  const body = b64u(await sealFileBody(keys, id, path, content));
+  const r = await hubApi()<{ seq: number; vers: Record<string, number> }>("POST", "/v/push", { changes: [{ id, base: m.files[id]?.ver ?? 0, body }] }, { keepalive: body.length < 60_000 });
+  m.files[id] = { ver: r.vers[id], path };
+  await saveMirror();
+  return r.vers[id];
+}
+
+// ── big files ─────────────────────────────────────────────────
+
+/** A big file's bytes (its manifest from the mirror, its chunks from R2). */
+export async function hubFetchFile(path: string): Promise<Blob> {
+  if (!keys) throw new HubError("Open the vault on this device first", 0);
+  const m = await theMirror();
+  const id = await fileIdOf(keys, path);
+  const man = m.files[id]?.manifest ? readManifest(m.files[id].manifest!) : null;
+  if (!man) throw new HubError("It isn't in the vault (any more)", 404);
+  const api = hubApi();
+  const parts: BlobPart[] = [];
+  for (let n = 0; n < man.chunks; n++) parts.push((await openChunk(keys, man.fid, n, await api<Uint8Array>("GET", `/f/${man.fid}/${n}`, undefined, { raw: true }))) as BlobPart);
+  return new Blob(parts, { type: man.type });
+}
+
+/** Put a big file in the vault: sealed chunks to R2, then its manifest. Returns its "sha" (`<id>.<version>`). */
+export async function hubPutFile(path: string, blob: Blob, progress?: (done: number, of: number) => void): Promise<string> {
+  if (!keys) throw new HubError("Open the vault on this device first", 0);
+  const m = await theMirror();
+  const api = hubApi();
+  const id = await fileIdOf(keys, path);
+  const old = m.files[id]?.manifest ? readManifest(m.files[id].manifest!) : null;
+  const fid = newFid();
+  const chunks = Math.max(1, Math.ceil(blob.size / CHUNK));
+  for (let n = 0; n < chunks; n++) {
+    const bytes = new Uint8Array(await blob.slice(n * CHUNK, (n + 1) * CHUNK).arrayBuffer());
+    const sealed = await sealChunk(keys, fid, n, bytes);
+    for (let attempt = 0; ; attempt++) {
+      try { await api("PUT", `/f/${fid}/${n}`, sealed); break; } catch (e) {
+        if (attempt >= 3 || (e instanceof HubError && e.status >= 400 && e.status < 500)) throw e;
+        await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
+      }
+    }
+    progress?.(n + 1, chunks);
+  }
+  const text = manifestText({ fid, size: blob.size, chunks, type: blob.type || "application/octet-stream" });
+  const body = b64u(await sealFileBody(keys, id, path, text));
+  let r: { seq: number; vers: Record<string, number> };
+  try {
+    r = await api("POST", "/v/push", { changes: [{ id, base: m.files[id]?.ver ?? 0, body }] });
+  } catch (e) {
+    void api("DELETE", `/f/${fid}`).catch(() => {});
+    throw e;
+  }
+  m.files[id] = { ver: r.vers[id], path, manifest: text };
+  await saveMirror();
+  if (old) void api("DELETE", `/f/${old.fid}`).catch(() => {});
+  return shaOf(id, r.vers[id]);
+}
+
+/** Take a big file out of the vault (its manifest and its chunks). */
+export async function hubDeleteFile(path: string): Promise<void> {
+  if (!keys) return;
+  const m = await theMirror();
+  const id = await fileIdOf(keys, path);
+  const f = m.files[id];
+  if (!f) return;
+  const api = hubApi();
+  await api("POST", "/v/push", { changes: [{ id, base: f.ver, body: null }] });
+  const man = f.manifest ? readManifest(f.manifest) : null;
+  delete m.files[id];
+  await saveMirror();
+  if (man) void api("DELETE", `/f/${man.fid}`).catch(() => {});
+}
+
+// ── live ──────────────────────────────────────────────────────
+let ws: WebSocket | null = null;
+let retry = 0;
+let retryTimer = 0;
+let pingTimer = 0;
+let onRemote: () => void = () => {};
+/** What to do when another device changed something (src/state/sync.ts: sync now). */
+export function whenRemoteChanges(f: () => void) { onRemote = f; }
+
+export async function startLive() {
+  if (ws || !hubActive() || !signedIn() || document.visibilityState !== "visible") return;
+  clearTimeout(retryTimer);
+  const cfg = hubConfig()!;
+  let socket: WebSocket;
+  try {
+    const { ticket } = await hubApi()<{ ticket: string }>("POST", "/v/ticket", {});
+    socket = new WebSocket(`${cfg.url.replace(/^http/, "ws")}/v/live?ticket=${encodeURIComponent(ticket)}`);
+  } catch {
+    scheduleRetry();
+    return;
+  }
+  ws = socket;
+  socket.onopen = () => { retry = 0; };
+  socket.onmessage = (e) => {
+    try {
+      const msg = JSON.parse(String(e.data)) as { type: string; seq?: number; by?: string };
+      if (msg.type === "changed" && msg.by !== hubConfig()?.id) onRemote();
+      if ((msg.type === "hello" || msg.type === "pong") && mirror && msg.seq !== undefined && msg.seq > mirror.seq) onRemote();
+    } catch { /* not ours */ }
+  };
+  socket.onclose = (e) => {
+    if (ws === socket) ws = null;
+    clearInterval(pingTimer);
+    if (e.code !== 4001) scheduleRetry();
+  };
+  clearInterval(pingTimer);
+  pingTimer = window.setInterval(() => { if (socket.readyState === WebSocket.OPEN) socket.send("ping"); }, 50_000);
+}
+
+function scheduleRetry() {
+  if (document.visibilityState !== "visible" || !hubActive()) return;
+  clearTimeout(retryTimer);
+  retryTimer = window.setTimeout(() => void startLive(), Math.min(60_000, 2000 * 2 ** retry++));
+}
+
+export function stopLive() {
+  clearTimeout(retryTimer);
+  clearInterval(pingTimer);
+  const s = ws;
+  ws = null;
+  try { s?.close(1000, "away"); } catch { /* closed */ }
+}

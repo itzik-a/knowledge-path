@@ -10,7 +10,7 @@ import { showToast } from "../lib/toast";
 import { createResource, patchResource } from "./actions";
 import { allBlobs, deleteBlob, getBlob, putBlob, type BlobRec } from "./db";
 import { getIndex } from "./store";
-import { deleteVaultFile, fetchVaultFile, getConfig, onSynced, otherFiles, putVaultFile } from "./sync";
+import { deleteVaultFile, fetchVaultFile, vaultConnected, onSynced, otherFiles, putVaultFile } from "./sync";
 
 export const mb = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`);
 
@@ -36,7 +36,7 @@ export function uploadPending(): Promise<void> {
   if (uploading) return uploading;
   uploading = (async () => {
     try {
-      if (!getConfig()) return;
+      if (!vaultConnected()) return;
       for (const b of await allBlobs()) {
         if (b.uploaded || b.local || !isPdfPath(b.path)) continue;
         if (!referenced(b.path)) continue; // its page was deleted before it went
