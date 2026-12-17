@@ -116,7 +116,7 @@ export async function setPrivate(path: string, on: boolean, opts: { quiet?: bool
     history.replaceState(history.state, "", docHref(next));
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   }
-  if (!opts.quiet) showToast(on ? "Locked: encrypted in the vault, title included" : "Unlocked: stored as plain text in the vault");
+  if (!opts.quiet) showToast(on ? "Locked: readable only with your passphrase, title included" : "Unlocked");
   return next;
 }
 

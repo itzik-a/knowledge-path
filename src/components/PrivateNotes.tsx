@@ -32,7 +32,7 @@ export function PrivateForm({ then }: { then?: string }) {
   if (has && !changing) {
     return (
       <>
-        <p className="small"><IconLock className="inline-icon" /> {count ? `${notes(count)}, readable on this device.` : "Readable on this device."} In the vault their text is encrypted.</p>
+        <p className="small"><IconLock className="inline-icon" /> {count ? `${notes(count)}, readable on this device` : "Locked notes are readable on this device"} because it has your passphrase. A device without it, an export and Obsidian without the passphrase see only encrypted text.</p>
         {sealed > 0 && <p className="small">{notes(sealed)} here {sealed === 1 ? "was" : "were"} encrypted with another passphrase and can't be read.</p>}
         <LockedFiles />
         <div className="dlg-actions">
@@ -63,15 +63,16 @@ export function PrivateForm({ then }: { then?: string }) {
       ) : (
         <>
           <p className="small">
-            A locked note is encrypted on your device before it goes to the vault, so GitHub, the enricher and anyone who can open the repo
-            see its title and topics but not its text. Choose a passphrase, and type the same one on each of your devices.
+            Your whole vault is encrypted on the sync service. Locking a note goes further: its text and title are encrypted with your
+            passphrase, so only a device where you've typed it can read the note, an export keeps it encrypted, and Claude and Google
+            voices leave it out. Choose a passphrase, and type the same one on each of your devices.
           </p>
           <p className="small"><b>Nothing can recover a lost passphrase:</b> keep it in your password manager.</p>
           <p className="muted small">
-            A note that was already in the vault keeps its earlier, unencrypted versions in the repo's history. In Obsidian, the Meld Encrypt
-            plugin opens locked notes with the same passphrase.
+            Its earlier versions from before it was locked stay in the vault's history (sealed on the sync service; readable in the old
+            GitHub copy). In Obsidian, the Meld Encrypt plugin opens locked notes with the same passphrase.
           </p>
-          <p className="muted small">The passphrase also locks the files you attach to notes (PDFs, pictures, any file): they're always encrypted, in the vault and on this device.</p>
+          <p className="muted small">The passphrase also locks the files you attach to notes and the pictures in locked notes: they're always encrypted, on this device too, and open only while they're shown.</p>
         </>
       )}
       <PassForm confirm ok={changing ? "Change passphrase" : then ? "Lock the note" : "Save passphrase"} onCancel={changing ? () => setChanging(false) : undefined}
@@ -139,7 +140,7 @@ export function LockedBody() {
 }
 
 export function PrivateBadge() {
-  return <span className="private-badge" title="Encrypted in the vault"><IconLock /> Locked</span>;
+  return <span className="private-badge" title="Readable only with your passphrase"><IconLock /> Locked</span>;
 }
 
 /** How many locked files there are, what waits to go to the vault, and files no note uses any more. */

@@ -174,7 +174,7 @@ function PrivateButton({ path, on }: { path: string; on: boolean }) {
     } else if (!getPassphrase()) openSheet({ kind: "private", then: path });
     else void setPrivate(path, true);
   };
-  const label = on ? "Locked: encrypted in the vault. Unlock" : "Lock: encrypt it in the vault";
+  const label = on ? "Locked: readable only with your passphrase. Unlock" : "Lock: readable only with your passphrase";
   return (
     <button type="button" className={`icon-btn subtle${on ? " on" : ""}`} aria-pressed={on} aria-label={label} title={label} onClick={() => void toggle()}>
       {on ? <IconLock /> : <IconUnlock />}

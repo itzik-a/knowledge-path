@@ -228,7 +228,7 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
         {mode === "note" && (
           <div className="private-pick">
             <button type="button" className="chip" aria-pressed={priv} onClick={() => setPriv((p) => !p)}>{priv ? <IconLock className="inline-icon" /> : <IconUnlock className="inline-icon" />} {priv ? "Locked" : "Lock"}</button>
-            {priv && <span className="muted small">Its text is encrypted in the vault from the first save.</span>}
+            {priv && <span className="muted small">Readable only with your passphrase, from the first save.</span>}
           </div>
         )}
         {mode === "note" && (
