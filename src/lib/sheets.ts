@@ -46,6 +46,7 @@ export type SheetReq =
   | { kind: "pdf"; path: string; page?: number; file?: string }
   /** a locked file (a picture or text) full screen; `note`: the note it's in */
   | { kind: "file"; path: string; note?: string }
+  | { kind: "image"; target: string; note?: string; alt?: boolean }
   /** the food log (PLAN.md §15): add to a day's meal (`text`: lines to start with) */
   | { kind: "foodAdd"; date: string; meal?: string; text?: string }
   /** a line of a day: its food, amount and nutrients */

@@ -12,7 +12,7 @@ import { isPrivate, isSealed } from "../../shared/private.ts";
 import { setBody, splitFrontmatter } from "../../shared/vault.ts";
 import { registerImages } from "../lib/attach";
 import { prepareImage, imageSize } from "../lib/imageprep";
-import { insertInEditor } from "../lib/insert";
+import { insertInEditor, openEditors } from "../lib/insert";
 import { showToast } from "../lib/toast";
 import { attachFiles, pickFiles } from "./attachments";
 import { allBlobs, deleteBlob, getBlob, putBlob, type BlobRec } from "./db";
@@ -167,13 +167,14 @@ export async function addImages(note: string, files: File[], o: { end?: boolean 
     const path = newImagePath(at, r.file.name.split(".").pop()!, (p) => taken.has(p.toLowerCase()));
     taken.add(path.toLowerCase());
     r.path = path;
+    here.add(path); // taken at once, so a second drop meanwhile picks another name
     await putBlob({ path, blob: r.file, size: r.file.size, uploaded: false, added: Date.now() });
-    here.add(path);
     rememberDims(path, r.w, r.h);
     urls.set(path, Promise.resolve(URL.createObjectURL(r.file)));
   }
   const embeds = ready.map((r) => imageEmbed(baseName(r.path!)));
-  if (!insertInEditor(note, embeds.join("\n"), o.end ? { end: true } : undefined)) {
+  // at the end the cursor goes to a new line under them: on their own line it would show their Markdown, not them
+  if (!insertInEditor(note, embeds.join("\n") + (o.end ? "\n¦" : ""), o.end ? { end: true } : undefined)) {
     const c = readFile(note);
     const body = c == null ? "" : splitFrontmatter(c).body;
     writeFile(note, c == null ? appendImages("", embeds) : setBody(c, appendImages(body, embeds)));
@@ -281,8 +282,8 @@ export async function replaceImage(note: string, target: string, file: File, nth
   const at = new Date();
   const taken = new Set(knownPaths().map((x) => x.toLowerCase()));
   const path = newImagePath(at, p.ext, (x) => taken.has(x.toLowerCase()));
-  await putBlob({ path, blob: p.blob, size: p.blob.size, uploaded: false, added: Date.now() });
   here.add(path);
+  await putBlob({ path, blob: p.blob, size: p.blob.size, uploaded: false, added: Date.now() });
   rememberDims(path, p.width, p.height);
   urls.set(path, Promise.resolve(URL.createObjectURL(p.blob)));
   editBody(note, (b) => swapImage(b, target, baseName(path), nth));
@@ -393,8 +394,38 @@ export async function copyImage(path: string): Promise<boolean> {
   }
 }
 
+const hasFiles = (dt: DataTransfer | null) => !!dt && [...dt.types].includes("Files");
+
+/** Files dragged over the window: dropped on a note page outside its text they go at the note's end (the editor
+    takes a drop on its text itself); dropped anywhere else they're refused, so the window never opens one in the
+    app's place. While they're over a note page, `html.files-over` outlines the note. */
+function catchDrops() {
+  let off: ReturnType<typeof setTimeout> | undefined;
+  const target = () => (document.querySelector("dialog[open]") ? undefined : openEditors().pop());
+  window.addEventListener("dragover", (e) => {
+    if (!hasFiles(e.dataTransfer)) return;
+    e.preventDefault();
+    const note = target();
+    e.dataTransfer!.dropEffect = note ? "copy" : "none";
+    document.documentElement.classList.toggle("files-over", !!note);
+    clearTimeout(off);
+    off = setTimeout(() => document.documentElement.classList.remove("files-over"), 200);
+  });
+  window.addEventListener("drop", (e) => {
+    document.documentElement.classList.remove("files-over");
+    if (!hasFiles(e.dataTransfer)) return;
+    if (e.defaultPrevented) return; // the editor or the drawing sheet took it
+    e.preventDefault();
+    const note = target();
+    const files = [...(e.dataTransfer?.files ?? [])];
+    if (note && files.length) void addImages(note, files, { end: true });
+    else if (files.length && !document.querySelector("dialog[open]")) showToast("Open a note to add pictures or files to it");
+  });
+}
+
 export function startImages() {
   registerImages((note, files, o) => void (files ? addImages(note, files, o) : pickImages(note)));
+  catchDrops();
   void allBlobs().then((bs) => {
     for (const b of bs) if (isImagePath(b.path)) here.add(b.path);
     notify();

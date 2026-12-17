@@ -14,7 +14,7 @@ import { Markdown } from "../Markdown";
 const setFocus = StateEffect.define<boolean>();
 
 /** Interactive parts of a drawn block, which act themselves instead of putting the cursor there. */
-const ACTIVE = "a, button, input, select, textarea, [data-sketch], [data-file], .file-embed";
+const ACTIVE = "a, button, input, select, textarea, [data-sketch], [data-file], .file-embed, [data-image]";
 
 class Block extends WidgetType {
   readonly text: string;
@@ -37,7 +37,7 @@ class Block extends WidgetType {
     // not during CodeMirror's update, which may be inside a React render
     if (root) setTimeout(() => root.unmount());
   }
-  get estimatedHeight() { return this.kind === "table" ? 40 * this.text.split("\n").length : 120; }
+  get estimatedHeight() { return this.kind === "table" ? 40 * this.text.split("\n").length : /\.(jpe?g|png|gif|webp|avif|heic)\b/i.test(this.text) ? 300 : 120; }
   ignoreEvent(e: Event) { return !!(e.target as HTMLElement).closest?.(ACTIVE); }
 }
 const roots = new WeakMap<HTMLElement, Root>();

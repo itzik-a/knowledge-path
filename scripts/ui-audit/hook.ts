@@ -19,6 +19,7 @@ import { putMarket } from "../../src/finance/state/market";
 import { getState as finState, update as finUpdate } from "../../src/finance/state/store";
 import { fixtureFiles, fixtureFeed } from "./fixture";
 import { attachFiles } from "../../src/state/attachments";
+import { addImages } from "../../src/state/images";
 import { createNote } from "../../src/state/actions";
 import { lockDevice } from "../../src/state/privacy";
 import { kindleMessage } from "../../src/state/books";
@@ -50,6 +51,8 @@ type Audit = {
   close: () => void;
   /** A note with a picture, a PDF, a text file and a spreadsheet attached (locked files); its path and the files'. */
   files: () => Promise<{ note: string; files: string[] }>;
+  images: () => Promise<{ note: string; images: string[] }>;
+  pictureFile: (w: number, h: number, type: string) => Promise<File>;
   /** Forget the passphrase on this device (locked notes and files show locked). */
   lockDevice: () => Promise<void>;
   /** a secret on this device (src/lib/secrets.ts): they're sealed, so localStorage no longer reaches them */
@@ -176,6 +179,23 @@ const audit: Audit = {
       new File([new Uint8Array(48_000)], "Budget 2027.xlsx", { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
     ]);
     return { note, files };
+  },
+  async pictureFile(w, h, type) {
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const g = c.getContext("2d")!;
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, "#F2B880"); sky.addColorStop(0.55, "#E07A5F"); sky.addColorStop(1, "#3D405B");
+    g.fillStyle = sky; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#F4F1DE"; g.beginPath(); g.arc(w * 0.68, h * 0.42, h * 0.12, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#2A2C40"; g.beginPath(); g.moveTo(0, h); g.lineTo(w * 0.3, h * 0.55); g.lineTo(w * 0.55, h * 0.8); g.lineTo(w * 0.8, h * 0.6); g.lineTo(w, h * 0.75); g.lineTo(w, h); g.fill();
+    const blob = await new Promise<Blob>((res) => c.toBlob((b) => res(b!), type, 0.9));
+    return new File([blob], type === "image/png" ? "screenshot.png" : "IMG_0412.jpg", { type });
+  },
+  async images() {
+    const note = createNote({ title: "Trip photos", body: "Evening at the lake. השקיעה הייתה מדהימה.\n" });
+    const images = await addImages(note, [await audit.pictureFile(3200, 2000, "image/jpeg"), await audit.pictureFile(900, 600, "image/png")]);
+    return { note, images };
   },
   lockDevice: () => lockDevice(),
   secret: (name, value) => setSecret(name, value),

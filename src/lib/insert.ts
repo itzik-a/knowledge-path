@@ -18,6 +18,9 @@ export function registerGoto(path: string, goto: Goto | null) {
   if (goto) gotos.set(path, goto); else gotos.delete(path);
 }
 
+/** The notes whose editor is open, the latest opened last. */
+export const openEditors = () => [...open.keys()];
+
 /** Put text in the open editor of this note, on its own line at the cursor. False if it isn't open. */
 export function insertInEditor(path: string, text: string, o?: InsertOpts): boolean {
   const f = open.get(path);

@@ -32,6 +32,7 @@ import { linkInfoOf } from "../lib/linkinfo";
 import { slashSource } from "./editor/slash";
 import { keys, wrapOnType } from "./editor/commands";
 import { pasteLinks } from "./editor/paste";
+import { fileInput } from "./editor/drop";
 import { Toolbar, menuOf, sameMenu, touchScreen, type Menu } from "./editor/Toolbar";
 import { FormatBar } from "./editor/FormatBar";
 import { useFormatBar } from "../lib/formatbar";
@@ -192,6 +193,7 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
           keymap.of([...keys, ...searchKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
           search({ top: true }),
           wrapOnType,
+          fileInput(path),
           pasteLinks,
           // keep the cursor clear of the keyboard's floating bar (taller while it shows a menu) and the gap under it
           EditorView.scrollMargins.of(() => (touch ? { bottom: (document.querySelector<HTMLElement>(".kb-bar")?.offsetHeight ?? 48) + 28 } : fmt.current ? { bottom: 80 } : null)),

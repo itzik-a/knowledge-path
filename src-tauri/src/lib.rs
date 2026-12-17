@@ -161,7 +161,10 @@ fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
   let b = web_window(app, "main", base_url())
     .title("Knowledge Hub")
     .inner_size(1240.0, 860.0)
-    .min_inner_size(380.0, 480.0);
+    .min_inner_size(380.0, 480.0)
+    // files dropped on the window go to the page (pictures into a note, PLAN.md §44): Tauri's own handler would take
+    // them and the page would never see the drop
+    .disable_drag_drop_handler();
   // Bear's window (PLAN.md §33): no title bar, the page reaches the top and the traffic lights sit over the sidebar.
   // The flag tells the page (main.tsx: html.mac-overlay), so a build without this keeps the page as it was.
   #[cfg(target_os = "macos")]

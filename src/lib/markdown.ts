@@ -1,6 +1,7 @@
 /* Markdown → HTML for reading views, Obsidian flavoured: [[wikilinks]] (to #doc/… or a "create it" link),
    #tags, task checkboxes that can be ticked, single line breaks kept, every block dir="auto" so Hebrew
    and English paragraphs each read the right way. Raw HTML in notes is not rendered (html: false). */
+import { imageOpts, isImageName } from "../../shared/images.ts";
 import { textDir } from "./dir";
 import MarkdownIt from "markdown-it";
 import footnote from "markdown-it-footnote";
@@ -205,6 +206,12 @@ md.renderer.rules.wikilink = (tokens: Token[], idx: number, _o, envAny) => {
   }
   // a locked file (shared/attachments.ts): a place the reading view fills in once it's decrypted (components/Attachments.tsx)
   if (embed && isAttachmentPath(target)) return `<span class="file-embed no-listen" data-file="${esc(target)}"></span>`;
+  // a picture (shared/images.ts): a place the reading view fills in (components/Images.tsx); its alt text and width
+  // after bars, `![[x.jpg|A sunset|480]]`
+  if (embed && isImageName(target)) {
+    const o = imageOpts(alias);
+    return `<span class="img-place no-listen" data-image="${esc(target)}"${o.alt ? ` data-alt="${esc(o.alt)}"` : ""}${o.width ? ` data-width="${o.width}"` : ""}></span>`;
+  }
   if (embed && !/\.md$/i.test(target) && /\.[a-z0-9]{2,4}$/i.test(target)) return `<span class="embed-chip">📎 ${esc(target)}</span>`;
   const path = env?.resolve?.(target);
   if (embed && (tokens[idx].meta as { block?: boolean }).block && path && env?.embed && (env.depth ?? 0) < 2 && path !== env.self) {

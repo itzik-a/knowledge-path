@@ -7,7 +7,7 @@ import type { EditorView } from "@codemirror/view";
 import { formatDate, fillTemplate } from "../../../shared/templates.ts";
 import { todayISO } from "../../../shared/vault.ts";
 import { addDays } from "../../lib/dates";
-import { attachTo } from "../../lib/attach";
+import { addImagesTo, attachTo } from "../../lib/attach";
 import { openSheet } from "../../lib/sheets";
 import { getIndex } from "../../state/store";
 import { templateText, templatesOf } from "../../state/templates";
@@ -99,7 +99,8 @@ export const SLASH: SlashCommand[] = [
   { names: ["strike"], title: "Strikethrough", hint: "~~struck out~~", group: "Text", run: snippet("~~¦~~") },
   { names: ["footnote"], title: "Footnote", hint: "[^1], its note at the end", group: "Text", run: footnote },
   { names: ["link"], title: "Link to a note", hint: "[[ and search", group: "Insert", run: (v, from, to) => { snippet("[[¦]]")(v, from, to); startCompletion(v); } },
-  { names: ["file", "attach", "pdf", "image"], title: "Attach a file", hint: "a PDF, picture or any file, encrypted", group: "Insert", run: (v, from, to, c) => { v.dispatch({ changes: { from, to } }); if (c.path) attachTo(c.path); } },
+  { names: ["image", "picture", "photo"], title: "Picture", hint: "from Photos, the camera or a file", group: "Insert", run: (v, from, to, c) => { v.dispatch({ changes: { from, to } }); if (c.path) addImagesTo(c.path); } },
+  { names: ["file", "attach", "pdf"], title: "Attach a file", hint: "a PDF or any file, encrypted", group: "Insert", run: (v, from, to, c) => { v.dispatch({ changes: { from, to } }); if (c.path) attachTo(c.path); } },
   { names: ["sketch", "draw"], title: "Sketch", hint: "draw with the Pencil, put in here", group: "Insert", run: (v, from, to, c) => { v.dispatch({ changes: { from, to } }); if (c.path) openSheet({ kind: "sketch", note: c.path }); } },
   { names: ["today"], title: "Today's journal", hint: "[[today]], a link to it", group: "Dates", run: (v, f, t) => snippet(dayLink(todayISO()))(v, f, t) },
   { names: ["yesterday"], title: "Yesterday's journal", hint: "[[yesterday]]", group: "Dates", run: (v, f, t) => snippet(dayLink(addDays(todayISO(), -1)))(v, f, t) },

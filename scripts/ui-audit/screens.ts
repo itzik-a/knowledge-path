@@ -828,6 +828,75 @@ export const SCREENS: Screen[] = [
     const first = await c.p.eval<string>(`document.querySelector("dialog[open] .dlg-section h3")?.id ?? ""`);
     if (first !== "k-typed") c.fail("The Shortcuts sheet didn't open at what to type in Search");
   } },
+  // pictures in notes (PLAN.md §44)
+  { id: "note-images", name: "A note with pictures", hash: "#home", core: true, steps: async (c) => {
+    const r = await c.p.eval(`__audit.images().then((x) => { location.hash = "#doc/" + x.note.split("/").map(encodeURIComponent).join("/"); return x; })`) as { images?: string[] } | undefined;
+    if (r?.images?.length !== 2) return c.fail("Adding the two pictures didn't work");
+    if (!r.images.every((p) => /^Images\/Image \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d( \d)?\.(jpg|png)$/.test(p))) c.fail(`Unexpected image paths: ${r.images.join(", ")}`);
+    await sleep(1200);
+    const shown = await c.p.eval<number[]>(`[...document.querySelectorAll(".img-embed img")].map((i) => i.naturalWidth)`);
+    if (shown.length !== 2 || shown.some((w) => !w)) c.fail(`Expected 2 pictures shown, found ${JSON.stringify(shown)}`);
+    if (shown[0] !== 2400) c.fail(`The photo should be shrunk to 2400 px wide, it's ${shown[0]}`);
+    const over = await c.p.eval<number>(`(() => { const col = document.querySelector(".note-card-main")?.getBoundingClientRect(); return Math.max(0, ...[...document.querySelectorAll(".img-embed")].map((e) => e.getBoundingClientRect().right - (col?.right ?? 0))); })()`);
+    if (over > 1) c.fail(`A picture runs ${Math.round(over)}px past the note`);
+  } },
+  { id: "note-image-medium", name: "A picture set to Medium", hash: "#home", on: ["mac", "tablet"], steps: async (c) => {
+    await c.p.eval(`__audit.images().then((x) => { location.hash = "#doc/" + x.note.split("/").map(encodeURIComponent).join("/"); })`);
+    await sleep(1200);
+    if (!(await c.p.tap(".img-embed .img-more .menu > button"))) return c.fail("No ⋯ on the picture");
+    await sleep(300);
+    if (!(await c.p.tapText("Medium", ".menu-list"))) return c.fail("No Medium in the picture's menu");
+    await sleep(700);
+    const w = await c.p.eval<number>(`document.querySelector(".img-embed")?.getBoundingClientRect().width ?? 0`);
+    if (Math.abs(w - 480) > 2) c.fail(`Medium should be 480px wide, it's ${Math.round(w)}`);
+    const text = await c.p.eval<string>(`__audit.read(decodeURIComponent(location.hash.slice(5)) + ".md") ?? __audit.read(decodeURIComponent(location.hash.slice(5))) ?? ""`);
+    if (!/\|480\]\]/.test(text)) c.fail("The embed didn't get |480");
+  } },
+  { id: "sh-image", name: "A picture full screen", hash: "#home", steps: async (c) => {
+    await c.p.eval(`__audit.images().then((x) => { location.hash = "#doc/" + x.note.split("/").map(encodeURIComponent).join("/"); })`);
+    await sleep(1200);
+    if (!(await c.p.tap(".img-embed .img-open"))) return c.fail("Couldn't tap the picture");
+    await sleep(800);
+    if (!(await c.p.eval<boolean>(`!!document.querySelector("dialog.img-dlg[open] .img-view img")?.naturalWidth`))) c.fail("The viewer didn't show the picture");
+    if (!(await c.p.eval<boolean>(`!!document.querySelector("dialog.img-dlg[open] .img-alt input")`))) c.fail("No alt text field in the viewer");
+  } },
+  { id: "note-image-drop", name: "Dropping and pasting pictures into a note", hash: "#home", on: ["mac"], steps: async (c) => {
+    await c.p.eval(`__audit.images().then((x) => { location.hash = "#doc/" + x.note.split("/").map(encodeURIComponent).join("/"); })`);
+    await sleep(1500);
+    const dropped = await c.p.eval<boolean>(`(async () => {
+      const f = await __audit.pictureFile(1200, 900, "image/jpeg");
+      const dt = new DataTransfer(); dt.items.add(f);
+      const line = document.querySelector(".cm-content .cm-line"); const r = line.getBoundingClientRect();
+      const opts = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + 20, clientY: r.top + r.height / 2 };
+      line.dispatchEvent(new DragEvent("dragover", opts));
+      line.dispatchEvent(new DragEvent("drop", opts));
+      return true;
+    })()`);
+    if (!dropped) return c.fail("Couldn't drop");
+    await sleep(1500);
+    let n = await c.p.eval<number>(`document.querySelectorAll(".img-embed img").length`);
+    if (n !== 3) c.fail(`After a drop, expected 3 pictures, found ${n}`);
+    await c.p.eval(`(async () => {
+      const f = await __audit.pictureFile(800, 500, "image/png");
+      const dt = new DataTransfer(); dt.items.add(f);
+      document.querySelector(".cm-content").dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dt }));
+    })()`);
+    await sleep(1500);
+    n = await c.p.eval<number>(`document.querySelectorAll(".img-embed img").length`);
+    if (n !== 4) c.fail(`After a paste, expected 4 pictures, found ${n}`);
+    // dropped outside the text (on the title): at the end
+    await c.p.eval(`(async () => {
+      const f = await __audit.pictureFile(600, 600, "image/jpeg");
+      const dt = new DataTransfer(); dt.items.add(f);
+      const h = document.querySelector(".note-card-main h1, .note-card-main .title-input"); const r = h.getBoundingClientRect();
+      const opts = { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + 10, clientY: r.top + 5 };
+      h.dispatchEvent(new DragEvent("dragover", opts)); h.dispatchEvent(new DragEvent("drop", opts));
+    })()`);
+    await sleep(1500);
+    n = await c.p.eval<number>(`document.querySelectorAll(".img-embed img").length`);
+    if (n !== 5) c.fail(`After a drop on the title, expected 5 pictures, found ${n}`);
+    if (await c.p.eval<boolean>(`[...document.querySelectorAll(".cm-line")].some((l) => /!\\[\\[Image /.test(l.textContent))`)) c.fail("A picture's line shows its Markdown, not the picture");
+  } },
   { id: "sh-private", name: "Passphrase for locked notes", hash: "#home", steps: sheet({ kind: "private" }) },
   { id: "note-files", name: "A note with locked files", hash: "#home", core: true, steps: async (c) => {
     const r = await c.p.eval(`__audit.files().then((x) => { location.hash = "#doc/" + x.note.split("/").map(encodeURIComponent).join("/"); return x; })`) as { files?: string[] } | undefined;

@@ -3,6 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { FileEmbed } from "./Attachments";
+import { ImageEmbed } from "./Images";
 import { linkTarget, resolve } from "../../shared/index.ts";
 import { isLockedName } from "../../shared/private.ts";
 import { renderMarkdown, sectionOf } from "../lib/markdown";
@@ -32,9 +33,13 @@ export function Markdown({ body, from, onToggle, className, empty }: { body: str
   }), [body, ix, from]);
   // locked files: each embed's place in the HTML gets its card (decrypted on this device only)
   const [files, setFiles] = useState<HTMLElement[]>([]);
+  // pictures (components/Images.tsx): each embed's place gets its picture
+  const [images, setImages] = useState<HTMLElement[]>([]);
   useLayoutEffect(() => {
     const found = [...(box.current?.querySelectorAll<HTMLElement>("[data-file]") ?? [])];
     setFiles((cur) => (cur.length || found.length ? found : cur));
+    const pics = [...(box.current?.querySelectorAll<HTMLElement>("[data-image]") ?? [])];
+    setImages((cur) => (cur.length || pics.length ? pics : cur));
   }, [html]);
   if (!body.trim()) return empty ? <p className="muted small">{empty}</p> : null;
 
@@ -63,6 +68,9 @@ export function Markdown({ body, from, onToggle, className, empty }: { body: str
     <>
       <div ref={box} className={`prose ${className ?? ""}`} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
       {files.map((el, i) => createPortal(<FileEmbed path={el.dataset.file!} note={from} />, el, `${i}:${el.dataset.file}`))}
+      {images.map((el, i) => createPortal(
+        <ImageEmbed target={el.dataset.image!} alt={el.dataset.alt} width={el.dataset.width ? Number(el.dataset.width) : undefined} note={from} />,
+        el, `${i}:${el.dataset.image}:${el.dataset.width ?? ""}:${el.dataset.alt ?? ""}`))}
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { FileViewer } from "./components/Attachments";
+import { ImageViewer } from "./components/Images";
 import { Fragment, Suspense, useEffect, useMemo, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { lazyPart, reopenSheet } from "./lib/lazy";
 import { Boundary } from "./components/Boundary";
@@ -350,6 +351,7 @@ export function App() {
           {sheet?.kind === "sit" && <SitMode key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
           {sheet?.kind === "pdf" && <PdfReader key={sheet.file ?? sheet.path} path={sheet.path} page={sheet.page} file={sheet.file} onClose={closeSheetReq} />}
           {sheet?.kind === "file" && <FileViewer key={sheet.path} path={sheet.path} note={sheet.note} onClose={closeSheetReq} />}
+          {sheet?.kind === "image" && <ImageViewer key={sheet.target} target={sheet.target} note={sheet.note} alt={sheet.alt} onClose={closeSheetReq} />}
           {sheet?.kind === "sketch" && <SketchSheet key={sheet.path ?? "new"} path={sheet.path} note={sheet.note} onClose={closeSheetReq} />}
           {sheet && NUTRITION_SHEETS.has(sheet.kind) && <NutritionSheets sheet={sheet} onClose={closeSheetReq} />}
         </Suspense>
