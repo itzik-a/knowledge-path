@@ -73,7 +73,7 @@ export function Launcher() {
     setCtx(c);
     setQ(""); setForm(null); setWord(null); setExpense(null); setClip(null); setMsg(null); setMenu(null); setSel(0); setBusy(false);
     focus();
-    if (o.intent) void follow(o.intent, c);
+    if (o.intent) follow(o.intent);
     else checkUpdate();
   }, []);
 
@@ -85,19 +85,18 @@ export function Launcher() {
   }
 
   // a knowledgehub:// link: search for it, open the form with it, or save it at once
-  async function follow({ kind, params: p }: { kind: string; params: Record<string, string> }, c: LaunchCtx) {
+  function follow({ kind, params: p }: { kind: string; params: Record<string, string> }) {
     const text = p.text ?? p.q ?? "";
     if (kind === "search") { setQ(p.q ?? p.text ?? ""); return; }
     if (kind === "capture") { setForm(p.url ? { mode: "link", url: p.url, title: p.title, note: p.text } : { mode: "note", title: p.title, note: text }); return; }
     if (!text.trim()) { setQ(""); return; }
-    // the app may have just started: wait for the main window (up to ~15 s)
-    setMsg({ text: "Saving…" });
-    for (let i = 0; i < 6 && (await launchQuery("", c)) == null; i++) { /* launchQuery waits 2.5 s */ }
-    const r = await launchRun({ id: "new:" + kind, icon: "", title: "", arg: text }, undefined, c);
-    if (!r.ok) { setMsg({ text: r.text ?? "That didn't work", error: true }); return; }
-    setMsg({ text: r.text ?? "Saved", undo: r.undo });
-    clearTimeout(closer.current);
-    closer.current = window.setTimeout(() => void mac().then(({ invoke }) => invoke("capture_done")), r.undo ? 2600 : 1300);
+    // any web page can open a knowledgehub:// link, so what it brings waits for ↩ here instead of going straight
+    // into the vault: a note in the note form, a journal line or shopping items as the typed command
+    if (kind === "note") { setForm({ mode: "note", title: p.title, note: text }); return; }
+    const word = kind === "journal" ? "journal" : kind === "shop" ? "buy" : null;
+    if (!word) { setQ(text); return; }
+    setQ(`${word} ${text.replace(/\s+/g, " ").trim()}`);
+    setMsg({ text: "From a knowledgehub:// link: ↩ saves it" });
   }
 
   useEffect(() => {

@@ -35,9 +35,9 @@ const ANSWERS: [string, string][] = [
 /** The launcher's links for other apps (Mac app). */
 const LINKS: [string, string][] = [
   ["knowledgehub://search?q=stoicism", "the launcher, searching"],
-  ["knowledgehub://note?text=An%20idea", "a new note in the Inbox, saved at once"],
-  ["knowledgehub://journal?text=…", "a paragraph in today's journal"],
-  ["knowledgehub://shop?text=milk,%20eggs", "the shopping list"],
+  ["knowledgehub://note?text=An%20idea", "a new note, filled in: ↩ saves it"],
+  ["knowledgehub://journal?text=…", "a paragraph for today's journal: ↩ saves it"],
+  ["knowledgehub://shop?text=milk,%20eggs", "for the shopping list: ↩ saves it"],
   ["knowledgehub://capture?url=…&title=…&text=…", "the capture form, filled in"],
   ["knowledgehub://open?title=Meditations", "a page by its title (or ?path= its vault path)"],
   ["knowledgehub://scratch", "the floating scratch note"],
