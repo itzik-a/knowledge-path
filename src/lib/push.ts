@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from "react";
 import { b64url, fromB64url, pushPayload, sealPush, type PushKeys } from "../../shared/webpush.ts";
 import type { ReminderKind } from "../../shared/reminders.ts";
+import { getSecret, setSecret } from "./secrets";
 
 export type { ReminderKind };
 /** What a device can ask to be reminded of (stored with its record on the Worker, so the other devices, which
@@ -44,7 +45,7 @@ let cfg: PushConfig | null = load();
 
 function load(): PushConfig | null {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    const v = JSON.parse(getSecret(KEY) ?? "null");
     if (!v || typeof v.url !== "string" || typeof v.key !== "string") return null;
     const c: PushConfig = { kinds: DEFAULT_KINDS, ...v };
     const known: string[] = Array.isArray(c.known) ? c.known : FIRST_KINDS;
@@ -57,7 +58,7 @@ function load(): PushConfig | null {
 function save(next: PushConfig | null) {
   if (next) next = { ...next, known: ALL_KINDS };
   cfg = next;
-  try { if (next) localStorage.setItem(KEY, JSON.stringify(next)); else localStorage.removeItem(KEY); } catch { /* private mode */ }
+  void setSecret(KEY, next ? JSON.stringify(next) : null);
   ls.forEach((l) => l());
 }
 export const getPushConfig = () => cfg;

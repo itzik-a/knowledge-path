@@ -11,7 +11,7 @@ import {
   appendAttachments, ATTACH_LIMIT, attachmentEmbed, attachmentEmbeds, fileKind, isAttachmentPath, KEYS_FILE, keyIdOf, keysFile, keysOf,
   newAttachmentPath, newFilesKey, openBytes, removeAttachmentEmbed, sealBytes, unwrapKey, type FileMeta, type KeyEntry,
 } from "../../shared/attachments.ts";
-import { decryptText, encryptText, isSealed } from "../../shared/private.ts";
+import { decryptText, encryptText, isSealed, type Pass } from "../../shared/private.ts";
 import { setBody, splitFrontmatter } from "../../shared/vault.ts";
 import { registerAttach } from "../lib/attach";
 import { insertInEditor } from "../lib/insert";
@@ -40,9 +40,9 @@ function allKeys(): KeyEntry[] {
 
 /** Keys opened this session, with the passphrase they were opened with. */
 const opened = new Map<string, CryptoKey>();
-let openedWith = "";
+let openedWith: Pass | null = null;
 
-async function keyById(id: string, pass: string): Promise<CryptoKey | null> {
+async function keyById(id: string, pass: Pass): Promise<CryptoKey | null> {
   if (openedWith !== pass) { opened.clear(); openedWith = pass; }
   const have = opened.get(id);
   if (have) return have;
@@ -53,7 +53,7 @@ async function keyById(id: string, pass: string): Promise<CryptoKey | null> {
 }
 
 /** The key new files are encrypted with: the vault's (made the first time, after a sync). */
-async function currentKey(pass: string): Promise<{ id: string; key: CryptoKey }> {
+async function currentKey(pass: Pass): Promise<{ id: string; key: CryptoKey }> {
   if (!allKeys().length && getConfig()) await syncNow().catch(() => {});
   const keys = allKeys();
   for (const k of keys) {
@@ -68,7 +68,7 @@ async function currentKey(pass: string): Promise<{ id: string; key: CryptoKey }>
 }
 
 /** Whether this passphrase opens the vault's files key (true when there's none yet). */
-export async function opensFilesKey(pass: string): Promise<boolean> {
+export async function opensFilesKey(pass: Pass): Promise<boolean> {
   const keys = allKeys();
   if (!keys.length) return true;
   for (const k of keys) if (await unwrapKey(k, pass)) return true;
@@ -77,7 +77,7 @@ export async function opensFilesKey(pass: string): Promise<boolean> {
 
 /** The passphrase changed: the files key is wrapped with the new one (the files stay as they are). Keys the old
     one doesn't open are kept as they were; conflict copies are folded into the one file. */
-export async function rewrapFilesKey(oldPass: string, newPass: string) {
+export async function rewrapFilesKey(oldPass: Pass, newPass: Pass) {
   const files = keyFiles();
   if (!files.length) return;
   const out: KeyEntry[] = [];

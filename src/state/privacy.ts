@@ -1,7 +1,7 @@
 /* Private notes on this device: the passphrase, unlocking what came from the vault encrypted, making a note
    private, changing the passphrase, and locking this device again. The format and the crypto are
    shared/private.ts; the sync encrypts and decrypts on the way (src/state/sync.ts). */
-import { forgetKeys, isLockedName, isPrivate, isSealed, isSealedFile, lockedNameFor, newLockedName, openAny, sealFile, sealSketch, withTitle } from "../../shared/private.ts";
+import { forgetKeys, isLockedName, isPrivate, isSealed, isSealedFile, lockedNameFor, newLockedName, openAny, sealFile, sealSketch, withTitle, type Pass } from "../../shared/private.ts";
 import { basename, dirname, kindOf, setFrontmatter, splitFrontmatter, uniquePath } from "../../shared/vault.ts";
 import { docHref } from "../lib/route";
 import { retitle } from "./actions";
@@ -21,7 +21,7 @@ export const sealedHere = () => md().filter((r) => isSealed(r.content));
 const sealedFiles = () => allRecords().filter((r) => !r.deleted && isSealedFile(r.path, r.content));
 
 /** Decrypt what's still encrypted here with `pass`; how many it opened. */
-async function reveal(pass: string): Promise<number> {
+async function reveal(pass: Pass): Promise<number> {
   const opened: { path: string; was: string; content: string; base?: string }[] = [];
   for (const r of sealedFiles()) {
     const content = await openAny(r.path, r.content, pass);
@@ -41,16 +41,16 @@ export async function enterPassphrase(pass: string): Promise<boolean> {
   forgetKeys();
   if (sealed && !(await reveal(pass))) return false;
   if (!sealed && !(await opensFilesKey(pass))) return false; // no locked note here to try it on: the files key tells
-  savePassphrase(pass);
+  await savePassphrase(pass);
   forgetAttachments(); // files shown as locked open now
   void syncNow(true); // private notes waiting for it go out; anything encrypted in the vault comes in readable
   return true;
 }
 
 /** A new passphrase: every private note goes to the vault again, encrypted with it, and the files key is wrapped with it. */
-export function changePassphrase(pass: string) {
+export async function changePassphrase(pass: string) {
   const old = getPassphrase();
-  savePassphrase(pass);
+  await savePassphrase(pass);
   forgetKeys();
   if (old) void rewrapFilesKey(old, pass); // locked files: only their key is wrapped again
   markDirty([...md().filter((r) => isPrivate(r.content) && !isSealed(r.content)).map((r) => r.path), ...lockedSketches()]);
@@ -75,7 +75,7 @@ export async function lockDevice() {
     out.push({ path: r.path, content, base: r.base == null ? undefined : r.base === r.content ? content : await sealFile(r.base, pass) });
   }
   replaceTexts(out);
-  savePassphrase(null);
+  await savePassphrase(null);
   forgetKeys();
   forgetAttachments(); // locked files are stored encrypted here: forgetting the key is enough
 }

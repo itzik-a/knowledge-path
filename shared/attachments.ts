@@ -18,7 +18,7 @@
    A file's layout: "KPF" · version 1 (4 bytes) · the key's id (8 bytes) · IV (12 bytes) · AES-GCM
    ciphertext + 16-byte tag, with those first 24 bytes as additional data. The plaintext is a 4-byte
    big-endian length · that many bytes of JSON `{ name, type, size }` · the file's bytes. */
-import { decryptText, encryptText } from "./private.ts";
+import { decryptText, encryptText, type Pass } from "./private.ts";
 
 export const ATTACH_FOLDER = "Attachments";
 /** The app data file with the wrapped files key(s). */
@@ -91,7 +91,7 @@ export function keysFile(keys: KeyEntry[]): string {
 }
 
 /** A new files key, its id, and the key wrapped with the passphrase for the keys file. */
-export async function newFilesKey(pass: string): Promise<{ entry: KeyEntry; key: CryptoKey }> {
+export async function newFilesKey(pass: Pass): Promise<{ entry: KeyEntry; key: CryptoKey }> {
   const raw = crypto.getRandomValues(new Uint8Array(32));
   const id = hex(crypto.getRandomValues(new Uint8Array(8)));
   const key = await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
@@ -99,7 +99,7 @@ export async function newFilesKey(pass: string): Promise<{ entry: KeyEntry; key:
 }
 
 /** A wrapped key opened with the passphrase, or null when it doesn't open it. */
-export async function unwrapKey(entry: KeyEntry, pass: string): Promise<CryptoKey | null> {
+export async function unwrapKey(entry: KeyEntry, pass: Pass): Promise<CryptoKey | null> {
   const raw = await decryptText(entry.key, pass);
   if (raw == null) return null;
   try {
@@ -112,7 +112,7 @@ export async function unwrapKey(entry: KeyEntry, pass: string): Promise<CryptoKe
 }
 
 /** The same keys wrapped with a new passphrase; null when the old one doesn't open one of them. */
-export async function rewrapKeys(keys: KeyEntry[], oldPass: string, newPass: string): Promise<KeyEntry[] | null> {
+export async function rewrapKeys(keys: KeyEntry[], oldPass: Pass, newPass: Pass): Promise<KeyEntry[] | null> {
   const out: KeyEntry[] = [];
   for (const k of keys) {
     const raw = await decryptText(k.key, oldPass);

@@ -9,7 +9,7 @@
    The vault is read on start, when the app comes back to the front, on Sync now and ⌘⇧S, and every minute while the Action
    owes an answer (`waitsOnVault`; a 304 costs nothing). Leaving with one small change sends it in one request the
    browser finishes even when the app is suspended (`quickPush`, keepalive), since iOS gives a hidden app only a
-   moment. localStorage "knowledgePath.vault" holds the token and repo; IndexedDB meta "sync" holds the last head
+   moment. the secret "knowledgePath.vault" (src/lib/secrets.ts) holds the token and repo; IndexedDB meta "sync" holds the last head
    and tree. */
 import { useSyncExternalStore } from "react";
 import { makeCodec } from "../../shared/private.ts";
@@ -23,6 +23,7 @@ import { allRecords, applyRemote, flush, getRecord, markSent, onLocalChange, set
 import { isPrivate } from "../../shared/private.ts";
 import { isSketchPath } from "../../shared/sketch.ts";
 import { isSynced } from "../../shared/vault.ts";
+import { getSecret, setSecret } from "../lib/secrets";
 
 const LS = "knowledgePath.vault";
 const API = "https://api.github.com";
@@ -33,7 +34,7 @@ export interface Config { token: string; owner: string; repo: string; branch: st
 
 export function getConfig(): Config | null {
   try {
-    const c = JSON.parse(localStorage.getItem(LS) || "null") as Config | null;
+    const c = JSON.parse(getSecret(LS) || "null") as Config | null;
     return c?.token && c.owner && c.repo ? { ...c, branch: c.branch || "main" } : null;
   } catch { return null; }
 }
@@ -294,7 +295,7 @@ export async function checkRepo(token: string, full: string): Promise<RepoCheck>
 }
 
 export async function connect(cfg: Config) {
-  localStorage.setItem(LS, JSON.stringify(cfg));
+  await setSecret(LS, JSON.stringify(cfg));
   headEtag = null;
   await setMeta("sync", {});
   setStatus({ kind: "busy" });
@@ -302,7 +303,7 @@ export async function connect(cfg: Config) {
 }
 
 export async function disconnect() {
-  localStorage.removeItem(LS);
+  await setSecret(LS, null);
   headEtag = null;
   await setMeta("sync", {});
   setStatus({ kind: "off" });

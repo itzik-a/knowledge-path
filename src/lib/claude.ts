@@ -1,6 +1,6 @@
 /* Claude from this device (PLAN.md §16, §21): one key per device for every feature that asks Claude (Ask the vault,
    /ask in a note, Explain, link summaries, profiles, Explore, roadmaps, flashcards, recipes, Nutrition's estimate and food lookup,
-   handwriting), kept in localStorage only, never in the vault, so what's sent goes from here
+   handwriting), kept on this device only (sealed, src/lib/secrets.ts), never in the vault, so what's sent goes from here
    to Anthropic and nowhere else (the vault's Action never calls Claude). The SDK is loaded the first time
    it's used. Which model each feature uses is one choice for all devices (`claudeModels` in `.hub/settings.json`, only
    what isn't the default). Each call's cost goes into a per-device tally by month (`knowledgePath.claudeSpend`), shown in Vault &
@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from "react";
 import type Anthropic from "@anthropic-ai/sdk";
 import { changeSetting, readSettings, useSettings } from "../state/settings";
+import { getSecret, setSecret } from "./secrets";
 
 const KEY = "knowledgePath.claudeKey";
 const SPEND = "knowledgePath.claudeSpend";
@@ -22,9 +23,9 @@ const listeners = new Set<() => void>();
 const emit = () => { listeners.forEach((l) => l()); };
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 
-export const claudeKey = () => localStorage.getItem(KEY) ?? "";
+export const claudeKey = () => getSecret(KEY) ?? "";
 export function setClaudeKey(k: string | null) {
-  if (k?.trim()) localStorage.setItem(KEY, k.trim()); else localStorage.removeItem(KEY);
+  void setSecret(KEY, k?.trim() ? k.trim() : null);
   emit();
 }
 export const useClaudeKey = () => useSyncExternalStore(subscribe, claudeKey);

@@ -3,6 +3,7 @@
    their own storage, so on the iPhone these are usually missing and the token is pasted. Finance Path's own
    storage is only read, never changed. */
 import type { SyncCfg } from "./lock";
+import { getSecret } from "../../lib/secrets";
 
 function read<T>(key: string): T | null {
   try { return JSON.parse(localStorage.getItem(key) || "null") as T | null; } catch { return null; }
@@ -24,6 +25,7 @@ export const hasFinancePath = () => !!(financePathSync() || financePathState());
 
 /** The token Training uses for the watch's gist, on this device. */
 export function trainingToken(): string | null {
-  const c = read<{ token?: string }>("knowledgePath.watchGist");
+  let c: { token?: string } | null = null;
+  try { c = JSON.parse(getSecret("knowledgePath.watchGist") || "null") as { token?: string } | null; } catch { /* none */ }
   return c?.token || null;
 }

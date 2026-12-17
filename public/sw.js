@@ -28,6 +28,21 @@ self.addEventListener("install", (e) => {
         await cache.put(PAGE, res);
         const files = [...html.matchAll(/(?:src|href)="(\.\/[^"]+)"/g)].map((m) => new URL(m[1], PAGE).href);
         await cache.addAll([...new Set(files)]);
+        // the app itself (assets/boot-*.js and .css) is loaded by the entry once the secrets are open (src/main.tsx):
+        // keep it too, following boot files that name other boot files
+        const todo = files.filter((u) => u.endsWith(".js"));
+        const seen = new Set(todo);
+        while (todo.length) {
+          const f = todo.shift();
+          const js = await (await cache.match(f))?.text();
+          for (const m of js ? js.matchAll(/["'`]\.\/(boot-[\w-]+\.(?:js|css))["'`]/g) : []) {
+            const u = new URL(m[1], f).href;
+            if (seen.has(u)) continue;
+            seen.add(u);
+            await cache.add(u);
+            if (u.endsWith(".js")) todo.push(u);
+          }
+        }
       }
     } catch { /* offline during install: runtime caching fills in later */ }
     await self.skipWaiting();

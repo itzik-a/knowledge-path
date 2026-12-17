@@ -9,6 +9,7 @@
      after the clip has been fetched). Any failure (offline, a bad key, play refused) is the caller's to fall back on. */
 import { useSyncExternalStore } from "react";
 import { openDB, type IDBPDatabase } from "idb";
+import { getSecret, setSecret } from "./secrets";
 
 const API = "https://texttospeech.googleapis.com/v1";
 const KEY = "knowledgePath.googleKey";
@@ -30,7 +31,7 @@ function readPrefs(): GooglePrefs {
   return { on: false, voice: {} };
 }
 let prefs: GooglePrefs = typeof localStorage !== "undefined" ? readPrefs() : { on: false, voice: {} };
-let key = typeof localStorage !== "undefined" ? (localStorage.getItem(KEY) ?? "") : "";
+let key = getSecret(KEY) ?? "";
 // the launcher (another window of the Mac app) sees a change made in the main one
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
@@ -43,7 +44,7 @@ export const googleKey = () => key;
 export const getGooglePrefs = () => prefs;
 export function setGoogleKey(k: string | null) {
   key = k?.trim() ?? "";
-  if (key) localStorage.setItem(KEY, key); else localStorage.removeItem(KEY);
+  void setSecret(KEY, key || null);
   emit();
 }
 export function setGooglePrefs(patch: Partial<GooglePrefs>) {

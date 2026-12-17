@@ -31,6 +31,7 @@ import { SearchSection } from "./SearchSettings";
 import { PrivateForm } from "./PrivateNotes";
 import { How, Sheet, Switch, closeSheet } from "./ui";
 import { useFeed } from "../state/feed";
+import { secretsSealed } from "../lib/secrets";
 
 const dotClass = (s: SyncStatus) => (s.kind === "ok" ? "ok" : s.kind === "busy" ? "busy" : s.kind === "pending" ? "pending" : s.kind === "error" ? "err" : "");
 
@@ -275,6 +276,9 @@ function SyncSection() {
     <section className="dlg-section" aria-labelledby="sync-title">
       <h3 id="sync-title">Your vault</h3>
       {s.kind === "off" ? <Connect /> : <Connected />}
+      <p className="small muted">{secretsSealed()
+        ? "On this device the vault token, your Claude and Google keys and your passphrase are kept sealed with a key that never leaves this browser (not as readable text)."
+        : "This browser can't keep keys in its storage, so the vault token and keys are kept here as readable text."}</p>
     </section>
   );
 }

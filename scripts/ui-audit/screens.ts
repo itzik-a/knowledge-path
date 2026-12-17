@@ -277,7 +277,7 @@ export const SCREENS: Screen[] = [
   { id: "writing-drill", name: "A drill (Cut it) with its measure", hash: ({ today }) => doc(`Writing/Drills/${today} Cut it.md`) },
   { id: "writing-reflect", name: "A journal day with the Reflect card", hash: ({ today }) => doc(`Journal/${today.slice(0, 4)}/${today}.md`) },
   { id: "sh-coach", name: "The writing coach: last feedback, self-scores", hash: doc("Writing/Essays/Why rest is hard.md"), steps: async (c) => {
-    await c.p.eval(`localStorage.setItem("knowledgePath.claudeKey", "sk-ant-audit")`);
+    await c.p.eval(`window.__audit.secret("knowledgePath.claudeKey", "sk-ant-audit")`);
     await sheet({ kind: "coach", path: "Writing/Essays/Why rest is hard.md" })(c);
   } },
   { id: "review-of", name: "Flashcards of one page (a word note)", hash: "#review?of=" + encodeURIComponent("Words/Polish words.md") },
@@ -317,7 +317,7 @@ export const SCREENS: Screen[] = [
   } },
   { id: "ask", name: "Ask the vault", hash: "#ask" },
   { id: "ask-key", name: "Ask the vault with a key (the question box, Try asking)", hash: "#home", steps: async ({ p, fail }) => {
-    await p.eval(`localStorage.setItem("knowledgePath.claudeKey", "sk-ant-audit"); location.hash = "#ask"`);
+    await p.eval(`window.__audit.secret("knowledgePath.claudeKey", "sk-ant-audit"); location.hash = "#ask"`);
     await sleep(700);
     if (!(await p.eval<boolean>(`!!document.querySelector(".ask-compose textarea")`))) fail("No question box with a key");
   } },
@@ -406,7 +406,7 @@ export const SCREENS: Screen[] = [
   { id: "link-he", name: "A Hebrew saved link", hash: doc("Resources/מאמר על שינה ובריאות.md") },
   { id: "link-no-text", name: "A saved link whose page couldn't be read: Save with Claude, Paste", hash: doc("Resources/A page that wouldn't load.md") },
   { id: "sh-ask-link", name: "Ask Claude about a link (nothing saved: Claude opens the page)", hash: doc("Resources/A page that wouldn't load.md"), steps: async ({ p, fail }) => {
-    await p.eval(`localStorage.setItem("knowledgePath.claudeKey", "sk-ant-audit")`);
+    await p.eval(`window.__audit.secret("knowledgePath.claudeKey", "sk-ant-audit")`);
     if (!(await p.tapText("Ask", ".res-head .btn-row"))) return fail("No Ask button on the link");
     await sleep(700);
   } },
@@ -501,7 +501,7 @@ export const SCREENS: Screen[] = [
     if ((await p.eval<string>(`[...document.querySelectorAll("dialog[open] select")].map((s) => s.value).join()`)) !== "eve") fail("The sheet doesn't show the reminder");
   } },
   { id: "sh-legs", name: "Claude's How do I get there? for a day", hash: doc("Trips/Lisbon.md"), steps: async ({ p }) => {
-    await p.eval(`localStorage.setItem("knowledgePath.claudeKey", "sk-ant-audit")`);
+    await p.eval(`window.__audit.secret("knowledgePath.claudeKey", "sk-ant-audit")`);
     await p.eval(`__audit.sheet(${JSON.stringify({ kind: "legs", path: "Trips/Lisbon.md", day: 1 })})`);
     await sleep(700);
   } },

@@ -76,7 +76,7 @@ export function PrivateForm({ then }: { then?: string }) {
       )}
       <PassForm confirm ok={changing ? "Change passphrase" : then ? "Lock the note" : "Save passphrase"} onCancel={changing ? () => setChanging(false) : undefined}
         onSubmit={async (pass, dlg) => {
-          if (changing) { changePassphrase(pass); setChanging(false); return null; }
+          if (changing) { await changePassphrase(pass); setChanging(false); return null; }
           if (!(await enterPassphrase(pass))) return "That passphrase doesn't open the locked notes or files in your vault.";
           done(dlg);
           return null;

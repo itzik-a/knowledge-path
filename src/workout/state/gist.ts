@@ -5,6 +5,7 @@
    Workout Path's saved token (`workoutPath.gist`) can be offered; a Home Screen app has its own storage. */
 import { useSyncExternalStore } from "react";
 import { normalize, type AppState } from "./store";
+import { getSecret, setSecret } from "../../lib/secrets";
 
 const KEY = "knowledgePath.watchGist";
 /** Workout Path's file in the gist: how the gist is found. */
@@ -18,11 +19,11 @@ let cfg: GistCfg | null = load();
 const listeners = new Set<() => void>();
 
 function load(): GistCfg | null {
-  try { const c = JSON.parse(localStorage.getItem(KEY) || "null") as GistCfg | null; return c && typeof c.token === "string" ? c : null; } catch { return null; }
+  try { const c = JSON.parse(getSecret(KEY) || "null") as GistCfg | null; return c && typeof c.token === "string" ? c : null; } catch { return null; }
 }
 function save(next: GistCfg | null) {
   cfg = next;
-  try { if (next) localStorage.setItem(KEY, JSON.stringify(next)); else localStorage.removeItem(KEY); } catch { /* private mode: this visit only */ }
+  void setSecret(KEY, next ? JSON.stringify(next) : null);
   listeners.forEach((l) => l());
 }
 

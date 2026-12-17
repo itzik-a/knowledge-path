@@ -64,8 +64,8 @@ const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b)].map((x) => x
 export const newLockedName = () => `Locked ${hex(crypto.getRandomValues(new Uint8Array(4)))}`;
 /** The neutral name for an existing note: the same on every device with this passphrase (so two devices locking
     one note don't make two), and not guessable from the title without it. */
-export async function lockedNameFor(path: string, pass: string): Promise<string> {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+export async function lockedNameFor(path: string, pass: Pass): Promise<string> {
+  const key = typeof pass === "string" ? await hmacOf(pass) : pass.hmac;
   return `Locked ${hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`knowledge-path name:${path}`))).slice(0, 8)}`;
 }
 
@@ -91,6 +91,20 @@ const TITLE_TAG = /^<!-- knowledge-path title line: ("(?:[^"\\\n]|\\.)*") -->\n/
 
 // ── the crypto ────────────────────────────────────────────────
 
+/** A passphrase kept as keys that can be used but not read out (PLAN.md §43, milestone 169): PBKDF2 for the
+    notes' keys, HMAC for locked names. `id` tells sets of keys apart (for the session's caches). */
+export interface PassKeys { id: string; pbkdf2: CryptoKey; hmac: CryptoKey }
+/** A passphrase as typed, or as this device keeps it. */
+export type Pass = string | PassKeys;
+const passId = (p: Pass) => (typeof p === "string" ? `s:${p}` : `k:${p.id}`);
+const hmacOf = (pass: string) => crypto.subtle.importKey("raw", new TextEncoder().encode(pass), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+const pbkdf2Of = (pass: string) => crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey", "deriveBits"]);
+
+/** The keys this device keeps for a passphrase. */
+export async function passKeysOf(pass: string): Promise<PassKeys> {
+  return { id: hex(crypto.getRandomValues(new Uint8Array(8))), pbkdf2: await pbkdf2Of(pass), hmac: await hmacOf(pass) };
+}
+
 const b64 = (bytes: Uint8Array) => {
   let s = "";
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -109,23 +123,23 @@ function aad(iterations: number, salt: Uint8Array, iv: Uint8Array): Uint8Array {
 // Deriving a key is slow on purpose (~0.1 s on a phone), so keys are kept for the session. Every file this
 // device encrypts in a session shares one salt (each still gets its own random IV).
 const keys = new Map<string, Promise<CryptoKey>>();
-function keyFor(pass: string, salt: Uint8Array, iterations: number): Promise<CryptoKey> {
-  const id = `${iterations}:${b64(salt)}:${pass}`;
+function keyFor(pass: Pass, salt: Uint8Array, iterations: number): Promise<CryptoKey> {
+  const id = `${iterations}:${b64(salt)}:${passId(pass)}`;
   let k = keys.get(id);
   if (!k) {
-    k = crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]).then((m) =>
+    k = (typeof pass === "string" ? pbkdf2Of(pass) : Promise.resolve(pass.pbkdf2)).then((m) =>
       crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-512", salt: salt as BufferSource, iterations }, m, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]));
     keys.set(id, k);
   }
   return k;
 }
-let sessionSalt: { pass: string; salt: Uint8Array } | null = null;
+let sessionSalt: { pass: string; salt: Uint8Array } | null = null; // pass: its passId
 
 /** Forget the keys worked out this session (the passphrase changed or was removed). */
 export function forgetKeys() { keys.clear(); sessionSalt = null; }
 
-export async function encryptText(plain: string, pass: string): Promise<string> {
-  if (sessionSalt?.pass !== pass) sessionSalt = { pass, salt: crypto.getRandomValues(new Uint8Array(16)) };
+export async function encryptText(plain: string, pass: Pass): Promise<string> {
+  if (sessionSalt?.pass !== passId(pass)) sessionSalt = { pass: passId(pass), salt: crypto.getRandomValues(new Uint8Array(16)) };
   const { salt } = sessionSalt;
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await keyFor(pass, salt, ITERATIONS);
@@ -139,7 +153,7 @@ export async function encryptText(plain: string, pass: string): Promise<string> 
 }
 
 /** The text, or null when the passphrase is wrong or the block is damaged. */
-export async function decryptText(payload: string, pass: string): Promise<string | null> {
+export async function decryptText(payload: string, pass: Pass): Promise<string | null> {
   try {
     const bytes = unb64(payload);
     if (bytes.length < 48 || bytes[0] !== 1) return null;
@@ -158,7 +172,7 @@ export async function decryptText(payload: string, pass: string): Promise<string
 // ── whole files ───────────────────────────────────────────────
 
 /** A file as it goes into the vault: a private note's body encrypted; anything else as it is. */
-export async function sealFile(text: string, pass: string): Promise<string> {
+export async function sealFile(text: string, pass: Pass): Promise<string> {
   if (!isPrivate(text)) return text;
   let [head, body] = parts(text);
   if (sealedPayload(body) != null) return text; // already encrypted (this device couldn't read it)
@@ -172,7 +186,7 @@ export async function sealFile(text: string, pass: string): Promise<string> {
 }
 
 /** A file as it comes out of the vault: an encrypted body decrypted. Null when the passphrase doesn't open it. */
-export async function openFile(text: string, pass: string): Promise<string | null> {
+export async function openFile(text: string, pass: Pass): Promise<string | null> {
   const [head, body] = parts(text);
   const payload = sealedPayload(body);
   if (payload == null) return text;
@@ -197,7 +211,7 @@ const isSvg = (path: string) => /\.svg$/i.test(path);
 export const isSealedSketch = (text: string) => text.includes(SKETCH_MARK) && SKETCH_RE.test(text);
 
 /** The vault's copy of a locked sketch: a "Locked sketch" picture with the drawing encrypted inside. */
-export async function sealSketch(svg: string, pass: string): Promise<string> {
+export async function sealSketch(svg: string, pass: Pass): Promise<string> {
   if (isSealedSketch(svg)) return svg;
   const grey = "#8E8E93";
   return [
@@ -212,7 +226,7 @@ export async function sealSketch(svg: string, pass: string): Promise<string> {
 }
 
 /** A locked sketch's drawing, or null when the passphrase doesn't open it. Anything else as it is. */
-export async function openSketch(text: string, pass: string): Promise<string | null> {
+export async function openSketch(text: string, pass: Pass): Promise<string | null> {
   if (!isSealedSketch(text)) return text;
   return decryptText(SKETCH_RE.exec(text)![1], pass);
 }
@@ -221,11 +235,11 @@ export async function openSketch(text: string, pass: string): Promise<string | n
 
 /** Still encrypted on this device: a locked note's body, or a locked sketch. */
 export const isSealedFile = (path: string, text: string) => (isSvg(path) ? isSealedSketch(text) : path.endsWith(".md") && isSealed(text));
-export const openAny = (path: string, text: string, pass: string) => (isSvg(path) ? openSketch(text, pass) : openFile(text, pass));
+export const openAny = (path: string, text: string, pass: Pass) => (isSvg(path) ? openSketch(text, pass) : openFile(text, pass));
 
 /** The sync's codec (src/lib/vaultsync.ts `Codec`), with this device's passphrase ("" when it has none) and
     which sketches are in a locked note. */
-export function makeCodec(passphrase: () => string, lockedSketch: (path: string) => boolean = () => false) {
+export function makeCodec(passphrase: () => Pass | null, lockedSketch: (path: string) => boolean = () => false) {
   return {
     async open(path: string, text: string): Promise<string> {
       const pass = passphrase();
