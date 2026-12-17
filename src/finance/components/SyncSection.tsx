@@ -1,10 +1,14 @@
-/* Finance settings → Sync: the gist (Finance Path's, finance-path.json, encrypted), per device. The token and the key
-   are kept sealed with the PIN (src/finance/state/lock.ts). Shortcuts: Finance Path's connection from this browser,
-   Training's gist token. */
+/* Finance settings → Sync: the sync service (hub-sync's /x/finance, when this device is signed in to it), or the gist
+   (Finance Path's, finance-path.json), encrypted either way, per device. The token and the key are kept sealed with
+   the PIN (src/finance/state/lock.ts). A gist device can move to the service, and delete the gist after. Shortcuts:
+   Finance Path's connection from this browser, Training's gist token. */
 import { useState, type FormEvent } from "react";
 import { confirmAsk } from "../../lib/confirm";
 import { ago } from "../lib/dates";
-import { TOKEN_URL, adopt, changePassphrase, disconnect, hasGist, probe, syncNow, unlock, useSyncStatus } from "../state/sync";
+import {
+  TOKEN_URL, adopt, changePassphrase, connectService, deleteOldGist, disconnect, hasRemote, moveToService, oldGist, probe, serviceAvailable,
+  syncNow, syncsVia, unlock, useSyncStatus,
+} from "../state/sync";
 import { financePathSync, trainingToken } from "../state/finpath";
 import { IconExternal, IconLock } from "./Icons";
 import { dotClass } from "./SyncPill";
@@ -56,12 +60,32 @@ function Connect() {
     catch (x) { setErr((x as Error).message); }
     finally { setBusy(false); }
   }
+  const [svcErr, setSvcErr] = useState("");
+  const [svcBusy, setSvcBusy] = useState(false);
+  async function viaService() {
+    setSvcBusy(true); setSvcErr("");
+    try { await connectService(); } catch (x) { setSvcErr((x as Error).message); } finally { setSvcBusy(false); }
+  }
+  if (serviceAvailable()) {
+    return (
+      <div className="form-grid">
+        <p className="muted small">
+          Everything is saved on this device. To have it on your other devices too, sync it through your sync service. It's
+          encrypted with Finance's own passphrase before it leaves the device, so the service only holds ciphertext, kept apart
+          from your notes.
+        </p>
+        <button type="button" className="btn primary" disabled={svcBusy} onClick={() => void viaService()}>{svcBusy ? "Checking…" : "Sync through the sync service"}</button>
+        {svcErr && <p className="form-error" role="alert">{svcErr}</p>}
+      </div>
+    );
+  }
   return (
     <>
       <p className="muted small">
-        Everything is saved on this device. To have it on your other devices too, connect each one to the private gist Finance Path
-        uses (or a new one) on your GitHub account. The data is encrypted with your passphrase before it leaves the device, so the
-        gist only holds ciphertext. It never goes into the vault.
+        Everything is saved on this device. To have it on your other devices too, sign in to the sync service on this device
+        (Vault & settings → Sync service), or connect each one to the private gist Finance Path uses (or a new one) on your GitHub
+        account. The data is encrypted with your passphrase before it leaves the device, so either only holds ciphertext. It never
+        goes into the vault.
       </p>
       <Shortcuts />
       <ol className="steps">
@@ -89,7 +113,7 @@ function Connect() {
 }
 
 function Unlock({ detail }: { detail?: string }) {
-  const found = hasGist();
+  const found = hasRemote();
   const [pass, setPass] = useState("");
   const [again, setAgain] = useState("");
   const [err, setErr] = useState("");
@@ -113,7 +137,7 @@ function Unlock({ detail }: { detail?: string }) {
         <div>
           <b>{found ? "Found your encrypted data" : "Choose a passphrase"}</b>
           <span className="muted small">
-            {found ? "Enter the passphrase you chose on your first device." : "It encrypts your data before it goes to GitHub. Use the same one on every device."}
+            {found ? "Enter the passphrase you chose on your first device." : "It encrypts your data before it leaves this device. Use the same one on every device."}
           </span>
         </div>
       </div>
@@ -125,7 +149,7 @@ function Unlock({ detail }: { detail?: string }) {
           <input type="password" className="text-input" autoComplete="new-password" placeholder="Same passphrase again" aria-label="Passphrase again"
             value={again} onChange={(e) => setAgain(e.target.value)} aria-invalid={mismatch || undefined} />
           <p className={`small ${tooShort || mismatch ? "form-error" : "muted"}`}>
-            {mismatch ? "The two don't match." : "At least 10 characters; a few unrelated words is easiest to remember. Write it down: if it's lost, the gist can't be read (your devices keep their own copy)."}
+            {mismatch ? "The two don't match." : "At least 10 characters; a few unrelated words is easiest to remember. Write it down: if it's lost, the synced copy can't be read (your devices keep their own copy)."}
           </p>
         </>
       )}
@@ -141,25 +165,76 @@ function Unlock({ detail }: { detail?: string }) {
 function Connected() {
   const s = useSyncStatus();
   const [changing, setChanging] = useState(false);
+  const via = syncsVia();
   return (
     <>
       <div className="sync-state">
         <span className={`dot ${dotClass(s)}`} />
         <div>
           <b>{s.text}</b>
-          <span className="muted small">Last synced {s.last ? ago(s.last) : "not yet"} · <IconLock /> encrypted</span>
+          <span className="muted small">Last synced {s.last ? ago(s.last) : "not yet"} · <IconLock /> encrypted · {via === "hub" ? "through the sync service" : "a GitHub gist"}</span>
         </div>
       </div>
       {s.detail && (s.kind === "error" || s.kind === "offline") && <p className="small">{s.detail}</p>}
+      {via === "gist" && serviceAvailable() && <MoveToService />}
+      {oldGist() && <OldGist />}
       <div className="dlg-actions">
         <button type="button" className="btn primary" disabled={s.kind === "busy"} onClick={() => void syncNow(true)}>Sync now</button>
         <button type="button" className="btn ghost" onClick={() => setChanging((x) => !x)}>Change passphrase</button>
         {changing && <ChangePass onDone={() => setChanging(false)} />}
-        <button type="button" className="btn ghost danger" onClick={() => { void confirmAsk({ title: "Stop syncing on this device?", body: "Everything stays here and in the gist. The token and the key are removed from this device.", ok: "Disconnect", danger: true }).then((ok) => { if (ok) disconnect(); }); }}>
+        <button type="button" className="btn ghost danger" onClick={() => { void confirmAsk({ title: "Stop syncing on this device?", body: via === "hub" ? "Everything stays here and on the sync service. The key is removed from this device." : "Everything stays here and in the gist. The token and the key are removed from this device.", ok: "Disconnect", danger: true }).then((ok) => { if (ok) disconnect(); }); }}>
           Disconnect this device
         </button>
       </div>
     </>
+  );
+}
+
+/** A gist device signed in to the sync service: move Finance's sync there (the others follow by themselves). */
+function MoveToService() {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  async function move() {
+    const ok = await confirmAsk({
+      title: "Move Finance's sync to the sync service?",
+      body: "The gist's latest comes in first, then everything goes to your sync service, encrypted with the same passphrase. Your other devices switch by themselves the next time Finance syncs there (when they're signed in to the sync service). The gist is kept until you delete it.",
+      ok: "Move it",
+      danger: false,
+    });
+    if (!ok) return;
+    setBusy(true); setErr("");
+    try { await moveToService(); } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
+  }
+  return (
+    <div className="sub-form form-grid">
+      <p className="small">This device is signed in to your sync service: Finance can sync there instead of the gist, at once and without a GitHub token.</p>
+      <button type="button" className="btn primary" disabled={busy} onClick={() => void move()}>{busy ? "Moving…" : "Move to the sync service"}</button>
+      {err && <p className="form-error" role="alert">{err}</p>}
+    </div>
+  );
+}
+
+/** After the move: the gist Finance moved from, until it's deleted. */
+function OldGist() {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  async function remove() {
+    const ok = await confirmAsk({
+      title: "Delete the old gist?",
+      body: "Do it once every device that uses Finance has opened it since the move (each one switches when it syncs). A device still on the gist after this says so and asks to sign in to the sync service; nothing on it is lost.",
+      ok: "Delete the gist",
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(true); setErr("");
+    try { await deleteOldGist(); } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
+  }
+  return (
+    <div className="sub-form form-grid">
+      <p className="small">Finance moved from a GitHub gist, which is still there.</p>
+      <button type="button" className="btn ghost danger" disabled={busy} onClick={() => void remove()}>{busy ? "Deleting…" : "Delete the old gist"}</button>
+      {err && <p className="form-error" role="alert">{err}</p>}
+    </div>
   );
 }
 

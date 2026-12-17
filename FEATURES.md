@@ -198,7 +198,7 @@ The former Workout Path app, built in:
 
 The former Finance Path app, built in, and kept **out of the vault**:
 
-- **PIN lock** (locks on start, after 5 minutes away, and after 10 wrong tries forgets the device's copy); data encrypted on the device and synced to an encrypted gist.
+- **PIN lock** (locks on start, after 5 minutes away, and after 10 wrong tries forgets the device's copy); data encrypted on the device and synced, encrypted with Finance's own passphrase, through your sync service (kept apart from your notes; changes reach open devices at once), or a GitHub gist before Move to the sync service.
 - **Overview**: net worth over time (net of loans), this month (its expenses split into recurring and one-off), upcoming payments.
 - **Choose what counts in the total**: each investment can be left out of the total (Investments → Choose the total, or the switch in its edit sheet). Net worth, its chart, the Home card and the combined projection then leave it out; it keeps its page, is marked "Not in total", and can still be picked on Projection.
 - **Cash flow**: transactions by day or category, or **Recurring**: the month's expenses split into recurring (recurring items and loan payments) and one-off, each recurring item with what it cost that month, the ones not due that month (a yearly bill) with their next date, the one-off spending by category, what recurring costs come to in an average month, and the 12-month chart as recurring against one-off; categories, recurring items (every month, every 2 months or every year), purchases in payments, search, a 12-month chart.

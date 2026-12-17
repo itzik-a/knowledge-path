@@ -553,6 +553,16 @@ let onInbox = () => {};
 /** What to do when a link was shared to the capture inbox (src/jobs/start.ts: file it). */
 export function whenInbox(f: () => void) { onInbox = f; }
 
+// ── an app's own data outside the vault (hub-sync /x/<name>; Finance: src/finance/state/sync.ts) ──
+/** `body`: the sealed text, null when there's none yet, missing when `known` is still the version. */
+export interface Extra { ver: number; at: number; body?: string | null }
+export const extraGet = (name: string, known?: number) => hubApi()<Extra>("GET", `/x/${name}${known ? `?known=${known}` : ""}`);
+/** Write from version `base` (0: the first); a 409 HubError when another device wrote meanwhile. */
+export const extraPut = (name: string, body: string, base: number) => hubApi()<{ ver: number; at: number }>("PUT", `/x/${name}`, { body, base });
+const extraListeners = new Set<(name: string) => void>();
+/** Told when an app's data changed on the service (its name), or "*" after reconnecting (anything may have). */
+export function whenExtraChanged(f: (name: string) => void): () => void { extraListeners.add(f); return () => { extraListeners.delete(f); }; }
+
 export async function startLive() {
   if (ws || !hubActive() || !signedIn() || document.visibilityState !== "visible") return;
   clearTimeout(retryTimer);
@@ -569,9 +579,11 @@ export async function startLive() {
   socket.onopen = () => { retry = 0; };
   socket.onmessage = (e) => {
     try {
-      const msg = JSON.parse(String(e.data)) as { type: string; seq?: number; by?: string; epoch?: string };
+      const msg = JSON.parse(String(e.data)) as { type: string; seq?: number; by?: string; epoch?: string; name?: string };
       if (msg.type === "changed" && msg.by !== hubConfig()?.id) onRemote();
       if (msg.type === "inbox") onInbox(); // a link shared from the phone (src/jobs/inbox.ts)
+      if (msg.type === "x" && msg.name) extraListeners.forEach((f) => f(msg.name!));
+      if (msg.type === "hello") extraListeners.forEach((f) => f("*"));
       if ((msg.type === "hello" || msg.type === "pong") && mirror && ((msg.seq !== undefined && msg.seq !== mirror.seq) || (msg.epoch != null && mirror.epoch != null && msg.epoch !== mirror.epoch))) onRemote();
     } catch { /* not ours */ }
   };

@@ -20,7 +20,9 @@ export const AUTO_LOCK_MS = 5 * 60_000;
 const AAD = new TextEncoder().encode("knowledge-path:finance-lock:v1");
 
 /** The gist connection, as Finance Path keeps it in `financePath.gist` (the token and the derived key, never the passphrase). */
-export interface SyncCfg { token: string; gistId?: string; key?: string; salt?: string; iter?: number }
+/** Where Finance syncs: a gist (`token`, `gistId`), or with `via: "hub"` the sync service (signed in for the vault;
+    `token` empty), and `old`, the gist it moved from, until it's deleted. `key` / `salt` / `iter`: the passphrase's. */
+export interface SyncCfg { token: string; gistId?: string; key?: string; salt?: string; iter?: number; via?: "hub"; old?: { token: string; gistId: string } }
 export interface Secrets { local: string; sync?: SyncCfg | null }
 interface Sealed { v: 1; len: number; salt: string; iter: number; iv: string; data: string }
 

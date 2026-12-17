@@ -1386,8 +1386,8 @@ One limit no web app escapes: on iOS it can't sync while closed (Safari has no s
 178. **Wrap-up**: GitHub vault code paths and token settings removed once the service has run for a while; FEATURES.md, CLAUDE.md, README; audit screens for the new settings, Storage, Versions, the passkey and passphrase sheets; deploy and a new .dmg. **In part**: docs, audit screens `sh-settings-hub-*`, deploy. The GitHub code paths stay until the service has run a while.
 
 ### Later, if wanted
-- Finance's gist, Language Path's and Piano Path's on the same service (one service for all apps, like the push Worker); the watch's gist stays as it is.
-- Export as Markdown on a tap (a folder or a zip, plain, for Obsidian or another app); a live Mac copy of the vault for Obsidian, Spotlight and Time Machine (not wanted for now, 2026-12-17).
+- Finance's gist, Language Path's and Piano Path's on the same service (one service for all apps, like the push Worker); the watch's gist stays as it is. **Finance done** 2026-12-17: hub-sync's `/x/<name>` (one versioned sealed text per app), Move to the sync service in Finance settings, other devices follow by themselves, Delete the old gist.
+- Export as Markdown on a tap (a folder or a zip, plain, for Obsidian or another app; **done** 2026-12-17 as a .zip, locked notes kept locked); a live Mac copy of the vault for Obsidian, Spotlight and Time Machine (not wanted for now, 2026-12-17).
 - A domain of my own instead of `pages.dev`.
 - Face ID unlocking the vault key through the passkey (the WebAuthn PRF extension; iOS / macOS 18+, uneven reports, to try on my devices first).
 - A native shell on iOS for syncing while closed, a share sheet and widgets ($99/yr Apple developer account).
