@@ -28,7 +28,7 @@ const sizeOf = (w?: number) => (!w ? "full" : w <= IMAGE_SIZES.small ? "small" :
 export function imageMenu(r: ImageRef, open: () => void) {
   const { target, note } = r;
   const cur = sizeOf(r.width);
-  const size = (label: string, w: number | undefined, key: string) => ({ label: `${cur === key ? "✓ " : ""}${label}`, run: () => { if (note) setImageOpts(note, target, { width: w }); } });
+  const size = (label: string, w: number | undefined, key: string) => ({ label, checked: cur === key, run: () => { if (note) setImageOpts(note, target, { width: w }); } });
   return [
     { label: "Open", run: open },
     ...(note ? [

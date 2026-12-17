@@ -851,6 +851,18 @@ export const SCREENS: Screen[] = [
     await sleep(300);
     if (!(await c.p.tapText("Medium", ".menu-list"))) return c.fail("No Medium in the picture's menu");
     await sleep(700);
+    // a short picture (a strip of a screenshot): its menu shows whole (it was cut off at the picture's edge)
+    await c.p.eval(`__audit.addPicture(decodeURIComponent(location.hash.slice(5)), 900, 120)`);
+    await sleep(1200);
+    await c.p.eval(`(() => { const all = document.querySelectorAll(".img-embed"); const e = all[all.length - 1]; e.scrollIntoView({ block: "center" }); })()`);
+    await sleep(400);
+    const opened = await c.p.eval<boolean>(`(() => { const all = document.querySelectorAll(".img-embed .img-more .menu > button"); const b = all[all.length - 1]; if (!b) return false; b.click(); return true; })()`);
+    if (!opened) return c.fail("No ⋯ on the short picture");
+    await sleep(300);
+    const hidden = await c.p.eval<string[]>(`[...document.querySelectorAll(".img-embed .menu-list button")].filter((b) => { const r = b.getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !el || !b.contains(el); }).map((b) => b.textContent)`);
+    if (hidden.length) c.fail(`The picture's menu is cut off or covered: ${hidden.join(", ")}`);
+    await c.p.key("Escape");
+    await sleep(700);
     const w = await c.p.eval<number>(`document.querySelector(".img-embed")?.getBoundingClientRect().width ?? 0`);
     if (Math.abs(w - 480) > 2) c.fail(`Medium should be 480px wide, it's ${Math.round(w)}`);
     const text = await c.p.eval<string>(`__audit.read(decodeURIComponent(location.hash.slice(5)) + ".md") ?? __audit.read(decodeURIComponent(location.hash.slice(5))) ?? ""`);

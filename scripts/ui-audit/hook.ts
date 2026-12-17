@@ -54,6 +54,7 @@ type Audit = {
   images: () => Promise<{ note: string; images: string[] }>;
   /** a picture no note shows any more (the note keeps one) */
   unusedImage: () => Promise<void>;
+  addPicture: (note: string, w: number, h: number) => Promise<void>;
   pictureFile: (w: number, h: number, type: string) => Promise<File>;
   /** Forget the passphrase on this device (locked notes and files show locked). */
   lockDevice: () => Promise<void>;
@@ -193,6 +194,9 @@ const audit: Audit = {
     g.fillStyle = "#2A2C40"; g.beginPath(); g.moveTo(0, h); g.lineTo(w * 0.3, h * 0.55); g.lineTo(w * 0.55, h * 0.8); g.lineTo(w * 0.8, h * 0.6); g.lineTo(w, h * 0.75); g.lineTo(w, h); g.fill();
     const blob = await new Promise<Blob>((res) => c.toBlob((b) => res(b!), type, 0.9));
     return new File([blob], type === "image/png" ? "screenshot.png" : "IMG_0412.jpg", { type });
+  },
+  async addPicture(note, w, h) {
+    await addImages(note, [await audit.pictureFile(w, h, "image/jpeg")], { end: true });
   },
   async unusedImage() {
     const { note } = await audit.images();

@@ -1,6 +1,6 @@
 
 /* Small shared UI pieces. */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { IconCheck, IconChevronDown, IconMinus, IconPlus } from "./Icons";
 import { backdropClose, swallowClick } from "../lib/backdrop";
 
@@ -138,6 +138,22 @@ export function Menu({ label, items, up, icon, className, text, start }: {
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  // the list fits on screen: opened upward when there's no room below and more above, and scrolling when neither has
+  // room for it all
+  const [flip, setFlip] = useState<{ up: boolean; max?: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!open) { setFlip(null); return; }
+    const el = list.current, btn = ref.current;
+    if (!el || !btn) return;
+    const b = btn.getBoundingClientRect();
+    const vh = window.visualViewport?.height ?? window.innerHeight;
+    const below = vh - b.bottom - 12, above = b.top - 12;
+    const h = el.scrollHeight;
+    const goUp = up ? !(h > above && below > above) : h > below && above > below;
+    const room = goUp ? above : below;
+    setFlip({ up: goUp, max: h > room ? Math.max(120, room) : undefined });
+  }, [open, up]);
   useEffect(() => {
     if (!open) return;
     const off = (e: Event) => { if (!ref.current?.contains(e.target as Node)) { setOpen(false); swallowClick(); } };
@@ -160,7 +176,8 @@ export function Menu({ label, items, up, icon, className, text, start }: {
         ? <button type="button" className="menu-pick" title={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><span className="clamp1">{text}</span><IconChevronDown width={14} height={14} /></button>
         : <button type="button" className="icon-btn subtle" aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen((o) => !o)}>{icon}</button>}
       {open && (
-        <div className={`menu-list${up ? " up" : ""}${start ? " start" : ""}${marks ? " has-marks" : ""}`} role="menu">
+        <div ref={list} className={`menu-list${(flip ? flip.up : up) ? " up" : ""}${start ? " start" : ""}${marks ? " has-marks" : ""}`} role="menu"
+          style={flip?.max ? { maxHeight: flip.max, overflowY: "auto", overscrollBehavior: "contain" } : undefined}>
           {shown.map((it, i) => it === "-"
             ? <hr key={`sep${i}`} role="separator" />
             : (
