@@ -112,3 +112,17 @@ describe("hidden titles", () => {
     expect(await c.seal("Notes/Locked 0a1b2c3d.md", withTitle(sealed, "Oops"))).toBeNull();
   });
 });
+
+describe("a locked note whose frontmatter doesn't parse", () => {
+  const broken = `---\nprivate: true\ntopics: [philosophy\n---\nmy secret body\n`;
+  it("is still locked, so it never goes out in the clear", async () => {
+    expect(isPrivate(broken)).toBe(true);
+    const out = await makeCodec(() => "pass").seal("Notes/Locked abcd1234.md", broken);
+    expect(out).not.toContain("my secret body");
+    expect(await makeCodec(() => "").seal("Notes/Locked abcd1234.md", broken)).toBeNull();
+  });
+  it("is not locked when it says private: false or says nothing", () => {
+    expect(isPrivate(`---\nprivate: false\n---\nx`)).toBe(false);
+    expect(isPrivate(`---\ntopics: [a\n---\nx`)).toBe(false);
+  });
+});

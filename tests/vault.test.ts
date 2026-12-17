@@ -375,3 +375,12 @@ describe("onlyTags (a new note made in a tag's section, PLAN.md §33)", () => {
     expect(parseDoc("Notes/Untitled.md", "\nA thought\n#dev").title).toBe("A thought");
   });
 });
+
+describe("setFrontmatter on frontmatter that isn't valid YAML", () => {
+  it("changes only the patched keys and keeps every other line", async () => {
+    const { setFrontmatter } = await import("../shared/vault.ts");
+    const broken = `---\ntitle: "Secret"\nprivate: true\ntopics: [philosophy\npinned: old\nlist:\n  - a\n---\nbody\n`;
+    const out = setFrontmatter(broken, { pinned: "2026-12-17", list: undefined, remind: "09:30" });
+    expect(out).toBe(`---\ntitle: "Secret"\nprivate: true\ntopics: [philosophy\npinned: 2026-12-17\nremind: "09:30"\n---\nbody\n`);
+  });
+});

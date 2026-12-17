@@ -33,7 +33,12 @@ const ITERATIONS = 220_000;
 const MIN_ITER = 220_000, MAX_ITER = 2_000_000;
 const SEALED_RE = /^\s*(?:%%)?🔐γ (?:💡[^]*?💡)?([A-Za-z0-9+/]+={0,2}) 🔐(?:%%)?\s*$/u;
 
-export const isPrivate = (text: string) => splitFrontmatter(text).fm.private === true;
+/** A locked note. Also when its frontmatter doesn't parse as YAML but has a `private: true` line: a broken property
+    elsewhere must never send the note in the clear (it fails closed). */
+export function isPrivate(text: string): boolean {
+  const { fm, raw } = splitFrontmatter(text);
+  return fm.private === true || (fm.private == null && raw != null && /^private:[ \t]*(?:true|True|TRUE|yes|Yes)[ \t]*(?:#.*)?$/m.test(raw));
+}
 
 /** The base64 payload when a body is one encrypted block, else null. */
 export function sealedPayload(body: string): string | null {

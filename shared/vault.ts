@@ -76,8 +76,10 @@ export function setFrontmatter(text: string, patch: Record<string, unknown>): st
   let doc: Document;
   try {
     doc = m && m[1] ? parseDocument(m[1]) : new Document({});
-    if (doc.errors.length || (doc.contents && !isMap(doc.contents))) doc = new Document({});
   } catch { doc = new Document({}); }
+  // frontmatter that doesn't parse (an Obsidian edit gone wrong): change only the patched keys' own lines and keep
+  // every other line as written, rather than starting over with the patch alone (that erased the note's properties)
+  if (m && m[1] && (doc.errors.length || (doc.contents && !isMap(doc.contents)))) return patchLines(m[1], patch) + body;
   if (!doc.contents) doc.contents = doc.createNode({}) as Document["contents"];
   for (const [k, v] of Object.entries(patch)) {
     if (v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0)) doc.delete(k);
@@ -92,6 +94,29 @@ export function setFrontmatter(text: string, patch: Record<string, unknown>): st
   if (!map?.items?.length) return body;
   const yaml = doc.toString({ lineWidth: 0 }).replace(/\n+$/, "");
   return `---\n${yaml}\n---\n${body}`;
+}
+
+/** setFrontmatter on frontmatter that isn't valid YAML: each patched key's line (and the indented lines under it)
+    goes, and the key is written again as its own line at the end; the other lines stay as they are. */
+function patchLines(raw: string, patch: Record<string, unknown>): string {
+  const keys = new Set(Object.keys(patch));
+  const out: string[] = [];
+  let dropping = false;
+  for (const line of raw.split(/\r?\n/)) {
+    const key = /^([^\s#:][^:]*?):(?:\s|$)/.exec(line)?.[1];
+    if (key != null) dropping = keys.has(key);
+    else if (!/^\s/.test(line) && line.trim()) dropping = false;
+    if (!dropping) out.push(line);
+  }
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0)) continue;
+    const one = new Document({});
+    if (typeof v === "string" && CLOCK.test(v)) { const n = one.createNode(v) as Scalar; n.type = "QUOTE_DOUBLE"; one.set(k, n); }
+    else one.set(k, v);
+    out.push(one.toString({ lineWidth: 0 }).replace(/\n+$/, ""));
+  }
+  while (out.length && !out[out.length - 1].trim()) out.pop();
+  return out.length ? `---\n${out.join("\n")}\n---\n` : "";
 }
 
 // ── Created and updated ───────────────────────────────────────
