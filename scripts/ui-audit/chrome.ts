@@ -159,6 +159,11 @@ export class Page {
     })()`);
   }
 
+  /** a mouse over (x, y), for :hover (fine pointers only) */
+  async hoverAt(x: number, y: number) {
+    await this.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  }
+
   async tapAt(x: number, y: number) {
     if (this.device.touch) {
       await this.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });

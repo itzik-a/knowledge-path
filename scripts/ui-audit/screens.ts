@@ -207,6 +207,14 @@ export const SCREENS: Screen[] = [
     if (inset < 8) c.fail(`The graph settings' switches are ${inset}px from the panel's edge`);
   } },
   { id: "inbox", name: "Inbox", hash: "#inbox", bottom: true },
+  { id: "inbox-hover", name: "Inbox: a row under the mouse, clear of + Topic", hash: "#inbox", on: ["mac"], steps: async ({ p, fail }) => {
+    const at = await p.eval<[number, number] | null>(`(() => { const r = document.querySelector(".inbox-item .item-row")?.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : null; })()`);
+    if (!at) return fail("No Inbox row");
+    await p.hoverAt(at[0], at[1]);
+    await sleep(300);
+    const gap = await p.eval<number>(`(() => { const it = document.querySelector(".inbox-item"), row = it.querySelector(".item-row"), next = it.querySelector(".item-list ~ *"); return next.getBoundingClientRect().top - row.getBoundingClientRect().bottom; })()`);
+    if (gap < 4) fail(`The hovered row's wash is ${Math.round(gap)}px from what comes under it`);
+  } },
   { id: "feed", name: "Inbox → Feed", hash: "#inbox/feed", bottom: true },
   { id: "feed-settings", name: "Feed settings", hash: "#inbox/feed/settings", bottom: true },
   { id: "paths", name: "Study paths", hash: "#paths" },

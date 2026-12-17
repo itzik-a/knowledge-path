@@ -3104,7 +3104,9 @@ body:has(.main.flat) { background: var(--surface); }
 .inbox-list { display: grid; }
 .inbox-list > .inbox-item { padding: 6px 0 14px; }
 .inbox-list > .inbox-item + .inbox-item { border-top: 1px solid var(--line); }
-.main.flat .inbox-item .item-list { margin: 0 0 -6px; }
+/* the row's hover wash stays clear of + Topic: no pull-up under the list, a shorter row foot instead */
+.main.flat .inbox-item .item-list { margin: 0; }
+.main.flat .inbox-item .item-list > li > .item-row { padding-bottom: 8px; }
 /* the feed: entries on the page with hairlines; Keep a soft accent, Dismiss quiet */
 .main.flat .feed-day { gap: 0; }
 .main.flat .feed-day-head { padding: 0 0 4px; }
