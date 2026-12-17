@@ -44,7 +44,8 @@ export function previewOf(ix: Index, id: string): LaunchPreview | null {
   if (!id.startsWith("doc:")) return null;
   const d = ix.docs.get(id.slice(4));
   if (!d) return null;
-  if (d.sealed || (d.private && !d.body.trim())) return { title: d.title, meta: "Locked note", html: "", locked: true };
+  // a locked note shows only that it's locked, even opened on this device (the launcher floats over other apps)
+  if (d.sealed || d.private) return { title: d.title, meta: "Locked note", html: "", locked: true };
   const r = d.resource;
   if (r) {
     const parts = [r.summary ? `> ${r.summary.replace(/\n+/g, "\n> ")}` : "", d.body.trim()].filter(Boolean).join("\n\n");
