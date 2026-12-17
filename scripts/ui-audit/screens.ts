@@ -839,6 +839,10 @@ export const SCREENS: Screen[] = [
     if (shown[0] !== 2400) c.fail(`The photo should be shrunk to 2400 px wide, it's ${shown[0]}`);
     const over = await c.p.eval<number>(`(() => { const col = document.querySelector(".note-card-main")?.getBoundingClientRect(); return Math.max(0, ...[...document.querySelectorAll(".img-embed")].map((e) => e.getBoundingClientRect().right - (col?.right ?? 0))); })()`);
     if (over > 1) c.fail(`A picture runs ${Math.round(over)}px past the note`);
+    // beside the list (wide screens): the note's row shows its first picture
+    if (await c.p.eval<boolean>(`!!document.querySelector(".nlist-row[aria-current]")`)) {
+      if (!(await c.p.eval<boolean>(`!!document.querySelector(".nlist-row[aria-current] .nl-thumb img")?.naturalWidth`))) c.fail("The note's row in the list has no picture");
+    }
   } },
   { id: "note-image-medium", name: "A picture set to Medium", hash: "#home", on: ["mac", "tablet"], steps: async (c) => {
     await c.p.eval(`__audit.images().then((x) => { location.hash = "#doc/" + x.note.split("/").map(encodeURIComponent).join("/"); })`);

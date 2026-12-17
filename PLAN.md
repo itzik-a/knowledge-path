@@ -1401,7 +1401,7 @@ One limit no web app escapes: on iOS it can't sync while closed (Safari has no s
 - **The name** (2026-12-17): `minervault-hub` (Pages project, so `minervault-hub.pages.dev` unless Cloudflare adds letters).
 - **The device copy** (2026-12-17): plain in IndexedDB as now; locked notes and locked files stay sealed.
 
-## 44. Images in notes (planned 2026-12-17)
+## 44. Images in notes (planned and built 2026-12-17)
 
 Pictures in a note the way Apple Notes and Bear have them: dropped in on the Mac, pasted, or picked from Photos or the camera on the iPhone and iPad, shown in place, opened full screen.
 

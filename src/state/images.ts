@@ -129,6 +129,23 @@ export function useImage(target: string): ImageState {
   return s;
 }
 
+/** A picture's address only when this device keeps it (lists never download one); null otherwise. */
+export function useLocalImage(target: string): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const look = () => {
+      const path = imagePath(target);
+      if (!path || !here.has(path)) return;
+      imageUrl(path).then((u) => { if (alive) setUrl(u); }, () => {});
+    };
+    look();
+    listeners.add(look);
+    return () => { alive = false; listeners.delete(look); };
+  }, [target]);
+  return url;
+}
+
 // ── adding ────────────────────────────────────────────────────
 
 const lockedNote = (note: string) => { const c = readFile(note); return c != null && (isPrivate(c) || isSealed(c)); };

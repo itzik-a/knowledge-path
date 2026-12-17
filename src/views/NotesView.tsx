@@ -22,6 +22,8 @@ import { PanesContext, usePanes } from "../lib/panes";
 import { usePinnedTags } from "../state/tagpins";
 import { readFile, useIndex } from "../state/store";
 import { findSketch } from "../state/sketches";
+import { useLocalImage } from "../state/images";
+import { imageEmbeds } from "../../shared/images.ts";
 import { parseSketch, sketchEmbeds, sketchMarkup } from "../../shared/sketch.ts";
 import { DocPage } from "./DocPage";
 import { newNoteIn } from "./Notes";
@@ -217,23 +219,43 @@ function NoteLine({ d, sort, sel, current }: { d: Doc; sort: NoteSort; sel: Sele
   return <li><a className="item-row nlist-row" href={docHref(d.path)} aria-current={current ? "page" : undefined}>{inner}</a></li>;
 }
 
-/** The first sketch (drawn without its paper) or web image in a note, as a small square; nothing when there's none.
-    Locked notes get none, so nothing of them shows in the list. */
+/** The note's first picture, sketch (drawn without its paper) or web image, as a small square; nothing when there's
+    none. A picture shows only from this device's copy (the list never downloads one). Locked notes get none, so
+    nothing of them shows in the list. */
 const NoteThumb = memo(function NoteThumb({ body }: { body: string }) {
   const thumb = useMemo(() => {
-    const name = sketchEmbeds(body)[0];
-    const p = name ? findSketch(name) : undefined;
-    const svg = p ? readFile(p) : undefined;
-    const s = svg ? parseSketch(svg) : null;
-    if (s) return { svg: sketchMarkup({ ...s, paper: undefined }, "nl-thumb-svg") };
-    const img = /!\[[^\]\n]*\]\((https:\/\/[^\s)]+)[^)\n]*\)/.exec(body)?.[1];
-    return img ? { src: img } : null;
+    const at = (re: RegExp) => { const m = re.exec(body); return m ? m.index : Infinity; };
+    const firstPic = imageEmbeds(body)[0];
+    const firstSketch = at(/!\[\[[^\]\n]+\.svg(?:\|[^\]\n]*)?\]\]/i);
+    const web = /!\[[^\]\n]*\]\((https:\/\/[^\s)]+)[^)\n]*\)/.exec(body);
+    const order = [
+      { k: "pic" as const, i: firstPic?.index ?? Infinity },
+      { k: "sketch" as const, i: firstSketch },
+      { k: "web" as const, i: web?.index ?? Infinity },
+    ].filter((x) => Number.isFinite(x.i)).sort((x, y) => x.i - y.i);
+    for (const { k } of order) {
+      if (k === "pic") return { pic: firstPic!.target };
+      if (k === "web") return { src: web![1] };
+      const name = sketchEmbeds(body)[0];
+      const p = name ? findSketch(name) : undefined;
+      const svg = p ? readFile(p) : undefined;
+      const s = svg ? parseSketch(svg) : null;
+      if (s) return { svg: sketchMarkup({ ...s, paper: undefined }, "nl-thumb-svg") };
+    }
+    return null;
   }, [body]);
   if (!thumb) return null;
+  if (thumb.pic) return <PicThumb target={thumb.pic} />;
   return thumb.svg != null
     ? <span className="nl-thumb sketch" aria-hidden="true" dangerouslySetInnerHTML={{ __html: thumb.svg }} />
     : <span className="nl-thumb" aria-hidden="true"><img src={thumb.src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={(e) => { (e.currentTarget.parentElement as HTMLElement).hidden = true; }} /></span>;
 });
+
+function PicThumb({ target }: { target: string }) {
+  const url = useLocalImage(target);
+  if (!url) return null;
+  return <span className="nl-thumb" aria-hidden="true"><img src={url} alt="" decoding="async" /></span>;
+}
 
 /** The sections, the tags and the folders: the left column, or the sheet on a phone. */
 function NotesNav({ listed, section, today, prefs, setPrefs, pick, side = false }: {
