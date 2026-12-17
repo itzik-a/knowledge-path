@@ -5,6 +5,11 @@
      change on every build, so a cached file is never stale.
    - Map tiles from OpenFreeMap (a trip's map, PLAN.md §34): network first, the copy kept for when there's no
      network (on a trip), at most MAP_MAX of them, the oldest dropped first.
+   - Same-origin requests with a query (the update check, src/lib/update.ts: `./?v=<time>`): the network only,
+     never kept (each one used to stay in the cache under its own address, forever).
+   - Cleaning up, at most once a day after the page loads: built files (assets/) no page has asked for in KEEP_MS
+     go (a deploy leaves the old version's files behind, and nothing else removes them), and so does anything
+     with a query an older version kept. When a file was last used is the `x-kp-used` header of its cached copy.
    - Anything else (the GitHub API, YouTube, images on other sites) is not touched. */
 const CACHE = "knowledge-path-v1";
 const MAP_CACHE = "knowledge-path-map";
@@ -50,13 +55,43 @@ async function page(req) {
   return (await cache.match(PAGE)) || network;
 }
 
+const DAY_MS = 864e5;
+const KEEP_MS = 30 * DAY_MS;
+const usedAt = (res) => Number(res.headers.get("x-kp-used")) || Date.parse(res.headers.get("date") || "") || 0;
+/** A copy of a response marked as used now. */
+function stamped(res) {
+  const headers = new Headers(res.headers);
+  headers.set("x-kp-used", String(Date.now()));
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 async function asset(req) {
+  if (new URL(req.url).search) return fetch(req);
   const cache = await caches.open(CACHE);
   const hit = await cache.match(req);
-  if (hit) return hit;
+  if (hit) {
+    // marked again at most once a day, so a file in use is never cleaned up
+    if (Date.now() - usedAt(hit) > DAY_MS) cache.put(req, stamped(hit.clone())).catch(() => {});
+    return hit;
+  }
   const res = await fetch(req);
-  if (res.ok) cache.put(req, res.clone());
+  if (res.ok) cache.put(req, stamped(res.clone())).catch(() => {});
   return res;
+}
+
+let cleanedAt = 0;
+async function cleanUp() {
+  if (Date.now() - cleanedAt < DAY_MS) return;
+  cleanedAt = Date.now();
+  const cache = await caches.open(CACHE);
+  for (const req of await cache.keys()) {
+    const u = new URL(req.url);
+    if (u.href === PAGE) continue;
+    if (u.search) { await cache.delete(req); continue; }
+    if (!u.pathname.includes("/assets/")) continue;
+    const res = await cache.match(req);
+    if (res && Date.now() - usedAt(res) > KEEP_MS) await cache.delete(req);
+  }
 }
 
 let mapPuts = 0;
@@ -84,7 +119,10 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method === "GET" && new URL(req.url).hostname === "tiles.openfreemap.org") { e.respondWith(mapTile(req)); return; }
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
-  e.respondWith(req.mode === "navigate" ? page(req) : asset(req));
+  if (req.mode === "navigate") {
+    e.respondWith(page(req));
+    e.waitUntil(cleanUp().catch(() => {}));
+  } else e.respondWith(asset(req));
 });
 
 /* Reminders by Web Push (PLAN.md §17). The payload is sealed for this device and opened by the browser; it's
