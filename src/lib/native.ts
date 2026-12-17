@@ -42,6 +42,23 @@ export function mac(): Promise<Bridge> {
   return bridge;
 }
 
+// ── the Keychain (lib.rs keychain_get / keychain_set; PLAN.md §43) ─────────────
+export type KeychainName = "secrets" | "passphrase";
+/** The main window of a Mac app build that has the Keychain commands (an older build, or another window: no). */
+const keychainHere = () => inMacApp() && !isCaptureWindow() && !isScratchWindow();
+
+/** A Keychain item: `{ value }` (null when there's none), or null when this device has no Keychain to use. */
+export async function keychainRead(name: KeychainName): Promise<{ value: string | null } | null> {
+  if (!keychainHere()) return null;
+  try { return { value: await (await mac()).invoke<string | null>("keychain_get", { name }) }; } catch { return null; }
+}
+
+/** Keep (or with null remove) a Keychain item. False when it couldn't. */
+export async function keychainWrite(name: KeychainName, value: string | null): Promise<boolean> {
+  if (!keychainHere()) return false;
+  try { await (await mac()).invoke("keychain_set", { name, value }); return true; } catch { return false; }
+}
+
 /** Open a link in the default browser. */
 export async function openOutside(url: string): Promise<void> {
   const { invoke } = await mac();

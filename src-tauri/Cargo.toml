@@ -26,6 +26,10 @@ serde_json = "1"
 url = "2"
 tauri-plugin-deep-link = "2"
 
+# the device's secrets and passphrase in the macOS Keychain (keychain_get / keychain_set in lib.rs)
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3"
+
 [profile.release]
 codegen-units = 1
 lto = true

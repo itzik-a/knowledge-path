@@ -224,7 +224,7 @@ Always from the device, with its own key; the vault's GitHub Action never calls 
 - One passphrase per device unlocks them; without it, locked notes stay sealed and are never sent in the clear.
 - **Locked files**: attach PDFs, pictures, text or any file to a note or journal entry (the paperclip, More → Attach a file, `/file`, the keyboard bar, or Attach files in the + sheet's Note form). They're always encrypted, on the device as well as in the vault, with their names hidden. Pictures show in the note, PDFs open in the reader, text files in a viewer, and anything else can be shared or downloaded. Up to 20 MB each on GitHub, 512 MB on the sync service. Changing the passphrase doesn't re-upload them.
 - The food log is always locked; Finance never touches the vault.
-- **Secrets on the device**: the vault token, the Claude and Google keys, the push and gist settings and the sync service's session are sealed with a key that never leaves the browser (IndexedDB, not readable text); the passphrase is kept only as keys that can't be read back.
+- **Secrets on the device**: the vault token, the Claude and Google keys, the push and gist settings and the sync service's session are sealed with a key that never leaves the browser (IndexedDB, not readable text); the passphrase is kept only as keys that can't be read back. In the Mac app, whose window can't keep such keys, they're in the macOS Keychain instead.
 
 ## 19. Organising: search, pins, select mode
 

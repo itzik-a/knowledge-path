@@ -31,7 +31,7 @@ import { SearchSection } from "./SearchSettings";
 import { PrivateForm } from "./PrivateNotes";
 import { How, Sheet, Switch, closeSheet } from "./ui";
 import { useFeed } from "../state/feed";
-import { secretsSealed } from "../lib/secrets";
+import { secretsWhere } from "../lib/secrets";
 import { CaptureShortcutSteps, ServiceConnected, SyncServiceSection } from "./SyncService";
 import { hubActive, useHubConfig } from "../state/hubsync";
 
@@ -281,9 +281,11 @@ function SyncSection() {
     <section className="dlg-section" aria-labelledby="sync-title">
       <h3 id="sync-title">Your vault</h3>
       {hub?.active ? <ServiceConnected /> : s.kind === "off" ? <Connect /> : <Connected />}
-      <p className="small muted">{secretsSealed()
-        ? "On this device the vault token, your Claude and Google keys and your passphrase are kept sealed with a key that never leaves this browser (not as readable text)."
-        : "This browser can't keep keys in its storage, so the vault token and keys are kept here as readable text."}</p>
+      <p className="small muted">{secretsWhere() === "keychain"
+        ? "In the Mac app, your tokens and keys and your passphrase are kept in the macOS Keychain (not as readable text)."
+        : secretsWhere() === "sealed"
+          ? "On this device the vault token, your Claude and Google keys and your passphrase are kept sealed with a key that never leaves this browser (not as readable text)."
+          : "This browser can't keep keys in its storage, so the vault token and keys are kept here as readable text."}</p>
     </section>
   );
 }

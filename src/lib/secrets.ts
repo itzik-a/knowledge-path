@@ -7,8 +7,12 @@
    Reads stay synchronous: `loadSecrets()` runs before the rest of the app is even imported (src/main.tsx), and
    opens them all into memory. Before that (tests, or a browser where IndexedDB fails) they're read from and written
    to localStorage as before. A plain value found in localStorage is moved in, and removed there only once the sealed
-   copy has been read back and opened. */
+   copy has been read back and opened.
+
+   The Mac app's window (WebKit, not Safari) can't keep a CryptoKey in IndexedDB: there the secrets are one item in
+   the macOS Keychain instead (JSON; src/lib/native.ts keychainRead / keychainWrite, lib.rs), moved in the same way. */
 import { getMeta, setMeta } from "../state/db";
+import { keychainRead, keychainWrite } from "./native";
 
 /** The localStorage names that hold secrets. */
 export const SECRET_NAMES = [
@@ -25,6 +29,7 @@ interface Sealed { iv: Uint8Array; ct: ArrayBuffer }
 
 let mem: Map<string, string> | null = null;
 let deviceKey: CryptoKey | null = null;
+let inKeychain = false;
 let writing: Promise<void> = Promise.resolve();
 
 const ls = (): Storage | null => (typeof localStorage === "undefined" ? null : localStorage);
@@ -49,7 +54,12 @@ async function theDeviceKey(): Promise<CryptoKey> {
 }
 
 async function writeAll(): Promise<void> {
-  if (!mem || !deviceKey) return;
+  if (!mem) return;
+  if (inKeychain) {
+    if (!(await keychainWrite("secrets", JSON.stringify(Object.fromEntries(mem))))) throw new Error("couldn't keep the secrets in the Keychain");
+    return;
+  }
+  if (!deviceKey) return;
   const out: Record<string, Sealed> = {};
   for (const [n, v] of mem) out[n] = await seal(deviceKey, v);
   await setMeta("secrets", out);
@@ -58,6 +68,7 @@ async function writeAll(): Promise<void> {
 /** Open every secret into memory; move plain ones out of localStorage. Never throws: on failure the secrets stay
     in localStorage as before. */
 export async function loadSecrets(): Promise<void> {
+  if (await loadFromKeychain()) return;
   if (typeof indexedDB === "undefined" || !globalThis.crypto?.subtle) return;
   try {
     const key = await theDeviceKey();
@@ -85,6 +96,35 @@ export async function loadSecrets(): Promise<void> {
   }
 }
 
+/** The Mac app: the secrets from the Keychain, and plain ones in localStorage moved there. False: no Keychain here. */
+async function loadFromKeychain(): Promise<boolean> {
+  const kept = await keychainRead("secrets");
+  if (!kept) return false;
+  try {
+    const m = new Map<string, string>(Object.entries(kept.value ? (JSON.parse(kept.value) as Record<string, string>) : {}));
+    const plain = SECRET_NAMES.filter((n) => ls()?.getItem(n) != null);
+    for (const n of plain) if (!m.has(n)) m.set(n, ls()!.getItem(n)!);
+    mem = m;
+    inKeychain = true;
+    if (plain.length) {
+      await writeAll();
+      // remove the plain copies only once the Keychain gives them back
+      const back = await keychainRead("secrets");
+      const got = back?.value ? (JSON.parse(back.value) as Record<string, string>) : {};
+      for (const n of plain) if (got[n] === m.get(n)) ls()?.removeItem(n);
+    }
+    return true;
+  } catch (e) {
+    console.warn("Secrets stay in localStorage:", e);
+    mem = null;
+    inKeychain = false;
+    return false;
+  }
+}
+
+/** Where this device keeps its secrets (Vault & settings). */
+export const secretsWhere = (): "keychain" | "sealed" | "plain" => (inKeychain ? "keychain" : mem ? "sealed" : "plain");
+
 /** A secret, or null. */
 export function getSecret(name: SecretName): string | null {
   if (mem) return mem.get(name) ?? null;
@@ -102,5 +142,3 @@ export function setSecret(name: SecretName, value: string | null): Promise<void>
   return writing;
 }
 
-/** Whether secrets are sealed on this device (for Vault & settings). */
-export const secretsSealed = () => mem != null;

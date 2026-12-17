@@ -1,10 +1,13 @@
 /* This device's passphrase for locked notes and files (shared/private.ts). Since PLAN.md §43 (milestone 169) the
    passphrase itself is never kept: what's kept is a pair of CryptoKeys made from it (PBKDF2 for the notes' keys,
    HMAC for locked names) that can be used but not read out, in IndexedDB meta "passKeys". A passphrase still in
-   localStorage from before is moved in, and removed there once the keys are read back and work. */
+   localStorage from before is moved in, and removed there once the keys are read back and work.
+   The Mac app's window can't keep a CryptoKey in IndexedDB: there the passphrase is kept in the macOS Keychain (item
+   "passphrase") and made into keys at each start; before that build it sat in localStorage, and is moved over. */
 import { useSyncExternalStore } from "react";
 import { passKeysOf, type PassKeys } from "../../shared/private.ts";
 import { getMeta, setMeta } from "../state/db";
+import { keychainRead, keychainWrite } from "./native";
 
 const LS = "knowledgePath.passphrase";
 const ls = new Set<() => void>();
@@ -31,13 +34,21 @@ export async function loadPassphrase(): Promise<void> {
     const kept = await getMeta<PassKeys>("passKeys");
     if (isKeys(kept) && (await works(kept))) current = kept;
   } catch { /* no IndexedDB: the plain one below */ }
+  const chain = current ? null : await keychainRead("passphrase");
+  if (chain?.value) current = await passKeysOf(chain.value);
   if (plain) {
-    if (!current) current = await passKeysOf(plain);
-    try {
-      await setMeta("passKeys", current);
-      const back = await getMeta<PassKeys>("passKeys");
-      if (isKeys(back) && (await works(back))) { current = back; localStorage.removeItem(LS); }
-    } catch { /* can't keep keys here: the passphrase stays where it was */ }
+    if (chain?.value) localStorage.removeItem(LS); // a leftover: the Keychain's is the one in use
+    else {
+      if (!current) current = await passKeysOf(plain);
+      let kept = false;
+      try {
+        await setMeta("passKeys", current);
+        const back = await getMeta<PassKeys>("passKeys");
+        if (isKeys(back) && (await works(back))) { current = back; kept = true; }
+      } catch { /* can't keep keys here: the Keychain, below */ }
+      if (!kept && chain && (await keychainWrite("passphrase", plain))) kept = (await keychainRead("passphrase"))?.value === plain;
+      if (kept) localStorage.removeItem(LS);
+    }
   }
   emit();
 }
@@ -50,12 +61,15 @@ export function getPassphrase(): PassKeys | null {
 /** Use this passphrase on this device (kept only as keys), or with null forget it. */
 export async function savePassphrase(pass: string | null): Promise<void> {
   current = pass ? await passKeysOf(pass) : null;
+  if (!pass) await keychainWrite("passphrase", null);
   try {
     await setMeta("passKeys", current);
     try { localStorage.removeItem(LS); } catch { /* none */ }
   } catch {
-    // IndexedDB can't keep the keys: fall back to the old way so the passphrase isn't asked for on every start
-    try { if (pass) localStorage.setItem(LS, pass); else localStorage.removeItem(LS); } catch { /* private mode */ }
+    // IndexedDB can't keep the keys (the Mac app's window): the Keychain, else the old way, so the passphrase isn't
+    // asked for on every start
+    if (pass && (await keychainWrite("passphrase", pass))) { try { localStorage.removeItem(LS); } catch { /* none */ } }
+    else { try { if (pass) localStorage.setItem(LS, pass); else localStorage.removeItem(LS); } catch { /* private mode */ } }
   }
   emit();
 }

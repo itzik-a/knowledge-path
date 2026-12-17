@@ -410,6 +410,57 @@ fn mac_info(app: AppHandle) -> MacInfo {
   }
 }
 
+// ── the Keychain ─────────────────────────────────────────────
+/// This device's secrets (the tokens and keys, one JSON item) and the passphrase for locked notes, as generic passwords
+/// in the login Keychain under the service "Knowledge Hub" (PLAN.md §43). The window's WebKit can't keep a CryptoKey
+/// in IndexedDB, so without this they'd sit in plain localStorage (src/lib/secrets.ts, src/lib/passphrase.ts). Only
+/// these names, only for the main window (capabilities/keychain.json gives the commands to it alone, too).
+const KEYCHAIN_SERVICE: &str = "Knowledge Hub";
+const KEYCHAIN_NAMES: [&str; 2] = ["secrets", "passphrase"];
+#[cfg(target_os = "macos")]
+const NOT_FOUND: i32 = -25300; // errSecItemNotFound
+
+fn keychain_check(window: &tauri::Window, name: &str) -> Result<(), String> {
+  if window.label() != "main" { return Err("the Keychain is only for the main window".into()); }
+  if !KEYCHAIN_NAMES.contains(&name) { return Err(format!("no Keychain item {name}")); }
+  Ok(())
+}
+
+#[tauri::command]
+async fn keychain_get(window: tauri::Window, name: String) -> Result<Option<String>, String> {
+  keychain_check(&window, &name)?;
+  #[cfg(target_os = "macos")]
+  {
+    match security_framework::passwords::get_generic_password(KEYCHAIN_SERVICE, &name) {
+      Ok(b) => String::from_utf8(b).map(Some).map_err(|_| "the Keychain item isn't text".to_string()),
+      Err(e) if e.code() == NOT_FOUND => Ok(None),
+      Err(e) => Err(e.to_string()),
+    }
+  }
+  #[cfg(not(target_os = "macos"))]
+  { Err("no Keychain here".into()) }
+}
+
+/// `value` null removes the item.
+#[tauri::command]
+async fn keychain_set(window: tauri::Window, name: String, value: Option<String>) -> Result<(), String> {
+  keychain_check(&window, &name)?;
+  #[cfg(target_os = "macos")]
+  {
+    use security_framework::passwords::{delete_generic_password, set_generic_password};
+    match value {
+      Some(v) => set_generic_password(KEYCHAIN_SERVICE, &name, v.as_bytes()).map_err(|e| e.to_string()),
+      None => match delete_generic_password(KEYCHAIN_SERVICE, &name) {
+        Ok(()) => Ok(()),
+        Err(e) if e.code() == NOT_FOUND => Ok(()),
+        Err(e) => Err(e.to_string()),
+      },
+    }
+  }
+  #[cfg(not(target_os = "macos"))]
+  { let _ = value; Err("no Keychain here".into()) }
+}
+
 /// `which`: "scratch" for the scratch note's shortcut (PLAN.md §28), else the launcher's (pages from before ask without it).
 #[tauri::command]
 fn set_shortcut(app: AppHandle, shortcut: String, which: Option<String>) -> Result<String, String> {
@@ -801,7 +852,8 @@ pub fn run() {
     .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
     .invoke_handler(tauri::generate_handler![
       mac_info, set_shortcut, set_browser_link, try_browser_link, tray_status, capture_take, capture_done, capture_open_app, quit_now, mac_log,
-      scratch_show, scratch_hide, open_take, follow_map_link, apple_books, kindle_open, kindle_run, kindle_close, kindle_data
+      scratch_show, scratch_hide, open_take, follow_map_link, apple_books, kindle_open, kindle_run, kindle_close, kindle_data,
+      keychain_get, keychain_set
     ])
     .setup(|app| {
       let h = app.handle().clone();

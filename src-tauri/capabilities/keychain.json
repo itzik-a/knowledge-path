@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "keychain",
+  "description": "The main window (the live site) may keep this device's secrets and its passphrase in the macOS Keychain (two items under \"Knowledge Hub\"; lib.rs keychain_get / keychain_set, which check the window and the name again). The launcher and scratch windows can't.",
+  "windows": ["main"],
+  "remote": { "urls": ["https://minervault-hub.pages.dev/*"] },
+  "permissions": ["allow-keychain-get", "allow-keychain-set"]
+}
