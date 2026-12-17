@@ -1344,7 +1344,7 @@ What changes: GitHub stops being where the vault lives (it becomes a read-only b
 
 **Where the vault lives, encrypted or not** (asked 2026-12-17):
 - **In Cloudflare**: only sealed. The service never holds a key, a passphrase or a plain path.
-- **On my devices**: the text vault in full and the files I've opened, in IndexedDB, **plain** as now (locked notes and locked files stay sealed), so search, links and the graph work at once. What guards it: the device's own encryption (FileVault, the iPhone's passcode), and from 168 an origin no other app shares. Sealing the device copy too, behind a PIN like Finance, is open question 2.
+- **On my devices**: the text vault in full and the files I've opened, in IndexedDB, **plain** as now (locked notes and locked files stay sealed), so search, links and the graph work at once. What guards it: the device's own encryption (FileVault, the iPhone's passcode), and from 168 an origin no other app shares. Sealing the device copy too, behind a PIN like Finance, was declined (2026-12-17).
 - **On GitHub**: the read-only vault keeps everything as it was at the move, **plain**, history included, until the repo is deleted. Only then is the vault sealed everywhere outside my devices.
 
 One limit no web app escapes: on iOS it can't sync while closed (Safari has no silent push or background sync). With the change log it catches up within a second or two of opening. "Already current when I open it" would take a native shell (Tauri on iOS, plus the $99/yr account) on the same service, a later step, not a different design.
@@ -1373,7 +1373,7 @@ One limit no web app escapes: on iOS it can't sync while closed (Safari has no s
 - **Cost**: Durable Objects on the Workers free plan (SQLite-backed; 5 GB per account, 100,000 requests a day); R2 free up to 10 GB, then $0.015 per GB a month (100 GB ≈ $1.35), downloads free.
 
 ### Milestones (168–178)
-168. **The hub's own address**: deploy from Cloudflare Pages to a free `pages.dev` address (e.g. `knowledge-hub.pages.dev`; `pages.dev` is a public suffix, so each project is its own origin and passkeys can belong to it). No domain to buy (the user, 2026-12-17); a bought domain can come later, but moving again means setting up each device and passkey again. The GitHub Pages site is kept until the switch. The Mac app's address and capability (`tauri.conf.json`, `capabilities/default.json`) and the push Worker's allowed origin move with it. A last github.io release (like Finance Path's) sends any unsent changes, then says "Moved to <address>" and writes nothing. Each device sets up once more on the new address: vault token, passphrase, Home Screen icon, reminders. Piano Path and Language Path move to their own addresses later, the same way.
+168. **The hub's own address**: deploy from Cloudflare Pages to a free `pages.dev` address (`minervault-hub.pages.dev`; `pages.dev` is a public suffix, so each project is its own origin and passkeys can belong to it). No domain to buy (the user, 2026-12-17); a bought domain can come later, but moving again means setting up each device and passkey again. The GitHub Pages site is kept until the switch. The Mac app's address and capability (`tauri.conf.json`, `capabilities/default.json`) and the push Worker's allowed origin move with it. A last github.io release (like Finance Path's) sends any unsent changes, then says "Moved to <address>" and writes nothing. Each device sets up once more on the new address: vault token, passphrase, Home Screen icon, reminders. Piano Path and Language Path move to their own addresses later, the same way.
 169. **No passphrase in localStorage**: the locked-notes key and the files key become non-extractable CryptoKeys in IndexedDB; the stored passphrase is removed on first start. The Claude key and the vault token sealed under a per-device key the same way. Settings say what's kept on this device.
 170. **The service**: `hub-sync` Worker + Durable Object (files, log, versions), `/changes`, `/push` with the version check, `/live`; tests against Miniflare with two pretend devices (refused stale write, merge and resend, removal, a burst of changes, reconnecting after a gap). Private repo created and deployed with my OK.
 171. **Passkey sign-in**: register, sign in, sessions, a recovery code, a list of signed-in devices with Sign out; adding a device.
@@ -1399,6 +1399,5 @@ One limit no web app escapes: on iOS it can't sync while closed (Safari has no s
 - **The GitHub vault**: read-only after the move; how long it stays is decided later.
 - **No Mac copy**: only the app needs to see the vault; the files stay Markdown so an export can open elsewhere later.
 
-### Open questions
-1. **The `pages.dev` name**: `knowledge-hub` (Cloudflare adds a few letters if it's taken), or another?
-2. **The device copy**: plain in IndexedDB as now (locked notes sealed), or the whole vault sealed on the device too, opened by a PIN or the passphrase each time the app starts, like Finance?
+- **The name** (2026-12-17): `minervault-hub` (Pages project, so `minervault-hub.pages.dev` unless Cloudflare adds letters).
+- **The device copy** (2026-12-17): plain in IndexedDB as now; locked notes and locked files stay sealed.
