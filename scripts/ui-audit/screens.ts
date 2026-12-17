@@ -411,6 +411,10 @@ export const SCREENS: Screen[] = [
     await sleep(700);
   } },
   { id: "link-suggestions", name: "A saved link with suggested topics and tags from its summary", hash: doc("Resources/BDNF and exercise.md") },
+  { id: "sh-paste-article", name: "Paste a link's article (before paste-saved-toast, which saves one)", hash: doc("Resources/A page that wouldn't load.md"), steps: async ({ p, fail }) => {
+    if (!(await p.tapText("Paste it", ".recipe-nudge"))) return fail("No Paste it in the nudge");
+    await sleep(700);
+  } },
   { id: "paste-saved-toast", name: "An article pasted: the toast offers Summarise and Undo", hash: doc("Resources/A page that wouldn't load.md"), steps: async ({ p, fail }) => {
     if (!(await p.tapText("Paste it", ".recipe-nudge"))) return fail("No Paste it in the nudge");
     await sleep(600);
@@ -423,10 +427,6 @@ export const SCREENS: Screen[] = [
     const off = await p.eval<string>(`[...document.querySelectorAll(".toast button")].map((b) => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || b.scrollWidth > b.clientWidth + 1 ? b.textContent : ""; }).filter(Boolean).join(", ")`);
     if (off) fail(`The toast's buttons don't fit: ${off}`);
     if (!(await p.eval<boolean>(`[...document.querySelectorAll(".btn")].some((b) => b.textContent.trim() === "Read here")`))) fail("No Read here after saving");
-  } },
-  { id: "sh-paste-article", name: "Paste a link's article", hash: doc("Resources/A page that wouldn't load.md"), steps: async ({ p, fail }) => {
-    if (!(await p.tapText("Paste it", ".recipe-nudge"))) return fail("No Paste it in the nudge");
-    await sleep(700);
   } },
   { id: "link-video", name: "A video link", hash: doc("Resources/Huberman Lab - Sleep Toolkit.md") },
   { id: "path", name: "A roadmap", hash: doc("Paths/Sleep roadmap.md"), bottom: true },
