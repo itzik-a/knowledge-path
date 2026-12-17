@@ -1,4 +1,4 @@
-/* #finance/settings: the PIN, sync with the gist, display and projection settings, the encrypted backup, examples.
+/* #finance/settings: the PIN, sync through the sync service, display and projection settings, the encrypted backup, examples.
    (Finance Path's Data & settings sheet, as a page; its theme and style pickers are the hub's own now.) */
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { buildBackup, importBackup, keyForPassphrase, openLocked, readBackup, saveBackup, type BackupInfo } from "../lib/backup";
@@ -42,7 +42,7 @@ function PinSection() {
   async function onForget() {
     const ok = await confirmAsk({
       title: "Forget Finance on this device?",
-      body: "Its encrypted copy here, the gist token and the keys are removed. The gist keeps everything: set Finance up again with a PIN and your passphrase. If this device doesn't sync, what's here is lost unless you have a backup.",
+      body: "Its encrypted copy here and the keys are removed. The sync service keeps everything: set Finance up again with a PIN and your passphrase. If this device doesn't sync, what's here is lost unless you have a backup.",
       ok: "Forget it", danger: true,
     });
     if (ok) forget();
@@ -107,7 +107,7 @@ function SettingsSection() {
   );
 }
 
-/** The Twelve Data key for stock and fund prices (synced, in the encrypted gist), and how the prices are doing. */
+/** The Twelve Data key for stock and fund prices (synced, encrypted), and how the prices are doing. */
 function MarketSection() {
   const s = useAppState();
   const { status } = useMarket();

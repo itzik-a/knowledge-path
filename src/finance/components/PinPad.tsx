@@ -41,7 +41,7 @@ export function PinPad({ compact, onOpened }: { compact?: boolean; onOpened?: ()
   async function onForget() {
     const ok = await confirmAsk({
       title: "Forget Finance on this device?",
-      body: "Its copy here is removed. If this device syncs, the gist keeps everything: set Finance up again with a new PIN and your passphrase. If it doesn't, what's here is lost unless you have a backup.",
+      body: "Its copy here is removed. If this device syncs, the sync service keeps everything: set Finance up again with a new PIN and your passphrase. If it doesn't, what's here is lost unless you have a backup.",
       ok: "Forget it", danger: true,
     });
     if (ok) forget();
@@ -83,7 +83,7 @@ export function PinSetup() {
       <PinInput value={pin} onChange={setPin} label="New PIN" autoFocus />
       <PinInput value={again} onChange={setAgain} label="The same PIN again" invalid={mismatch} />
       <p className={`small ${mismatch ? "form-error" : "muted"}`}>
-        {mismatch ? "The two don't match." : `Finance asks for it when the app opens and after 5 minutes away. ${MAX_TRIES} wrong tries and this device forgets Finance (the gist keeps it).`}
+        {mismatch ? "The two don't match." : `Finance asks for it when the app opens and after 5 minutes away. ${MAX_TRIES} wrong tries and this device forgets Finance (the sync service keeps it, if it syncs).`}
       </p>
       {err && <p className="form-error" role="alert">{err}</p>}
       <button className="btn primary" type="submit" disabled={!ok || busy}>{busy ? "Encrypting…" : "Set the PIN"}</button>

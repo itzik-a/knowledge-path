@@ -17,7 +17,7 @@ export async function joinVault(pass?: string): Promise<boolean> {
   const c = hubConfig()!;
   await setHubConfig({ ...c, active: true });
   refreshSyncStatus();
-  await syncNow(true);
+  await syncNow();
   void startLive();
   return true;
 }

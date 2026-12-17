@@ -1,5 +1,5 @@
 /* Backup to a file and back. Import merges (src/lib/merge.ts): nothing on this device is removed.
-   The file is always encrypted: it's the same Envelope as the gist file (src/lib/crypto.ts), sealed either with this
+   The file is always encrypted: it's the same Envelope as the synced file (src/lib/crypto.ts), sealed either with this
    device's sync key (so it opens with the sync passphrase in use when it was made) or, on a device that doesn't sync,
    with a passphrase chosen for the backup. Old plain-JSON backups (from before 2026-11-23) still import. */
 import { getState, normalize, replaceState, type AppState } from "../state/store";

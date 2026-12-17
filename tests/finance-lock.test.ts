@@ -85,18 +85,18 @@ describe("Finance's PIN", { timeout: 60_000 }, () => {
     expect(store.getState().txns.some((t) => t.note === NOTE)).toBe(true);
   });
 
-  it("starts from Finance Path's copy and keeps its gist connection sealed", async () => {
+  it("starts from Finance Path's copy and keeps its sync connection sealed", async () => {
     const fp = { ...store.defaults(), txns: [{ id: "t1", kind: "income", date: "2026-11-10", amount: 20000, currency: "ILS", categoryId: "c-salary", note: "Salary", updatedAt: 5 }] };
-    const sync = { token: "ghp_secretsecret", gistId: "g1", key: "a2V5", salt: "c2FsdA==", iter: 600000 };
+    const sync = { key: "c2VjcmV0c2VjcmV0", salt: "c2FsdA==", iter: 600000, via: "hub" as const };
     await lock.setUp("2468", { state: fp, sync });
     expect(store.getState().txns.find((t) => t.id === "t1")?.note).toBe("Salary");
     expect(lock.syncCfg()).toEqual(sync);
     await store.saved();
-    expect([...mem.values()].join("\n")).not.toContain("ghp_secretsecret");
+    expect([...mem.values()].join("\n")).not.toContain("c2VjcmV0c2VjcmV0");
     lock.lock();
     expect(lock.syncCfg()).toBeNull();
     await lock.unlock("2468");
-    expect(lock.syncCfg()?.token).toBe("ghp_secretsecret");
+    expect(lock.syncCfg()?.key).toBe("c2VjcmV0c2VjcmV0");
   });
 
   it("refuses PINs that aren't 4 to 8 digits", async () => {

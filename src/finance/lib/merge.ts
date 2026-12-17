@@ -1,4 +1,4 @@
-/* Merging two copies of the state (this device and the gist). Type-only imports, so it can be tested alone.
+/* Merging two copies of the state (this device and the synced one). Type-only imports, so it can be tested alone.
    - every list (sources, snapshots, txns, categories, recurring, loans): per item, the newer `updatedAt` wins
      (soft deletes win the same way)
    - settings: the copy with the newer `settings.updatedAt`, except the market-price key (`quotesKey`), which comes

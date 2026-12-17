@@ -1,4 +1,4 @@
-/* The app's saved state (localStorage `financePath.v1`, and encrypted in the gist file finance-path.json).
+/* The app's saved state (localStorage `financePath.v1`, and encrypted on the sync service).
    Every list item has `updatedAt` (sync merges per item by it) and an optional `deletedAt` (soft delete).
    Money amounts are plain numbers in the item's own currency. Dates are local "YYYY-MM-DD", months "YYYY-MM".
    New fields must be optional in normalize() (src/state/store.ts) so older saved copies still load. */
@@ -213,7 +213,7 @@ export interface Settings {
   spreadPct: number;
   /** the prime rate's history, for prime-linked loans, oldest first */
   prime?: PrimeRate[];
-  /** Twelve Data API key for stock and fund prices; synced (in the encrypted gist) so every device has it */
+  /** Twelve Data API key for stock and fund prices; synced (encrypted) so every device has it */
   quotesKey?: string;
   /** the order of the cards on Finance's pages (components/FinCards.tsx), by page; none = the default */
   cards?: Partial<Record<"overview" | "investments" | "source" | "projection", string[]>>;

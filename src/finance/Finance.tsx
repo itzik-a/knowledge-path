@@ -1,6 +1,6 @@
 /* Finance (Finance Path, moved in: PLAN.md §13): #finance (Overview), #finance/cashflow, #finance/investments[/<source id>
    | /loan/<id>], #finance/projection[/<source id>], #finance/settings. Loaded on first use (lazyPart). Nothing shows
-   until the PIN opens it (src/finance/state/lock.ts); the data is its own encrypted gist, never the vault. */
+   until the PIN opens it (src/finance/state/lock.ts); its data syncs as its own encrypted file, never in the vault. */
 import "./finance.css";
 import "./state/boot";
 import { PinPad, PinSetup } from "./components/PinPad";

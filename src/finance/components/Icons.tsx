@@ -41,9 +41,6 @@ export const IconPlus = (p: P) => (
 export const IconMinus = (p: P) => (
   <svg {...base({ width: 18, height: 18, strokeWidth: 2.2, ...p })}><path d="M5 12h14" /></svg>
 );
-export const IconExternal = (p: P) => (
-  <svg {...base({ width: 14, height: 14, strokeWidth: 2, ...p })}><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
-);
 export const IconRepeat = (p: P) => (
   <svg {...base({ width: 14, height: 14, strokeWidth: 2, ...p })}><path d="M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3" /></svg>
 );

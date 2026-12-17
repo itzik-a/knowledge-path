@@ -1401,6 +1401,7 @@ One limit no web app escapes: on iOS it can't sync while closed (Safari has no s
 - **The name** (2026-12-17): `minervault-hub` (Pages project, so `minervault-hub.pages.dev` unless Cloudflare adds letters).
 - **The device copy** (2026-12-17): plain in IndexedDB as now; locked notes and locked files stay sealed.
 - **GitHub sync removed** (2026-12-18, once the iPad had moved too): the app syncs only with the service. Gone: the GitHub client and its settings, the move, the Action's entry points (`enricher/run.ts`, `feed/run.ts`, `feed/files.ts`, `vault-template/`, `scripts/enrich-vault.sh`), Run now and EPUB requests in `.hub/requests/` and the EPUB and feed branches. Devices drop the old GitHub token from their secrets, and the first device to sync clears `.hub/requests/` and `.hub/moved.json` from the vault. The repo stays a read-only copy from the move. Also removed: Training's Bring in from Workout Path and the switch-over (the watch's files now follow the gist token alone), and the one-time `migrateLocked`.
+- **Finance's gist removed** (2026-12-18, every device confirmed on the service): `src/finance/state/sync.ts` talks only to `/x/finance`; the token connect, Move to the sync service, following, Delete the old gist and Training's token shortcut are gone, and an old gist connection is dropped when Finance opens (a moved one keeps its key, without the token). Finance's sync pill shows only when something needs attention.
 
 ## 44. Images in notes (planned and built 2026-12-17)
 

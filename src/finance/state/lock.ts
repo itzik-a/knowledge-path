@@ -1,9 +1,9 @@
 /* Finance's PIN (PLAN.md §13). Everything Finance keeps on this device is sealed:
    - localStorage `knowledgePath.finance.data`: the state, AES-GCM with a random key of this device's (`local`);
-   - localStorage `knowledgePath.finance.lock`: that key, the gist token and the sync key (`Secrets`), AES-GCM with a
+   - localStorage `knowledgePath.finance.lock`: that key and the sync key (`Secrets`), AES-GCM with a
      key from the PIN (PBKDF2-SHA256, its own salt).
    After the PIN they're in memory only, until Finance locks: when the app opens, AUTO_LOCK_MS after going away,
-   or from Lock. MAX_TRIES wrong PINs in a row and the device forgets Finance (the gist and passphrase bring it back).
+   or from Lock. MAX_TRIES wrong PINs in a row and the device forgets Finance (the sync service and passphrase bring it back).
    The store and the sync hook in with onOpen / onClose (src/finance/state/boot.ts wires them). */
 import { useSyncExternalStore } from "react";
 import { b64, unb64 } from "../lib/crypto";
@@ -19,10 +19,9 @@ export const MAX_TRIES = 10;
 export const AUTO_LOCK_MS = 5 * 60_000;
 const AAD = new TextEncoder().encode("knowledge-path:finance-lock:v1");
 
-/** The gist connection, as Finance Path keeps it in `financePath.gist` (the token and the derived key, never the passphrase). */
-/** Where Finance syncs: a gist (`token`, `gistId`), or with `via: "hub"` the sync service (signed in for the vault;
-    `token` empty), and `old`, the gist it moved from, until it's deleted. `key` / `salt` / `iter`: the passphrase's. */
-export interface SyncCfg { token: string; gistId?: string; key?: string; salt?: string; iter?: number; via?: "hub"; old?: { token: string; gistId: string } }
+/** Finance's sync on the sync service: `key` / `salt` / `iter` derived from the passphrase (never the passphrase).
+    `via` is always "hub" (a connection without it was a GitHub gist's, from before 2026-12-18, and is dropped). */
+export interface SyncCfg { key?: string; salt?: string; iter?: number; via: "hub" }
 export interface Secrets { local: string; sync?: SyncCfg | null }
 interface Sealed { v: 1; len: number; salt: string; iter: number; iv: string; data: string }
 
@@ -138,7 +137,7 @@ export function lock() {
   set(readSealed() ? "locked" : "none");
 }
 
-/** Forget Finance on this device (forgot the PIN, or too many wrong ones). The gist is untouched. */
+/** Forget Finance on this device (forgot the PIN, or too many wrong ones). The sync service is untouched. */
 export function forget() {
   pinKey = null; secrets = null; localKey = null;
   localStorage.removeItem(LOCK);

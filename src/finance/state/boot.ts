@@ -1,5 +1,5 @@
 /* Finance opening and locking (src/finance/state/lock.ts): the sealed state is read, recurring items and loan payments
-   that came due are added, the dollar rate refreshed, the gist synced and market prices read and refreshed
+   that came due are added, the dollar rate refreshed, the sync run and market prices read and refreshed
    (state/market.ts); locking clears them from memory.
    Imported by everything that shows Finance (Finance.tsx, the Home card), so the hooks are always in place. */
 import { refreshRate } from "../lib/fx";

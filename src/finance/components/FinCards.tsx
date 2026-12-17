@@ -1,6 +1,6 @@
 /* Finance's cards fold from their heading and can be put in another order, page by page (Overview, Investments, an
    investment's page, Projection). Which ones are folded is per device (localStorage FOLDS, like Home's cards); the
-   order is one choice for all devices (`settings.cards`, synced in the encrypted gist), set in the Arrange sheet
+   order is one choice for all devices (`settings.cards`, synced, encrypted), set in the Arrange sheet
    (drag by the handle, or ↑ ↓ on a focused handle). */
 import { useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { setSettings } from "../state/actions";
