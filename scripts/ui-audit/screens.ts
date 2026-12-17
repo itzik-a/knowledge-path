@@ -375,7 +375,12 @@ export const SCREENS: Screen[] = [
     await sleep(600);
     if (!(await p.eval<number>(`document.querySelectorAll(".cm-searchMatch, .cm-searchMatch-selected").length`))) fail("Find didn't find words that are in the note");
   } },
-  { id: "note-long", name: "A long note (reading)", hash: doc("Notes/Long note.md"), bottom: true, core: true },
+  { id: "note-long", name: "A long note (reading)", hash: doc("Notes/Long note.md"), bottom: true, core: true, steps: async ({ p, fail }) => {
+    // on the iPhone the note reads edge to edge: its text 16px in, like the rest of the page (it was 36px in)
+    if (!(await p.eval<boolean>(`innerWidth < 768`))) return;
+    const inset = await p.eval<number>(`(() => { const c = document.querySelector(".note-card-main"); return c ? c.getBoundingClientRect().left + parseFloat(getComputedStyle(c).paddingLeft) : 0; })()`);
+    if (inset > 20) fail(`The note's text starts ${Math.round(inset)}px in from the edge`);
+  } },
   { id: "note-he", name: "A Hebrew note", hash: doc("Notes/מחשבות על הרגלים.md") },
   { id: "note-locked", name: "A locked note", hash: doc("Notes/Locked thoughts.md") },
   { id: "note-tags", name: "A pinned note with tags", hash: doc("Notes/Meeting notes.md") },

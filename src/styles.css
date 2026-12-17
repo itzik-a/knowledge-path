@@ -1017,7 +1017,11 @@ a.chip { color: var(--ink); }
 @media (max-width: 767px) {
   .view-doc .card.note-card-main {
     margin-inline: calc(-1 * max(16px, env(safe-area-inset-left))) calc(-1 * max(16px, env(safe-area-inset-right)));
-    border-radius: 0; box-shadow: none; background: transparent; padding-inline: 20px;
+    border-radius: 0; box-shadow: none; background: transparent;
+    /* the text 16px from the edges, like the rest of the page: width auto, or the card's width: 100% and centring kept
+       it inside the page's padding and the text sat 36px in */
+    width: auto; max-width: none; justify-self: stretch;
+    padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
   }
 }
 .fold-head { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
