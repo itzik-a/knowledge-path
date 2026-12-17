@@ -65,7 +65,8 @@ export class Page {
       else if (body != null) {
         void this.send("Fetch.fulfillRequest", {
           requestId: id, responseCode: 200, body: Buffer.from(body).toString("base64"),
-          responseHeaders: [{ name: "Content-Type", value: "application/json" }, { name: "Access-Control-Allow-Origin", value: "*" }],
+          responseHeaders: [{ name: "Content-Type", value: "application/json" }, { name: "Access-Control-Allow-Origin", value: "*" },
+            { name: "Access-Control-Allow-Headers", value: "Authorization, Content-Type" }, { name: "Access-Control-Allow-Methods", value: "GET, PUT, POST, DELETE, OPTIONS" }],
         }).catch(() => {});
       } else void this.send("Fetch.failRequest", { requestId: id, errorReason: "InternetDisconnected" }).catch(() => {});
     } else if (m.method === "Log.entryAdded") {

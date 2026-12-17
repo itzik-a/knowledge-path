@@ -772,6 +772,19 @@ export const SCREENS: Screen[] = [
   } },
   { id: "sh-settings-books-preview", name: "Settings → Books, a Kindle sync to bring in", hash: "#home", steps: async (c) => { await c.p.eval(`__audit.booksPreview()`); await sheet({ kind: "data", section: "books" })(c); } },
   ...["vault", "claude", "voices", "reminders", "books", "appearance", "home", "search", "more"].map((s): Screen => ({ id: `sh-settings-${s}`, name: `Settings → ${s}`, hash: "#home", steps: sheet({ kind: "data", section: s }) })),
+  { id: "sh-settings-hub-signin", name: "Settings → Vault & sync, the sync service to sign in to (PLAN.md §43)", hash: "#home", steps: async (c) => {
+    await sheet({ kind: "data", section: "vault" })(c);
+    await sleep(600);
+    if (!(await c.p.eval<boolean>(`/Sign in with the code/.test(document.querySelector("#hub-title")?.closest("section")?.innerText ?? "")`))) c.fail("No sign-in in the Sync service section");
+  } },
+  { id: "sh-settings-hub-move", name: "Settings → Vault & sync, signed in: use the vault here, devices, passkeys", hash: "#home", steps: async (c) => {
+    await c.p.eval(`__audit.hub({ url: "https://hub-sync.knowledge-hub-worker-ia.workers.dev", session: "audit", id: "s1", name: "Mac" })`);
+    await sheet({ kind: "data", section: "vault" })(c);
+    await sleep(800);
+    const text = await c.p.eval<string>(`document.querySelector("#hub-title")?.closest("section")?.innerText ?? ""`);
+    if (!/Use it on this device/.test(text)) c.fail("No Use it on this device");
+    if (!/iPhone/.test(text)) c.fail("The devices aren't listed");
+  } },
   { id: "sh-topic", name: "New topic", hash: "#topics", steps: sheet({ kind: "topic" }) },
   { id: "sh-topic-edit", name: "Edit a topic", hash: "#topics/Longevity", steps: sheet({ kind: "topic", id: "Longevity" }) },
   { id: "sh-habit", name: "Edit a habit", hash: "#habits", steps: sheet({ kind: "habit", path: "Habits/Read.md" }) },

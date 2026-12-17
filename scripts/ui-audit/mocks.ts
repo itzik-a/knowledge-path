@@ -44,7 +44,29 @@ const PHOTON = { type: "FeatureCollection", features: [
 ] };
 
 /** The body for a request the audit answers, else undefined (it fails offline). */
+/** hub-sync's answers (PLAN.md §43): a vault that's set up, two devices, two passkeys, nothing deleted. */
+const HUB = "https://hub-sync.knowledge-hub-worker-ia.workers.dev";
+const DAY = 86_400_000, NOW = Date.UTC(2026, 11, 17, 9);
+const HUB_ANSWERS: Record<string, unknown> = {
+  "/auth/state": { setUp: true },
+  "/auth/sessions": { sessions: [
+    { id: "s1", name: "Mac", created: NOW - 9 * DAY, used: NOW - 60_000, current: true },
+    { id: "s2", name: "iPhone", created: NOW - 9 * DAY, used: NOW - 3 * 3_600_000, current: false },
+  ] },
+  "/auth/passkeys": { passkeys: [
+    { id: "k1", name: "Mac", created: NOW - 9 * DAY, used: NOW - 2 * DAY },
+    { id: "k2", name: "iPhone", created: NOW - 9 * DAY, used: NOW - 5 * DAY },
+  ] },
+  "/auth/capture": { set: true },
+  "/auth/me": { id: "s1", name: "Mac", passkeys: 2 },
+  "/v/keys": { wrapped: "mv1:audit" },
+  "/v/deleted": { deleted: [] },
+  "/v/changes": { seq: 0, changes: [], more: false, epoch: "0" },
+  "/inbox": { items: [] },
+};
+
 export function mockFor(url: string): string | undefined {
+  if (url.startsWith(HUB + "/")) { const a = HUB_ANSWERS[new URL(url).pathname]; return a ? JSON.stringify(a) : undefined; }
   if (url.startsWith("https://photon.komoot.io/api/")) return JSON.stringify(PHOTON);
   if (url.startsWith("https://photon.komoot.io/reverse")) return JSON.stringify({ type: "FeatureCollection", features: PHOTON.features.slice(0, 1) });
   // the trip map's style: a plain background (no tiles), so the markers and day lines are drawn and checked

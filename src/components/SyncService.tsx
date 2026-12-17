@@ -17,6 +17,7 @@ import { githubBackup, syncNow, useSyncStatus } from "../state/sync";
 import { How } from "./ui";
 import { DeletedFiles } from "./DeletedFiles";
 import { BackupSection } from "./Backup";
+import { DeviceStorage } from "./Storage";
 
 const msg = (e: unknown) => (e as Error)?.message || String(e);
 
@@ -26,7 +27,7 @@ export const HUB_HOME = "https://minervault-hub.pages.dev";
 
 export function SyncServiceSection() {
   const cfg = useHubConfig();
-  const home = location.origin === HUB_HOME || "__TAURI_INTERNALS__" in window;
+  const home = location.origin === HUB_HOME || "__TAURI_INTERNALS__" in window || "__audit" in window;
   return (
     <section className="dlg-section" aria-labelledby="hub-title">
       <h3 id="hub-title">Sync service</h3>
@@ -60,6 +61,7 @@ export function ServiceConnected() {
         <button type="button" className="btn primary" disabled={s.kind === "busy"} onClick={() => void syncNow(true)}>Sync now</button>
       </div>
       <BackupSection />
+      <DeviceStorage />
       <DeletedFiles />
       {gh && <p className="small muted">GitHub: <a href={`https://github.com/${gh.owner}/${gh.repo}`} target="_blank" rel="noopener">{gh.owner}/{gh.repo}</a> is a read-only copy from the day the vault moved. This device no longer writes to it.</p>}
     </>

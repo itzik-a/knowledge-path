@@ -23,6 +23,7 @@ import { createNote } from "../../src/state/actions";
 import { lockDevice } from "../../src/state/privacy";
 import { kindleMessage } from "../../src/state/books";
 import { setSecret, type SecretName } from "../../src/lib/secrets";
+import { setHubConfig, type HubCfg } from "../../src/state/hubsync";
 
 type Audit = {
   ready: () => boolean;
@@ -53,6 +54,8 @@ type Audit = {
   lockDevice: () => Promise<void>;
   /** a secret on this device (src/lib/secrets.ts): they're sealed, so localStorage no longer reaches them */
   secret: (name: SecretName, value: string | null) => Promise<void>;
+  /** the sync service's config on this device (src/state/hubsync.ts; its answers come from mocks.ts) */
+  hub: (c: HubCfg | null) => Promise<void>;
   /** Books: a Kindle sync read and waiting to be brought in (Settings → Books shows its preview) */
   booksPreview: () => void;
   /** Training's first workout and routine, for their pages' routes */
@@ -176,6 +179,7 @@ const audit: Audit = {
   },
   lockDevice: () => lockDevice(),
   secret: (name, value) => setSecret(name, value),
+  hub: (c) => setHubConfig(c),
   trainIds: () => {
     const s = trainState();
     return { workout: s.workouts.find((w) => !w.deletedAt)?.id, routine: s.routines.find((r) => !r.deletedAt)?.id };
