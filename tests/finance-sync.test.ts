@@ -247,4 +247,49 @@ describe("Finance on the sync service", { timeout: 60_000 }, () => {
     expect(gh.gists.size).toBe(0);
     expect(lock.syncCfg()?.gistId).toBeTruthy();
   });
+
+  it("a device with only the examples takes the synced data as it is, without them", async () => {
+    await lock.setUp("2468");
+    act.removeExamples();
+    act.addTxn({ kind: "expense", date: "2026-11-02", amount: 77, currency: "ILS", categoryId: "c-food", note: "Falafel" });
+    await sync.probe("ghp_test");
+    await sync.unlock(PASS);
+
+    await freshDevice();
+    signedIn();
+    await lock.setUp("1357");
+    const acts = await import("../src/finance/state/actions.ts");
+    expect(acts.hasExamples(store.getState())).toBe(true);
+    await sync.probe("ghp_test");
+    await sync.unlock(PASS);
+    expect(notes()).toContain("Falafel");
+    expect(acts.hasExamples(store.getState())).toBe(false);
+    expect(gistText()).toBeTruthy();
+  });
+
+  it("won't move over Finance data the passphrase doesn't open, unless told to replace it", async () => {
+    // data started on the service with another passphrase (the examples, from "Sync through the sync service")
+    signedIn();
+    await lock.setUp("1111");
+    await sync.connectService();
+    await sync.unlock("another passphrase here");
+    const mock = svc.body;
+
+    await freshDevice();
+    signedIn();
+    await lock.setUp("2468");
+    act.removeExamples();
+    act.addTxn({ kind: "expense", date: "2026-11-02", amount: 77, currency: "ILS", categoryId: "c-food", note: "Real" });
+    await sync.probe("ghp_test");
+    await sync.unlock(PASS);
+    await expect(sync.moveToService()).rejects.toBeInstanceOf(sync.ServiceHasOther);
+    expect(svc.body).toBe(mock);
+    expect(sync.syncsVia()).toBe("gist");
+    await sync.moveToService(true);
+    expect(sync.syncsVia()).toBe("hub");
+    const c = await import("../src/finance/lib/crypto.ts");
+    const env = c.readEnvelope(svc.body!)!;
+    const { key } = await c.deriveKey(PASS, env.salt, env.iter);
+    expect(await c.decrypt(key, env)).toContain("Real");
+  });
 });

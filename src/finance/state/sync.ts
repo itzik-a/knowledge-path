@@ -19,7 +19,7 @@
 import { useSyncExternalStore } from "react";
 import { cryptoReady, decrypt, deriveKey, encrypt, importKey, ITERATIONS, newSalt, readEnvelope, WrongKey } from "../lib/crypto";
 import { merge, serialize } from "../lib/merge";
-import { applyRecurring } from "./actions";
+import { applyRecurring, onlyExamples } from "./actions";
 import { getState, isStateOpen, normalize, onLocalChange, replaceState, type AppState } from "./store";
 import { saveSyncCfg, syncCfg, type SyncCfg } from "./lock";
 import { HubError, extraGet, extraPut, hubConfig, whenExtraChanged } from "../../state/hubsync";
@@ -234,22 +234,20 @@ async function writeHub(s: AppState) {
 const readRemote = () => (onHub() ? readHub() : readGist());
 const writeRemote = (s: AppState) => (onHub() ? writeHub(s) : writeGist(s));
 
-/** A gist device signed in to the sync service, where Finance's data already is (another device moved it): switch
-    to it, keeping the key when it's the same passphrase. Once per opening. */
+/** A gist device signed in to the sync service, where Finance's data already is (another device moved it) and
+    this device's passphrase opens it: switch to it, keeping the key. Data it doesn't open (another passphrase, or
+    examples started there) isn't followed: Move to the sync service says so and offers to replace it. Once per opening
+    unless `force` (the gist is gone). */
 let checkedService = false;
 async function followService(force = false): Promise<boolean> {
-  if (!cfg || onHub() || (checkedService && !force) || !serviceAvailable()) return false;
+  if (!cfg?.key || onHub() || (checkedService && !force) || !serviceAvailable()) return false;
   checkedService = true;
   const r = await extraGet(NAME).catch(() => null);
   const env = r?.body ? readEnvelope(r.body) : null;
-  if (!env) return false;
-  const old = cfg.gistId ? { token: cfg.token, gistId: cfg.gistId } : cfg.old;
-  cfg = env.salt === cfg.salt && cfg.key
-    ? { token: "", key: cfg.key, salt: cfg.salt, iter: cfg.iter, via: "hub", old }
-    : { token: "", via: "hub", old };
+  if (!env || env.salt !== cfg.salt) return false;
+  cfg = { token: "", key: cfg.key, salt: cfg.salt, iter: cfg.iter, via: "hub", old: cfg.gistId ? { token: cfg.token, gistId: cfg.gistId } : cfg.old };
   key = null; hubLast = null; lastRead = null;
   saveCfg();
-  if (!cfg.key) { hubFound = true; throw new Locked("Finance syncs through your sync service now, with a passphrase that was changed on another device. Enter it again."); }
   return true;
 }
 
@@ -330,7 +328,8 @@ async function doSync(manual = false) {
         }
         if (g !== gen || !isStateOpen()) return; // Finance locked meanwhile: its state isn't in memory, never write it
         const local = getState();
-        const merged = remote ? merge(local, remote) : local;
+        const merged = remote ? (takeRemote ? remote : merge(local, remote)) : local;
+        if (remote) takeRemote = false;
         if (serialize(merged) !== serialize(local)) { replaceState(merged); applyRecurring(); }
         const now = getState();
         if (!remote || serialize(now) !== serialize(remote)) { await writeRemote(now); lastPush = Date.now(); }
@@ -436,6 +435,13 @@ export async function probe(token: string): Promise<{ found: boolean }> {
 
 /** Whether the sync service has Finance's data already (set by connectService and followService). */
 let hubFound = false;
+/** The next sync takes the synced data as it is instead of merging: this device had only examples when it connected
+    to data that was there already (so they don't join the real data everywhere). */
+let takeRemote = false;
+
+/** The sync service has Finance data this device's passphrase doesn't open (another passphrase, or data started
+    there by mistake): moveToService(true) replaces it. */
+export class ServiceHasOther extends Error {}
 
 /** Sync through the sync service (this device is signed in to it): step one, like probe. `found`: another device's
     data is there, opened with its passphrase next; else the passphrase chosen next encrypts this device's. */
@@ -464,6 +470,7 @@ export async function unlock(passphrase: string) {
         const d = await deriveKey(passphrase, env.salt, env.iter);
         await decrypt(d.key, env); // throws WrongKey
         cfg.key = d.raw; cfg.salt = env.salt; cfg.iter = env.iter; key = d.key;
+        takeRemote = onlyExamples(getState());
       } else {
         const salt = newSalt();
         const d = await deriveKey(passphrase, salt);
@@ -480,6 +487,7 @@ export async function unlock(passphrase: string) {
       const d = await deriveKey(passphrase, env.salt, env.iter);
       await decrypt(d.key, env); // throws WrongKey
       cfg.key = d.raw; cfg.salt = env.salt; cfg.iter = env.iter; key = d.key;
+      takeRemote = onlyExamples(getState());
       saveCfg();
     } else {
       const salt = newSalt();
@@ -502,14 +510,19 @@ export async function unlock(passphrase: string) {
 /** Move this device's sync from the gist to the sync service, with the same passphrase and key: the gist's latest
     comes in first, then everything goes to the service (merged with what's there, if another device moved first).
     The gist stays until Delete the old gist; other devices follow by themselves (followService). */
-export async function moveToService(): Promise<void> {
+export async function moveToService(replace = false): Promise<void> {
   if (!cfg?.key || !cfg.gistId) throw new Error("Finance isn't syncing with a gist on this device.");
   if (!serviceAvailable()) throw new Error("Sign in to the sync service first (Vault & settings → Sync service).");
   await syncNow(true);
   if (status.kind !== "ok") throw new Error(`The gist didn't sync first: ${status.detail ?? status.text}`);
+  const there = await extraGet(NAME);
+  const env = there.body ? readEnvelope(there.body) : null;
+  const other = !!there.body && (!env || env.salt !== cfg.salt);
+  if (other && !replace) throw new ServiceHasOther("The sync service already has Finance data that your passphrase doesn't open (another passphrase, or data started there with \"Sync through the sync service\").");
   cfg = { token: "", key: cfg.key, salt: cfg.salt, iter: cfg.iter, via: "hub", old: { token: cfg.token, gistId: cfg.gistId } };
   key = null; hubLast = null; lastRead = null;
   saveCfg();
+  if (other) { hubLast = { ver: there.ver, text: "" }; await writeHub(getState()); } // replaced: this device's data, from the gist
   await syncNow(true);
   if (status.kind !== "ok") throw new Error(status.detail ?? status.text);
 }

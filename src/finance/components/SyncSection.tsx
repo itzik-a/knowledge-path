@@ -6,8 +6,8 @@ import { useState, type FormEvent } from "react";
 import { confirmAsk } from "../../lib/confirm";
 import { ago } from "../lib/dates";
 import {
-  TOKEN_URL, adopt, changePassphrase, connectService, deleteOldGist, disconnect, hasRemote, moveToService, oldGist, probe, serviceAvailable,
-  syncNow, syncsVia, unlock, useSyncStatus,
+  TOKEN_URL, ServiceHasOther, adopt, changePassphrase, connectService, deleteOldGist, disconnect, hasRemote, moveToService, oldGist, probe,
+  serviceAvailable, syncNow, syncsVia, unlock, useSyncStatus,
 } from "../state/sync";
 import { financePathSync, trainingToken } from "../state/finpath";
 import { IconExternal, IconLock } from "./Icons";
@@ -49,6 +49,50 @@ export function SyncSection() {
 }
 
 function Connect() {
+  const [svcErr, setSvcErr] = useState("");
+  const [svcBusy, setSvcBusy] = useState(false);
+  const [fromGist, setFromGist] = useState(false);
+  async function viaService() {
+    setSvcBusy(true); setSvcErr("");
+    try { await connectService(); } catch (x) { setSvcErr((x as Error).message); } finally { setSvcBusy(false); }
+  }
+  if (!serviceAvailable()) {
+    return (
+      <>
+        <p className="muted small">
+          Everything is saved on this device. To have it on your other devices too, sign in to the sync service on this device
+          (Vault & settings → Sync service), or connect each one to the private gist Finance Path uses (or a new one) on your GitHub
+          account. The data is encrypted with your passphrase before it leaves the device, so either only holds ciphertext. It never
+          goes into the vault.
+        </p>
+        <GistConnect />
+      </>
+    );
+  }
+  return (
+    <div className="form-grid">
+      <p className="muted small">
+        Everything is saved on this device. To have it on your other devices too, sync it through your sync service. It's
+        encrypted with Finance's own passphrase before it leaves the device, so the service only holds ciphertext, kept apart
+        from your notes.
+      </p>
+      <button type="button" className="btn primary" disabled={svcBusy} onClick={() => void viaService()}>{svcBusy ? "Checking…" : "Sync through the sync service"}</button>
+      {svcErr && <p className="form-error" role="alert">{svcErr}</p>}
+      {fromGist ? (
+        <>
+          <p className="small"><b>From your GitHub gist.</b> Connect to the gist Finance synced with before, with its passphrase: your data comes in (in place of the examples, if that's all this device has), then Move to the sync service takes it there.</p>
+          <GistConnect />
+          <button type="button" className="text-btn small" onClick={() => setFromGist(false)}>Back</button>
+        </>
+      ) : (
+        <button type="button" className="text-btn small" onClick={() => setFromGist(true)}>Finance synced with a GitHub gist before? Bring it in from there</button>
+      )}
+    </div>
+  );
+}
+
+/** Connecting to a gist: Finance Path's or Training's connection from this browser, or a pasted token. */
+function GistConnect() {
   const [token, setToken] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -60,33 +104,8 @@ function Connect() {
     catch (x) { setErr((x as Error).message); }
     finally { setBusy(false); }
   }
-  const [svcErr, setSvcErr] = useState("");
-  const [svcBusy, setSvcBusy] = useState(false);
-  async function viaService() {
-    setSvcBusy(true); setSvcErr("");
-    try { await connectService(); } catch (x) { setSvcErr((x as Error).message); } finally { setSvcBusy(false); }
-  }
-  if (serviceAvailable()) {
-    return (
-      <div className="form-grid">
-        <p className="muted small">
-          Everything is saved on this device. To have it on your other devices too, sync it through your sync service. It's
-          encrypted with Finance's own passphrase before it leaves the device, so the service only holds ciphertext, kept apart
-          from your notes.
-        </p>
-        <button type="button" className="btn primary" disabled={svcBusy} onClick={() => void viaService()}>{svcBusy ? "Checking…" : "Sync through the sync service"}</button>
-        {svcErr && <p className="form-error" role="alert">{svcErr}</p>}
-      </div>
-    );
-  }
   return (
     <>
-      <p className="muted small">
-        Everything is saved on this device. To have it on your other devices too, sign in to the sync service on this device
-        (Vault & settings → Sync service), or connect each one to the private gist Finance Path uses (or a new one) on your GitHub
-        account. The data is encrypted with your passphrase before it leaves the device, so either only holds ciphertext. It never
-        goes into the vault.
-      </p>
       <Shortcuts />
       <ol className="steps">
         <li>
@@ -203,7 +222,21 @@ function MoveToService() {
     });
     if (!ok) return;
     setBusy(true); setErr("");
-    try { await moveToService(); } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
+    try { await moveToService(); }
+    catch (x) {
+      if (x instanceof ServiceHasOther) {
+        setBusy(false);
+        const replace = await confirmAsk({
+          title: "Replace Finance's data on the sync service?",
+          body: `${x.message} Replace it with this device's data, from the gist? What's there now is removed. (If you changed Finance's passphrase on another device after moving, don't: disconnect here and use Sync through the sync service with the new passphrase.)`,
+          ok: "Replace it",
+          danger: true,
+        });
+        if (!replace) { setErr(x.message); return; }
+        setBusy(true);
+        try { await moveToService(true); } catch (y) { setErr((y as Error).message); }
+      } else setErr((x as Error).message);
+    } finally { setBusy(false); }
   }
   return (
     <div className="sub-form form-grid">

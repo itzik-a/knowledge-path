@@ -409,6 +409,11 @@ export function setRate(usdIls: number, fromService = false) {
 
 const LISTS: ListKey[] = ["sources", "snapshots", "txns", "categories", "recurring"];
 
+/** Nothing of mine yet: every account, balance, transaction and recurring one is an example or deleted (the
+    categories are shared seeds). Connecting such a device to synced data takes that data as it is. */
+export const onlyExamples = (s: AppState) =>
+  (["sources", "snapshots", "txns", "recurring"] as ListKey[]).every((k) => (s[k] as Item[]).every((x) => x.example || x.deletedAt));
+
 export const hasExamples = (s: AppState) => LISTS.some((k) => (s[k] as Item[]).some((x) => x.example && !x.deletedAt));
 
 /** Remove every example still untouched (edited ones are yours and stay). */
