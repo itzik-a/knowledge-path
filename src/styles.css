@@ -3273,3 +3273,10 @@ button.write-tick { border: 1px solid var(--line); background: none; padding: 0;
 .write-panel .write-tick:not(.on) { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--muted) 45%, transparent); }
 .reflect-acts .menu-pick { min-height: 44px; padding: 0 14px; box-shadow: inset 0 0 0 1px var(--line); border-radius: 999px; }
 .reflect-acts .btn { min-height: 44px; }
+
+/* Small links and fields made easier to tap on touch screens, without moving anything: an inline link's vertical
+   padding grows its tap area but not the line, and the length field's padding is taken back by its margin. */
+@media (pointer: coarse) {
+  .crumbs a, .eyebrow > a { padding-block: 16px; }
+  .sit-other input { padding-block: 12px; margin-block: -12px; }
+}
