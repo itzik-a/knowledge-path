@@ -2,7 +2,7 @@
    the app the site serves. It gives the harness `window.__audit`: load the test vault, open a sheet, set up
    Training and Finance, and say when the app is ready, so the harness drives the real app with no clicks it
    can't rely on. */
-import { applyRemote, flush, getSnapshot, readFile } from "../../src/state/store";
+import { applyRemote, flush, getSnapshot, readFile, writeFile } from "../../src/state/store";
 import { closeSheetReq, openSheet, type SheetReq } from "../../src/lib/sheets";
 import { writeSetting } from "../../src/state/settings";
 import { setMeta } from "../../src/state/db";
@@ -52,6 +52,8 @@ type Audit = {
   /** A note with a picture, a PDF, a text file and a spreadsheet attached (locked files); its path and the files'. */
   files: () => Promise<{ note: string; files: string[] }>;
   images: () => Promise<{ note: string; images: string[] }>;
+  /** a picture no note shows any more (the note keeps one) */
+  unusedImage: () => Promise<void>;
   pictureFile: (w: number, h: number, type: string) => Promise<File>;
   /** Forget the passphrase on this device (locked notes and files show locked). */
   lockDevice: () => Promise<void>;
@@ -191,6 +193,11 @@ const audit: Audit = {
     g.fillStyle = "#2A2C40"; g.beginPath(); g.moveTo(0, h); g.lineTo(w * 0.3, h * 0.55); g.lineTo(w * 0.55, h * 0.8); g.lineTo(w * 0.8, h * 0.6); g.lineTo(w, h * 0.75); g.lineTo(w, h); g.fill();
     const blob = await new Promise<Blob>((res) => c.toBlob((b) => res(b!), type, 0.9));
     return new File([blob], type === "image/png" ? "screenshot.png" : "IMG_0412.jpg", { type });
+  },
+  async unusedImage() {
+    const { note } = await audit.images();
+    const c = readFile(note)!;
+    writeFile(note, c.replace(/!\[\[[^\]]+\.png\]\]\n?/, ""));
   },
   async images() {
     const note = createNote({ title: "Trip photos", body: "Evening at the lake. השקיעה הייתה מדהימה.\n" });

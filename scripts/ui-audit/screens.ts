@@ -897,6 +897,16 @@ export const SCREENS: Screen[] = [
     if (n !== 5) c.fail(`After a drop on the title, expected 5 pictures, found ${n}`);
     if (await c.p.eval<boolean>(`[...document.querySelectorAll(".cm-line")].some((l) => /!\\[\\[Image /.test(l.textContent))`)) c.fail("A picture's line shows its Markdown, not the picture");
   } },
+  { id: "sh-settings-pictures", name: "Settings → Vault & sync, a picture no note shows", hash: "#home", steps: async (c) => {
+    await c.p.eval(`__audit.unusedImage()`);
+    await sleep(600);
+    await sheet({ kind: "data", section: "vault" })(c);
+    await sleep(800);
+    const text = await c.p.eval<string>(`(() => { const s = document.querySelector("#pics-title")?.closest("section"); s?.scrollIntoView({ block: "center" }); return s?.innerText ?? ""; })()`);
+    if (!/2 pictures in notes/.test(text)) c.fail(`The Pictures section doesn't count 2: ${text.slice(0, 120)}`);
+    if (!/One isn't in any note/.test(text)) c.fail("The unused picture isn't listed");
+    await sleep(300);
+  } },
   { id: "sh-private", name: "Passphrase for locked notes", hash: "#home", steps: sheet({ kind: "private" }) },
   { id: "note-files", name: "A note with locked files", hash: "#home", core: true, steps: async (c) => {
     const r = await c.p.eval(`__audit.files().then((x) => { location.hash = "#doc/" + x.note.split("/").map(encodeURIComponent).join("/"); return x; })`) as { files?: string[] } | undefined;

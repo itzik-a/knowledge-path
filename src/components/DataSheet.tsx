@@ -3,6 +3,7 @@
    Reminders, Books (Apple Books and Kindle), the Mac app. The app: Appearance & notes (theme, accent, checklists), Home, Search & launcher. Other:
    Import, backup & more (saving from other apps, backup, shortcuts, clearing this device).
    `openSheet({ kind: "data", section })` opens a page straight away; older section names are mapped in SECTION_PAGE. */
+import { ImagesSection } from "./Images";
 import { ClaudeSection } from "./ClaudeKey";
 import { GoogleVoicesSection } from "./GoogleVoices";
 import { useGoogleChars, useGoogleKey, useGoogleOn } from "../lib/cloudTts";
@@ -102,6 +103,7 @@ export function DataSheet({ onClose, section }: { onClose: () => void; section?:
                 <h3 id="priv-title">Locked notes</h3>
                 <PrivateForm />
               </section>
+              <ImagesSection />
               <EnricherSection />
             </>}
             {page === "claude" && <ClaudeSection />}

@@ -10,7 +10,7 @@ import { confirmAsk } from "../lib/confirm";
 import { openSheet } from "../lib/sheets";
 import { showToast } from "../lib/toast";
 import { pickFiles } from "../state/attachments";
-import { copyImage, imageDims, imagePath, removeImageFromNote, replaceImage, saveImageCopy, setImageOpts, useImage } from "../state/images";
+import { copyImage, imageDims, imagePath, imagesReport, removeImageFiles, removeImageFromNote, replaceImage, saveImageCopy, setImageOpts, useImage, useImagesVersion, type ImagesReport } from "../state/images";
 import { IconClose, IconCopy, IconDownload, IconImage, IconMore } from "./Icons";
 import { Menu } from "./ui";
 
@@ -178,3 +178,41 @@ function useEmbedAlt(note: string | undefined, target: string): string | undefin
   const t = baseName(target).toLowerCase();
   return imageEmbeds(splitFrontmatter(c).body).find((e) => baseName(e.target).toLowerCase() === t)?.alt;
 }
+
+/** Vault & settings → Vault & sync → Pictures: how many, what's kept here, what waits to go, and pictures no note
+    shows any more (with their sizes), to delete. */
+export function ImagesSection() {
+  const v = useImagesVersion();
+  const [r, setR] = useState<ImagesReport | null>(null);
+  useEffect(() => { let alive = true; void imagesReport().then((x) => { if (alive) setR(x); }); return () => { alive = false; }; }, [v]);
+  if (!r || !r.count) return null;
+  const pics = (n: number) => (n === 1 ? "1 picture" : `${n} pictures`);
+  const known = r.unused.filter((u) => u.size != null);
+  const total = known.reduce((n, u) => n + (u.size ?? 0), 0);
+  return (
+    <section className="dlg-section" aria-labelledby="pics-title">
+      <h3 id="pics-title">Pictures</h3>
+      <p className="small">
+        {pics(r.count)} in notes{r.here ? `, ${r.here === r.count ? "all" : r.here} kept on this device (${mb(r.hereBytes)})` : ""}.
+        {r.waiting > 0 && ` ${r.waiting === 1 ? "One waits" : `${r.waiting} wait`} to go to the vault.`}
+      </p>
+      {!r.canTellUnused && <p className="muted small">Type your passphrase on this device to see which pictures no note shows: a locked note might.</p>}
+      {r.unused.length > 0 && (
+        <>
+          <p className="small">{r.unused.length === 1 ? "One isn't" : `${r.unused.length} aren't`} in any note any more{known.length ? ` (${mb(total)}${known.length < r.unused.length ? " and more" : ""})` : ""}:</p>
+          <ul className="unused-pics small">
+            {r.unused.slice(0, 8).map((u) => <li key={u.path} dir="auto">{baseName(u.path)}{u.size != null && <span className="muted"> · {mb(u.size)}</span>}</li>)}
+            {r.unused.length > 8 && <li className="muted">and {r.unused.length - 8} more</li>}
+          </ul>
+          <button type="button" className="btn sm" onClick={async () => {
+            if (!(await confirmAsk({ title: `Delete ${pics(r.unused.length)} no note shows?`, body: "They're deleted from the vault and this device. You can undo for a few seconds after.", ok: "Delete", danger: true }))) return;
+            const undo = await removeImageFiles(r.unused.map((u) => u.path));
+            showToast(`Deleted ${pics(r.unused.length)}`, { label: "Undo", run: undo });
+          }}>Delete {r.unused.length === 1 ? "it" : "them"}</button>
+        </>
+      )}
+    </section>
+  );
+}
+
+const mb = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`);

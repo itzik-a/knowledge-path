@@ -3329,3 +3329,4 @@ p > .img-place:only-child { margin: 2px 0; }
 .img-dlg .img-view.zoomed img { cursor: zoom-out; }
 .img-alt { padding: 0 calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
 .img-alt .text-input { width: 100%; max-width: 720px; margin: 0 auto; display: block; }
+.unused-pics { display: grid; gap: 2px; margin: 0 0 8px; padding-inline-start: 1.1em; list-style: disc; }
