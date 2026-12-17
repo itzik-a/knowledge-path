@@ -66,7 +66,14 @@ const HUB_ANSWERS: Record<string, unknown> = {
 };
 
 export function mockFor(url: string): string | undefined {
-  if (url.startsWith(HUB + "/")) { const a = HUB_ANSWERS[new URL(url).pathname]; return a ? JSON.stringify(a) : undefined; }
+  if (url.startsWith(HUB + "/")) {
+    const u = new URL(url);
+    // asked from the start (serviceVault: is the vault there?), the service has files: a device not switched yet
+    // is offered "Use it on this device" (an empty one would be a move to finish)
+    if (u.pathname === "/v/changes" && u.search === "?since=0") return JSON.stringify({ seq: 1, changes: [{ id: "audit", ver: 1 }], more: false, epoch: "0" });
+    const a = HUB_ANSWERS[u.pathname];
+    return a ? JSON.stringify(a) : undefined;
+  }
   if (url.startsWith("https://photon.komoot.io/api/")) return JSON.stringify(PHOTON);
   if (url.startsWith("https://photon.komoot.io/reverse")) return JSON.stringify({ type: "FeatureCollection", features: PHOTON.features.slice(0, 1) });
   // the trip map's style: a plain background (no tiles), so the markers and day lines are drawn and checked
