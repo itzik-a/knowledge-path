@@ -43,7 +43,7 @@ export default function TrainHomeCard() {
   if (!hasTraining()) {
     return (
       <div className="train">
-        <p className="muted small">Workouts, routines and their history. <a href={trainHref("settings")}>Bring in Workout Path</a> or <a href={trainHref("workouts")}>build a workout</a>.</p>
+        <p className="muted small">Workouts, routines and their history. <a href={trainHref("workouts")}>Build a workout</a> to start.</p>
       </div>
     );
   }

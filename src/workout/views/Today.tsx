@@ -87,7 +87,6 @@ function NoRoutine({ hasWorkouts }: { hasWorkouts: boolean }) {
           : <button type="button" className="btn primary" onClick={newWorkout}>New workout</button>}
         <a className="btn ghost" href="#train/exercises">Browse the exercises</a>
       </div>
-      {!hasWorkouts && <p className="muted small">Coming from Workout Path? <a href="#train/settings">Bring it in</a> from Training settings.</p>}
     </div>
   );
 }

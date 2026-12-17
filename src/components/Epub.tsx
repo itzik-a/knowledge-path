@@ -1,36 +1,18 @@
-/* An EPUB of an rsarchive.org book, made on GitHub on request and never kept in the vault
-   (enricher/epubs.ts): ask for it, see it being made, save it, and it's removed from GitHub. On the sync service
-   (PLAN.md §43) this device makes it (src/jobs/epubHere.ts) and Save hands it over; nothing is kept anywhere. */
-import { useEffect, useState } from "react";
-import { epubRequestFor, forgetEpub, requestEpub, type EpubReq } from "../state/actions";
-import { useVault } from "../state/store";
-import { fetchVaultFile } from "../state/sync";
+/* An EPUB of an rsarchive.org book, made on this device (src/jobs/epubHere.ts, PLAN.md §43) and handed over by Save;
+   nothing is kept anywhere. */
 import { showToast } from "../lib/toast";
 import { IconDownload } from "./Icons";
 import { handOver } from "../lib/handover";
 import { hubActive } from "../state/hubsync";
 import { forgetEpubHere, makeEpubHere, useEpubHere } from "../jobs/epubHere";
 
-export function useEpubRequest(url?: string): EpubReq | undefined {
-  useVault();
-  return url ? epubRequestFor(url) : undefined;
-}
-
-/** "EPUB": ask for one. Hidden while one is asked for: EpubStatus shows it then (cancel, retry, save). */
+/** "EPUB": make one on this device (pages are read through the sync service, so only while signed in). Hidden while
+    one is being made or waits to be saved: EpubStatus shows it then. */
 export function EpubButton({ url, title, className = "btn ghost sm", label = "EPUB" }: { url: string; title?: string; className?: string; label?: string }) {
-  const req = useEpubRequest(url);
   const here = useEpubHere(url);
-  if (hubActive()) {
-    if (here) return null;
-    return (
-      <button type="button" className={className} onClick={() => void makeEpubHere(url, title)} title="Made on this device, a page a second; not kept in the vault">
-        <IconDownload /> {label}
-      </button>
-    );
-  }
-  if (req) return null;
+  if (!hubActive() || here) return null;
   return (
-    <button type="button" className={className} onClick={() => requestEpub(url, title)} title="Made on GitHub in a few minutes; not kept in the vault">
+    <button type="button" className={className} onClick={() => void makeEpubHere(url, title)} title="Made on this device, a page a second; not kept in the vault">
       <IconDownload /> {label}
     </button>
   );
@@ -71,62 +53,5 @@ function EpubHereStatus({ url }: { url: string }) {
   );
 }
 
-/** Where an asked-for EPUB is: being made, ready to save, or failed. Nothing when none was asked for. */
-export function EpubStatus({ url }: { url: string }) {
-  return hubActive() ? <EpubHereStatus url={url} /> : <EpubOnGitHub url={url} />;
-}
-
-function EpubOnGitHub({ url }: { url: string }) {
-  const req = useEpubRequest(url);
-  const ready = req?.ready;
-  const [file, setFile] = useState<File | null>(null);
-  const [fetchError, setFetchError] = useState("");
-
-  // Fetch it as soon as it's ready, so Save hands it over within the tap (iOS wants that for share and download).
-  useEffect(() => {
-    setFile(null);
-    setFetchError("");
-    if (!ready) return;
-    let live = true;
-    fetchVaultFile(ready.file, ready.branch)
-      .then((b) => { if (live) setFile(new File([b], ready.file, { type: "application/epub+zip" })); })
-      .catch((e: Error) => { if (live) setFetchError(e.message); });
-    return () => { live = false; };
-  }, [ready?.branch, ready?.file]);
-
-  if (!req) return null;
-
-  const save = async () => {
-    if (!file) return;
-    if (!(await handOver(file, ready?.title))) return; // kept: try again
-    forgetEpub(req);
-    showToast("Saved. It's removed from GitHub too");
-  };
-
-  if (req.error || fetchError) {
-    return (
-      <div className="epub-status" role="status">
-        <span className="grow"><b>Couldn't make the EPUB.</b> <span className="muted">{req.error || fetchError}</span></span>
-        <button type="button" className="btn primary sm" onClick={() => requestEpub(req.url, req.title)}>Try again</button>
-        <button type="button" className="btn ghost sm" onClick={() => forgetEpub(req)}>Cancel</button>
-      </div>
-    );
-  }
-  if (!ready) {
-    return (
-      <div className="epub-status" role="status">
-        <span className="grow"><b>Making the EPUB</b> <span className="muted">on GitHub, a page a second: it's here in a few minutes. It isn't kept in the vault.</span></span>
-        <button type="button" className="btn ghost sm" onClick={() => forgetEpub(req)}>Cancel</button>
-      </div>
-    );
-  }
-  return (
-    <div className="epub-status" role="status">
-      <span className="grow">
-        <b dir="auto">{ready.title}</b> <span className="muted">EPUB · {ready.chapters} chapter{ready.chapters === 1 ? "" : "s"} · {mb(ready.size)}{req.note ? ` · ${req.note}` : ""}</span>
-      </span>
-      <button type="button" className="btn primary sm" disabled={!file} onClick={() => void save()}><IconDownload /> {file ? "Save EPUB" : "Getting it…"}</button>
-      <button type="button" className="btn ghost sm" onClick={() => forgetEpub(req)}>Discard</button>
-    </div>
-  );
-}
+/** Where an EPUB being made here is: being made, ready to save, or failed. Nothing when none was asked for. */
+export const EpubStatus = EpubHereStatus;

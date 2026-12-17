@@ -119,19 +119,3 @@ export async function setPrivate(path: string, on: boolean, opts: { quiet?: bool
   if (!opts.quiet) showToast(on ? "Locked: readable only with your passphrase, title included" : "Unlocked");
   return next;
 }
-
-/** Once per device, for what was locked before these existed: sketches in locked notes go out again
-    (encrypted), and locked notes named after their title get a neutral name (the same one on every device). */
-export async function migrateLocked() {
-  if (!getPassphrase()) return;
-  if (!localStorage.getItem("knowledgePath.lockedSketches")) {
-    markDirty([...lockedSketches()]);
-    localStorage.setItem("knowledgePath.lockedSketches", "1");
-  }
-  if (!localStorage.getItem("knowledgePath.lockedTitles")) {
-    for (const r of md()) {
-      if (kindOf(r.path) === "note" && isPrivate(r.content) && !isSealed(r.content) && !isLockedName(basename(r.path))) await setPrivate(r.path, true, { quiet: true });
-    }
-    localStorage.setItem("knowledgePath.lockedTitles", "1");
-  }
-}

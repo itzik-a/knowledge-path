@@ -1,5 +1,5 @@
 /* Parts of the app loaded on first use (cook mode, the session timer, PDFs, sketches, the editor). A deploy replaces
-   their files on GitHub Pages, so an app left open since an older version asks for a file that's gone: the import
+   their files, so an app left open since an older version asks for a file that's gone: the import
    fails ("Failed to fetch dynamically imported module", Safari: "Importing a module script failed"). Instead of
    letting that blank the page, save what's pending, remember the sheet that was being opened, and reload once
    onto the new version, which opens it again (`reopenSheet`, from App once the vault is ready). */

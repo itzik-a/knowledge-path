@@ -5,7 +5,6 @@ import { Boundary } from "./components/Boundary";
 import { trackHistory } from "./lib/route";
 import { init } from "./state/store";
 import { startSync } from "./state/sync";
-import { migrateLocked } from "./state/privacy";
 import { startAppearance } from "./state/appearance";
 import "./lib/theme";
 import "./lib/reading";
@@ -43,7 +42,7 @@ function startApp() {
   startExternalLinks();
   watchViewport();
   void init().then(async () => {
-    startAppearance(); try { await migrateLocked(); } catch (e) { console.error(e); } startSync(); startPdfs(); startAttachments(); startImages(); void startFeed(); startReminders(); startJobs();
+    startAppearance(); startSync(); startPdfs(); startAttachments(); startImages(); void startFeed(); startReminders(); startJobs();
     void startNative().catch((e) => console.error(e)); // the Mac app's menus, menu bar and capture window; nothing elsewhere
     startBooks(); // the Mac app: Apple Books and Kindle sync again once the vault has synced (PLAN.md §38)
     // the Garmin watch's files, on a device with Workout Path's gist token (src/workout/state/watchSync.ts)

@@ -216,7 +216,7 @@ export function uploadImages(): Promise<void> {
       for (const b of await allBlobs()) {
         if (b.uploaded || !isImagePath(b.path)) continue;
         try {
-          const sha = await putVaultFile(b.path, b.blob, `Add ${b.path}`);
+          const sha = await putVaultFile(b.path, b.blob);
           await putBlob({ ...b, uploaded: true, sha });
         } catch (e) {
           showToast(`Couldn't send a picture to the vault: ${(e as Error).message}. It's kept here and tried again later.`);
@@ -270,7 +270,7 @@ export async function removeImageFiles(paths: string[]): Promise<() => void> {
     await deleteBlob(path);
     here.delete(path);
     if (rec) recs.push(rec);
-    if (rec?.uploaded || path in otherFiles()) void deleteVaultFile(path, `Remove ${path}`).catch(() => {});
+    if (rec?.uploaded || path in otherFiles()) void deleteVaultFile(path).catch(() => {});
   }
   notify();
   return () => {

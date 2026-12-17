@@ -1,9 +1,8 @@
-/* Workout Path's gist, read for the import (PLAN.md §11, milestone 35) and written for the Garmin watch (37).
-   The hub's vault token can't reach gists, so this is a classic token with the `gist` scope (Workout Path's own),
+/* The gist the Garmin watch reads (Workout Path's, found by its workout-path.json; PLAN.md §11, milestone 37).
+   This is a classic token with the `gist` scope,
    pasted once per device and kept in localStorage `knowledgePath.watchGist` with the gist found for it; never in the
    vault or the code. */
 import { useSyncExternalStore } from "react";
-import { normalize, type AppState } from "./store";
 import { getSecret, setSecret } from "../../lib/secrets";
 
 const KEY = "knowledgePath.watchGist";
@@ -68,7 +67,7 @@ export async function connectGist(token: string): Promise<GistCfg> {
     if (hit) { const c = { token, gistId: hit.id, owner: hit.owner?.login }; save(c); return c; }
     if (data.length < 100) break;
   }
-  throw new GistError(`No gist with ${WP_FILE} on that GitHub account. Is it the token Workout Path uses?`);
+  throw new GistError(`No gist with ${WP_FILE} on that GitHub account. Is it the token for the watch's gist?`);
 }
 
 /** The whole gist (every file's text, a truncated one fetched from its raw address). */
@@ -80,14 +79,6 @@ export async function readGist(): Promise<Gist> {
     if (f?.truncated && f.raw_url) { const r = await fetch(f.raw_url, { cache: "no-store" }); f.content = await r.text(); f.truncated = false; }
   }
   return data;
-}
-
-/** Workout Path's state, as its gist has it now. */
-export async function readWorkoutPath(): Promise<AppState> {
-  const g = await readGist();
-  const text = g.files[WP_FILE]?.content;
-  if (!text) throw new GistError(`The gist has no ${WP_FILE}.`);
-  try { return normalize(JSON.parse(text)); } catch { throw new GistError(`${WP_FILE} in the gist isn't readable JSON.`); }
 }
 
 /** Change files in the gist: text to write, null to delete. */

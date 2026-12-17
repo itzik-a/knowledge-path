@@ -1,8 +1,7 @@
-/* When the enricher runs on the device (PLAN.md §43, milestone 177): only once the vault is on the sync service
-   (GitHub's Action does it before), after a sync, while the app is in front and online, when a saved link or recipe
+/* When the enricher runs on the device (PLAN.md §43, milestone 177): on a device that uses the sync service, after a sync, while the app is in front and online, when a saved link or recipe
    waits to be filled in or a book to be fetched. The heavy part (src/jobs/enrich.ts, with the page reader) loads
    only then. At most one run at a time, and not again within a minute (a link that can't be merged now waits). */
-import { getIndex, onLocalChange } from "../state/store";
+import { allRecords, getIndex, onLocalChange, removeFiles } from "../state/store";
 import { hubActive, whenInbox } from "../state/hubsync";
 import { onSynced, syncNow } from "../state/sync";
 
@@ -30,10 +29,17 @@ async function run() {
   }
 }
 
+/** What the GitHub vault's Action and the move to the sync service left in the vault (PLAN.md §43): requests it
+    answered, and the move's mark. Removed after a sync, on whichever device gets there first. */
+function clearOldFiles() {
+  const old = allRecords().filter((r) => !r.deleted && (r.path === ".hub/moved.json" || r.path.startsWith(".hub/requests/"))).map((r) => r.path);
+  if (old.length) removeFiles(old);
+}
+
 const fileInbox = () => { if (hubActive()) void import("./inbox").then((m) => m.fileInbox()); };
 
 export function startJobs() {
-  onSynced(() => schedule());
+  onSynced(() => { schedule(); if (hubActive()) clearOldFiles(); });
   onLocalChange(() => schedule(5000)); // a link saved here
   whenInbox(fileInbox);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { schedule(); fileInbox(); } });

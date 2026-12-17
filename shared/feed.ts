@@ -1,31 +1,22 @@
-/* The feed (from Feed Path, merged in): sources and topics I follow, read and scored by the collector (feed/), and
-   reviewed in the Inbox's Feed tab before anything becomes part of the knowledge base. DOM- and Node-free (the app,
-   the collector and the tests use it).
+/* The feed (from Feed Path, merged in): sources and topics I follow, read by the collector (feed/collect.ts, run on a
+   device: src/jobs/feed.ts), and reviewed in the Inbox's Feed tab before anything becomes part of the knowledge base.
+   DOM- and Node-free (the app, the collector and the tests use it).
 
    Where things live:
    - .hub/feed/settings.json (vault, written by the app): sources, topics, days to keep, automatic runs. One source or
      topic a line; devices merge it item by item (`mergeFeedSettings`, used by the sync).
    - .hub/feed/marks.json (vault, written by the app): per entry id, kept / dismissed and 👍 / 👎, one a line, merged
      entry by entry (`mergeFeedMarks`).
-   - .hub/requests/feed-<id>.json (vault, written by the app's Run now): its push starts the vault's Feed workflow.
-   - The `feed` branch of the vault repo (written only by the collector): feed.json (entries, filtered headlines,
-     source health, runs, answered requests) and collector.json (what it has seen, items waiting for the next
-     summary run). Each run replaces the branch with one parentless commit, so the vault's history never holds the
-     feed: nothing from it is in the knowledge base until it's kept. */
+   - .hub/feed/feed.json and .hub/feed/collector.json (vault, written by the collector): entries, filtered headlines,
+     source health and runs; what it has seen. Nothing from them is in the knowledge base until it's kept. */
 
 export const FEED_SETTINGS_PATH = ".hub/feed/settings.json";
 export const FEED_MARKS_PATH = ".hub/feed/marks.json";
-export const FEED_REQUEST_DIR = ".hub/requests";
-export const FEED_REQUEST_PREFIX = "feed-";
-export const FEED_BRANCH = "feed";
-export const FEED_FILE = "feed.json";
-export const STATE_FILE = "collector.json";
 export const FEED_TZ = "Asia/Jerusalem";
 
 export const isFeedSettingsPath = (p: string) => p === FEED_SETTINGS_PATH;
 export const isFeedMarksPath = (p: string) => p === FEED_MARKS_PATH;
-/** On the sync service (PLAN.md §43) the collector runs on a device and its two files are vault files, sealed and
-    synced like the rest (no `feed` branch there). */
+/** The collector's two files: vault files, sealed and synced like the rest. */
 export const FEED_DATA_PATH = ".hub/feed/feed.json";
 export const FEED_STATE_PATH = ".hub/feed/collector.json";
 export const isFeedDataPath = (p: string) => p === FEED_DATA_PATH || p === FEED_STATE_PATH;
@@ -35,9 +26,6 @@ export function mergeFeedData(path: string, mine: string, theirs: string): strin
   const at = (t: string) => { try { return Number((JSON.parse(t) as { updatedAt?: number }).updatedAt) || 0; } catch { return 0; } };
   return at(mine) > at(theirs) ? mine : theirs;
 }
-export const isFeedRequestPath = (p: string) => p.startsWith(`${FEED_REQUEST_DIR}/${FEED_REQUEST_PREFIX}`) && p.endsWith(".json");
-export const feedRequestPath = (id: string) => `${FEED_REQUEST_DIR}/${FEED_REQUEST_PREFIX}${id}.json`;
-export const feedRequestId = (p: string) => p.slice(`${FEED_REQUEST_DIR}/${FEED_REQUEST_PREFIX}`.length, -".json".length);
 
 // ── settings (the app writes) ───────────────────────────────────
 

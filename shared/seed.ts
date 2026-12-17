@@ -120,25 +120,3 @@ The Republic, the Empire, and what Rome left behind.
 `)],
 ]);
 
-/** The vault's README (not synced by the app; for whoever opens the repo). */
-export const VAULT_README = `# Knowledge vault
-
-The data of [Knowledge Hub](https://minervault-hub.pages.dev/): plain Markdown files, so it also opens
-in Obsidian (sync with the Obsidian Git plugin, not Obsidian Sync).
-
-| Folder | What's in it |
-|---|---|
-| \`Topics/\` | One note per topic; a folder makes subtopics (\`Topics/Philosophy/Stoicism.md\`) |
-| \`Resources/\` | Saved material: frontmatter \`type\`, \`url\`, \`author\`, \`status\` (saved · next · in-progress · done), \`progress\`, \`rating\`, \`topics\`; my notes and a \`## Highlights\` section of quotes |
-| \`Journal/\` | Daily notes, \`Journal/2026/2026-11-21.md\` |
-| \`Paths/\` | Study paths: a checklist of \`[[links]]\` |
-| \`Notes/\` | Everything else |
-| \`.hub/\` | App data: saved article text, explore results (hidden in Obsidian) |
-
-Something is in a topic when its \`topics:\` property lists it, when it links to the topic (\`[[Stoicism]]\`), or
-when it has the topic's tag (\`#stoicism\`). That's how journal entries and loose notes show up under a topic.
-
-\`.github/workflows/enrich.yml\` fills in saved links (title, author, image, readable text, a summary and
-suggested topics) and answers Explore requests. It needs an \`ANTHROPIC_API_KEY\` repository secret for the
-Claude parts; without it, it still fetches titles and article text.
-`;

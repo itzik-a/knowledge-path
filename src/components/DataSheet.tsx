@@ -10,7 +10,7 @@ import { useGoogleChars, useGoogleKey, useGoogleOn } from "../lib/cloudTts";
 import { RemindersSection } from "./Reminders";
 import { usePushConfig } from "../lib/push";
 import { confirmAsk } from "../lib/confirm";
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useTheme } from "../lib/theme";
 import { ACCENTS, useAccent } from "../state/appearance";
 import { useClaudeKey, useSpentHere } from "../lib/claude";
@@ -20,8 +20,8 @@ import { showToast } from "../lib/toast";
 import { removeSuggestions, suggestionCount } from "../state/actions";
 import { clearAll } from "../state/db";
 import { allRecords, readFile, useIndex, useVault, writeFiles } from "../state/store";
-import { DEFAULT_REPO, TOKEN_URL, checkRepo, connect, disconnect, getConfig, syncNow, useSyncStatus, type RepoCheck, type SyncStatus } from "../state/sync";
-import { IconBook, IconCloud, IconCloudOff, IconListen, IconBack, IconBell, IconDownload, IconExternal, IconGrip, IconHome, IconLaptop, IconNext, IconRefresh, IconSearch, IconSliders, IconSpark } from "./Icons";
+import { useSyncStatus, type SyncStatus } from "../state/sync";
+import { IconBook, IconCloud, IconCloudOff, IconListen, IconBack, IconBell, IconDownload, IconGrip, IconHome, IconLaptop, IconNext, IconRefresh, IconSearch, IconSliders, IconSpark } from "./Icons";
 import { MacSection } from "./MacSettings";
 import { BooksSection } from "./BooksSync";
 import { useBooksLocal } from "../state/books";
@@ -152,11 +152,9 @@ function SettingsMenu({ onPick }: { onPick: (p: Page) => void }) {
   const shown = order.filter((id) => !hidden.includes(id)).length;
   const booksLast = useBooksLocal().last ?? {};
   const books = [booksLast["apple-books"] && "Apple Books", booksLast.kindle && "Kindle"].filter((x): x is string => !!x);
-  const cfg = getConfig();
   const hubCfg = useHubConfig();
-  const repo = cfg ? `${cfg.owner}/${cfg.repo}` : undefined;
   const sub: Record<Page, string> = {
-    vault: hubCfg?.active ? `${sync.text} · sync service` : repo ? `${sync.text} · ${repo}` : "Not connected: notes stay on this device",
+    vault: hubCfg?.active ? `${sync.text} · sync service` : "Not signed in: notes stay on this device",
     claude: key ? `Key on this device · ${usd(spent)} this month` : "No key on this device",
     voices: !gKey ? "This device's own voices" : gOn ? `Google voices on · ${gChars.toLocaleString()} characters this month` : "Google voices off: this device's own",
     reminders: !push ? "Not set up on this device" : push.device ? `On here · ${push.name ?? "this device"}` : "Off on this device",
@@ -277,101 +275,17 @@ function HomeSection() {
 }
 
 function SyncSection() {
-  const s = useSyncStatus();
   const hub = useHubConfig();
   return (
     <section className="dlg-section" aria-labelledby="sync-title">
       <h3 id="sync-title">Your vault</h3>
-      {hub?.active ? <ServiceConnected /> : s.kind === "off" ? <Connect /> : <Connected />}
+      {hub?.active ? <ServiceConnected /> : <p className="muted small">Everything is saved on this device. Sign in to your sync service (below) to have it on all your devices.</p>}
       <p className="small muted">{secretsWhere() === "keychain"
         ? "In the Mac app, your tokens and keys and your passphrase are kept in the macOS Keychain (not as readable text)."
         : secretsWhere() === "sealed"
-          ? "On this device the vault token, your Claude and Google keys and your passphrase are kept sealed with a key that never leaves this browser (not as readable text)."
-          : "This browser can't keep keys in its storage, so the vault token and keys are kept here as readable text."}</p>
+          ? "On this device your Claude and Google keys and your passphrase are kept sealed with a key that never leaves this browser (not as readable text)."
+          : "This browser can't keep keys in its storage, so your keys are kept here as readable text."}</p>
     </section>
-  );
-}
-
-function Connect() {
-  const [token, setToken] = useState("");
-  const [repo, setRepo] = useState(DEFAULT_REPO);
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [publicRepo, setPublicRepo] = useState<RepoCheck | null>(null);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (!token.trim()) return;
-    setBusy(true); setErr("");
-    try {
-      const r = await checkRepo(token, repo);
-      if (!r.isPrivate) { setPublicRepo(r); return; }
-      await connect(r.cfg);
-      setToken("");
-    } catch (x) { setErr((x as Error).message); }
-    finally { setBusy(false); }
-  }
-
-  return (
-    <>
-      <p className="muted small">
-        Everything is saved on this device. Connect each of your devices to your vault, a private GitHub repo of Markdown files, to
-        have everything everywhere. The same files open in Obsidian.
-      </p>
-      <ol className="steps">
-        <li>
-          <b>Create a token for the vault</b>
-          <span className="muted small">
-            On the form: <i>Repository access</i> → <i>Only select repositories</i> → <code>knowledge-vault</code>. Under <i>Permissions</i>,
-            set <i>Contents</i> to <i>Read and write</i>. Choose an expiration, press <i>Generate token</i>, and copy it.
-          </span>
-          <a className="link" href={TOKEN_URL} target="_blank" rel="noopener">Open GitHub token page <IconExternal /></a>
-        </li>
-        <li>
-          <b>Paste it here</b>
-          <form className="form-grid" onSubmit={submit}>
-            <input className="text-input" type="password" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="github_pat_…" aria-label="GitHub token"
-              value={token} onChange={(e) => { setToken(e.target.value); setPublicRepo(null); }} />
-            <input className="text-input" autoComplete="off" autoCapitalize="off" spellCheck={false} aria-label="Vault repo (owner/name)" value={repo}
-              onChange={(e) => { setRepo(e.target.value); setPublicRepo(null); }} />
-            {publicRepo ? (
-              <div className="sub-form form-grid">
-                <p className="small"><b>{publicRepo.cfg.owner}/{publicRepo.cfg.repo} is public:</b> anyone could read your notes and journal. Make it private on GitHub first (Settings → Danger zone → Change visibility).</p>
-                <button type="button" className="btn ghost danger" onClick={() => { void connect(publicRepo.cfg); setPublicRepo(null); }}>Connect anyway</button>
-              </div>
-            ) : (
-              <button className="btn primary" type="submit" disabled={busy || !token.trim()}>{busy ? "Checking…" : "Connect"}</button>
-            )}
-          </form>
-          {err && <p className="form-error" role="alert">{err}</p>}
-        </li>
-      </ol>
-      <p className="muted small">The token stays on this device and can only read and write that one repo.</p>
-    </>
-  );
-}
-
-function Connected() {
-  const s = useSyncStatus();
-  const cfg = getConfig();
-  return (
-    <>
-      <div className="sync-state">
-        <span className={`dot ${dotClass(s)}`} />
-        <div>
-          <b>{s.text}</b>
-          <span className="muted small">Last saved to the vault {s.last ? ago(s.last) : "not yet"} · <a href={`https://github.com/${cfg?.owner}/${cfg?.repo}`} target="_blank" rel="noopener">{cfg?.owner}/{cfg?.repo}</a></span>
-        </div>
-      </div>
-      {s.detail && s.kind !== "ok" && s.kind !== "busy" && <p className="small">{s.detail}</p>}
-      <p className="muted small">Changes are kept on this device as you make them. They go to the vault on ⌘S, when you leave the app or switch to another one, on Done, and at the latest 10 minutes after the first one. Asking Claude or saving a link sends it at once. ⌘⇧S (or Sync now) brings in what changed in the vault.</p>
-      <div className="dlg-actions">
-        <button type="button" className="btn primary" disabled={s.kind === "busy"} onClick={() => void syncNow(true)}>Sync now</button>
-        <button type="button" className="btn ghost danger" onClick={async () => { if (await confirmAsk({ title: "Disconnect this device?", body: "It stops syncing. Everything stays here and in the vault.", ok: "Disconnect" })) void disconnect(); }}>
-          Disconnect this device
-        </button>
-      </div>
-    </>
   );
 }
 
@@ -382,33 +296,24 @@ function EnricherSection() {
   const raw = readFile(".hub/status.json");
   let st: EnrichStatus | null = null;
   try { st = raw ? (JSON.parse(raw) as EnrichStatus) : null; } catch { st = null; }
-  const cfg = getConfig();
   return (
     <section className="dlg-section" aria-labelledby="en-title">
       <h3 id="en-title">Filling in saved links</h3>
-      {hubActive() ? <>
-        <p className="muted small">The app fills in each new link's title, author, image and text itself, on whichever device is open, reading the page through your sync service. Books from rsarchive.org are fetched the same way, and the feed runs on this device when you tap Run now.</p>
-        <How>
-          <p>A browser can't read other sites, so the sync service fetches the page for a signed-in device and passes it on: it sees the address and the page, and keeps nothing. Nothing here asks Claude: for a summary and the topics a link fits, tap Summarise on the link.</p>
-        </How>
-      </> : <>
-        <p className="muted small">A GitHub Action in the vault fills in each new link's title, author, image and text after a sync.</p>
-        <How>
-          <p>A browser can't read other sites, so the Action fetches them. It never asks Claude: for a summary and the topics a link fits, tap Summarise on the link, which asks Claude from this device with its own key.</p>
-        </How>
-      </>}
+      <p className="muted small">The app fills in each new link's title, author, image and text itself, on whichever device is open, reading the page through your sync service. Books from rsarchive.org are fetched the same way, and the feed runs on this device when you tap Run now.</p>
+      <How>
+        <p>A browser can't read other sites, so the sync service fetches the page for a signed-in device and passes it on: it sees the address and the page, and keeps nothing. Nothing here asks Claude: for a summary and the topics a link fits, tap Summarise on the link.</p>
+      </How>
       {st ? (
         <p className="small">
           Links: last run {st.at ? ago(Date.parse(st.at)) : "—"}{st.enriched ? ` · filled in ${st.enriched}` : ""}{st.failed ? ` · ${st.failed} couldn't be read` : ""}
           {st.error && <><br /><span className="form-error">{st.error}</span></>}
         </p>
       ) : (
-        <p className="muted small">Links: it hasn't run yet{cfg || hubActive() ? "" : " (connect the vault first)"}.</p>
+        <p className="muted small">Links: it hasn't run yet{hubActive() ? "" : " (sign in to the sync service first)"}.</p>
       )}
       <FeedUsage />
       <div className="btn-row">
         <a className="btn ghost sm" href="#inbox/feed/settings" onClick={(e) => closeSheet(e.currentTarget)}>Feed settings</a>
-        {cfg && <a className="btn ghost sm" href={`https://github.com/${cfg.owner}/${cfg.repo}/actions`} target="_blank" rel="noopener">Its runs on GitHub <IconExternal /></a>}
       </div>
     </section>
   );
@@ -428,7 +333,6 @@ function FeedUsage() {
 function CaptureSection() {
   const app = `${location.origin}${location.pathname}`;
   const bookmarklet = `javascript:(()=>{const s=String(getSelection());window.open('${app}#capture?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title)+(s?'&text='+encodeURIComponent(s):''),'kp','width=480,height=760')})()`;
-  const cfg = getConfig();
   const [show, setShow] = useState(false);
   return (
     <section className="dlg-section" aria-labelledby="cap-title">
@@ -439,17 +343,7 @@ function CaptureSection() {
       <a className="btn ghost bookmarklet" href={bookmarklet} onClick={(e) => { e.preventDefault(); showToast("Drag it to the bookmarks bar"); }}>＋ Knowledge Hub</a>
       <p className="small"><b>iPhone:</b> a Shortcut in the Share sheet that saves the link straight into the vault.</p>
       <button type="button" className="text-btn" onClick={() => setShow((x) => !x)}>{show ? "Hide the steps" : "Show how to make it"}</button>
-      {show && hubActive() && <CaptureShortcutSteps />}
-      {show && !hubActive() && (
-        <ol className="steps small">
-          <li>In <b>Shortcuts</b>, make a new shortcut. Tap ⓘ → <i>Show in Share Sheet</i>; set it to receive <i>URLs</i> and <i>Safari web pages</i>.</li>
-          <li>Add <b>Text</b> with exactly:<pre className="code">{`---\nurl: "Shortcut Input"\nstatus: saved\nadded: "Current Date"\nenrich: pending\nprovisional: true\n---\n`}</pre>
-            Replace <i>Shortcut Input</i> and <i>Current Date</i> with the variables (date format <code>yyyy-MM-dd</code>), keeping the quotes.</li>
-          <li>Add <b>Base64 Encode</b> (of the Text).</li>
-          <li>Add <b>Get Contents of URL</b>: <code>https://api.github.com/repos/{cfg ? `${cfg.owner}/${cfg.repo}` : DEFAULT_REPO}/contents/Resources/Saved-[Current Date].md</code> (date format <code>yyyyMMdd-HHmmss</code>, so the name has no spaces). Method <i>PUT</i>; header <code>Authorization</code> = <code>Bearer</code> + your vault token; JSON body: <code>message</code> = <i>Save a link</i>, <code>content</code> = <i>Base64 Encoded</i>.</li>
-          <li>Add <b>Show Notification</b>: <i>Saved</i>. Shared links land in the Inbox; the title and the rest arrive within a minute or two.</li>
-        </ol>
-      )}
+      {show && <CaptureShortcutSteps />}
       <p className="muted small">In the app, the + button (or <kbd>N</kbd> on the Mac) adds a link or a note, and <kbd>⌘</kbd><kbd>K</kbd> searches.</p>
     </section>
   );
@@ -495,7 +389,7 @@ function MoreSection() {
           <button type="button" className="btn ghost sm" onClick={() => void removeSuggestions()}>Delete them</button>
         </div>
       )}
-      <p className="muted small">A backup is one JSON file with every note, for Files or iCloud Drive. The vault on GitHub already keeps every version.</p>
+      <p className="muted small">A backup is one JSON file with every note, for Files or iCloud Drive. The sync service keeps earlier versions too (Versions… in a note's menu).</p>
       <div className="dlg-actions row">
         <button type="button" className="btn" onClick={exportAll}>Export backup</button>
         <button type="button" className="btn ghost" onClick={() => file.current?.click()}>Import backup</button>
@@ -504,9 +398,8 @@ function MoreSection() {
       {note && <p className="small" role="status">{note}</p>}
       <button type="button" className="text-btn danger-text" onClick={async () => {
         const dirty = allRecords().filter((r) => r.dirty).length;
-        if (!(await confirmAsk({ title: "Clear this device and start over?", body: dirty ? `${dirty} changes haven't reached the vault yet and would be lost.` : "The vault on GitHub isn't touched.", ok: "Clear" }))) return;
+        if (!(await confirmAsk({ title: "Clear this device and start over?", body: dirty ? `${dirty} changes haven't reached the vault yet and would be lost.` : "The vault on the sync service isn't touched: this device gets it again on the next sync.", ok: "Clear" }))) return;
         await clearAll();
-        await disconnect();
         location.reload();
       }}>Clear this device</button>
     </section>

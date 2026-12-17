@@ -1,21 +1,20 @@
 /* PDFs (shared/pdfs.ts): the files themselves live outside the text sync. Added here, a PDF is kept in
-   IndexedDB ("blobs") and, when it's at most PDF_LIMIT, put in the vault with its own commit (the contents
-   API); a bigger one stays on this device (`pdfLocal: true`). Opened on another device, it's downloaded
-   from the vault once and kept. Uploads that couldn't go (offline, not connected yet) go on the next try:
-   at start, after each sync, and when the browser is back online. On the sync service (PLAN.md §43) the limit is
-   HUB_FILE_LIMIT, and PDFs that were too big for GitHub go up too. */
+   IndexedDB ("blobs") and, when it's at most HUB_FILE_LIMIT, put in the vault (the sync service's file storage);
+   a bigger one stays on this device (`pdfLocal: true`). Opened on another device, it's downloaded from the vault
+   once and kept. Uploads that couldn't go (offline, not signed in yet) go on the next try: at start, after each
+   sync, and when the browser is back online. */
 import { useEffect, useState } from "react";
 import type { Status } from "../../shared/vault.ts";
-import { isPdfPath, pdfOf, pdfLink, pdfPathFor, PDF_LIMIT } from "../../shared/pdfs.ts";
+import { isPdfPath, pdfOf, pdfLink, pdfPathFor } from "../../shared/pdfs.ts";
 import { showToast } from "../lib/toast";
 import { createResource, patchResource } from "./actions";
 import { allBlobs, deleteBlob, getBlob, putBlob, type BlobRec } from "./db";
 import { getIndex } from "./store";
-import { HUB_FILE_LIMIT, hubActive } from "./hubsync";
+import { HUB_FILE_LIMIT } from "./hubsync";
 import { deleteVaultFile, fetchVaultFile, vaultConnected, onSynced, otherFiles, putVaultFile } from "./sync";
 
-/** The biggest PDF the vault takes: GitHub's contents API, or the sync service. */
-export const pdfLimit = () => (hubActive() ? HUB_FILE_LIMIT : PDF_LIMIT);
+/** The biggest PDF the vault takes (the sync service's file storage). */
+export const pdfLimit = () => HUB_FILE_LIMIT;
 
 export const mb = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`);
 
@@ -47,7 +46,7 @@ export function uploadPending(): Promise<void> {
         if (b.local && b.size > pdfLimit()) continue; // too big for the vault: stays here
         if (!referenced(b.path)) continue; // its page was deleted before it went
         try {
-          await putVaultFile(b.path, b.blob, `Add ${b.path}`);
+          await putVaultFile(b.path, b.blob);
           await putBlob({ ...b, uploaded: true, local: false });
           if (b.local) for (const d of getIndex().docs.values()) if (pdfOf(d.fm) === b.path && d.fm.pdfLocal) patchResource(d.path, { pdfLocal: undefined });
           notify();
@@ -82,7 +81,7 @@ export async function removePdf(path: string): Promise<() => void> {
   await deleteBlob(path);
   notify();
   const inVault = !!rec?.uploaded || path in otherFiles();
-  if (inVault) void deleteVaultFile(path, `Remove ${path}`).catch(() => {});
+  if (inVault) void deleteVaultFile(path).catch(() => {});
   return () => {
     if (!rec) return;
     void putBlob({ ...rec, uploaded: false }).then(() => { notify(); void uploadPending(); });

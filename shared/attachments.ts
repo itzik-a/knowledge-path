@@ -23,8 +23,6 @@ import { decryptText, encryptText, type Pass } from "./private.ts";
 export const ATTACH_FOLDER = "Attachments";
 /** The app data file with the wrapped files key(s). */
 export const KEYS_FILE = ".hub/attachments.json";
-/** Bigger files aren't taken (GitHub refuses files over 100 MB; the vault stays small). */
-export const ATTACH_LIMIT = 20 * 1024 * 1024;
 
 export interface FileMeta { name: string; type: string; size: number }
 export interface KeyEntry { id: string; key: string }

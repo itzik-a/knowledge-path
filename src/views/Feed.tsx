@@ -1,8 +1,8 @@
 /* The Inbox's Feed tab (#inbox/feed): what the collector found, waiting for a decision. Nothing here is part of the
    knowledge base until it's kept: Keep makes it a saved link with the topics chosen (none: it waits in To file),
    Dismiss sets it aside; both with Undo. Feed topic chips, Latest (by day) or Top (by score, only while entries Claude
-   scored before PLAN.md §21 are waiting), select mode to keep or dismiss several. Run now asks the vault's Feed workflow
-   for a run (it reads the sources, no Claude); Settings is #inbox/feed/settings. */
+   scored before PLAN.md §21 are waiting), select mode to keep or dismiss several. Run now reads the sources on this device
+   (no Claude); Settings is #inbox/feed/settings. */
 import { useEffect, useMemo, useState } from "react";
 import { entryInTopic as inTopic, type Entry, type EntrySource, type Topic } from "../../shared/feed.ts";
 import { TopicPicker } from "../components/bits";
@@ -124,12 +124,9 @@ function FeedBar({ count, selecting, onSelect, canSelect }: { count: number; sel
   return (
     <div className="feed-bar">
       <p className="muted small">
-        {running && !running.stale ? (
-          <span className="feed-running"><span className="dot busy" />
-            {running.sent ? <>Running… usually a minute or two{running.since ? `, asked ${ago(running.since)}` : ""}. You can close the app: it runs on GitHub.</> : "Sending the request to GitHub…"}
-          </span>
-        ) : running?.stale ? <span className="form-error">The run asked for {running.since ? ago(running.since) : "earlier"} didn't report back. See the vault's Actions on GitHub, or run it again.</span>
-          : last ? <>Last run {ago(last.at)}{last.added ? `, ${last.added} new` : ""}{feed?.waiting ? ` · ${feed.waiting} items read since, for the next run` : ""}</>
+        {running ? (
+          <span className="feed-running"><span className="dot busy" />Reading the sources on this device… keep the app open.</span>
+        ) : last ? <>Last run {ago(last.at)}{last.added ? `, ${last.added} new` : ""}{feed?.waiting ? ` · ${feed.waiting} items read since, for the next run` : ""}</>
           : feed ? "Not run yet" : ""}
         {count > 0 && <> · {count} to review</>}
       </p>
@@ -145,7 +142,7 @@ function FeedBar({ count, selecting, onSelect, canSelect }: { count: number; sel
 /** Run now, or Running… (disabled) while a run is on its way, so two never overlap. */
 export function RunButton() {
   const running = useRunning();
-  const busy = !!running && !running.stale;
+  const busy = !!running;
   return (
     <button type="button" className="btn ghost sm" disabled={busy} aria-busy={busy} onClick={runNow}>
       <IconRefresh width={16} height={16} className={busy ? "spin" : undefined} /> {busy ? "Running…" : "Run now"}

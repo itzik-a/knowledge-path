@@ -1319,7 +1319,7 @@ Built (the user chose a More tab plus choosing the tabs, over sub-section rows a
 Follow-ups: try it on the iPhone (the five tabs' widths beside +, the dot on More); maybe sub-section rows inside tabs (Notes · Journal · Graph) and the pages listed in an empty search.
 
 
-## 43. My own sync: encrypted, live, with room for big files (planned and built 2026-12-17; waiting on the setup on each device and the move)
+## 43. My own sync: encrypted, live, with room for big files (planned and built 2026-12-17; every device moved by 2026-12-18)
 
 **Asked by the user**: is the hub's storage (the GitHub vault plus gists) enough as it grows, for data and for security? They want to keep full books, images and bigger files, and a sync that just works, like Apple Notes or iCloud.
 
@@ -1400,6 +1400,7 @@ One limit no web app escapes: on iOS it can't sync while closed (Safari has no s
 - **No Mac copy**: only the app needs to see the vault; the files stay Markdown so an export can open elsewhere later.
 - **The name** (2026-12-17): `minervault-hub` (Pages project, so `minervault-hub.pages.dev` unless Cloudflare adds letters).
 - **The device copy** (2026-12-17): plain in IndexedDB as now; locked notes and locked files stay sealed.
+- **GitHub sync removed** (2026-12-18, once the iPad had moved too): the app syncs only with the service. Gone: the GitHub client and its settings, the move, the Action's entry points (`enricher/run.ts`, `feed/run.ts`, `feed/files.ts`, `vault-template/`, `scripts/enrich-vault.sh`), Run now and EPUB requests in `.hub/requests/` and the EPUB and feed branches. Devices drop the old GitHub token from their secrets, and the first device to sync clears `.hub/requests/` and `.hub/moved.json` from the vault. The repo stays a read-only copy from the move. Also removed: Training's Bring in from Workout Path and the switch-over (the watch's files now follow the gist token alone), and the one-time `migrateLocked`.
 
 ## 44. Images in notes (planned and built 2026-12-17)
 

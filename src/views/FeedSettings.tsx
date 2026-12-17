@@ -45,7 +45,7 @@ export function FeedSettingsPage() {
           <RunButton />
         </div>
         <p className="muted small">
-          A run reads every source and adds what's new: each headline with its feed's own excerpt, under the feed topics its source covers, near-identical headlines joined. No Claude; it takes a minute or two on GitHub.
+          A run reads every source and adds what's new: each headline with its feed's own excerpt, under the feed topics its source covers, near-identical headlines joined. No Claude; it runs on this device and takes a minute or two.
         </p>
         {runs.length > 0 && (
           <ul className="run-list">

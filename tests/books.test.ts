@@ -7,11 +7,9 @@ import { markdown } from "../enricher/rsarchive/markdown.ts";
 import { contents, scrape } from "../enricher/rsarchive/scrape.ts";
 import { fixtureFetcher, urlOf } from "./rsarchive/helpers.ts";
 import { GENERIC_SUMMARY, importBook, summaryOf } from "../enricher/book.ts";
-import { branchFor, buildEpub, deleteBranches, epubBranches, pushToBranch } from "../enricher/epubs.ts";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { epub } from "../enricher/rsarchive/epub.ts";
+import { bookFolder } from "../enricher/rsarchive/markdown.ts";
+import { allChapters } from "../enricher/rsarchive/model.ts";
 
 const ix = (files: Record<string, string>) => buildIndex(new Map(Object.entries(files).map(([p, c]) => [p, parseDoc(p, c)] as [string, Doc])));
 
@@ -104,36 +102,13 @@ describe("enricher: importing a book", () => {
   });
 });
 
-describe("enricher: EPUBs on request, on a branch of their own", () => {
-  it("builds the EPUB, pushes it as the only file of an epub/<id> branch, lists and deletes such branches; main is untouched", async () => {
-    const root = mkdtempSync(join(tmpdir(), "kp-epub-"));
-    const g = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } }).trim();
-    try {
-      const origin = join(root, "origin.git");
-      const vault = join(root, "vault");
-      g(root, "init", "-q", "--bare", "-b", "main", origin);
-      g(root, "clone", "-q", origin, vault);
-      g(vault, "commit", "-q", "--allow-empty", "-m", "vault");
-      g(vault, "push", "-q", "origin", "main");
-      const mainBefore = g(origin, "rev-parse", "main");
-
-      const b = await buildEpub(urlOf("lecture-index"), { fetcher: fixtureFetcher() });
-      expect(b.file).toBe("The Inner Nature of Music and the Experience of Tone (GA 283).epub");
-      expect(b.chapters).toBe(1);
-      const branch = branchFor(".hub/requests/m3x9k2.json");
-      expect(branch).toBe("epub/m3x9k2");
-      pushToBranch(vault, branch, b.file, b.data, "EPUB: test");
-
-      expect(g(origin, "ls-tree", "--name-only", branch)).toBe(b.file);
-      expect(g(origin, "rev-list", "--count", branch)).toBe("1"); // no parent: nothing from main comes along
-      expect(g(origin, "rev-parse", "main")).toBe(mainBefore);
-      expect(Buffer.from(execFileSync("git", ["cat-file", "blob", `${branch}:${b.file}`], { cwd: origin })).equals(Buffer.from(b.data))).toBe(true);
-      expect(epubBranches(vault)).toEqual([branch]);
-      deleteBranches(vault, [branch]);
-      expect(epubBranches(vault)).toEqual([]);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
+describe("EPUBs", () => {
+  it("builds one from rsarchive.org's pages (as src/jobs/epubBuild.ts does on the device)", async () => {
+    const fetcher = fixtureFetcher();
+    const { book } = await scrape(await contents(urlOf("lecture-index"), { fetcher }), { fetcher });
+    const data = epub(book);
+    expect(`${bookFolder(book)}.epub`).toBe("The Inner Nature of Music and the Experience of Tone (GA 283).epub");
+    expect(allChapters(book).length).toBe(1);
+    expect(String.fromCharCode(data[0], data[1])).toBe("PK");
   });
 });
-

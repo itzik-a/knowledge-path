@@ -1,7 +1,7 @@
-/* Vault & settings → Vault & sync: the sync service (PLAN.md §43; src/state/hubsync.ts, src/state/move.ts).
+/* Vault & settings → Vault & sync: the sync service (PLAN.md §43; src/state/hubsync.ts, src/state/join.ts).
    Signed out: set it up (the setup code, a passkey, the recovery code shown once), sign in with a passkey or a code
-   from a signed-in device, or recover with the recovery code. Signed in: move the vault there (once) or use it on this
-   device, then this device's sync state, devices and passkeys. */
+   from a signed-in device, or recover with the recovery code. Signed in: use the vault on this device (once), then
+   this device's sync state, devices and passkeys. */
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { confirmAsk } from "../lib/confirm";
 import { ago } from "../lib/dates";
@@ -12,8 +12,8 @@ import {
   pairCode, passkeysWork, removePasskey, rollBackTo, serviceVault, showRecoveryCode, signInWithCode, signOutHere, signOutSession,
   useHubConfig, useNewRecoveryCode, type Begun, type PasskeyInfo, type SessionInfo,
 } from "../state/hubsync";
-import { joinVault, moveProblem, moveVault, type MoveProgress } from "../state/move";
-import { githubBackup, syncNow, useSyncStatus } from "../state/sync";
+import { joinVault } from "../state/join";
+import { syncNow, useSyncStatus } from "../state/sync";
 import { How } from "./ui";
 import { DeletedFiles } from "./DeletedFiles";
 import { BackupSection, ExportSection } from "./Backup";
@@ -39,7 +39,7 @@ export function SyncServiceSection() {
       </>}
       <How label="What it is">
         <p>Your own sync service on Cloudflare: changes reach your other devices within seconds, and PDFs and other big files have room. Every file is sealed on the device before it leaves, with a key only your passphrase opens: the service keeps sealed data and never sees a key, a file name or a word of your notes.</p>
-        <p>Each device keeps its own readable copy. The GitHub vault stays as a read-only copy from the day it moved.</p>
+        <p>Each device keeps its own readable copy.</p>
       </How>
     </section>
   );
@@ -48,7 +48,6 @@ export function SyncServiceSection() {
 /** "Your vault" when this device syncs with the service. */
 export function ServiceConnected() {
   const s = useSyncStatus();
-  const gh = githubBackup();
   return (
     <>
       <div className="sync-state">
@@ -67,7 +66,6 @@ export function ServiceConnected() {
       <ExportSection />
       <DeviceStorage />
       <DeletedFiles />
-      {gh && <p className="small muted">GitHub: <a href={`https://github.com/${gh.owner}/${gh.repo}`} target="_blank" rel="noopener">{gh.owner}/{gh.repo}</a> is a read-only copy from the day the vault moved. This device no longer writes to it.</p>}
     </>
   );
 }
@@ -189,12 +187,11 @@ function RecoveryCode({ code, onDone }: { code: string; onDone: () => void }) {
   );
 }
 
-/** Signed in, but this device still syncs with GitHub: move the vault, or use the service's. */
+/** Signed in, but this device doesn't use the service's vault yet. */
 function NotYetHere() {
   const [has, setHas] = useState<"none" | "started" | "ready" | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState<MoveProgress | null>(null);
   const [pass, setPass] = useState("");
   const hasPass = useHasPassphrase();
   useEffect(() => {
@@ -202,25 +199,6 @@ function NotYetHere() {
     serviceVault().then((v) => { if (live) setHas(v); }).catch((e) => { if (live) setErr(msg(e)); });
     return () => { live = false; };
   }, []);
-
-  async function move() {
-    setErr("");
-    try {
-      const p = await moveProblem();
-      if (p) { setErr(p); return; }
-    } catch (e) { setErr(msg(e)); return; }
-    const ok = await confirmAsk({
-      title: "Move the vault to the sync service?",
-      body: "Every note and file is sealed here and sent, then checked. Your other devices stop writing to GitHub; each one is switched from here, on its own Vault & sync page. GitHub keeps a read-only copy. Keep the app open until it's done.",
-      ok: "Move it",
-    });
-    if (!ok) return;
-    setBusy(true);
-    try {
-      await moveVault(setProgress);
-      showToast("The vault is on the sync service");
-    } catch (e) { setErr(msg(e)); } finally { setBusy(false); setProgress(null); }
-  }
 
   async function join(e?: FormEvent) {
     e?.preventDefault();
@@ -232,21 +210,10 @@ function NotYetHere() {
   }
 
   if (has == null) return err ? <p className="form-error" role="alert">{err}</p> : <p className="muted small">Signed in. Checking for the vault…</p>;
-  if (has !== "ready") {
-    return (
-      <>
-        <p className="small">{has === "started"
-          ? "Signed in. A move to the sync service started but didn't finish. Finish it from a device connected to the GitHub vault, with your passphrase: nothing is lost, and GitHub keeps refusing changes until it's done."
-          : "Signed in. The vault isn't on the sync service yet: move it from the device with the most up-to-date copy (best the Mac)."}</p>
-        {progress && <p className="small" role="status">{progress.step}{progress.of ? ` · ${progress.done ?? 0} of ${progress.of}` : "…"}</p>}
-        <div className="dlg-actions"><button type="button" className="btn primary" disabled={busy} onClick={() => void move()}>{busy ? "Moving…" : has === "started" ? "Finish the move here" : "Move the vault here"}</button></div>
-        {err && <p className="form-error" role="alert">{err}</p>}
-      </>
-    );
-  }
+  if (has !== "ready") return <p className="small">Signed in, but the sync service has no vault. Nothing on this device changed.</p>;
   return (
     <form className="form-grid" onSubmit={join}>
-      <p className="small">Signed in. The vault is on the sync service: switch this device to it. Anything not sent from here yet comes along and merges.</p>
+      <p className="small">Signed in. Use the vault on this device: your passphrase opens it, and anything here that isn't in the vault yet comes along and merges.</p>
       {!hasPass && <input className="text-input" type="password" autoComplete="current-password" placeholder="Your passphrase" aria-label="Your passphrase" value={pass} onChange={(e) => setPass(e.target.value)} />}
       <button className="btn primary" type="submit" disabled={busy || (!hasPass && !pass)}>{busy ? "Switching…" : "Use it on this device"}</button>
       {err && <p className="form-error" role="alert">{err}</p>}

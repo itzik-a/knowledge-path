@@ -83,8 +83,6 @@ async function runVariant(v: Variant, screens: Screen[], runDir: string, prevDir
       localStorage.setItem("knowledgePath.introDone", "true");
       localStorage.setItem("knowledgePath.theme", ${JSON.stringify(v.theme)});
       localStorage.setItem("knowledgePath.passphrase", "audit passphrase");
-      // a vault "connected" (the feed and sync show as with a real one); Chrome fails every request to it
-      localStorage.setItem("knowledgePath.vault", JSON.stringify({ token: "audit", owner: "audit", repo: "vault", branch: "main" }));
       ${v.accent ? `localStorage.setItem("knowledgePath.accent", ${JSON.stringify(v.accent)});` : ""}
     })()`);
     await p.eval(`__audit.seed()`);

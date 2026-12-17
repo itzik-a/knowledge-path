@@ -1,13 +1,11 @@
-/* PDFs in the vault (DOM- and Node-free). The file is `PDFs/<name>.pdf` (committed when it's under PDF_LIMIT,
-   else kept only on the device that added it); its page in the app is a saved link (a resource) in Resources/
+/* PDFs in the vault (DOM- and Node-free). The file is `PDFs/<name>.pdf` (in the vault when it's within the sync
+   service's limit, else kept only on the device that added it); its page in the app is a saved link (a resource) in Resources/
    with `pdf: "[[PDFs/<name>.pdf]]"` (and `pdfLocal: true` when it's too big for the vault), so status, topics,
    notes and highlights work as for any saved link, and Obsidian follows the link. A highlight made in the
    reader has the page as its comment, an Obsidian link: `[[PDFs/<name>.pdf#page=12|p. 12]]`. */
 import { safeName } from "./vault.ts";
 
 export const PDF_FOLDER = "PDFs";
-/** Bigger PDFs stay on the device they were added on (GitHub refuses files over 100 MB; the vault stays small). */
-export const PDF_LIMIT = 20 * 1024 * 1024;
 
 export const isPdfPath = (p: string) => /\.pdf$/i.test(p);
 

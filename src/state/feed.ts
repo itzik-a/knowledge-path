@@ -1,70 +1,39 @@
-/* The feed in the app: what the collector wrote (feed.json on the vault's `feed` branch, outside the text sync:
-   downloaded with its ETag, so an unchanged file costs nothing, kept in IndexedDB meta "feed" for offline and the
-   first paint), and my side of it in the vault: settings (.hub/feed/settings.json) and marks (.hub/feed/marks.json),
-   read and written through the store like any file, so the sync carries them (merged item by item).
-   Reviewing: Keep makes an entry a saved link (with its summary and points, the topics chosen; the enricher then
-   fetches the article), Dismiss sets it aside; both with Undo. Run now writes a request the vault's Feed workflow
-   answers on the branch; while one waits, the branch is checked every 20 seconds.
-   On the sync service (PLAN.md §43) there's no branch and no workflow: Run now runs the collector on this device
-   (src/jobs/feed.ts) and feed.json is a synced vault file (FEED_DATA_PATH), read from the store. */
+/* The feed in the app: what the collector wrote (feed.json, a synced vault file, FEED_DATA_PATH; kept in IndexedDB
+   meta "feed" for the first paint), and my side of it in the vault: settings (.hub/feed/settings.json) and marks
+   (.hub/feed/marks.json), read and written through the store like any file, so the sync carries them (merged item by
+   item). Reviewing: Keep makes an entry a saved link (with its summary and points, the topics chosen; the enricher
+   then fetches the article), Dismiss sets it aside; both with Undo. Run now runs the collector on this device
+   (src/jobs/feed.ts, PLAN.md §43). */
 import { useMemo, useSyncExternalStore } from "react";
 import {
-  FEED_BRANCH, FEED_DATA_PATH, FEED_FILE, FEED_MARKS_PATH, FEED_SETTINGS_PATH, feedRequestId, feedRequestPath, isFeedRequestPath, keptNotes,
+  FEED_DATA_PATH, FEED_MARKS_PATH, FEED_SETTINGS_PATH, keptNotes,
   parseFeed, parseFeedSettings, parseMarks, serializeMarks, serializeSettings, waitingEntries,
   type Edition, type Entry, type FeedFile, type FeedMarks, type FeedSettings, type Mark, type Source, type SourceKind, type Topic,
 } from "../../shared/feed.ts";
 import { showToast } from "../lib/toast";
 import { createResource } from "./actions";
 import { getMeta, setMeta } from "./db";
-import { allRecords, getIndex, getRecord, readFile, removeFile, removeFiles, useVault, writeFile } from "./store";
-import { fetchBranchText, getConfig, onSynced, syncNow } from "./sync";
-import { hubActive } from "./hubsync";
+import { getIndex, readFile, removeFiles, useVault, writeFile } from "./store";
+import { onSynced, syncNow } from "./sync";
 
 // ── what the collector wrote ────────────────────────────────────
 
 export interface FeedState {
   feed: FeedFile | null;
-  /** unknown: not checked yet; none: no feed branch yet (nothing has run); ok; error (and `feed` is the last copy) */
+  /** unknown: not read yet; none: nothing has run yet; ok */
   status: "unknown" | "none" | "ok" | "error";
   checkedAt?: number;
   error?: string;
 }
 
 let state: FeedState = { feed: null, status: "unknown" };
-let etag: string | undefined;
-let busy: Promise<void> | null = null;
 const subs = new Set<() => void>();
 const set = (x: Partial<FeedState>) => { state = { ...state, ...x }; subs.forEach((f) => f()); };
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 
 export const useFeed = () => useSyncExternalStore(subscribe, () => state);
 
-/** Check the branch for a newer feed.json. */
-export function refreshFeed(): Promise<void> {
-  if (hubActive()) { feedFromVault(); return Promise.resolve(); }
-  if (!getConfig()) return Promise.resolve();
-  busy ??= (async () => {
-    try {
-      const r = await fetchBranchText(FEED_FILE, FEED_BRANCH, etag);
-      const checkedAt = Date.now();
-      if (r === null) set({ checkedAt, status: state.feed ? "ok" : state.status, error: undefined });
-      else if (r === undefined) { etag = undefined; set({ feed: null, status: "none", checkedAt, error: undefined }); await setMeta("feed", null); }
-      else {
-        etag = r.etag;
-        set({ feed: parseFeed(r.text), status: "ok", checkedAt, error: undefined });
-        await setMeta("feed", { text: r.text, etag });
-        settleRequests();
-      }
-    } catch (e) {
-      set({ status: state.feed ? "ok" : "error", error: (e as Error).message });
-    } finally {
-      busy = null;
-    }
-  })();
-  return busy;
-}
-
-/** On the sync service: feed.json is a vault file. */
+/** feed.json as the vault has it now. */
 let lastText: string | undefined;
 function feedFromVault() {
   const text = readFile(FEED_DATA_PATH);
@@ -74,68 +43,26 @@ function feedFromVault() {
   if (text) void setMeta("feed", { text });
 }
 
-let timer = 0;
-/** Load the last copy, check for a newer one, then keep checking: every 3 minutes while the app is open, every 20
-    seconds while a Run now request waits, and whenever the app comes back. */
+/** Load the last copy, then follow the vault's. */
 export async function startFeed() {
-  const cached = await getMeta<{ text: string; etag?: string } | null>("feed");
-  if (cached?.text) { etag = cached.etag; set({ feed: parseFeed(cached.text), status: "ok" }); }
-  const loop = async () => {
-    if (document.visibilityState === "visible") await refreshFeed();
-    timer = window.setTimeout(loop, pendingRequests().length ? 20_000 : 180_000);
-  };
-  void loop();
-  onSynced(() => { if (hubActive()) feedFromVault(); });
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void refreshFeed(); });
-}
-/** Check again soon (after Run now): the next check in 20 seconds rather than 3 minutes. */
-function checkSoon() {
-  clearTimeout(timer);
-  timer = window.setTimeout(async function loop() {
-    if (document.visibilityState === "visible") await refreshFeed();
-    timer = window.setTimeout(loop, pendingRequests().length ? 20_000 : 180_000);
-  }, 20_000);
+  const cached = await getMeta<{ text: string } | null>("feed");
+  if (cached?.text) set({ feed: parseFeed(cached.text), status: "ok" });
+  feedFromVault();
+  onSynced(feedFromVault);
 }
 
 // ── Run now ─────────────────────────────────────────────────────
 
-/** Run now requests in the vault the collector hasn't answered yet. */
-export function pendingRequests(): string[] {
-  const answered = state.feed?.requests ?? {};
-  return allRecords().filter((r) => !r.deleted && isFeedRequestPath(r.path)).map((r) => feedRequestId(r.path)).filter((id) => !answered[id]);
-}
-/** a run that hasn't answered after this long isn't coming (the workflow stops itself after 15 minutes) */
-const STALE_MS = 20 * 60_000;
-const askedAt = (id: string) => Number(parseMaybe(readFile(feedRequestPath(id)))?.at) || 0;
-const isStale = (id: string) => Date.now() - askedAt(id) > STALE_MS;
-
-/** A Run now in progress: when it was asked for, whether the request has reached GitHub yet (`sent`), and `stale`
-    when it never answered. It's read from the vault's files, so it survives a reload and shows on every device. */
-export function useRunning(): { since?: number; sent: boolean; stale: boolean } | null {
-  useVault();
+/** A Run now in progress on this device: when it started. */
+export function useRunning(): { since: number } | null {
   useFeed();
-  if (hubActive()) return localRun ? { since: localRun, sent: true, stale: false } : null;
-  const ids = pendingRequests();
-  if (!ids.length) return null;
-  const since = Math.min(...ids.map(askedAt)) || undefined;
-  return { since, sent: ids.some((id) => !getRecord(feedRequestPath(id))?.dirty), stale: ids.every(isStale) };
+  return localRun ? { since: localRun } : null;
 }
-const parseMaybe = (t?: string): Record<string, unknown> | undefined => { try { return t ? JSON.parse(t) : undefined; } catch { return undefined; } };
 
-/** A run on this device (on the sync service): when it started. */
 let localRun = 0;
 
-/** Read the sources now: the vault's Feed workflow, or on the sync service this device. */
-export function runNow() {
-  if (hubActive()) { void runHere(); return; }
-  const waiting = pendingRequests();
-  if (waiting.some((id) => !isStale(id))) return; // one at a time
-  for (const id of waiting) removeFile(feedRequestPath(id)); // ones that never answered
-  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  writeFile(feedRequestPath(id), JSON.stringify({ kind: "feed", at: Date.now() }) + "\n");
-  void syncNow();
-  checkSoon();
-}
+/** Read the sources now, on this device. */
+export function runNow() { void runHere(); }
 
 async function runHere() {
   if (localRun) return;
@@ -152,18 +79,6 @@ async function runHere() {
   } finally {
     localRun = 0;
     set({});
-  }
-}
-
-/** Requests the collector has answered: say how it went once, and take them out of the vault. */
-function settleRequests() {
-  const answered = state.feed?.requests ?? {};
-  for (const r of allRecords()) {
-    if (r.deleted || !isFeedRequestPath(r.path)) continue;
-    const a = answered[feedRequestId(r.path)];
-    if (!a) continue;
-    removeFile(r.path);
-    showToast(a.error ? `Feed run failed: ${a.error}` : a.added ? `Feed updated: ${a.added} new` : "Feed updated: nothing new");
   }
 }
 

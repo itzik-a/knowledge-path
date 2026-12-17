@@ -123,34 +123,6 @@ describe("Training's store in the vault", () => {
     expect(s.allRecords().filter((r) => !r.deleted && r.path.startsWith("Training/")).map((r) => r.path)).toEqual(["Training/Exercises/Planks.md"]);
   });
 
-  it("brings in Workout Path: merged, notes become vault notes, and bringing it in again changes nothing", () => {
-    const here = a.createWorkout(); // made in the hub before the import
-    a.addSession(session("mine", "2026-11-27", 50));
-    const wp = w.normalize({
-      updatedAt: 40, following: ["r1"],
-      workouts: [{ id: "wk", name: "Core", updatedAt: 1, blocks: [] }],
-      routines: [{ id: "r1", name: "Week", kind: "weekly", days: ["wk", null, null, null, null, null, null], updatedAt: 1 }],
-      sessions: [session("s1", "2026-11-20", 1), session("s2", "2025-03-02", 2)],
-      sessionsDeleted: [{ id: "old", at: 3 }, ...Array.from({ length: 50 }, (_, i) => ({ id: "gone" + i, at: 4 }))],
-      exerciseNotes: { plank: { note: "Hips up", links: [{ url: "https://youtu.be/p" }], updatedAt: 1 } },
-    });
-    const next = w.importWorkoutPath(wp);
-    expect(next.importedAt).toBeGreaterThan(0);
-    const st = w.getState();
-    expect(st.workouts.map((x) => x.id).sort()).toEqual([here, "wk"].sort());
-    expect(st.sessions.map((x) => x.id)).toEqual(["s1", "s2", "mine"]) // by start time;
-    expect(st.sessionsDeleted).toEqual([]); // records of workouts neither side has aren't carried over
-    expect(st.following).toContain("r1");
-    expect(parseYear(s.readFile(sessionsPath("2025")), "2025").sessions.map((x) => x.id)).toEqual(["s2"]);
-    expect(w.exerciseNotePath("plank")).toBe("Training/Exercises/Plank.md");
-    expect(s.readFile("Training/Exercises/Plank.md")).toContain("Hips up\n\n## Links\n\n- [https://youtu.be/p](https://youtu.be/p)\n");
-    // again: nothing to write except the time it was brought in
-    const files = new Map(s.allRecords().map((r) => [r.path, r.content]));
-    w.importWorkoutPath(wp);
-    const changed = s.allRecords().filter((r) => files.get(r.path) !== r.content).map((r) => r.path);
-    expect(changed).toEqual([LIBRARY_PATH]);
-  });
-
   it("an exercise note can be started empty, then found by its id", () => {
     const p = w.ensureExerciseNote("push-up");
     expect(p).toBe("Training/Exercises/Push up.md");
@@ -202,16 +174,16 @@ describe("Workout Path's gist", () => {
     expect(c).toEqual({ token: "good", gistId: "g1", owner: "me" });
     expect(JSON.parse(store.get("knowledgePath.watchGist")!)).toEqual(c);
     expect(g.watchAddress()).toBe("https://gist.githubusercontent.com/me/g1/raw/");
-    const wp = await g.readWorkoutPath();
-    expect(wp.workouts.map((x) => x.name)).toEqual(["Core"]);
+    const gist = await g.readGist();
+    expect(gist.files["workout-path.json"]?.content).toContain('"Core"');
     expect(calls).toContain("https://raw.example/wp.json");
     g.forgetGist();
     expect(store.has("knowledgePath.watchGist")).toBe(false);
   });
 });
 
-describe("the watch's files after the switch-over", () => {
-  it("switching over marks the gist for Workout Path, writes the watch files, then only what changed", async () => {
+describe("the watch's files", () => {
+  it("writes the watch files to the gist, then only what changed", async () => {
     const ls = new Map<string, string>();
     vi.stubGlobal("localStorage", { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => { ls.set(k, v); }, removeItem: (k: string) => { ls.delete(k); } });
     vi.stubGlobal("navigator", { onLine: true });
@@ -232,10 +204,8 @@ describe("the watch's files after the switch-over", () => {
     const g = await import("../src/workout/state/gist.ts");
     const ws = await import("../src/workout/state/watchSync.ts");
     await g.connectGist("tok");
-    await ws.switchOver();
-    expect(w.getState().switchedAt).toBeGreaterThan(0);
-    expect(w.getState().workouts.map((x) => x.name)).toEqual(["Core"]); // brought in on the way
-    expect(JSON.parse(gist["workout-path-moved.json"]).to).toMatch(/minervault-hub\.pages\.dev\/#train$/);
+    w.update((st) => { st.workouts = w.normalize(wpState).workouts; });
+    await ws.sendWatchNow(true);
     expect(gist["wpw-wk.txt"]).toMatch(/^WP1\twk\n/);
     expect(gist["wpw-index.txt"]).toMatch(/\nW\twk\tCore\t/);
     expect("wpw-gone.txt" in gist).toBe(false);
@@ -247,9 +217,5 @@ describe("the watch's files after the switch-over", () => {
     a.renameWorkout("wk", "Core A");
     await ws.sendWatchNow();
     expect(patches.map((p) => Object.keys(p))).toEqual([["wpw-index.txt"]]);
-    // undo: Workout Path is told, Training stops
-    await ws.undoSwitchOver();
-    expect("workout-path-moved.json" in gist).toBe(false);
-    expect(w.getState().switchedAt).toBeUndefined();
   });
 });

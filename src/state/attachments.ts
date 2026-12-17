@@ -8,7 +8,7 @@
    (`rewrapFilesKey`); the files themselves stay as they are. */
 import { useEffect, useState } from "react";
 import {
-  appendAttachments, ATTACH_LIMIT, attachmentEmbed, attachmentEmbeds, fileKind, isAttachmentPath, KEYS_FILE, keyIdOf, keysFile, keysOf,
+  appendAttachments, attachmentEmbed, attachmentEmbeds, fileKind, isAttachmentPath, KEYS_FILE, keyIdOf, keysFile, keysOf,
   newAttachmentPath, newFilesKey, openBytes, removeAttachmentEmbed, sealBytes, unwrapKey, type FileMeta, type KeyEntry,
 } from "../../shared/attachments.ts";
 import { decryptText, encryptText, isSealed, type Pass } from "../../shared/private.ts";
@@ -21,9 +21,9 @@ import { showToast } from "../lib/toast";
 import { allBlobs, deleteBlob, getBlob, putBlob, type BlobRec } from "./db";
 import { allRecords, readFile, removeFiles, writeFile } from "./store";
 import { deleteVaultFile, fetchVaultFile, vaultConnected, onSynced, otherFiles, putVaultFile, syncNow } from "./sync";
-import { HUB_FILE_LIMIT, hubActive } from "./hubsync";
+import { HUB_FILE_LIMIT } from "./hubsync";
 
-export { fileKind, ATTACH_LIMIT };
+export { fileKind };
 export type { FileMeta };
 
 const listeners = new Set<() => void>();
@@ -227,7 +227,7 @@ export async function attachFromPicker(note: string) {
 export async function attachFiles(note: string, files: File[]): Promise<string[]> {
   const pass = getPassphrase();
   if (!pass) { openSheet({ kind: "private" }); return []; }
-  const limit = hubActive() ? HUB_FILE_LIMIT : ATTACH_LIMIT;
+  const limit = HUB_FILE_LIMIT;
   const big = files.filter((f) => f.size > limit);
   if (big.length) showToast(`${big.map((f) => f.name).join(", ")}: more than the vault takes (${mb(limit)}), not added`);
   const ok = files.filter((f) => f.size <= limit);
@@ -272,7 +272,7 @@ export function uploadAttachments(): Promise<void> {
       for (const b of await allBlobs()) {
         if (b.uploaded || !isAttachmentPath(b.path)) continue;
         try {
-          const sha = await putVaultFile(b.path, b.blob, `Add a locked file (${b.path})`);
+          const sha = await putVaultFile(b.path, b.blob);
           await putBlob({ ...b, uploaded: true, sha });
         } catch (e) {
           showToast(`Couldn't send a locked file to the vault: ${(e as Error).message}. It's kept here and tried again later.`);
@@ -296,7 +296,7 @@ async function dropFiles(paths: string[]): Promise<() => void> {
     cached?.then((o) => URL.revokeObjectURL(o.url), () => {});
     await deleteBlob(path);
     if (rec) recs.push(rec);
-    if (rec?.uploaded || path in otherFiles()) void deleteVaultFile(path, `Remove a locked file (${path})`).catch(() => {});
+    if (rec?.uploaded || path in otherFiles()) void deleteVaultFile(path).catch(() => {});
   }
   notify();
   return () => {

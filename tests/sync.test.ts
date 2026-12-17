@@ -6,7 +6,7 @@ import { parseFoods, serializeFoods } from "../shared/nutrition";
 import { parseCards, writeCards } from "../shared/cards.ts";
 import { parseFeedSettings, parseMarks, seedFeedSettings, serializeMarks, serializeSettings } from "../shared/feed.ts";
 import { LIBRARY_PATH, parseLibrary, parseYear, sessionsPath, writeLibrary, writeYear } from "../src/workout/lib/files.ts";
-import { asksTheVault, merge3, Moved, QUICK_MAX, quickPushOf, syncOnce, waitsOnVault, type Codec, type Head, type LocalStore, type Remote, type SyncState } from "../src/lib/vaultsync.ts";
+import { merge3, Moved, QUICK_MAX, quickPushOf, syncOnce, type Codec, type Head, type LocalStore, type Remote, type SyncState } from "../src/lib/vaultsync.ts";
 import type { FileRec } from "../src/state/db.ts";
 
 const sha1 = (s: string) => createHash("sha1").update(s).digest("hex");
@@ -675,33 +675,6 @@ describe("private notes", () => {
 
 describe("when to sync", () => {
   const rec = (path: string, content: string, more: Partial<FileRec> = {}): FileRec => ({ path, content, dirty: true, mtime: 0, rev: 1, ...more });
-  const link = (fm: string) => `---\ntitle: X\n${fm}\n---\n\nbody enrich: pending\n`;
-
-  it("a change that asks the vault's Action for work goes at once; an ordinary edit waits", () => {
-    expect(asksTheVault(rec(".hub/requests/ask-1.json", '{"kind":"ask"}'))).toBe(true);
-    expect(asksTheVault(rec(".hub/requests/ask-1.json", '{"kind":"ask"}', { base: '{"kind":"ask"}' }))).toBe(false);
-    expect(asksTheVault(rec(".hub/requests/ask-1.json", "", { deleted: true }))).toBe(false); // a removal: no hurry
-    expect(asksTheVault(rec("Resources/X.md", link("enrich: pending")))).toBe(true);
-    expect(asksTheVault(rec("Resources/X.md", link("summarize: pending"), { base: link("") }))).toBe(true);
-    expect(asksTheVault(rec("Resources/X.md", link('book: "pending"')))).toBe(true);
-    // already waiting before this edit (it went out then), the word in the body, or not changed here
-    expect(asksTheVault(rec("Resources/X.md", link("enrich: pending\nrating: 4"), { base: link("enrich: pending") }))).toBe(false);
-    expect(asksTheVault(rec("Notes/N.md", "no frontmatter\nenrich: pending\n"))).toBe(false);
-    expect(asksTheVault(rec("Resources/X.md", link("enrich: pending"), { dirty: false }))).toBe(false);
-    expect(asksTheVault(rec("Notes/N.md", "just typing\n", { base: "just\n" }))).toBe(false);
-  });
-
-  it("the vault is checked while the Action owes an answer", () => {
-    expect(waitsOnVault(rec(".hub/requests/person-1.json", '{"kind":"person","note":"People/A.md"}', { dirty: false }))).toBe(true);
-    expect(waitsOnVault(rec(".hub/requests/ask-1.json", '{"kind":"ask","answer":"42"}'))).toBe(false);
-    expect(waitsOnVault(rec(".hub/requests/epub-1.json", '{"kind":"epub","ready":{"branch":"epub/1"}}'))).toBe(false);
-    expect(waitsOnVault(rec(".hub/requests/explore-1.json", '{"kind":"explore","error":"no key"}'))).toBe(false);
-    expect(waitsOnVault(rec(".hub/requests/feed-1.json", '{"kind":"feed","at":1}'))).toBe(false); // answered on the feed branch
-    expect(waitsOnVault(rec(".hub/requests/x.json", "not json"))).toBe(false);
-    expect(waitsOnVault(rec("Resources/X.md", link("enrich: pending"), { dirty: false }))).toBe(true);
-    expect(waitsOnVault(rec("Resources/X.md", link("enrich: done"), { dirty: false }))).toBe(false);
-    expect(waitsOnVault(rec("Resources/X.md", link("enrich: pending"), { deleted: true }))).toBe(false);
-  });
 
   it("leaving with one small change sends just that file; anything more is a whole sync", () => {
     const clean = rec("Notes/B.md", "b", { dirty: false });

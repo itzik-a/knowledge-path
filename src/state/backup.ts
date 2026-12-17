@@ -81,7 +81,7 @@ export async function restoreBackup(o: Opened, progress: (s: string) => void = (
   let n = 0;
   for (const p of o.bigAdd) {
     progress(`Files: ${++n} of ${o.bigAdd.length}`);
-    await putVaultFile(p, new Blob([unb64(o.inside.big[p]) as BlobPart]), `Restore ${p}`);
+    await putVaultFile(p, new Blob([unb64(o.inside.big[p]) as BlobPart]));
   }
   void syncNow();
   return () => {

@@ -26,7 +26,7 @@ import { addDays, longDate, medDate } from "../lib/dates";
 import { back, docHref, go, graphHref, tagHref, topicHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
 import { attachTo } from "../lib/attach";
-import { addChapterHighlight, addHighlight, createResource, deleteDocs, editHighlight, inboxItem, makeBook, makeRecipe, pinItem, requestEpub, patchResource, retitle, setPinned, setStatus, setTopics } from "../state/actions";
+import { addChapterHighlight, addHighlight, createResource, deleteDocs, editHighlight, inboxItem, makeBook, makeRecipe, pinItem, patchResource, retitle, setPinned, setStatus, setTopics } from "../state/actions";
 import { acceptSuggestedTag, dismissSuggestions, summarise, summaryJob } from "../state/summary";
 import { canReadLink, fetchArticle, fetchJob, savedArticle } from "../state/linkread";
 import { tickPathStep } from "../state/roadmap";
@@ -53,6 +53,8 @@ import { getPassphrase } from "../lib/passphrase";
 import { setPrivate } from "../state/privacy";
 import { bookOf, chaptersIn, isRsarchive, plainLinks, readingText, sectionsOf } from "../../shared/books.ts";
 import { EpubButton, EpubStatus } from "../components/Epub";
+import { makeEpubHere } from "../jobs/epubHere";
+import { hubActive } from "../state/hubsync";
 import { useHeldSelection } from "../lib/selection";
 import { ageOf, lifeText, nameKey, sourcesOf, workTopics } from "../../shared/people.ts";
 import { askProfile, profileJob } from "../state/people";
@@ -425,7 +427,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
             canSave ? { label: hasText ? "Replace the article with pasted text" : "Paste the article", run: paste } : null,
             cardsItem(d),
             canBook ? { label: book.state === "ready" || book.state === "failed" ? "Fetch the book again" : "Make it a book", run: () => makeBook(d.path) } : null,
-            canBook ? { label: "Download as EPUB", run: () => requestEpub(r.url!, d.title) } : null,
+            canBook && hubActive() ? { label: "Download as EPUB", run: () => void makeEpubHere(r.url!, d.title) } : null,
             canBook ? null : { label: "Make it a recipe", run: toRecipe },
             { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#library"); } },
           ]} />

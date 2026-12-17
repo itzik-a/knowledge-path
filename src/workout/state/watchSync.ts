@@ -1,6 +1,5 @@
-/* The Garmin watch's files in Workout Path's gist (src/workout/lib/watch.ts: wpw-index.txt and one per workout), written
-   by the hub once it has taken over (`switchedAt` in the library, PLAN.md §11 milestone 37) on devices with the gist
-   token. The watch app and the address saved in it don't change.
+/* The Garmin watch's files in the gist (src/workout/lib/watch.ts: wpw-index.txt and one per workout), written on
+   devices with the gist token (PLAN.md §11 milestone 37). The watch app and the address saved in it don't change.
 
    Started from main.tsx on devices that have the token (so a change synced from another device reaches the watch
    even if Training isn't opened here). After a change: 5 s, then at most one write a minute while editing; right
@@ -8,8 +7,8 @@
    file), so an unchanged state costs nothing; before writing, the gist is read, so files another device wrote
    already aren't sent again and stale ones are removed. */
 import { useSyncExternalStore } from "react";
-import { getState, importWorkoutPath, subscribe, update } from "./store";
-import { getGist, GistError, patchGist, readGist, readWorkoutPath } from "./gist";
+import { getState, subscribe } from "./store";
+import { getGist, GistError, patchGist, readGist } from "./gist";
 import { hash, watchFiles, WATCH_PREFIX } from "../lib/watch";
 
 const SENT = "knowledgePath.watchSent";
@@ -24,7 +23,7 @@ export const useWatchStatus = () => useSyncExternalStore((l) => { listeners.add(
 const sentHashes = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(SENT) || "{}") as Record<string, string>; } catch { return {}; } };
 const saveSent = (m: Record<string, string>) => { try { localStorage.setItem(SENT, JSON.stringify(m)); } catch { /* this visit only */ } };
 
-const on = () => !!getState().switchedAt && !!getGist()?.gistId;
+const on = () => !!getGist()?.gistId;
 
 /** The files the watch should have now, and whether they differ from what this device last sent. */
 function wanted(): { files: Record<string, string>; changed: boolean } {
@@ -75,28 +74,6 @@ function schedule() {
   clearTimeout(timer);
   set({ kind: "waiting" });
   timer = setTimeout(() => { void sendWatchNow(); }, Math.max(5000, lastWrite + GAP_MS - Date.now()));
-}
-
-/** What Workout Path looks for in the gist: once it's there, it shows "Moved to Knowledge Hub", stays read-only and
-    stops writing the watch's files. */
-export const MOVED_FILE = "workout-path-moved.json";
-const HUB_URL = "https://minervault-hub.pages.dev/#train";
-
-/** Take over from Workout Path: bring in its latest once more, mark the switch (synced), tell Workout Path through
-    the gist, and write the watch's files. */
-export async function switchOver(): Promise<void> {
-  importWorkoutPath(await readWorkoutPath());
-  update((s) => { s.switchedAt = Date.now(); });
-  await patchGist({ [MOVED_FILE]: { content: JSON.stringify({ movedAt: new Date().toISOString(), to: HUB_URL }, null, 2) + "\n" } });
-  startWatchSync();
-  await sendWatchNow(true);
-}
-
-/** Back to Workout Path (before retiring it): it works again and writes the watch's files itself. */
-export async function undoSwitchOver(): Promise<void> {
-  await patchGist({ [MOVED_FILE]: null });
-  update((s) => { delete s.switchedAt; });
-  set({ kind: "off" });
 }
 
 let started = false;

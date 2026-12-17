@@ -1,5 +1,5 @@
 /* One sync between this device and the vault repo, independent of the browser so it can be tested
-   against a fake GitHub (tests/sync.test.ts).
+   against a fake remote (tests/sync.test.ts).
 
    For every file, comparing this device's copy (its text, the base it last synced, that base's blob sha,
    dirty or not) with the vault's blob sha:
@@ -259,43 +259,7 @@ export function commitMessage(push: { path: string; content: string | null }[]):
   return push.length <= 3 ? `${verb} ${names.join(", ")}` : `${verb} ${names.slice(0, 2).join(", ")} and ${push.length - 2} more`;
 }
 
-// ── when to sync (src/state/sync.ts) ──────────────────────────
-// Changes stay on the device until ⌘S, leaving the app or 10 minutes after the first one, except a change that asks
-// the vault's Action for something (it goes at once), and the app checks the vault while the Action owes it an answer.
-
-const PENDING = /^(?:enrich|summarize|book):[ \t]*["']?pending["']?[ \t]*$/m;
-/** The frontmatter block of a file's text, "" when it has none. */
-const fmOf = (s?: string) => {
-  if (!s?.startsWith("---")) return "";
-  const end = s.indexOf("\n---", 3);
-  return end < 0 ? "" : s.slice(0, end);
-};
-const isRequest = (p: string) => p.startsWith(".hub/requests/") && p.endsWith(".json");
-
-/** A change here that asks the vault's Action for work (a request, or a link / recipe / book newly waiting to be
-    filled in): it goes out at once rather than with the next save. */
-export function asksTheVault(r: FileRec): boolean {
-  if (!r.dirty || r.deleted) return false;
-  if (isRequest(r.path)) return r.content !== r.base;
-  return PENDING.test(fmOf(r.content)) && !PENDING.test(fmOf(r.base));
-}
-
-/** The Action owes this file an answer (an unanswered request, a link still being filled in), so it's worth
-    checking the vault now and then. The feed's requests are answered on its own branch (src/state/feed.ts). */
-export function waitsOnVault(r: FileRec): boolean {
-  if (r.deleted) return false;
-  if (isRequest(r.path)) {
-    if (r.path.startsWith(".hub/requests/feed-")) return false;
-    try {
-      const j = JSON.parse(r.content) as Record<string, unknown>;
-      return j.kind !== "feed" && !j.ready && !j.error && !j.answer;
-    } catch { return false; }
-  }
-  return r.path.endsWith(".md") && PENDING.test(fmOf(r.content));
-}
-
-/** The most a quick push may carry: GitHub wants base64 (4/3 the size) in JSON, and a keepalive request's body
-    may be at most 64 KB. */
+/** The most a quick push may carry: sealed and base64 in JSON, and a keepalive request's body may be at most 64 KB. */
 export const QUICK_MAX = 40_000;
 
 /** Leaving the app with exactly one small changed file (not a removal, and one `canSend` allows: no locked note or
