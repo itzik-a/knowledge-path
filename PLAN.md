@@ -1400,3 +1400,20 @@ One limit no web app escapes: on iOS it can't sync while closed (Safari has no s
 - **No Mac copy**: only the app needs to see the vault; the files stay Markdown so an export can open elsewhere later.
 - **The name** (2026-12-17): `minervault-hub` (Pages project, so `minervault-hub.pages.dev` unless Cloudflare adds letters).
 - **The device copy** (2026-12-17): plain in IndexedDB as now; locked notes and locked files stay sealed.
+
+## 44. Images in notes (planned 2026-12-17)
+
+Pictures in a note the way Apple Notes and Bear have them: dropped in on the Mac, pasted, or picked from Photos or the camera on the iPhone and iPad, shown in place, opened full screen.
+
+- **Where they live**: each image is its own file in `Images/` (`Images/Image 2026-12-17 21.04.33.jpg`), embedded the Obsidian way, `![[Image 2026-12-17 21.04.33.jpg]]`, with an optional alt text and width after bars (`![[… .jpg|A sunset|480]]`), so the notes still open in Obsidian. On the sync service it's a big file like a PDF: sealed on the device, chunked into R2. Each device keeps a copy once it has shown it (IndexedDB `blobs`), so it shows offline.
+- **Locked notes**: an image put in one becomes a locked file (`Attachments/<hex>.enc`, sealed with the files key, PLAN.md §25), shown as a picture. No plain copy anywhere.
+- **Prepared on the device first**: at most 2400 px on the long side; photos as JPEG (quality 0.85), screenshots and pictures with transparency as PNG while small (a PNG over 1.5 MB without transparency becomes JPEG), GIFs as they are (they may move); HEIC turned into JPEG. Drawing it again drops the file's metadata, **the GPS location included**.
+- **Not now**: reading an image's text with Claude (a later button, only on a tap); drawing on a picture (a sketch can hold one already).
+
+### Milestones (179–184)
+179. **Preparing an image**: `shared/images.ts` (DOM- and Node-free: the folder, names, the embed and its `|alt|width`, finding the embeds in a body, changing one, removing one, resolving a name to a path, the output format) with tests; `src/lib/imageprep.ts` (decode with the photo's orientation, shrink, the format, encode).
+180. **Ways in**: dropping files on a note (the Mac: from Finder, Photos or a web page; a drop line shows where; dropped elsewhere on a note page they go at the end; any other file becomes a locked file), ⌘V / paste, `/image`, an image button on the keyboard bar and the format bar (Photos, camera, Files). Shown at once, uploaded in the background (offline too). The Mac app stops taking file drops itself (Tauri's handler would keep them from the page), and nothing dropped outside a note opens in the window.
+181. **Showing them**: the editor and the reading view draw the image (its size remembered per device so it doesn't jump); a tap opens the viewer (full screen, pinch or double-tap to zoom, Share or save, Copy, Delete).
+182. **Size and details**: an image's ⋯ in a note: Small, Medium, Full width (writes `|width`), Alt text (searched with the note), Replace, Open, Remove.
+183. **Clean-up**: removing an image keeps its file for Undo; deleting a note takes its own images (like its sketches); Vault & settings → Files lists images no note uses, with their size, and removes them.
+184. **Around the app**: the first image as the note's square in the Notes list (from this device's copy only); export and backups already take every file; audit screens and tests; FEATURES.md, CLAUDE.md.

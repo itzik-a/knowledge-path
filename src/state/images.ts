@@ -1,0 +1,405 @@
+/* Images in notes (PLAN.md §44; shared/images.ts has the format, src/lib/imageprep.ts the preparing). An image is
+   prepared here, kept in IndexedDB ("blobs") and embedded at once; it goes to the vault in the background (on the
+   sync service a big file, sealed and chunked into R2), like a PDF. Another device downloads it the first time it
+   shows it and keeps it. A locked note gets locked files instead (src/state/attachments.ts), so nothing of it is
+   ever plain. */
+import { useEffect, useState } from "react";
+import {
+  appendImages, baseName, changeImage, imageEmbed, imageEmbeds, imagePathOf, isImageName, isImagePath, newImagePath, removeImage, swapImage,
+  type ImageOpts,
+} from "../../shared/images.ts";
+import { isPrivate, isSealed } from "../../shared/private.ts";
+import { setBody, splitFrontmatter } from "../../shared/vault.ts";
+import { registerImages } from "../lib/attach";
+import { prepareImage, imageSize } from "../lib/imageprep";
+import { insertInEditor } from "../lib/insert";
+import { showToast } from "../lib/toast";
+import { attachFiles, pickFiles } from "./attachments";
+import { allBlobs, deleteBlob, getBlob, putBlob, type BlobRec } from "./db";
+import { hubFileSizes } from "./hubsync";
+import { allRecords, readFile, writeFile } from "./store";
+import { deleteVaultFile, fetchVaultFile, onSynced, otherFiles, putVaultFile, vaultConnected } from "./sync";
+
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+
+/** Images kept on this device (read from IndexedDB at start, kept up to date here). */
+const here = new Set<string>();
+
+/** Every image path known: kept here, or in the vault. */
+const knownPaths = () => [...new Set([...here, ...Object.keys(otherFiles()).filter(isImagePath)])];
+
+/** The file an embed's target means, if there is one yet. */
+export const imagePath = (target: string) => imagePathOf(target, knownPaths());
+
+// ── sizes, so a picture takes its place before it loads ──────
+
+const DIMS_KEY = "knowledgePath.imageDims";
+const DIMS_MAX = 600;
+let dims: Record<string, [number, number]> | null = null;
+const readDims = () => {
+  if (!dims) { try { dims = JSON.parse(localStorage.getItem(DIMS_KEY) || "{}"); } catch { dims = {}; } }
+  return dims!;
+};
+/** A picture's width and height in pixels, when this device has seen it. */
+export const imageDims = (path: string): [number, number] | undefined => readDims()[path];
+function rememberDims(path: string, w: number, h: number) {
+  const d = readDims();
+  if (d[path]?.[0] === w && d[path]?.[1] === h) return;
+  delete d[path];
+  d[path] = [w, h];
+  const keys = Object.keys(d);
+  for (const k of keys.slice(0, Math.max(0, keys.length - DIMS_MAX))) delete d[k];
+  try { localStorage.setItem(DIMS_KEY, JSON.stringify(d)); } catch { /* full: sizes are only a nicety */ }
+}
+
+// ── showing ───────────────────────────────────────────────────
+
+export class ImageError extends Error {
+  missing: boolean;
+  constructor(msg: string, missing = false) { super(msg); this.missing = missing; }
+}
+
+const urls = new Map<string, Promise<string>>();
+
+/** The bytes: kept here (unless the vault has a newer one), else downloaded and kept. */
+async function bytesOf(path: string): Promise<Blob> {
+  const rec = await getBlob(path);
+  const vaultSha = otherFiles()[path];
+  const stale = rec && rec.uploaded && rec.sha && vaultSha && rec.sha !== vaultSha;
+  if (rec && !stale) return rec.blob;
+  if (!vaultSha) {
+    if (rec) return rec.blob;
+    throw new ImageError("This picture isn't on this device or in the vault.", true);
+  }
+  try {
+    const blob = await fetchVaultFile(path);
+    await putBlob({ path, blob, size: blob.size, uploaded: true, added: rec?.added ?? Date.now(), sha: vaultSha });
+    here.add(path);
+    return blob;
+  } catch (e) {
+    if (rec) return rec.blob;
+    throw new ImageError(`Couldn't download it: ${(e as Error).message}`);
+  }
+}
+
+/** An address the page can show the picture from (for this session). */
+export function imageUrl(path: string): Promise<string> {
+  let p = urls.get(path);
+  if (!p) {
+    p = bytesOf(path).then((blob) => {
+      if (!imageDims(path)) void imageSize(blob).then((s) => rememberDims(path, s.width, s.height), () => {});
+      return URL.createObjectURL(blob);
+    });
+    urls.set(path, p);
+    p.catch(() => { if (urls.get(path) === p) urls.delete(path); });
+  }
+  return p;
+}
+
+export async function imageBlob(path: string): Promise<Blob> { return bytesOf(path); }
+
+export type ImageState =
+  | { kind: "loading"; path?: string }
+  | { kind: "ready"; path: string; url: string }
+  | { kind: "missing" }
+  | { kind: "error"; path: string; message: string };
+
+/** An embed's picture; looks again after a sync (another device's image arriving) or a change here. */
+export function useImage(target: string): ImageState {
+  const [s, setS] = useState<ImageState>(() => ({ kind: "loading", path: imagePath(target) }));
+  useEffect(() => {
+    let alive = true;
+    let shown: string | null = null;
+    const look = () => {
+      const path = imagePath(target);
+      if (!path) { if (alive) setS(vaultConnected() ? { kind: "missing" } : { kind: "loading" }); return; }
+      if (shown === path) return;
+      imageUrl(path).then(
+        (url) => { if (alive) { shown = path; setS({ kind: "ready", path, url }); } },
+        (e: unknown) => { if (alive) setS(e instanceof ImageError && e.missing ? { kind: "missing" } : { kind: "error", path, message: (e as Error).message }); },
+      );
+    };
+    look();
+    const again = () => { shown = null; look(); };
+    listeners.add(again);
+    const off = onSynced(() => { if (!shown) look(); });
+    return () => { alive = false; listeners.delete(again); off(); };
+  }, [target]);
+  return s;
+}
+
+// ── adding ────────────────────────────────────────────────────
+
+const lockedNote = (note: string) => { const c = readFile(note); return c != null && (isPrivate(c) || isSealed(c)); };
+const isPicture = (f: File) => (f.type ? /^image\//i.test(f.type) && !/svg/i.test(f.type) : isImageName(f.name));
+
+/** Put files in a note: pictures as images (locked files in a locked note), anything else as a locked file. At the
+    editor's cursor when it's open (a drop has put it where the files landed), else at the end. */
+export async function addImages(note: string, files: File[], o: { end?: boolean } = {}): Promise<string[]> {
+  const pics = files.filter(isPicture);
+  const others = files.filter((f) => !isPicture(f));
+  if (!pics.length && !others.length) return [];
+  const locked = lockedNote(note);
+  const ready: { file: File; path?: string; w: number; h: number }[] = [];
+  const failed: string[] = [];
+  const toast = pics.length > 2 ? setTimeout(() => showToast(`Adding ${pics.length} pictures…`), 400) : null;
+  for (const f of pics) {
+    try {
+      const p = await prepareImage(f);
+      ready.push({ file: new File([p.blob], f.name.replace(/\.[^.]+$/, "") + "." + p.ext, { type: p.type }), w: p.width, h: p.height });
+    } catch {
+      failed.push(f.name || "A picture");
+    }
+  }
+  if (toast) clearTimeout(toast);
+  if (failed.length) showToast(`${failed.join(", ")}: couldn't be read as ${failed.length === 1 ? "a picture" : "pictures"}`);
+  // a locked note: everything as locked files (encrypted with the files key), pictures already without metadata
+  if (locked || others.length) {
+    const sealed = locked ? [...ready.map((r) => r.file), ...others] : others;
+    if (sealed.length) await attachFiles(note, sealed);
+    if (locked) return [];
+  }
+  if (!ready.length) return [];
+  const taken = new Set(knownPaths().map((p) => p.toLowerCase()));
+  const at = new Date();
+  for (const r of ready) {
+    const path = newImagePath(at, r.file.name.split(".").pop()!, (p) => taken.has(p.toLowerCase()));
+    taken.add(path.toLowerCase());
+    r.path = path;
+    await putBlob({ path, blob: r.file, size: r.file.size, uploaded: false, added: Date.now() });
+    here.add(path);
+    rememberDims(path, r.w, r.h);
+    urls.set(path, Promise.resolve(URL.createObjectURL(r.file)));
+  }
+  const embeds = ready.map((r) => imageEmbed(baseName(r.path!)));
+  if (!insertInEditor(note, embeds.join("\n"), o.end ? { end: true } : undefined)) {
+    const c = readFile(note);
+    const body = c == null ? "" : splitFrontmatter(c).body;
+    writeFile(note, c == null ? appendImages("", embeds) : setBody(c, appendImages(body, embeds)));
+  }
+  notify();
+  void uploadImages();
+  return ready.map((r) => r.path!);
+}
+
+/** The picker (call from a tap): Photos, the camera or Files on a phone; Finder on the Mac. */
+export async function pickImages(note: string) {
+  const files = await pickFiles("image/*");
+  if (files.length) await addImages(note, files);
+}
+
+let uploading: Promise<void> | null = null;
+
+/** Send every image kept here that isn't in the vault yet. */
+export function uploadImages(): Promise<void> {
+  if (uploading) return uploading;
+  uploading = (async () => {
+    try {
+      if (!vaultConnected()) return;
+      for (const b of await allBlobs()) {
+        if (b.uploaded || !isImagePath(b.path)) continue;
+        try {
+          const sha = await putVaultFile(b.path, b.blob, `Add ${b.path}`);
+          await putBlob({ ...b, uploaded: true, sha });
+        } catch (e) {
+          showToast(`Couldn't send a picture to the vault: ${(e as Error).message}. It's kept here and tried again later.`);
+          break;
+        }
+      }
+    } finally {
+      uploading = null;
+      notify();
+    }
+  })();
+  return uploading;
+}
+
+// ── changing and removing ─────────────────────────────────────
+
+function editBody(note: string, f: (body: string) => string): string | null {
+  const c = readFile(note);
+  if (c == null) return null;
+  const { body } = splitFrontmatter(c);
+  const next = f(body);
+  if (next !== body) writeFile(note, setBody(c, next));
+  return c;
+}
+
+/** Change an embed's alt text or width (the `nth` embed of this image in the note). */
+export function setImageOpts(note: string, target: string, o: ImageOpts, nth = 0) {
+  editBody(note, (b) => changeImage(b, target, o, nth));
+}
+
+/** Notes embedding this image file, other than `except`. */
+function usedElsewhere(path: string, except: Set<string>): boolean {
+  const paths = knownPaths();
+  for (const r of allRecords()) {
+    if (r.deleted || except.has(r.path) || !r.path.endsWith(".md")) continue;
+    for (const e of imageEmbeds(r.content)) if (imagePathOf(e.target, paths) === path) return true;
+  }
+  return false;
+}
+
+/** Take image files away, here and in the vault. Returns how to put them back (while the app is open): a file
+    only in the vault is downloaded first, so it can. */
+export async function removeImageFiles(paths: string[]): Promise<() => void> {
+  const recs: BlobRec[] = [];
+  for (const path of paths) {
+    if (!(await getBlob(path)) && path in otherFiles()) await bytesOf(path).catch(() => {});
+    const rec = await getBlob(path);
+    const u = urls.get(path);
+    urls.delete(path);
+    u?.then((x) => URL.revokeObjectURL(x), () => {});
+    await deleteBlob(path);
+    here.delete(path);
+    if (rec) recs.push(rec);
+    if (rec?.uploaded || path in otherFiles()) void deleteVaultFile(path, `Remove ${path}`).catch(() => {});
+  }
+  notify();
+  return () => {
+    void Promise.all(recs.map((r) => putBlob({ ...r, uploaded: false, sha: undefined }).then(() => here.add(r.path)))).then(() => { notify(); void uploadImages(); });
+  };
+}
+
+/** Take an image out of a note; its file goes too when no other note shows it. One Undo for both. */
+export async function removeImageFromNote(note: string, target: string, nth = 0) {
+  const path = imagePath(target);
+  const before = editBody(note, (b) => removeImage(b, target, nth));
+  const stillHere = before != null && imageEmbeds(splitFrontmatter(readFile(note) ?? "").body).some((e) => imagePath(e.target) === path);
+  const undoFile = path && !stillHere && !usedElsewhere(path, new Set([note])) ? await removeImageFiles([path]) : () => {};
+  showToast("Removed the picture", { label: "Undo", run: () => { undoFile(); if (before != null) writeFile(note, before); } });
+}
+
+/** Put another picture in an embed's place (its alt text and width kept); the old file goes when nothing else
+    shows it. */
+export async function replaceImage(note: string, target: string, file: File, nth = 0) {
+  const old = imagePath(target);
+  const before = readFile(note);
+  const p = await prepareImage(file).catch(() => null);
+  if (!p) { showToast("That couldn't be read as a picture"); return; }
+  const at = new Date();
+  const taken = new Set(knownPaths().map((x) => x.toLowerCase()));
+  const path = newImagePath(at, p.ext, (x) => taken.has(x.toLowerCase()));
+  await putBlob({ path, blob: p.blob, size: p.blob.size, uploaded: false, added: Date.now() });
+  here.add(path);
+  rememberDims(path, p.width, p.height);
+  urls.set(path, Promise.resolve(URL.createObjectURL(p.blob)));
+  editBody(note, (b) => swapImage(b, target, baseName(path), nth));
+  const undoOld = old && !usedElsewhere(old, new Set()) ? await removeImageFiles([old]) : () => {};
+  notify();
+  void uploadImages();
+  showToast("Replaced the picture", {
+    label: "Undo",
+    run: () => { undoOld(); if (before != null) writeFile(note, before); void removeImageFiles([path]); },
+  });
+}
+
+/** Image files embedded in these notes and in no other note: they go when the notes are deleted. */
+export function imagesOnlyIn(notes: string[]): string[] {
+  const gone = new Set(notes);
+  const paths = knownPaths();
+  const mine = new Set<string>();
+  for (const r of allRecords()) {
+    if (r.deleted || !gone.has(r.path)) continue;
+    for (const e of imageEmbeds(r.content)) { const p = imagePathOf(e.target, paths); if (p) mine.add(p); }
+  }
+  return [...mine].filter((p) => !usedElsewhere(p, gone));
+}
+
+// ── for settings ──────────────────────────────────────────────
+
+export interface ImagesReport {
+  count: number;
+  /** kept on this device, and their size */
+  here: number;
+  hereBytes: number;
+  waiting: number;
+  /** no note shows them (unknown while a locked note is still sealed here: it might) */
+  unused: { path: string; size?: number }[];
+  canTellUnused: boolean;
+}
+
+export async function imagesReport(): Promise<ImagesReport> {
+  const blobs = (await allBlobs()).filter((b) => isImagePath(b.path));
+  const all = knownPaths();
+  const used = new Set<string>();
+  let sealedHere = false;
+  for (const r of allRecords()) {
+    if (r.deleted || !r.path.endsWith(".md")) continue;
+    if (isSealed(r.content)) sealedHere = true;
+    for (const e of imageEmbeds(r.content)) { const p = imagePathOf(e.target, all); if (p) used.add(p); }
+  }
+  const sizes = await hubFileSizes();
+  const local = new Map(blobs.map((b) => [b.path, b.size]));
+  return {
+    count: all.length,
+    here: blobs.length,
+    hereBytes: blobs.reduce((n, b) => n + b.size, 0),
+    waiting: blobs.filter((b) => !b.uploaded).length,
+    unused: sealedHere ? [] : all.filter((p) => !used.has(p)).sort().map((path) => ({ path, size: local.get(path) ?? sizes[path] })),
+    canTellUnused: !sealedHere,
+  };
+}
+
+export function useImagesVersion(): number {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    const l = () => setV((x) => x + 1);
+    listeners.add(l);
+    const off = onSynced(l);
+    return () => { listeners.delete(l); off(); };
+  }, []);
+  return v;
+}
+
+// ── the viewer's buttons ──────────────────────────────────────
+
+/** Hand a copy over (the share sheet on a touch screen, a download on the Mac). Call from a tap. */
+export async function saveImageCopy(path: string) {
+  const blob = await bytesOf(path);
+  const file = new File([blob], baseName(path), { type: blob.type });
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+    navigator.share({ files: [file] }).catch(() => {});
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+
+/** Put the picture on the clipboard (as a PNG, the type every browser takes). Call from a tap. */
+export async function copyImage(path: string): Promise<boolean> {
+  try {
+    const png = (async () => {
+      const blob = await bytesOf(path);
+      if (blob.type === "image/png") return blob;
+      const bmp = await createImageBitmap(blob);
+      const c = document.createElement("canvas");
+      c.width = bmp.width; c.height = bmp.height;
+      c.getContext("2d")!.drawImage(bmp, 0, 0);
+      bmp.close();
+      return await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("no PNG"))), "image/png"));
+    })();
+    // Safari wants the ClipboardItem made inside the tap, with a promise for the data
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function startImages() {
+  registerImages((note, files, o) => void (files ? addImages(note, files, o) : pickImages(note)));
+  void allBlobs().then((bs) => {
+    for (const b of bs) if (isImagePath(b.path)) here.add(b.path);
+    notify();
+    void uploadImages();
+  });
+  onSynced(() => void uploadImages());
+  window.addEventListener("online", () => void uploadImages());
+}

@@ -491,6 +491,18 @@ export async function hubFetchFile(path: string): Promise<Blob> {
   return new Blob(parts, { type: man.type });
 }
 
+/** Big files' sizes by path, from the mirror's manifests (empty before the mirror is read or off the service). */
+export async function hubFileSizes(): Promise<Record<string, number>> {
+  if (!hubActive()) return {};
+  const m = await theMirror().catch(() => null);
+  const out: Record<string, number> = {};
+  for (const f of Object.values(m?.files ?? {})) {
+    const man = f.manifest ? readManifest(f.manifest) : null;
+    if (man) out[f.path] = man.size;
+  }
+  return out;
+}
+
 /** Put a big file in the vault: sealed chunks to R2, then its manifest. Returns its "sha" (`<id>.<version>`). */
 export async function hubPutFile(path: string, blob: Blob, progress?: (done: number, of: number) => void): Promise<string> {
   if (!keys) throw new HubError("Open the vault on this device first", 0);
