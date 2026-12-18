@@ -1,0 +1,36 @@
+name: Deploy to Cloudflare Pages
+
+# Every push to main builds the app and deploys it to https://minervault-hub.pages.dev (PLAN.md §43), what
+# `npm run deploy:cf` does on the Mac. Needs two repository secrets: CLOUDFLARE_API_TOKEN (a token with
+# Account → Cloudflare Pages → Edit) and CLOUDFLARE_ACCOUNT_ID. Changes that never reach the site (the retired
+# address, the watch app, the Mac app's Rust) don't deploy.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: [old-address/**, watch/**, src-tauri/**, .github/workflows/deploy.yml, .github/workflows/mac.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx wrangler@4 pages deploy dist --project-name minervault-hub --branch main --commit-hash "$GITHUB_SHA" --commit-message "$(git log -1 --format=%s)"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_HIDE_BANNER: "true"

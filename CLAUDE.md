@@ -80,6 +80,6 @@ Vite + React 19 + TypeScript. Node 22 (`.nvmrc`). On this Mac `npm start` runs `
 
 ## Deploy
 
-**The hub's own address** (PLAN.md §43): https://minervault-hub.pages.dev, a Cloudflare Pages project (classic Pages, made with `--force`; don't pass it again). Deploy by hand with `npm run deploy:cf` (outside the sandbox; wrangler is logged in on this Mac; no Cloudflare token in GitHub), after every pushed change. The Mac app loads this address.
+**The hub's own address** (PLAN.md §43): https://minervault-hub.pages.dev, a Cloudflare Pages project (classic Pages, made with `--force`; don't pass it again). A push to main deploys it: `.github/workflows/cloudflare.yml` builds and runs `wrangler pages deploy` with the repository secrets `CLOUDFLARE_API_TOKEN` (Account → Cloudflare Pages → Edit) and `CLOUDFLARE_ACCOUNT_ID` (not for changes only to `old-address/`, `watch/`, `src-tauri/`). `npm run deploy:cf` (outside the sandbox; wrangler is logged in on this Mac) does the same by hand. The Mac app loads this address.
 
 **The old address** (https://itzik-a.github.io/knowledge-path/, an origin shared with the other github.io apps) no longer serves the app (2026-12-17): `.github/workflows/deploy.yml` publishes only `old-address/` (a page that clears what the app kept in that browser under that origin, its `knowledgePath*` keys, databases, caches and service worker, and points to the new address, and a `sw.js` that replaces the app's service worker and removes itself). Turning off GitHub Pages for the repo removes the address altogether.
