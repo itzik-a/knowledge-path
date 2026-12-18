@@ -1,12 +1,12 @@
 /* The format bar under a note with a mouse (PLAN.md §33), Bear's floating capsule: heading and list as small menus,
-   checkbox, bold, italic, highlight, link, table, a file or a sketch, and more. It sticks to the bottom of the window
+   checkbox, bold, italic, highlight, link, table, an image or file, a sketch, and more. It sticks to the bottom of the window
    while the note goes on below it, centred on the note. Touch screens have the keyboard bar (Toolbar.tsx) instead.
    Its buttons keep the editor's selection (no focus taken on press). */
 import { EditorView } from "@codemirror/view";
 import type { ReactNode } from "react";
-import { addImageOrFileTo, attachTo } from "../../lib/attach";
+import { addImageOrFileTo } from "../../lib/attach";
 import { openSheet } from "../../lib/sheets";
-import { IconCheckbox, IconImage, IconLink, IconList, IconMore, IconPaperclip, IconSketch } from "../Icons";
+import { IconCheckbox, IconImage, IconLink, IconList, IconMore, IconSketch } from "../Icons";
 import { Menu, type MenuItem } from "../ui";
 import { linkSel, toggleTask, wrap } from "./commands";
 import { setHeading } from "./livePreview";
@@ -43,7 +43,6 @@ export function FormatBar({ view, path }: { view: EditorView; path?: string }) {
       {b("Link a note (⌘K)", linkSel, <IconLink width={18} height={18} />)}
       {b("Table", slash("table"), <span className="fmt-txt tbl" aria-hidden="true">▦</span>)}
       {path && b("Image/File", () => addImageOrFileTo(path), <IconImage width={18} height={18} />)}
-      {path && b("Attach a file (encrypted)", () => attachTo(path), <IconPaperclip width={18} height={18} />)}
       {path && b("Sketch", () => openSheet({ kind: "sketch", note: path }), <IconSketch width={18} height={18} />)}
       <Menu label="More formatting" up className="fmt-menu" icon={<IconMore width={18} height={18} />} items={[
         item("Strikethrough (⌘⇧X)", wrap("~~")), item("Inline code", wrap("`")), item("Code block", slash("code")),

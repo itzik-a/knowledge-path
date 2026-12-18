@@ -4,7 +4,7 @@
    keyboard, and no web page can remove that bar). Only on a touch screen and while the editor
    has focus; it follows the keyboard with the visual viewport. Buttons keep the editor's focus (no blur on press).
    Extra buttons (dictation) come in through `extra`. */
-import { addImageOrFileTo, attachTo } from "../../lib/attach";
+import { addImageOrFileTo } from "../../lib/attach";
 import { acceptCompletion, completionStatus, currentCompletions, selectedCompletionIndex, setSelectedCompletion, startCompletion } from "@codemirror/autocomplete";
 import type { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -14,7 +14,7 @@ import { openSheet } from "../../lib/sheets";
 import { openSearchPanel } from "@codemirror/search";
 import { stopDictation } from "./dictation";
 import { keyboardUp, listenDockTop, onListenDock, setKbBarBottom } from "../../lib/kbbar";
-import { IconSpark, IconSearch, IconCheckbox, IconIndent, IconKeyboardDown, IconList, IconOutdent, IconRedo, IconSketch, IconPaperclip, IconUndo, IconImage } from "../Icons";
+import { IconSpark, IconSearch, IconCheckbox, IconIndent, IconKeyboardDown, IconList, IconOutdent, IconRedo, IconSketch, IconUndo, IconImage } from "../Icons";
 import { cycleHeading, indentLess, indentMore, linkSel, redo, toggleTask, undo, wrap } from "./commands";
 
 /** The completion menu open in the editor (slash commands, [[ notes, # tags), for the bar to show. */
@@ -155,7 +155,6 @@ export function Toolbar({ view, path, extra, menu }: { view: EditorView; path?: 
         {b("Redo", redo, <IconRedo />)}
         {path && b("Image/File", () => addImageOrFileTo(path), <IconImage />)}
         {path && b("Sketch", () => openSheet({ kind: "sketch", note: path }), <IconSketch />)}
-        {path && b("Attach a file (encrypted)", () => attachTo(path), <IconPaperclip />)}
         {b("Find and replace", openSearchPanel, <IconSearch />)}
         {path && b("Ask Claude about this note", () => openSheet({ kind: "ask", path }), <IconSpark />)}
         {extra}
