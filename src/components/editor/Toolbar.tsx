@@ -4,7 +4,7 @@
    keyboard, and no web page can remove that bar). Only on a touch screen and while the editor
    has focus; it follows the keyboard with the visual viewport. Buttons keep the editor's focus (no blur on press).
    Extra buttons (dictation) come in through `extra`. */
-import { addImagesTo, attachTo } from "../../lib/attach";
+import { addImageOrFileTo, attachTo } from "../../lib/attach";
 import { acceptCompletion, completionStatus, currentCompletions, selectedCompletionIndex, setSelectedCompletion, startCompletion } from "@codemirror/autocomplete";
 import type { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -153,7 +153,7 @@ export function Toolbar({ view, path, extra, menu }: { view: EditorView; path?: 
         {b("Indent", indentMore, <IconIndent />)}
         {b("Undo", undo, <IconUndo />)}
         {b("Redo", redo, <IconRedo />)}
-        {path && b("Picture", () => addImagesTo(path), <IconImage />)}
+        {path && b("Image/File", () => addImageOrFileTo(path), <IconImage />)}
         {path && b("Sketch", () => openSheet({ kind: "sketch", note: path }), <IconSketch />)}
         {path && b("Attach a file (encrypted)", () => attachTo(path), <IconPaperclip />)}
         {b("Find and replace", openSearchPanel, <IconSearch />)}

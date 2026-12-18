@@ -200,8 +200,8 @@ export async function addImages(note: string, files: File[], o: { end?: boolean 
 }
 
 /** The picker (call from a tap): Photos, the camera or Files on a phone; Finder on the Mac. */
-export async function pickImages(note: string) {
-  const files = await pickFiles("image/*");
+export async function pickImages(note: string, any = false) {
+  const files = await pickFiles(any ? undefined : "image/*");
   if (files.length) await addImages(note, files);
 }
 
@@ -439,7 +439,7 @@ function catchDrops() {
 }
 
 export function startImages() {
-  registerImages((note, files, o) => void (files ? addImages(note, files, o) : pickImages(note)));
+  registerImages((note, files, o) => void (files ? addImages(note, files, o) : pickImages(note, o?.any)));
   catchDrops();
   void allBlobs().then((bs) => {
     for (const b of bs) if (isImagePath(b.path)) here.add(b.path);
