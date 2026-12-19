@@ -3,7 +3,7 @@
    console errors. */
 import { spawn, type ChildProcess } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { mockFor } from "./mocks.ts";
+import { mockFor, preflightOk } from "./mocks.ts";
 
 const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
@@ -58,15 +58,17 @@ export class Page {
     } else if (m.method === "Fetch.requestPaused") {
       // nothing leaves this Mac: every web request fails as if offline (the app runs from file://), except the
       // made-up answers in mocks.ts
-      const { requestId: id, request } = m.params as { requestId: string; request: { url: string } };
-      const body = process.env.AUDIT_MAPS === "live" && request.url.startsWith("https://tiles.openfreemap.org/") ? null : mockFor(request.url);
+      const { requestId: id, request } = m.params as { requestId: string; request: { url: string; method?: string; postData?: string } };
+      // a CORS preflight for a mocked POST is answered by its headers alone
+      const body = process.env.AUDIT_MAPS === "live" && request.url.startsWith("https://tiles.openfreemap.org/") ? null
+        : request.method === "OPTIONS" && preflightOk(request.url) ? "" : mockFor(request.url, request.postData);
       // AUDIT_MAPS=live: OpenFreeMap's real style and tiles, to look at the trip map by eye
       if (body === null) void this.send("Fetch.continueRequest", { requestId: id }).catch(() => {});
       else if (body != null) {
         void this.send("Fetch.fulfillRequest", {
           requestId: id, responseCode: 200, body: Buffer.from(body).toString("base64"),
           responseHeaders: [{ name: "Content-Type", value: "application/json" }, { name: "Access-Control-Allow-Origin", value: "*" },
-            { name: "Access-Control-Allow-Headers", value: "Authorization, Content-Type" }, { name: "Access-Control-Allow-Methods", value: "GET, PUT, POST, DELETE, OPTIONS" }],
+            { name: "Access-Control-Allow-Headers", value: "Authorization, *" }, { name: "Access-Control-Allow-Methods", value: "GET, PUT, POST, DELETE, OPTIONS" }],
         }).catch(() => {});
       } else void this.send("Fetch.failRequest", { requestId: id, errorReason: "InternetDisconnected" }).catch(() => {});
     } else if (m.method === "Log.entryAdded") {

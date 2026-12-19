@@ -1,6 +1,6 @@
 /* Google voices (PLAN.md §29): Google Cloud Text-to-Speech (Chirp 3 HD where a language has it, else Studio / Neural2 /
    WaveNet) with my own Google Cloud API key, for Listen and Say it; ported from Language Path's src/lib/cloudTts.ts.
-   - Off unless switched on (Vault & settings → Voices, or the Aa panel) and a key is on this device. While on, the text
+   - Off unless switched on (Vault & settings → Google, or the Aa panel) and a key is on this device. While on, the text
      being read goes from here to Google and nowhere else; locked notes and Finance are never read aloud.
    - The key and the switch stay on this device (localStorage, not the vault). Clips are cached in IndexedDB
      (db "knowledgePath-tts", not synced), so a paragraph is synthesised once per voice; the characters sent each month
@@ -19,6 +19,8 @@ const CHARS = "knowledgePath.googleChars";
 // ── the key, the switch and the chosen voices (this device) ─────
 export interface GooglePrefs {
   on: boolean;
+  /** translate a selected word with Google Translate (the word drawer, src/lib/translate.ts); on unless false */
+  translate?: boolean;
   /** a voice name per language code ("he-IL"); none = Google's best for it */
   voice: Record<string, string>;
 }

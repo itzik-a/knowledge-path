@@ -15,6 +15,8 @@ import { useIndex } from "../state/store";
 import { showToast } from "../lib/toast";
 import { useHeldSelection } from "../lib/selection";
 import { ExplainSheet, aroundOf, type ExplainTarget } from "./Explain";
+import { WordDrawer, type DrawerWord } from "./WordDrawer";
+import { oneWord } from "../../shared/translate.ts";
 import { IconSpark, IconClose, IconMinus, IconPlus, IconQuote } from "./Icons";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -144,6 +146,14 @@ export function PdfReader({ path, page, file, onClose }: { path: string; page?: 
   });
   // Explain opens over the reader (a sheet of its own would close it)
   const [explain, setExplain] = useState<ExplainTarget | null>(null);
+  // one word selected: the word drawer (PLAN.md §45) in place of the buttons; never in a locked file
+  const [drawer, setDrawer] = useState<(DrawerWord & { page: number }) | null>(null);
+  const single = sel ? oneWord(sel.text) : null;
+  useEffect(() => {
+    if (!sel || file) return;
+    const w = oneWord(sel.text);
+    setDrawer(w ? { word: w, around: sel.around, page: sel.page } : null);
+  }, [sel, file]);
   const keep = (v: { text: string; page: number }) => {
     if (!pdf) return;
     addHighlight(path, v.text, pageLink(pdf, v.page));
@@ -178,7 +188,7 @@ export function PdfReader({ path, page, file, onClose }: { path: string; page?: 
           <PdfPage key={n} doc={doc} n={n} width={pageW} ratio={ratio} root={scroller} marks={byPage.get(n)} />
         ))}
       </div>
-      {sel && !file && (
+      {sel && !file && !single && (
         <div className="hl-float text-actions pdf-hl-btn">
           <button type="button" className="btn" {...buttonProps((v) => setExplain({ path, title: `${d?.title ?? "PDF"}, p. ${v.page}`, quote: v.text, around: v.around, highlight: false }))}>
             <IconSpark /> Claude
@@ -187,6 +197,10 @@ export function PdfReader({ path, page, file, onClose }: { path: string; page?: 
             <IconQuote /> Highlight
           </button>
         </div>
+      )}
+      {drawer && !file && (
+        <WordDrawer key={drawer.word} w={drawer} book={d?.title} claude
+          onHighlight={() => keep({ text: drawer.word, page: drawer.page })} onClose={() => { setDrawer(null); document.getSelection()?.removeAllRanges(); }} />
       )}
       {explain && <ExplainSheet key={explain.quote} target={explain} onClose={() => setExplain(null)} />}
     </dialog>

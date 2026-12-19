@@ -30,6 +30,19 @@ const doc = (path: string) => `#doc/${path.split("/").map(encodeURIComponent).jo
 const sheet = (r: unknown) => async ({ p }: Ctx) => { await p.eval(`__audit.sheet(${JSON.stringify(r)})`); await sleep(700); };
 
 /** Add the made-up EPUB (scripts/ui-audit/epub.ts) and open it in the reader. */
+/** A Google key on this device with voices and translation on (the word drawer, PLAN.md §45). */
+async function googleKeyOn(p: Ctx["p"]) {
+  await p.eval(`(() => { localStorage.setItem("knowledgePath.googleKey", "AIzaAudit"); localStorage.setItem("knowledgePath.google", JSON.stringify({ on: true, voice: {} }));
+    dispatchEvent(new StorageEvent("storage", { key: "knowledgePath.googleKey", newValue: "AIzaAudit" })); dispatchEvent(new StorageEvent("storage", { key: "knowledgePath.google" })); })()`);
+}
+
+/** Selects one word in the EPUB's second paragraph, as a double-tap would, and waits for the drawer. */
+async function selectWord(p: Ctx["p"], word: string) {
+  await p.eval(`(() => { const p = document.querySelectorAll(".epub-text p")[1]; const t = p.firstChild; const at = t.data.indexOf(${JSON.stringify(word)});
+    const r = document.createRange(); r.setStart(t, at); r.setEnd(t, at + ${word.length}); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.dispatchEvent(new Event("selectionchange")); })()`);
+  await sleep(1200);
+}
+
 async function openEpub(c: Ctx, hebrew = false) {
   await c.p.eval(`__audit.epub(${hebrew}).then((p) => __audit.sheet({ kind: "epub", path: p }))`);
   await sleep(1500);
@@ -701,7 +714,7 @@ export const SCREENS: Screen[] = [
     const text = await p.eval<string>(`document.querySelector(".read-panel")?.textContent ?? ""`);
     if (!text.includes("Leda · Chirp 3 HD") || !text.includes("Achernar · Chirp 3 HD")) fail("The Google voices aren't in the Aa panel");
   } },
-  { id: "sh-settings-voices-key", name: "Settings → Voices with a Google key: a voice per language", hash: "#home", steps: async ({ p, fail }) => {
+  { id: "sh-settings-voices-key", name: "Settings → Google with a key: a voice per language, translation", hash: "#home", steps: async ({ p, fail }) => {
     await p.eval(`(() => { localStorage.setItem("knowledgePath.googleKey", "AIzaAudit"); localStorage.setItem("knowledgePath.google", JSON.stringify({ on: true, voice: {} }));
       dispatchEvent(new StorageEvent("storage", { key: "knowledgePath.googleKey", newValue: "AIzaAudit" })); dispatchEvent(new StorageEvent("storage", { key: "knowledgePath.google" })); })()`);
     await sheet({ kind: "data", section: "voices" })({ p } as Ctx);
@@ -709,6 +722,9 @@ export const SCREENS: Screen[] = [
     const text = await p.eval<string>(`document.querySelector(".voice-picks")?.textContent ?? ""`);
     if (!text.includes("Leda · Chirp 3 HD") || !text.includes("Achernar · Chirp 3 HD")) fail("The voice pickers aren't in Settings → Voices");
     if ((await p.eval<number>(`document.querySelectorAll(".voice-picks .voice-row .icon-btn").length`)) !== 2) fail("A voice has no sample button");
+    if (!(await p.tapText("Test", "#translate-title + *, [aria-labelledby=translate-title]"))) return fail("No Test for translation");
+    await sleep(700);
+    if (!(await p.eval<string>(`document.querySelector("[aria-labelledby=translate-title] [role=status]")?.textContent ?? ""`)).includes("ספרייה")) fail("Translation's Test didn't show a translation");
   } },
   { id: "aa-tap-out", name: "Tap outside the Aa panel", hash: "#library", steps: tapOut(".aa-btn", ".read-panel") },
   { id: "menu-tap-out", name: "Tap outside a ••• menu", hash: "#topics/Longevity", steps: tapOut(".main .menu > button", ".menu-list") },
@@ -903,9 +919,9 @@ export const SCREENS: Screen[] = [
     await sleep(400);
     if (!(await c.p.tapText("Highlight", ".pdf-hl-btn"))) return c.fail("No Highlight button for a selection");
     await sleep(500);
-    const body = await c.p.eval<string>(`__audit.read(${JSON.stringify("Resources/A Small Book of Walks.md")}) ?? ""`);
+    const body = await c.p.eval<string>(`__audit.read(${JSON.stringify(page)}) ?? ""`);
     if (!body.includes("> Walking slowly is a skill. At first")) c.fail(`The highlight isn't on the book's page: ${body.slice(body.indexOf("## Highlights"), body.indexOf("## Highlights") + 200)}`);
-    if (!/\[\[EPUBs\/A Small Book of Walks\.epub#chapter=1\|The Ridge\]\]/.test(body)) c.fail("The highlight's comment isn't the chapter link");
+    if (!/\[\[EPUBs\/A Small Book of Walks( \d)?\.epub#chapter=1\|The Ridge\]\]/.test(body)) c.fail("The highlight's comment isn't the chapter link");
     if (!(await c.p.eval<boolean>(`!!CSS.highlights?.get("kp-epub")`))) c.fail("The highlight isn't marked in the reader");
     await c.p.key("Escape"); await sleep(400);
     await c.p.eval(`location.hash = "#doc/" + ${JSON.stringify(page)}.split("/").map(encodeURIComponent).join("/")`);
@@ -914,6 +930,44 @@ export const SCREENS: Screen[] = [
     if (!(await c.p.tap(".hl-chapter"))) return c.fail("No chapter button by the highlight");
     await sleep(1500);
     if (!(await c.p.eval<boolean>(`!!document.querySelector(".epub-dlg[open]")`))) c.fail(`The chapter button didn't open the book (${await c.p.eval<string>(`location.hash + " " + document.querySelectorAll("dialog[open]").length`)})`);
+  } },
+  { id: "epub-word", name: "An EPUB: one word selected opens the word drawer (Google + Wiktionary)", hash: "#home", steps: async (c) => {
+    await googleKeyOn(c.p);
+    await openEpub(c);
+    await selectWord(c.p, "skill");
+    const text = await c.p.eval<string>(`document.querySelector(".word-drawer")?.textContent ?? ""`);
+    if (!text) return c.fail("No word drawer for one word");
+    if (!text.includes("מיומנות")) c.fail(`No translation in the drawer: ${text.slice(0, 200)}`);
+    if (!text.includes("Capacity to do something well")) c.fail("No Wiktionary definition in the drawer");
+    if (await c.p.eval<boolean>(`!!document.querySelector(".epub-dlg .pdf-hl-btn")`)) c.fail("The Highlight/Claude buttons show with the drawer");
+    if (await c.p.eval<boolean>(`[...document.querySelectorAll(".word-drawer .btn")].some((b) => b.textContent.includes("In this sentence"))`)) c.fail("In this sentence shows without a Claude key");
+  } },
+  { id: "epub-word-claude", name: "The word drawer: In this sentence (Claude, on the tap)", hash: "#home", steps: async (c) => {
+    await googleKeyOn(c.p);
+    await c.p.eval(`window.__audit.secret("knowledgePath.claudeKey", "sk-ant-audit")`);
+    await openEpub(c);
+    await selectWord(c.p, "skill");
+    if (await c.p.eval<boolean>(`!!document.querySelector(".wd-claude")`)) c.fail("Claude was asked before the tap");
+    if (!(await c.p.tapText("In this sentence", ".word-drawer"))) return c.fail("No In this sentence button");
+    await sleep(1200);
+    const t = await c.p.eval<string>(`document.querySelector(".wd-claude")?.textContent ?? ""`);
+    if (!t.includes("Hebrew: מיומנות")) c.fail(`Claude's answer isn't in the drawer: ${t.slice(0, 200)}`);
+  } },
+  { id: "epub-word-save", name: "The word drawer: Save as a card", hash: "#home", steps: async (c) => {
+    await googleKeyOn(c.p);
+    await openEpub(c);
+    await selectWord(c.p, "skill");
+    if (!(await c.p.tapText("Save as a card", ".word-drawer"))) return c.fail("No Save as a card button");
+    await sleep(600);
+    const note = await c.p.eval<string>(`__audit.read("Words/English words.md") ?? ""`);
+    if (!/skill \(English, noun\)::/.test(note) || !note.includes("מיומנות")) c.fail(`The card isn't in English words: ${note.slice(-200)}`);
+  } },
+  { id: "epub-word-nokey", name: "The word drawer without a Google key: the definition, and where to add one", hash: "#home", steps: async (c) => {
+    await openEpub(c);
+    await selectWord(c.p, "skill");
+    const text = await c.p.eval<string>(`document.querySelector(".word-drawer")?.textContent ?? ""`);
+    if (!text.includes("Google Cloud key")) c.fail("The drawer doesn't say where to add a key");
+    if (!text.includes("Capacity to do something well")) c.fail("No Wiktionary definition without a key");
   } },
   { id: "epub-rtl", name: "A Hebrew EPUB: right to left, ← turns forward", hash: "#home", steps: async (c) => {
     await openEpub(c, true);

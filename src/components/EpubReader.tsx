@@ -20,6 +20,8 @@ import { addHighlight } from "../state/actions";
 import { showToast } from "../lib/toast";
 import { useHeldSelection } from "../lib/selection";
 import { ExplainSheet, aroundOf, type ExplainTarget } from "./Explain";
+import { WordDrawer, type DrawerWord } from "./WordDrawer";
+import { oneWord } from "../../shared/translate.ts";
 import { chapterTitle, flatToc, openEpub, readChapter, spineIndexOf, type EpubBook } from "../lib/epub";
 import { loadPdf } from "../state/pdfs";
 import { closeBook, placeOf, setPlace } from "../state/bookPlaces";
@@ -258,6 +260,14 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
     return text ? { text, ch: chRef.current, around: aroundOf(sl) } : null;
   });
   const [explain, setExplain] = useState<ExplainTarget | null>(null);
+  // one word selected: the word drawer (PLAN.md §45) in place of the buttons
+  const [drawer, setDrawer] = useState<(DrawerWord & { ch: number }) | null>(null);
+  const single = sel ? oneWord(sel.text) : null;
+  useEffect(() => {
+    if (!sel) return;
+    const w = oneWord(sel.text);
+    setDrawer(w ? { word: w, around: sel.around, ch: sel.ch } : null);
+  }, [sel]);
   const keep = (v: { text: string; ch: number }) => {
     if (!epub || !book) return;
     addHighlight(path, v.text, chapterLink(epub, v.ch + 1, chapterTitle(book, v.ch)));
@@ -325,11 +335,16 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
       if (to) { e.preventDefault(); goTo(to); }
       return; // an outside link opens by itself
     }
-    if (selecting() || Date.now() - (touch.current?.t ?? 0) < 400) return;
+    if (drawer) { setDrawer(null); return; } // a tap on the page closes the drawer first
+    if (selecting() || e.detail > 1 || Date.now() - (touch.current?.t ?? 0) < 400) return;
     const r = view.current!.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width;
-    if (x < 0.25) turn(rtl ? 1 : -1);
-    else if (x > 0.75) turn(rtl ? -1 : 1);
+    const dir: 0 | 1 | -1 = x < 0.25 ? (rtl ? 1 : -1) : x > 0.75 ? (rtl ? -1 : 1) : 0;
+    if (!dir) return;
+    // a mouse's click may be the first of a double-click that selects a word: wait to see
+    const mouse = (e.nativeEvent as PointerEvent).pointerType !== "touch" && (e.nativeEvent as PointerEvent).pointerType !== "pen";
+    if (!mouse) { turn(dir); return; }
+    window.setTimeout(() => { if (!selecting()) turn(dir); }, 260);
   };
   const onTouchStart = (e: React.TouchEvent) => {
     if (e.touches.length !== 1) { touch.current = null; return; }
@@ -396,7 +411,7 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
           </ol>
         </nav>
       )}
-      {sel && (
+      {sel && !single && (
         <div className="hl-float text-actions pdf-hl-btn">
           <button type="button" className="btn" {...buttonProps((v) => setExplain({ path, title: `${d?.title ?? "Book"}, ${book ? chapterTitle(book, v.ch) : ""}`, quote: v.text, around: v.around, highlight: false }))}>
             <IconSpark /> Claude
@@ -405,6 +420,10 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
             <IconQuote /> Highlight
           </button>
         </div>
+      )}
+      {drawer && book && (
+        <WordDrawer key={drawer.word} w={drawer} lang={book.meta.language} book={d?.title} claude
+          onHighlight={() => keep({ text: drawer.word, ch: drawer.ch })} onClose={() => { setDrawer(null); document.getSelection()?.removeAllRanges(); }} />
       )}
       {explain && <ExplainSheet key={explain.quote} target={explain} onClose={() => setExplain(null)} />}
     </dialog>

@@ -1,12 +1,12 @@
 /* "Vault & settings": the pages in three groups (with what each is set to now), each its own page with a way back.
-   Connections: the vault (sync, locked notes, filling in saved links), Claude (this device's key, the models), Voices,
+   Connections: the vault (sync, locked notes, filling in saved links), Claude (this device's key, the models), Google (voices, translation),
    Reminders, Books (Apple Books and Kindle), the Mac app. The app: Appearance & notes (theme, accent, checklists), Home, Search & launcher. Other:
    Import, backup & more (saving from other apps, backup, shortcuts, clearing this device).
    `openSheet({ kind: "data", section })` opens a page straight away; older section names are mapped in SECTION_PAGE. */
 import { ImagesSection } from "./Images";
 import { ClaudeSection } from "./ClaudeKey";
-import { GoogleVoicesSection } from "./GoogleVoices";
-import { useGoogleChars, useGoogleKey, useGoogleOn } from "../lib/cloudTts";
+import { GoogleTranslateSection, GoogleVoicesSection } from "./GoogleVoices";
+import { useGoogleChars, useGoogleKey, useGoogleOn, useGooglePrefs } from "../lib/cloudTts";
 import { RemindersSection } from "./Reminders";
 import { usePushConfig } from "../lib/push";
 import { confirmAsk } from "../lib/confirm";
@@ -57,7 +57,7 @@ const GROUPS: { title: string; pages: PageInfo[] }[] = [
   { title: "Connections", pages: [
     { id: "vault", label: "Vault & sync", icon: IconRefresh },
     { id: "claude", label: "Claude", icon: IconSpark },
-    { id: "voices", label: "Voices", icon: IconListen },
+    { id: "voices", label: "Google", icon: IconListen },
     { id: "reminders", label: "Reminders", icon: IconBell },
     { id: "books", label: "Books", icon: IconBook },
     // only inside the Mac app (src-tauri/)
@@ -107,7 +107,7 @@ export function DataSheet({ onClose, section }: { onClose: () => void; section?:
               <EnricherSection />
             </>}
             {page === "claude" && <ClaudeSection />}
-            {page === "voices" && <GoogleVoicesSection />}
+            {page === "voices" && <><GoogleVoicesSection /><GoogleTranslateSection /></>}
             {page === "reminders" && <RemindersSection />}
             {page === "books" && <BooksSection />}
             {page === "appearance" && <>
@@ -149,6 +149,7 @@ function SettingsMenu({ onPick }: { onPick: (p: Page) => void }) {
   const gKey = useGoogleKey();
   const gOn = useGoogleOn();
   const gChars = useGoogleChars();
+  const gPrefs = useGooglePrefs();
   const shown = order.filter((id) => !hidden.includes(id)).length;
   const booksLast = useBooksLocal().last ?? {};
   const books = [booksLast["apple-books"] && "Apple Books", booksLast.kindle && "Kindle"].filter((x): x is string => !!x);
@@ -156,7 +157,7 @@ function SettingsMenu({ onPick }: { onPick: (p: Page) => void }) {
   const sub: Record<Page, string> = {
     vault: hubCfg?.active ? `${sync.text} · sync service` : "Not signed in: notes stay on this device",
     claude: key ? `Key on this device · ${usd(spent)} this month` : "No key on this device",
-    voices: !gKey ? "This device's own voices" : gOn ? `Google voices on · ${gChars.toLocaleString()} characters this month` : "Google voices off: this device's own",
+    voices: !gKey ? "Voices and translation: no key on this device" : `${gOn ? `Voices on · ${gChars.toLocaleString()} characters this month` : "Voices off"} · translation ${gPrefs.translate !== false ? "on" : "off"}`,
     reminders: !push ? "Not set up on this device" : push.device ? `On here · ${push.name ?? "this device"}` : "Off on this device",
     appearance: `${THEMES.find((t) => t.id === theme)?.label ?? "System"} · ${ACCENTS.find((a) => a.id === accent)?.name ?? "Plum"} · ticked items ${sink ? "sink" : "stay"}`,
     home: `${shown} of ${order.length} cards shown`,

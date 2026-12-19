@@ -1,11 +1,13 @@
-/* Google voices (PLAN.md §29, src/lib/cloudTts.ts): Vault & settings → Voices (the switch, the key, a voice for
-   English and Hebrew with a sample, this month's characters, clearing the saved clips) and the same pickers in the
-   Aa panel while it's on. */
+/* Google (PLAN.md §29, §45; src/lib/cloudTts.ts, src/lib/translate.ts): Vault & settings → Google: the voices (the switch, the key, a voice for
+   English and Hebrew with a sample, this month's characters, clearing the saved clips), translation for the word drawer (its switch, the language,
+   Test, this month's characters), and the voice pickers in the Aa panel while voices are on. */
 import { useEffect, useRef, useState } from "react";
 import { clearClips, listVoices, playCloud, setGoogleKey, setGooglePrefs, stopCloud, useGoogleChars, useGoogleKey, useGooglePrefs, cloudLang, type CloudVoice } from "../lib/cloudTts";
 import { showToast } from "../lib/toast";
 import { IconPlay, IconStop } from "./Icons";
 import { Field, How, Select, Switch } from "./ui";
+import { LANGS } from "../../shared/words.ts";
+import { setTranslateInto, translateWord, useTranslateChars, useTranslateInto } from "../lib/translate";
 
 const TESTED = [["en-US", "English"], ["he-IL", "Hebrew"]] as const;
 /** What a voice's sample says, per Google language code. */
@@ -60,7 +62,7 @@ export function GoogleVoicePick({ tag, label }: { tag: string; label: string }) 
   );
 }
 
-/** Vault & settings → Voices. */
+/** Vault & settings → Google: the voices. */
 export function GoogleVoicesSection() {
   const key = useGoogleKey();
   const p = useGooglePrefs();
@@ -124,6 +126,51 @@ export function GoogleVoicesSection() {
         <a className="btn ghost sm" href="https://console.cloud.google.com/apis/library/texttospeech.googleapis.com" target="_blank" rel="noopener">Cloud Text-to-Speech API</a>
         <a className="btn ghost sm" href="https://cloud.google.com/text-to-speech/pricing" target="_blank" rel="noopener">Pricing and free allowance</a>
       </div>
+      {note && <p className="small" role="status">{note}</p>}
+    </section>
+  );
+}
+
+/** Translation in the word drawer (PLAN.md §45): Google Translate with the same key, only the selected word sent. */
+export function GoogleTranslateSection() {
+  const key = useGoogleKey();
+  const p = useGooglePrefs();
+  const into = useTranslateInto();
+  const chars = useTranslateChars();
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const on = !!key && p.translate !== false;
+  const test = async () => {
+    setBusy(true); setNote("");
+    try {
+      const t = await translateWord(into === "en" ? "שלום" : "library");
+      setNote(`Connected: “${into === "en" ? "שלום" : "library"}” is “${t.text}”.`);
+    } catch (e) { setNote((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <section className="dlg-section" aria-labelledby="translate-title">
+      <h3 id="translate-title">Translation</h3>
+      <p className="muted small">Selecting one word in a book, a PDF or an article opens a drawer with its meaning from Wiktionary and, with this on, its translation from Google Translate.</p>
+      <How label="Privacy and cost">
+        <p>Only the selected word goes to Google, never the sentence or the page; locked files have no drawer. The Cloud Translation API is billed past its free 500,000 characters a month; a word is a few characters.</p>
+      </How>
+      <label className="switch-row">
+        <Switch on={on} onChange={(v) => setGooglePrefs({ translate: v })} label="Translate words on this device" />
+        Translate words on this device{!key && <span className="muted small"> (add a key above first)</span>}
+      </label>
+      <Field label="Translate into">
+        <Select value={into} onChange={setTranslateInto} label="Translate into" options={LANGS.map((l) => ({ id: l.code, label: l.name }))} />
+      </Field>
+      <p className="muted small">The same on every device. A word already in this language goes into English.</p>
+      {on && (
+        <>
+          <p className="small">This month from this device {chars.toLocaleString()} characters translated</p>
+          <div className="btn-row">
+            <button type="button" className="btn sm" disabled={busy} onClick={() => void test()}>{busy ? "Testing…" : "Test"}</button>
+            <a className="btn ghost sm" href="https://console.cloud.google.com/apis/library/translate.googleapis.com" target="_blank" rel="noopener">Cloud Translation API</a>
+          </div>
+        </>
+      )}
       {note && <p className="small" role="status">{note}</p>}
     </section>
   );

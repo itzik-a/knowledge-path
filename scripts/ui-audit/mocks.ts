@@ -1,6 +1,7 @@
 /* Made-up answers for the few web APIs a screen needs (everything else fails as if offline): Wiktionary's
    definitions for the word view (PLAN.md §27), frankfurter.dev's rates for the launcher's currency answers (§28) and
-   Google's voice lists (§29) and Photon's place search (§34).
+   Google's voice lists (§29), Photon's place search (§34), and for the word drawer (§45) Google Translate and
+   Claude's "In this sentence".
    Shaped like the real ones, trimmed. */
 
 const a = (w: string) => `<a rel="mw:WikiLink" href="/wiki/${w}" title="${w}">${w}</a>`;
@@ -20,6 +21,17 @@ const WIKTIONARY: Record<string, unknown> = {
     other: [
       { partOfSpeech: "Noun", language: "Haitian Creole", definitions: [{ definition: a("cake") }] },
       { partOfSpeech: "Noun", language: "Galician", definitions: [{ definition: a("cat") }] },
+    ],
+  },
+  skill: {
+    en: [
+      { partOfSpeech: "Noun", language: "English", definitions: [
+        { definition: `Capacity to do something well; ${a("technique")}, ${a("ability")}.`, parsedExamples: [{ example: "Learning a language takes <b>skill</b> and patience." }] },
+        { definition: "A particular ability or craft that has been learned." },
+        { definition: `(<i>obsolete</i>) ${a("discernment")}; ${a("reason")}.` },
+        { definition: "(<i>games</i>) An ability of a character in a role-playing game." },
+      ] },
+      { partOfSpeech: "Verb", language: "English", definitions: [{ definition: `(<i>obsolete</i>) To ${a("set apart")}; to ${a("separate")}.` }] },
     ],
   },
   kota: {
@@ -43,7 +55,6 @@ const PHOTON = { type: "FeatureCollection", features: [
   { type: "Feature", properties: { osm_type: "N", osm_id: 2, osm_key: "tourism", osm_value: "museum", name: "MAAT – Museum of Art, Architecture and Technology", city: "Lisbon", country: "Portugal" }, geometry: { type: "Point", coordinates: [-9.1945, 38.6957] } },
 ] };
 
-/** The body for a request the audit answers, else undefined (it fails offline). */
 /** hub-sync's answers (PLAN.md §43): a vault that's set up, two devices, two passkeys, nothing deleted. */
 const HUB = "https://hub-sync.knowledge-hub-worker-ia.workers.dev";
 const DAY = 86_400_000, NOW = Date.UTC(2026, 11, 17, 9);
@@ -65,7 +76,25 @@ const HUB_ANSWERS: Record<string, unknown> = {
   "/inbox": { items: [] },
 };
 
-export function mockFor(url: string): string | undefined {
+/** Google Translate's made-up answers, by word (anything else comes back as itself). */
+const TRANSLATIONS: Record<string, [string, string]> = { skill: ["מיומנות", "en"], walking: ["הליכה", "en"], "שלום": ["Hello", "iw"], library: ["ספרייה", "en"] };
+
+/** A POST the audit may answer: its CORS preflight passes (the POST itself is answered or fails by its body). */
+export const preflightOk = (url: string) => url.startsWith("https://translation.googleapis.com/") || url.startsWith("https://api.anthropic.com/") || url.startsWith(HUB + "/");
+
+/** The body for a request the audit answers, else undefined (it fails offline). */
+export function mockFor(url: string, post?: string): string | undefined {
+  if (url.startsWith("https://translation.googleapis.com/language/translate/v2")) {
+    const q = (JSON.parse(post || "{}") as { q?: string }).q ?? "";
+    const [text, from] = TRANSLATIONS[q.toLowerCase()] ?? [q, "en"];
+    return JSON.stringify({ data: { translations: [{ translatedText: text, detectedSourceLanguage: from }] } });
+  }
+  // Claude, only for the word drawer's question (other asks still fail offline)
+  if (url.startsWith("https://api.anthropic.com/v1/messages") && /Word: “/.test(post ?? "")) {
+    return JSON.stringify({ id: "msg_audit", type: "message", role: "assistant", model: "claude-haiku-5-5", stop_reason: "end_turn", stop_sequence: null,
+      content: [{ type: "text", text: "1. Here “skill” means an ability that grows with practice: walking slowly is something you learn.\n2. Hebrew: מיומנות" }],
+      usage: { input_tokens: 120, output_tokens: 40 } });
+  }
   if (url.startsWith(HUB + "/")) {
     const u = new URL(url);
     // asked from the start (serviceVault: is the vault there?), the service has files: a device not switched yet
