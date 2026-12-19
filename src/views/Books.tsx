@@ -3,6 +3,7 @@
    opens its saved link.
    #books/kindle is where the Kindle bookmarklet posts what it read (src/state/books.ts `kindleMessage`). */
 import { useEffect, useMemo, useState } from "react";
+import { PageImage } from "../components/PageImage";
 import { byRecentlyUpdated, type Doc } from "../../shared/index.ts";
 import { parseHighlights, type Highlight } from "../../shared/vault.ts";
 import { highlightKey, ID_KEY, isKindleOrigin, SOURCE_NAME, type BookSource } from "../../shared/bookimport.ts";
@@ -41,7 +42,7 @@ export const isSyncedBook = (d: Doc) => bookFrom(d) != null;
 export function BookCover({ d, className }: { d: Doc; className?: string }) {
   const cls = `anime-cover book-cover${className ? " " + className : ""}`;
   const src = d.resource?.image;
-  if (src) return <img className={cls} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />;
+  if (src) return <PageImage className={cls} src={src} loading="lazy" />;
   return <span className={`${cls} none`} aria-hidden="true">{[...d.title.trim()][0]?.toUpperCase() ?? "?"}</span>;
 }
 

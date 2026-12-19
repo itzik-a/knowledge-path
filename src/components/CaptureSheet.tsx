@@ -18,6 +18,7 @@ import { createNote, createRecipe, createResource } from "../state/actions";
 import { TopicPicker, TYPE_LABEL } from "./bits";
 import { IconClose, IconLock, IconPaperclip, IconPdf, IconSpark, IconUnlock } from "./Icons";
 import { addPdf } from "../state/pdfs";
+import { EpubError, addEpub, isEpubFile } from "../state/epubs";
 import { Field, Seg, Select, Sheet, closeSheet } from "./ui";
 import { PushHint, RemindPicker, remindFrom, remindValueOf } from "./NoteRemind";
 import { nextRemind } from "../../shared/reminders.ts";
@@ -79,10 +80,17 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
     return () => { live = false; clearTimeout(t); };
   }, [url, typeTouched, titleTouched]);
 
-  /** A PDF from Files or the Mac: kept here, sent to the vault, and given a page (a saved link) to read it from. */
+  /** A PDF or an EPUB from Files or the Mac: kept here, sent to the vault, and given a page (a saved link, or the
+      book already on the shelf for an EPUB) to read it from. */
   async function pickPdf(f: File) {
-    if (f.type && f.type !== "application/pdf" && !/\.pdf$/i.test(f.name)) { setErr("That isn't a PDF."); return; }
-    const path = await addPdf(f, { topics, status });
+    let path: string;
+    if (isEpubFile(f)) {
+      try { path = await addEpub(f, { topics, status }); }
+      catch (e) { setErr(e instanceof EpubError ? e.message : `Couldn't add it: ${(e as Error).message}`); return; }
+    } else {
+      if (f.type && f.type !== "application/pdf" && !/\.pdf$/i.test(f.name)) { setErr("That isn't a PDF or an EPUB."); return; }
+      path = await addPdf(f, { topics, status });
+    }
     closeSheet(form.current);
     go(docHref(path));
   }
@@ -163,8 +171,8 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
             <div className="pdf-pick">
               <span className="muted small">or</span>
               <label className="btn ghost sm">
-                <IconPdf /> Choose a PDF…
-                <input type="file" accept="application/pdf,.pdf" className="visually-hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void pickPdf(f); }} />
+                <IconPdf /> Choose a PDF or EPUB…
+                <input type="file" accept="application/pdf,.pdf,application/epub+zip,.epub" className="visually-hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void pickPdf(f); }} />
               </label>
             </div>
             <Field label="Title" hint={!title && url ? "Leave empty to use the page's own title." : undefined}>

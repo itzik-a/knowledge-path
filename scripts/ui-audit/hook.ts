@@ -20,6 +20,8 @@ import { getState as finState, update as finUpdate } from "../../src/finance/sta
 import { fixtureFiles, fixtureFeed } from "./fixture";
 import { attachFiles } from "../../src/state/attachments";
 import { addImages } from "../../src/state/images";
+import { addEpub } from "../../src/state/epubs";
+import { auditEpub } from "./epub";
 import { createNote } from "../../src/state/actions";
 import { lockDevice } from "../../src/state/privacy";
 import { kindleMessage } from "../../src/state/books";
@@ -37,6 +39,8 @@ type Audit = {
   training: () => void;
   /** Finance: set up with the PIN 1234 (the examples), or unlock it */
   finance: () => Promise<void>;
+  /** A made-up EPUB added as a book (PLAN.md §45; scripts/ui-audit/epub.ts): its page's path */
+  epub: (hebrew?: boolean) => Promise<string>;
   /** How many live Finance transactions have a note with this text (the quick expense's screen). */
   financeTxns: (text: string) => number;
   /** Finance's market values: the S&P example with holdings, the pension following SPY, made-up prices */
@@ -157,6 +161,9 @@ const audit: Audit = {
   read: (path) => readFile(path),
   accent: (a) => writeSetting("accent", a),
   close: () => closeSheetReq(),
+  async epub(hebrew) {
+    return addEpub(await auditEpub(hebrew), { topics: [] });
+  },
   async files() {
     const note = createNote({ title: "Passport and lease", body: "Scans for the renewal. ההסכם המלא למטה.\n" });
     const c = document.createElement("canvas");

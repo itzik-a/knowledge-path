@@ -1,4 +1,5 @@
-/* PDFs (shared/pdfs.ts): the files themselves live outside the text sync. Added here, a PDF is kept in
+/* PDFs (shared/pdfs.ts) and EPUBs (shared/epubs.ts, src/state/epubs.ts): the files themselves live outside the
+   text sync, and this file keeps both kinds. PDFs: Added here, a PDF is kept in
    IndexedDB ("blobs") and, when it's at most HUB_FILE_LIMIT, put in the vault (the sync service's file storage);
    a bigger one stays on this device (`pdfLocal: true`). Opened on another device, it's downloaded from the vault
    once and kept. Uploads that couldn't go (offline, not signed in yet) go on the next try: at start, after each
@@ -6,6 +7,7 @@
 import { useEffect, useState } from "react";
 import type { Status } from "../../shared/vault.ts";
 import { isPdfPath, pdfOf, pdfLink, pdfPathFor } from "../../shared/pdfs.ts";
+import { epubOf, isEpubPath } from "../../shared/epubs.ts";
 import { showToast } from "../lib/toast";
 import { createResource, patchResource } from "./actions";
 import { allBlobs, deleteBlob, getBlob, putBlob, type BlobRec } from "./db";
@@ -42,13 +44,16 @@ export function uploadPending(): Promise<void> {
     try {
       if (!vaultConnected()) return;
       for (const b of await allBlobs()) {
-        if (b.uploaded || !isPdfPath(b.path)) continue;
+        if (b.uploaded || !isBookFile(b.path)) continue;
         if (b.local && b.size > pdfLimit()) continue; // too big for the vault: stays here
         if (!referenced(b.path)) continue; // its page was deleted before it went
         try {
           await putVaultFile(b.path, b.blob);
           await putBlob({ ...b, uploaded: true, local: false });
-          if (b.local) for (const d of getIndex().docs.values()) if (pdfOf(d.fm) === b.path && d.fm.pdfLocal) patchResource(d.path, { pdfLocal: undefined });
+          if (b.local) for (const d of getIndex().docs.values()) {
+            if (pdfOf(d.fm) === b.path && d.fm.pdfLocal) patchResource(d.path, { pdfLocal: undefined });
+            if (epubOf(d.fm) === b.path && d.fm.epubLocal) patchResource(d.path, { epubLocal: undefined });
+          }
           notify();
         } catch (e) {
           showToast(`Couldn't send ${b.path.split("/").pop()} to the vault: ${(e as Error).message}. It's kept here and tried again later.`);
@@ -62,10 +67,13 @@ export function uploadPending(): Promise<void> {
   return uploading;
 }
 
-/** Does any page in the vault point at this PDF? */
-const referenced = (path: string) => [...getIndex().docs.values()].some((d) => pdfOf(d.fm) === path);
+/** A file this keeps: a PDF or an EPUB. */
+const isBookFile = (p: string) => isPdfPath(p) || isEpubPath(p);
 
-/** The PDF's bytes: kept here, or downloaded from the vault (and kept). */
+/** Does any page in the vault point at this PDF or EPUB? */
+const referenced = (path: string) => [...getIndex().docs.values()].some((d) => pdfOf(d.fm) === path || epubOf(d.fm) === path);
+
+/** The PDF's (or EPUB's) bytes: kept here, or downloaded from the vault (and kept). */
 export async function loadPdf(path: string): Promise<Blob> {
   const have = await getBlob(path);
   if (have) return have.blob;
@@ -124,6 +132,9 @@ export function usePdfState(path: string | undefined): PdfState {
   }, [path]);
   return s;
 }
+
+/** Tell pages showing whether a file is here that it changed (an EPUB added by src/state/epubs.ts). */
+export const filesChanged = () => notify();
 
 export function startPdfs() {
   void uploadPending();

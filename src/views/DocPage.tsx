@@ -38,6 +38,9 @@ import { isCard, readCards, setCard } from "../state/cards";
 import { highlightKey } from "../../shared/bookimport.ts";
 import { takeHighlight } from "../lib/hljump";
 import { mb, usePdfState, type PdfState } from "../state/pdfs";
+import { pickEpubFor } from "../state/epubs";
+import { epubOf } from "../../shared/epubs.ts";
+import { PageImage } from "../components/PageImage";
 import { pageOf, pdfOf } from "../../shared/pdfs.ts";
 import type { CardMap } from "../../shared/cards.ts";
 import { pieceOf } from "../../shared/writing.ts";
@@ -387,6 +390,8 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
   const aiSummary = !!d.fm.summarized;
   const pdf = pdfOf(d.fm);
   const pdfState = usePdfState(pdf);
+  const epub = epubOf(d.fm);
+  const epubState = usePdfState(epub);
   // Claude reads the link itself when the Action saved nothing (PLAN.md §40): Ask, Save with Claude, Paste
   const canRead = canReadLink(d.path) && r.enrich !== "pending";
   const hasText = !!(article && savedArticle(d.path));
@@ -400,7 +405,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
       <Back fallback="#library" />
       <section className="card res-head">
         <div className={`res-top${d.title.length > 40 ? " res-long" : ""}`}>
-          {r.image && !video ? <img className="res-image" src={r.image} alt="" referrerPolicy="no-referrer" /> : <span className="res-emoji" aria-hidden="true"><LineIcon name={TYPE_ICON[r.type]} size={30} /></span>}
+          {r.image && !video ? <PageImage className={`res-image${r.type === "book" ? " cover" : ""}`} src={r.image} /> : <span className="res-emoji" aria-hidden="true"><LineIcon name={TYPE_ICON[r.type]} size={30} /></span>}
           <div className="res-title">
             <span className="eyebrow">{TYPE_LABEL[r.type]}{r.site ? ` · ${r.site}` : ""}</span>
             <h1 className="display" dir="auto">{d.title}</h1>
@@ -426,6 +431,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
             canSave && !fetchJ ? { label: hasText ? "Fetch the article again with Claude" : "Save the article with Claude", run: () => fetchArticle(d.path) } : null,
             canSave ? { label: hasText ? "Replace the article with pasted text" : "Paste the article", run: paste } : null,
             cardsItem(d),
+            r.type === "book" && !epub && !pdf ? { label: "Add the EPUB…", run: () => pickEpubFor(d.path) } : null,
             canBook ? { label: book.state === "ready" || book.state === "failed" ? "Fetch the book again" : "Make it a book", run: () => makeBook(d.path) } : null,
             canBook && hubActive() ? { label: "Download as EPUB", run: () => void makeEpubHere(r.url!, d.title) } : null,
             canBook ? null : { label: "Make it a recipe", run: toRecipe },
@@ -441,6 +447,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
           {canRead && <button type="button" className="btn ghost sm" onClick={() => openSheet({ kind: "askLink", path: d.path })}><IconSpark /> Ask</button>}
         </div>
         {pdf && <PdfStatus state={pdfState} fm={d.fm} />}
+        {epub && <PdfStatus state={epubState} fm={d.fm} epub />}
         {r.enrich === "pending" && r.url && <p className="muted small">Fetching the details: they arrive after the next sync (a minute or two).</p>}
         {r.enrich === "failed" && !nudgeSave && <p className="muted small">Couldn't read the page{r.enrichError ? ` (${r.enrichError})` : ""}. Add the details by hand.</p>}
         {nudgeSave && (
@@ -704,13 +711,15 @@ function Highlights({ path, hls, pdf }: { path: string; hls: Highlight[]; pdf?: 
   );
 }
 
-/** Where a PDF is: on this device, in the vault, or only on the device that added it. */
-function PdfStatus({ state, fm }: { state: PdfState; fm: Record<string, unknown> }) {
-  const size = typeof fm.pdfSize === "number" ? ` · ${mb(fm.pdfSize)}` : "";
+/** Where a PDF (or an EPUB) is: on this device, in the vault, or only on the device that added it. */
+function PdfStatus({ state, fm, epub }: { state: PdfState; fm: Record<string, unknown>; epub?: boolean }) {
+  const PDF = epub ? "EPUB" : "PDF";
+  const bytes = epub ? fm.epubSize : fm.pdfSize;
+  const size = typeof bytes === "number" ? ` · ${mb(bytes)}` : "";
   const text = state.kind === "loading" ? ""
-    : state.kind === "here" ? (state.rec.local ? `PDF${size} · only on this device: it's bigger than the vault takes` : state.rec.uploaded ? `PDF${size} · on this device and in the vault` : `PDF${size} · on this device: it goes to the vault when the app is connected and online`)
-    : state.kind === "vault" ? `PDF${size} · in the vault: downloaded the first time you read it here`
-    : fm.pdfLocal ? `PDF${size} · only on the device it was added on (too big for the vault)` : `PDF${size} · not in the vault yet: it goes once the device that added it is online and connected`;
+    : state.kind === "here" ? (state.rec.local ? `${PDF}${size} · only on this device: it's bigger than the vault takes` : state.rec.uploaded ? `${PDF}${size} · on this device and in the vault` : `${PDF}${size} · on this device: it goes to the vault when the app is connected and online`)
+    : state.kind === "vault" ? `${PDF}${size} · in the vault: downloaded the first time you read it here`
+    : (epub ? fm.epubLocal : fm.pdfLocal) ? `${PDF}${size} · only on the device it was added on (too big for the vault)` : `${PDF}${size} · not in the vault yet: it goes once the device that added it is online and connected`;
   return text ? <p className="muted small">{text}</p> : null;
 }
 

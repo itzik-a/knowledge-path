@@ -974,6 +974,8 @@ a.chip { color: var(--ink); }
   .res-top.res-long > :last-child { grid-column: 3; grid-row: 1; }
 }
 .res-image { width: 88px; height: 88px; flex: none; border-radius: 14px; object-fit: cover; background: var(--surface-2); }
+/* a book's cover stands tall, like on a shelf */
+.res-image.cover { height: 132px; border-radius: 6px; }
 .res-emoji { width: 64px; height: 64px; flex: none; display: grid; place-items: center; border-radius: 16px; background: var(--surface-2); font-size: 1.9rem; }
 .btn-row .btn { justify-self: auto; }
 .seg.wrap button { padding: 4px 12px; }
@@ -3310,6 +3312,8 @@ p > .img-place:only-child { margin: 2px 0; }
 .img-embed.loading { background: var(--surface-2); }
 .img-embed.loading { min-height: 120px; animation: img-wait 1.4s ease-in-out infinite; }
 @keyframes img-wait { 50% { opacity: .55; } }
+/* a page's picture from the vault while it loads (components/PageImage.tsx): its box, a quiet wash */
+.img-wait { display: inline-block; background: var(--surface-2); animation: img-wait 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .img-embed.loading { animation: none; } }
 .img-open { display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--surface-2); cursor: zoom-in; }
 .img-open img { display: block; width: 100%; height: 100%; object-fit: contain; }

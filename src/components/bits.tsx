@@ -1,5 +1,6 @@
 /* Small pieces used across views: topic chips and picker, resource and note rows, status. */
 import { lifeText } from "../../shared/people.ts";
+import { PageImage } from "./PageImage";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { ancestry, type Doc, type Index, type Topic } from "../../shared/index.ts";
 import { currentStage, parseStages, parseSteps, type ResourceType, type Status } from "../../shared/vault.ts";
@@ -148,7 +149,7 @@ export function ResourceRow({ d, ix, showTopics = true, sel, note }: { d: Doc; i
     <li>
       <RowShell path={d.path} sel={sel}>
         {/* Bear's rows (PLAN.md §35): a picture at the end when there is one; the type is in the meta line */}
-        {r.image && <img className="thumb" src={r.image} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+        {r.image && <PageImage className="thumb" src={r.image} loading="lazy" />}
         <span className="item-main">
           <span className="item-title" dir="auto">{d.title}</span>
           <span className="item-meta" dir="auto">{meta}</span>

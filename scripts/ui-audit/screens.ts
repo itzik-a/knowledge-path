@@ -840,6 +840,17 @@ export const SCREENS: Screen[] = [
     if (first !== "k-typed") c.fail("The Shortcuts sheet didn't open at what to type in Search");
   } },
   // pictures in notes (PLAN.md §44)
+  { id: "epub-page", name: "An EPUB added: its book page with the cover", hash: "#home", steps: async (c) => {
+    const page = await c.p.eval<string>(`__audit.epub().then((p) => { location.hash = "#doc/" + p.split("/").map(encodeURIComponent).join("/"); return p; })`);
+    if (!/^Resources\/A Small Book of Walks\.md$/.test(page ?? "")) return c.fail(`Unexpected page: ${page}`);
+    await sleep(1200);
+    const text = await c.p.eval<string>(`document.querySelector(".res-head")?.textContent ?? ""`);
+    if (!text.includes("Ada Rowan")) c.fail("The author didn't come from the EPUB");
+    if (!/EPUB · \d+ KB · on this device/.test(text)) c.fail("No EPUB status line");
+    if (!(await c.p.eval<number>(`document.querySelector("img.res-image")?.naturalWidth ?? 0`))) c.fail("The cover isn't shown");
+    const fm = await c.p.eval<string>(`__audit.read(${JSON.stringify("Resources/A Small Book of Walks.md")})`);
+    if (fm && !/type: book/.test(fm)) c.fail("The page isn't a book");
+  } },
   { id: "note-images", name: "A note with pictures", hash: "#home", core: true, steps: async (c) => {
     const r = await c.p.eval(`__audit.images().then((x) => { location.hash = "#doc/" + x.note.split("/").map(encodeURIComponent).join("/"); return x; })`) as { images?: string[] } | undefined;
     if (r?.images?.length !== 2) return c.fail("Adding the two pictures didn't work");

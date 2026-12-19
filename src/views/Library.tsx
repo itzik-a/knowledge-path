@@ -11,24 +11,27 @@ import { inbox } from "../../shared/index.ts";
 import { useWaiting } from "../state/feed";
 import { getIndex, useIndex } from "../state/store";
 import { linkPdf, unlinkedPdfs } from "../state/pdfs";
+import { linkEpub, unlinkedEpubs } from "../state/epubs";
 import { docHref, go } from "../lib/route";
 
 type Sort = "added" | "updated" | "title" | "author";
 const SORTS: { id: Sort; label: string }[] = [{ id: "added", label: "Newest first" }, { id: "updated", label: "Recently updated" }, { id: "title", label: "By title" }, { id: "author", label: "By author" }];
 
-/** PDFs in the vault with no page here (put there from Obsidian, say): one tap gives each a saved link. */
+/** PDFs and EPUBs in the vault with no page here (put there from Obsidian, say): one tap gives each a saved link. */
 function UnlinkedPdfs() {
   useIndex();
-  const list = unlinkedPdfs();
+  const list = [...unlinkedPdfs().map((p) => ({ p, link: linkPdf })), ...unlinkedEpubs().map((p) => ({ p, link: linkEpub }))];
   if (!list.length) return null;
+  const epubs = list.every((x) => /\.epub$/i.test(x.p)), pdfs = list.every((x) => /\.pdf$/i.test(x.p));
+  const what = pdfs ? ["A PDF", "PDFs"] : epubs ? ["An EPUB", "EPUBs"] : ["A file", "files"];
   return (
     <section className="card">
-      <h2>{list.length === 1 ? "A PDF in the vault has" : `${list.length} PDFs in the vault have`} no page here</h2>
+      <h2>{list.length === 1 ? `${what[0]} in the vault has` : `${list.length} ${what[1]} in the vault have`} no page here</h2>
       <ul className="item-list">
-        {list.map((p) => (
+        {list.map(({ p, link }) => (
           <li key={p} className="row-between">
             <span className="clamp1" dir="auto">{p.split("/").pop()}</span>
-            <button type="button" className="btn sm" onClick={() => go(docHref(linkPdf(p)))}>Add to the Library</button>
+            <button type="button" className="btn sm" onClick={() => go(docHref(link(p)))}>Add to the Library</button>
           </li>
         ))}
       </ul>

@@ -199,6 +199,23 @@ export async function addImages(note: string, files: File[], o: { end?: boolean 
   return ready.map((r) => r.path!);
 }
 
+/** A picture kept as an image file without putting it in a note (a book's cover, PLAN.md §45): prepared, kept here,
+    uploaded. Returns its vault path; the caller writes `![[<path>]]` somewhere (a page's `image:`), which is what
+    keeps it counted as used. */
+export async function storeImage(file: File): Promise<string> {
+  const p = await prepareImage(file);
+  const taken = new Set(knownPaths().map((x) => x.toLowerCase()));
+  const path = newImagePath(new Date(), p.ext, (x) => taken.has(x.toLowerCase()));
+  here.add(path);
+  const f = new File([p.blob], baseName(path), { type: p.type });
+  await putBlob({ path, blob: f, size: f.size, uploaded: false, added: Date.now() });
+  rememberDims(path, p.width, p.height);
+  urls.set(path, Promise.resolve(URL.createObjectURL(f)));
+  notify();
+  void uploadImages();
+  return path;
+}
+
 /** The picker (call from a tap): Photos, the camera or Files on a phone; Finder on the Mac. */
 export async function pickImages(note: string, any = false) {
   const files = await pickFiles(any ? undefined : "image/*");

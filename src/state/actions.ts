@@ -20,6 +20,7 @@ import { exists, getIndex, readFile, removeFiles, renameFile, taken, writeFile }
 import { moveCard } from "./cards";
 import { removePdf } from "./pdfs";
 import { pdfOf } from "../../shared/pdfs.ts";
+import { epubOf } from "../../shared/epubs.ts";
 import { nameKey } from "../../shared/people.ts";
 
 /** How an item links to a topic in its `topics:` property: by name, or by path when two topics share a name. */
@@ -204,14 +205,14 @@ export async function deleteDocs(paths: string[], label?: string): Promise<boole
   }
   const ok = await confirmAsk({
     title: `Delete ${name}?`,
-    body: `${paths.length > 1 ? "They're" : "It's"} deleted from the vault on every device${docs.some((d) => d && pdfOf(d.fm)) ? ", the PDF too" : ""}${files.length ? `, with ${files.length === 1 ? "its attached file" : `${files.length} attached files`}` : ""}${pics.length ? `${files.length ? " and" : ", with"} ${pics.length === 1 ? "its picture" : `${pics.length} pictures`}` : ""}. You can undo for a few seconds after.`,
+    body: `${paths.length > 1 ? "They're" : "It's"} deleted from the vault on every device${docs.some((d) => d && pdfOf(d.fm)) ? ", the PDF too" : docs.some((d) => d && epubOf(d.fm)) ? ", the EPUB too" : ""}${files.length ? `, with ${files.length === 1 ? "its attached file" : `${files.length} attached files`}` : ""}${pics.length ? `${files.length ? " and" : ", with"} ${pics.length === 1 ? "its picture" : `${pics.length} pictures`}` : ""}. You can undo for a few seconds after.`,
   });
   if (!ok) return false;
   const undo = removeFiles([...paths, ...sketchesOnlyIn(paths)]); // a note's own sketches go with it
   const undoFiles = await removeAttachments(files); // and its locked files
   const undoPics = await removeImageFiles(pics); // and its pictures
-  // a PDF's page takes the PDF along (here and in the vault); Undo sends it back
-  const pdfs = docs.map((d) => (d ? pdfOf(d.fm) : undefined)).filter((p): p is string => !!p);
+  // a PDF's or an EPUB's page takes the file along (here and in the vault); Undo sends it back
+  const pdfs = docs.flatMap((d) => (d ? [pdfOf(d.fm), epubOf(d.fm)] : [])).filter((p): p is string => !!p);
   const undoPdfs = await Promise.all(pdfs.map((p) => removePdf(p)));
   showToast(`Deleted ${paths.length > 1 ? name : docs[0]?.title ?? name}`, { label: "Undo", run: () => { undo(); undoPdfs.forEach((u) => u()); undoFiles(); undoPics(); } });
   return true;
