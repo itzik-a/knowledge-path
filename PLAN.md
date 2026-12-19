@@ -1420,7 +1420,7 @@ Pictures in a note the way Apple Notes and Bear have them: dropped in on the Mac
 183. **Clean-up**: removing an image keeps its file for Undo; deleting a note takes its own images (like its sketches); Vault & settings → Files lists images no note uses, with their size, and removes them.
 184. **Around the app**: the first image as the note's square in the Notes list (from this device's copy only); export and backups already take every file; audit screens and tests; FEATURES.md, CLAUDE.md.
 
-## 45. EPUBs in the reader, and a word's meaning like Kindle's (planned 2026-12-19)
+## 45. EPUBs in the reader, and a word's meaning like Kindle's (planned 2026-12-19, built 2026-12-20)
 
 Reading a book as an EPUB in the app, page by page like a Kindle, and a drawer from the bottom when one word is selected: what it means and its translation. Asked by the user, who chose: Google Translate for the drawer's translation (with Claude only on a tap, in context), pages rather than scrolling, and the drawer in the EPUB and PDF readers, the article reader and book chapters. This replaces milestone 69's plan (an EPUB turned into chapter notes, the file on the device only): the EPUB is now kept as a file, like a PDF, and read as it is.
 
@@ -1438,6 +1438,8 @@ Reading a book as an EPUB in the app, page by page like a Kindle, and a drawer f
 188. **Highlights in an EPUB**: Highlight and Claude on a selection, the chapter link, marked in the reader, the book page's chapter buttons opening it there.
 189. **The word drawer**: `src/lib/translate.ts` (Google Translate v2 from the browser with the device's key, cached for the session, characters counted), `components/WordDrawer.tsx`, the Google settings page, in the EPUB and PDF readers.
 190. **Everywhere one reads**: the drawer in the article reader and book chapters; audit screens (an EPUB in the fixture, the reader, a highlight, the drawer with Wiktionary, Google and Claude answered by `mocks.ts`), tests, FEATURES.md, CLAUDE.md.
+
+**As built** (2026-12-20): the drawer's last button opens Wiktionary's page for the word (the ⌘K lookup sits behind the reader's dialog); while it shows, the tab bar and + hide under it and Esc closes it, not the reader; on the Mac a click on a page edge waits a moment so a double-click on a word there selects it instead of turning. A second copy of an EPUB already on a page gets a page of its own ("… 2.epub").
 
 ### Follow-ups (asked by the user 2026-12-19: later, not forgotten)
 - **Searching inside a book**: a search field in the reader's bar; matches listed with the words around them, by chapter; a tap turns to the page, the match marked.

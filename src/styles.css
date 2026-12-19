@@ -2199,8 +2199,9 @@ kbd {
 .pdf-hl-btn { z-index: 5; bottom: calc(24px + env(safe-area-inset-bottom)); }
 .pdf-dlg .hl-float { left: 50%; } /* full screen: no sidebar to centre beside */
 /* the word drawer (components/WordDrawer.tsx): from the bottom, over the page, which stays readable above it */
-.word-drawer { position: fixed; z-index: 7; left: 0; right: 0; bottom: 0; margin: 0 auto; width: min(620px, 100%); max-height: min(56vh, 560px);
+.word-drawer { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; margin: 0 auto; width: min(620px, 100%); max-height: min(56vh, 560px);
   display: flex; flex-direction: column; padding: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -8px 32px rgba(0, 0, 0, .18); animation: wd-up .18s ease-out; }
+html.word-open .tabbar, html.word-open .fab { visibility: hidden; }
 @keyframes wd-up { from { transform: translateY(24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .word-drawer { animation: none; } }
 .wd-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 4px 18px; flex-wrap: wrap; }

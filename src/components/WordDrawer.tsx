@@ -62,6 +62,12 @@ export function WordDrawer({ w, lang, book, claude, onHighlight, onClose }: {
     return () => { ac.abort(); asked.current?.abort(); };
   }, [word, trOn]);
 
+  // while it shows, the tab bar and + hide under it (styles.css `html.word-open`), as Kindle's bars do
+  useEffect(() => {
+    document.documentElement.classList.add("word-open");
+    return () => document.documentElement.classList.remove("word-open");
+  }, []);
+
   // Esc closes the drawer, not the reader behind it
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); } };

@@ -36,6 +36,15 @@ async function googleKeyOn(p: Ctx["p"]) {
     dispatchEvent(new StorageEvent("storage", { key: "knowledgePath.googleKey", newValue: "AIzaAudit" })); dispatchEvent(new StorageEvent("storage", { key: "knowledgePath.google" })); })()`);
 }
 
+/** Selects one word in the first element matching `sel` that has it, and waits for the drawer. */
+async function selectIn(p: Ctx["p"], sel: string, word: string) {
+  await p.eval(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(sel)})].find((e) => e.textContent.includes(${JSON.stringify(word)})); el.scrollIntoView({ block: "center" });
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let t = w.nextNode(); while (t && !t.data.includes(${JSON.stringify(word)})) t = w.nextNode();
+    const at = t.data.indexOf(${JSON.stringify(word)}); const r = document.createRange(); r.setStart(t, at); r.setEnd(t, at + ${word.length});
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.dispatchEvent(new Event("selectionchange")); })()`);
+  await sleep(1200);
+}
+
 /** Selects one word in the EPUB's second paragraph, as a double-tap would, and waits for the drawer. */
 async function selectWord(p: Ctx["p"], word: string) {
   await p.eval(`(() => { const p = document.querySelectorAll(".epub-text p")[1]; const t = p.firstChild; const at = t.data.indexOf(${JSON.stringify(word)});
@@ -968,6 +977,34 @@ export const SCREENS: Screen[] = [
     const text = await c.p.eval<string>(`document.querySelector(".word-drawer")?.textContent ?? ""`);
     if (!text.includes("Google Cloud key")) c.fail("The drawer doesn't say where to add a key");
     if (!text.includes("Capacity to do something well")) c.fail("No Wiktionary definition without a key");
+  } },
+  { id: "article-word", name: "A saved article in Read here: one word opens the word drawer, with In this sentence", hash: "#home", steps: async (c) => {
+    await googleKeyOn(c.p);
+    await c.p.eval(`window.__audit.secret("knowledgePath.claudeKey", "sk-ant-audit")`);
+    const r = await c.p.eval<{ article: string }>(`__audit.reading()`);
+    await c.p.eval(`location.hash = "#doc/" + ${JSON.stringify(r.article)}.split("/").map(encodeURIComponent).join("/")`);
+    await sleep(800);
+    if (!(await c.p.tapText("Read here"))) return c.fail("No Read here on the article");
+    await sleep(600);
+    await selectIn(c.p, ".reader-text p", "skill");
+    const text = await c.p.eval<string>(`document.querySelector(".word-drawer")?.textContent ?? ""`);
+    if (!text.includes("מיומנות") || !text.includes("Capacity to do something well")) c.fail(`The drawer is missing the translation or the meaning: ${text.slice(0, 200)}`);
+    if (!text.includes("In this sentence")) c.fail("No In this sentence on an ordinary article");
+    if (await c.p.eval<boolean>(`!!document.querySelector(".hl-float")`)) c.fail("The Highlight/Claude buttons show with the drawer");
+    if (!(await c.p.tapText("Highlight", ".word-drawer"))) return c.fail("No Highlight in the drawer");
+    await sleep(500);
+    if (!(await c.p.eval<string>(`__audit.read(${JSON.stringify(r.article)}) ?? ""`)).includes("> skill")) c.fail("Highlight in the drawer didn't keep the word");
+  } },
+  { id: "chapter-word", name: "A chapter from rsarchive.org: the word drawer without Claude", hash: "#home", steps: async (c) => {
+    await googleKeyOn(c.p);
+    await c.p.eval(`window.__audit.secret("knowledgePath.claudeKey", "sk-ant-audit")`);
+    const r = await c.p.eval<{ chapter: string }>(`__audit.reading()`);
+    await c.p.eval(`location.hash = "#doc/" + ${JSON.stringify(r.chapter)}.split("/").map(encodeURIComponent).join("/")`);
+    await sleep(900);
+    await selectIn(c.p, ".chapter-text p, .main p", "skill");
+    const text = await c.p.eval<string>(`document.querySelector(".word-drawer")?.textContent ?? ""`);
+    if (!text.includes("מיומנות")) return c.fail(`No word drawer on the chapter: ${text.slice(0, 200)}`);
+    if (text.includes("In this sentence")) c.fail("Claude is offered on rsarchive.org text");
   } },
   { id: "epub-rtl", name: "A Hebrew EPUB: right to left, ← turns forward", hash: "#home", steps: async (c) => {
     await openEpub(c, true);

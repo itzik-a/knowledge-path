@@ -50,6 +50,8 @@ type Audit = {
   /** Finance: leave an investment out of the totals */
   financeLeaveOut: (id: string) => void;
   read: (path: string) => string | undefined;
+  /** For the word drawer in reading views (PLAN.md §45): a saved article with its text, and a book chapter from rsarchive.org */
+  reading: () => { article: string; chapter: string };
   /** the synced accent (none = plum) */
   accent: (a: string | undefined) => void;
   close: () => void;
@@ -159,6 +161,14 @@ const audit: Audit = {
     putMarket({ quotes: { NVDA: { price: 182.4, prev: 179.9, currency: "USD", time: now - 600_000, at: now, open: true } } });
   },
   read: (path) => readFile(path),
+  reading() {
+    const walk = "Walking slowly is a skill. At first the mind runs ahead of the feet, already at the summit, already home; after an hour it settles into the rhythm of breath and step.";
+    writeFile("Resources/On walking slowly.md", `---\ntype: article\nurl: https://example.org/walking-slowly\nsite: example.org\nstatus: saved\narticle: .hub/articles/On walking slowly.md\n---\n`);
+    writeFile(".hub/articles/On walking slowly.md", `# On walking slowly\n\nSource: <https://example.org/walking-slowly>\n\n${walk}\n\nThe hill becomes a series of small decisions, and each one is easy.\n`);
+    writeFile("Resources/Lectures on Walking.md", `---\ntype: book\nurl: https://rsarchive.org/Lectures/GA999/English/AUD1999/19990101p01.html\nsite: rsarchive.org\nstatus: saved\nbook: Books/Lectures on Walking (GA 999)\nchapters: 1\n---\n`);
+    writeFile("Books/Lectures on Walking (GA 999)/01 The First Lecture.md", `---\nbook: "[[Lectures on Walking]]"\norder: 1\nsource: https://rsarchive.org/Lectures/GA999/English/AUD1999/19990101p01.html\nga: "999"\n---\n\n\\[1\\] ${walk} ^p1\n`);
+    return { article: "Resources/On walking slowly.md", chapter: "Books/Lectures on Walking (GA 999)/01 The First Lecture.md" };
+  },
   accent: (a) => writeSetting("accent", a),
   close: () => closeSheetReq(),
   async epub(hebrew) {

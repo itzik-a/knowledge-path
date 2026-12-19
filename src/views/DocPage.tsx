@@ -68,6 +68,8 @@ import { AboutLine, AuthorLine } from "../components/people";
 import { ListenButton, useListenItem } from "../components/Listen";
 import { RelatedCard, UnlinkedMentions } from "../components/Mentions";
 import { aroundOf, type ExplainTarget } from "../components/Explain";
+import { WordDrawer, type DrawerWord } from "../components/WordDrawer";
+import { oneWord } from "../../shared/translate.ts";
 
 
 export function DocPage({ path }: { path: string }) {
@@ -494,7 +496,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
 
       {r.summary && <SummaryCard d={d} summary={r.summary} />}
 
-      {reading && article && <Reader text={article} url={r.url} from={d.path} title={d.title} onHighlight={(q) => addHighlight(d.path, q)} explain={canBook ? undefined : { path: d.path, title: d.title, highlight: true }} />}
+      {reading && article && <Reader text={article} url={r.url} from={d.path} title={d.title} onHighlight={(q) => addHighlight(d.path, q)} explain={canBook ? undefined : { path: d.path, title: d.title, highlight: true }} claude={!canBook} />}
       {book.state === "ready" && book.folder && <BookChapters ix={ix} folder={book.folder} url={r.url} title={d.title} note={book.error} />}
 
       <section className="card">
@@ -516,18 +518,27 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
 
 /** Select a passage, press Highlight: `onHighlight` gets it, with the block id (^p12) of the paragraph it starts in.
     With `explain`, an Explain button beside it (not for rsarchive.org text, which never goes to Claude). */
-function useHighlighter(onHighlight: ((quote: string, block?: string) => void) | null, explain?: Omit<ExplainTarget, "quote" | "around">) {
+/** Selecting text in a reading view: Highlight and Claude buttons; with `words`, one word selected opens the word
+    drawer instead (PLAN.md §45; Claude in it only when `words.claude`, never on rsarchive.org text). */
+function useHighlighter(onHighlight: ((quote: string, block?: string) => void) | null, explain?: Omit<ExplainTarget, "quote" | "around">, words?: { claude: boolean; book?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const { sel, buttonProps } = useHeldSelection(box, (s) => {
     const text = s.toString().trim();
     if (!text) return null;
     const at = s.anchorNode instanceof Element ? s.anchorNode : s.anchorNode?.parentElement;
-    return { text, block: at?.closest("[data-block]")?.getAttribute("data-block") ?? undefined, around: explain ? aroundOf(s) : "" };
+    return { text, block: at?.closest("[data-block]")?.getAttribute("data-block") ?? undefined, around: explain || words ? aroundOf(s) : "" };
   });
   const clean = (t: string) => t.replace(/^\[\d[\w.]*\]\s*/, "");
+  const single = words && sel ? oneWord(clean(sel.text)) : null;
+  const [drawer, setDrawer] = useState<(DrawerWord & { block?: string }) | null>(null);
+  useEffect(() => {
+    if (!sel || !words) return;
+    const w = oneWord(clean(sel.text));
+    setDrawer(w ? { word: w, around: sel.around, block: sel.block } : null);
+  }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps
   // while the editor's keyboard bar shows, just above it (lib/kbbar.ts: the bar's bottom; its last row is 48px)
   const kb = useSyncExternalStore(onKbBar, kbBarBottom);
-  const button = sel && (onHighlight || explain) ? (
+  const button = sel && !single && (onHighlight || explain) ? (
     <div className="hl-float text-actions" style={kb == null ? undefined : { top: 0, bottom: "auto", transform: `translate(-50%, ${kb - 48 - 12 - 46}px)` }}>
       {explain && (
         <button type="button" className={`btn ${onHighlight ? "" : "primary"}`} {...buttonProps((v) => openSheet({ kind: "explain", target: { ...explain, quote: clean(v.text), around: v.around } }))}>
@@ -541,7 +552,12 @@ function useHighlighter(onHighlight: ((quote: string, block?: string) => void) |
       )}
     </div>
   ) : null;
-  return { box, button };
+  const shown = drawer && words ? (
+    <WordDrawer key={drawer.word} w={drawer} book={words.book} claude={words.claude}
+      onHighlight={onHighlight ? () => onHighlight(drawer.word, drawer.block) : undefined}
+      onClose={() => { setDrawer(null); document.getSelection()?.removeAllRanges(); }} />
+  ) : null;
+  return { box, button: <>{button}{shown}</> };
 }
 
 /** Explain on a selection in a note's reading view (notes have no Highlight). */
@@ -565,8 +581,8 @@ function SummaryCard({ d, summary }: { d: Doc; summary: string }) {
 }
 
 /** The saved article text. Select a passage and press Highlight to keep it. */
-function Reader({ text, url, from, title, onHighlight, explain }: { text: string; url?: string; from: string; title: string; onHighlight: (quote: string) => void; explain?: Omit<ExplainTarget, "quote" | "around"> }) {
-  const { box, button } = useHighlighter(onHighlight, explain);
+function Reader({ text, url, from, title, onHighlight, explain, claude }: { text: string; url?: string; from: string; title: string; onHighlight: (quote: string) => void; explain?: Omit<ExplainTarget, "quote" | "around">; claude: boolean }) {
+  const { box, button } = useHighlighter(onHighlight, explain, { claude, book: title });
   return (
     <section className="card reader">
       <div className="card-head">
@@ -577,7 +593,7 @@ function Reader({ text, url, from, title, onHighlight, explain }: { text: string
           <ReadingButton />
         </span>
       </div>
-      <p className="muted small">Select a passage to save it as a highlight{explain ? " or ask Claude to explain it" : ""}.</p>
+      <p className="muted small">Select a passage to save it as a highlight{explain ? " or ask Claude to explain it" : ""}; select one word for its meaning.</p>
       <div ref={box}><Markdown body={text} from={from} className="reader-text" /></div>
       {button}
     </section>
@@ -627,7 +643,8 @@ function ChapterPage({ d, ix }: { d: Doc; ix: Index }) {
   const next = at >= 0 ? all[at + 1] : undefined;
   // Claude never reads rsarchive.org's text (its robots.txt), so a chapter from there has no Explain
   const fromRsarchive = isRsarchive(info.source) || isRsarchive(homeDoc?.resource?.url);
-  const { box, button } = useHighlighter((q, block) => addChapterHighlight(d.path, q, block), fromRsarchive || !home ? undefined : { path: home, title: `${homeDoc?.title ?? ""}: ${d.title}`, highlight: false });
+  const { box, button } = useHighlighter((q, block) => addChapterHighlight(d.path, q, block), fromRsarchive || !home ? undefined : { path: home, title: `${homeDoc?.title ?? ""}: ${d.title}`, highlight: false },
+    { claude: !fromRsarchive, book: homeDoc?.title });
   useEffect(() => { window.scrollTo(0, 0); }, [d.path]);
   const meta = [info.date ? longDate(info.date) : "", info.place].filter(Boolean).join(", ");
   return (
