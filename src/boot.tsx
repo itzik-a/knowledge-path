@@ -23,6 +23,10 @@ import { startBooks } from "./state/books";
 import { Launcher } from "./components/Launcher";
 import { Scratchpad } from "./components/Scratchpad";
 import { getSecret } from "./lib/secrets";
+import { reloadOnStaleParts } from "./lib/lazy";
+
+// a part of the app that's gone since a deploy (an app left open): reload onto the new version
+reloadOnStaleParts();
 
 // The Mac app's launcher window (src-tauri/, `?capture=mac`, PLAN.md §26): only the launcher; no vault, sync or service
 // worker of its own, so the main window stays the one copy of the store that writes.

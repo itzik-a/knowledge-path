@@ -6,11 +6,15 @@ export interface ToastMsg { id: number; text: string; action?: { label: string; 
 let current: ToastMsg | null = null;
 let n = 0;
 let timer = 0;
+/** While the page reloads onto a new version (src/lib/lazy.ts): the toast saying so stays, others are dropped. */
+let held = false;
+export const holdToasts = () => { held = true; };
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
 /** A toast; `action` is usually Undo, `more` a second button before it (a next step to offer). */
 export function showToast(text: string, action?: ToastMsg["action"], more?: ToastMsg["more"]) {
+  if (held) return;
   current = { id: ++n, text, action, more };
   emit();
   clearTimeout(timer);

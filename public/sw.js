@@ -2,7 +2,8 @@
    - Page (navigation): network first, so a new deploy shows up on the next
      launch; falls back to the cached copy if offline or slow (3 s).
    - Same-origin files (hashed JS/CSS, icons): cache first. Hashed names
-     change on every build, so a cached file is never stale.
+     change on every build, so a cached file is never stale. A built file that's gone comes back from the site
+     as its page (200): that's answered with a 404 and never kept.
    - Map tiles from OpenFreeMap (a trip's map, PLAN.md §34): network first, the copy kept for when there's no
      network (on a trip), at most MAP_MAX of them, the oldest dropped first.
    - Same-origin requests with a query (the update check, src/lib/update.ts: `./?v=<time>`): the network only,
@@ -80,16 +81,25 @@ function stamped(res) {
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
 
+/** The site answers a file that's gone (an older version's, asked for by an app left open across a deploy) with its
+    page, status 200. Under assets/ a page is never the file: */
+const isBuilt = (req) => new URL(req.url).pathname.includes("/assets/");
+const isPage = (res) => (res.headers.get("content-type") || "").includes("text/html");
+const gone = () => new Response("Not found: this version's file is gone", { status: 404, headers: { "content-type": "text/plain" } });
+
 async function asset(req) {
   if (new URL(req.url).search) return fetch(req);
   const cache = await caches.open(CACHE);
   const hit = await cache.match(req);
-  if (hit) {
+  if (hit && isBuilt(req) && isPage(hit)) await cache.delete(req); // kept by an older service worker
+  else if (hit) {
     // marked again at most once a day, so a file in use is never cleaned up
     if (Date.now() - usedAt(hit) > DAY_MS) cache.put(req, stamped(hit.clone())).catch(() => {});
     return hit;
   }
   const res = await fetch(req);
+  // a 404, not the page: the import fails at once and the app reloads onto the new version (src/lib/lazy.ts)
+  if (isBuilt(req) && isPage(res)) return gone();
   if (res.ok) cache.put(req, stamped(res.clone())).catch(() => {});
   return res;
 }
