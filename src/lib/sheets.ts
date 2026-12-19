@@ -44,8 +44,9 @@ export type SheetReq =
   | { kind: "animeImport" }
   /** read a PDF (`path`: its saved link), full screen, at `page`; `file`: a locked file instead (`path`: its note) */
   | { kind: "pdf"; path: string; page?: number; file?: string }
-  /** read an EPUB (`path`: its book page), full screen, in pages; `chapter` (from 1) to open at, else where I was */
-  | { kind: "epub"; path: string; chapter?: number }
+  /** read an EPUB (`path`: its book page), full screen, in pages; `chapter` (from 1) to open at, else where I was;
+      `find`: a highlight's quote, to turn to its page */
+  | { kind: "epub"; path: string; chapter?: number; find?: string }
   /** a locked file (a picture or text) full screen; `note`: the note it's in */
   | { kind: "file"; path: string; note?: string }
   | { kind: "image"; target: string; note?: string; alt?: boolean }

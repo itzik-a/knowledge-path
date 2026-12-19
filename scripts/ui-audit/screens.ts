@@ -895,6 +895,26 @@ export const SCREENS: Screen[] = [
     if (!(await c.p.tap('.epub-bar [aria-label="Contents"]'))) return;
     await sleep(300);
   } },
+  { id: "epub-highlight", name: "An EPUB: a passage highlighted, marked, and opened again from the book's page", hash: "#home", steps: async (c) => {
+    const page = await c.p.eval<string>(`__audit.epub().then((p) => { __audit.sheet({ kind: "epub", path: p }); return p; })`);
+    await sleep(1500);
+    // select the start of the second paragraph, as a long press or a drag would
+    await c.p.eval(`(() => { const p = document.querySelectorAll(".epub-text p")[1]; const t = p.firstChild; const r = document.createRange(); r.setStart(t, 0); r.setEnd(t, 35); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.dispatchEvent(new Event("selectionchange")); })()`);
+    await sleep(400);
+    if (!(await c.p.tapText("Highlight", ".pdf-hl-btn"))) return c.fail("No Highlight button for a selection");
+    await sleep(500);
+    const body = await c.p.eval<string>(`__audit.read(${JSON.stringify("Resources/A Small Book of Walks.md")}) ?? ""`);
+    if (!body.includes("> Walking slowly is a skill. At first")) c.fail(`The highlight isn't on the book's page: ${body.slice(body.indexOf("## Highlights"), body.indexOf("## Highlights") + 200)}`);
+    if (!/\[\[EPUBs\/A Small Book of Walks\.epub#chapter=1\|The Ridge\]\]/.test(body)) c.fail("The highlight's comment isn't the chapter link");
+    if (!(await c.p.eval<boolean>(`!!CSS.highlights?.get("kp-epub")`))) c.fail("The highlight isn't marked in the reader");
+    await c.p.key("Escape"); await sleep(400);
+    await c.p.eval(`location.hash = "#doc/" + ${JSON.stringify(page)}.split("/").map(encodeURIComponent).join("/")`);
+    await sleep(800);
+    await c.p.eval(`document.querySelector(".hl-chapter")?.scrollIntoView({ block: "center" })`); await sleep(300);
+    if (!(await c.p.tap(".hl-chapter"))) return c.fail("No chapter button by the highlight");
+    await sleep(1500);
+    if (!(await c.p.eval<boolean>(`!!document.querySelector(".epub-dlg[open]")`))) c.fail(`The chapter button didn't open the book (${await c.p.eval<string>(`location.hash + " " + document.querySelectorAll("dialog[open]").length`)})`);
+  } },
   { id: "epub-rtl", name: "A Hebrew EPUB: right to left, ← turns forward", hash: "#home", steps: async (c) => {
     await openEpub(c, true);
     if ((await c.p.eval<string>(`document.querySelector(".epub-text")?.getAttribute("dir") ?? ""`)) !== "rtl") c.fail("The Hebrew book isn't right to left");

@@ -7,17 +7,26 @@
    trackpad's sideways swipe or the wheel. Past a chapter's last page comes the next chapter in the spine (books'
    "non-linear" items, such as notes, only through their links).
    Where I am is the chapter and the number of characters before the page's first one, so a different window or
-   text size opens at the same words; kept per book in `.hub/books/places.json` (src/state/bookPlaces.ts). */
+   text size opens at the same words; kept per book in `.hub/books/places.json` (src/state/bookPlaces.ts).
+   Highlights: selecting a passage offers Highlight and Claude (as in the PDF reader); a highlight goes into the
+   book page's `## Highlights` with its chapter as the comment (`chapterLink`), and the chapter's highlights are
+   marked with the CSS Custom Highlight API (`::highlight(kp-epub)`), so the page's text is never changed. Opened
+   with `find` (a highlight's quote), the reader turns to the page it's on. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { fragOf, pathOf, progressOf } from "../../shared/epubs.ts";
-import { epubOf } from "../../shared/epubs.ts";
+import { chapterLink, chapterOf, epubOf, fragOf, pathOf, progressOf } from "../../shared/epubs.ts";
+import { cleanSelection, rangesFor } from "../../shared/pdfs.ts";
+import { parseHighlights } from "../../shared/vault.ts";
+import { addHighlight } from "../state/actions";
+import { showToast } from "../lib/toast";
+import { useHeldSelection } from "../lib/selection";
+import { ExplainSheet, aroundOf, type ExplainTarget } from "./Explain";
 import { chapterTitle, flatToc, openEpub, readChapter, spineIndexOf, type EpubBook } from "../lib/epub";
 import { loadPdf } from "../state/pdfs";
 import { closeBook, placeOf, setPlace } from "../state/bookPlaces";
 import { useIndex } from "../state/store";
 import { useReading } from "../lib/reading";
 import { ReadingButton } from "./ReadingPanel";
-import { IconBack, IconClose, IconList } from "./Icons";
+import { IconBack, IconClose, IconList, IconQuote, IconSpark } from "./Icons";
 
 /** The space between columns (and on each side of the page, but on a phone), in px. */
 const GAP = 48;
@@ -26,7 +35,7 @@ const TWO_FROM = 900;
 
 type Pos = { ch: number; char: number };
 
-export function EpubReader({ path, chapter, onClose }: { path: string; chapter?: number; onClose: () => void }) {
+export function EpubReader({ path, chapter, find, onClose }: { path: string; chapter?: number; find?: string; onClose: () => void }) {
   const ix = useIndex();
   const d = ix.docs.get(path);
   const epub = d ? epubOf(d.fm) : undefined;
@@ -43,7 +52,7 @@ export function EpubReader({ path, chapter, onClose }: { path: string; chapter?:
   const [toc, setToc] = useState(false);
   const [back, setBack] = useState<Pos[]>([]);
   // where to land once a chapter is laid out: a character, the last page, or an element's id
-  const land = useRef<{ char?: number; last?: boolean; frag?: string }>({});
+  const land = useRef<{ char?: number; last?: boolean; frag?: string; quote?: string }>({});
   const urls = useRef(new Map<string, string>());
   const [dlgEl, setDlgEl] = useState<HTMLDialogElement | null>(null);
 
@@ -62,7 +71,7 @@ export function EpubReader({ path, chapter, onClose }: { path: string; chapter?:
         setBook(b);
         const was = placeOf(epub);
         const start = chapter != null ? Math.min(Math.max(0, chapter - 1), b.spine.length - 1) : was && was.chapter < b.spine.length ? was.chapter : Math.max(0, b.spine.findIndex((s) => s.linear));
-        land.current = chapter != null ? {} : { char: was?.chapter === start ? was.char : 0 };
+        land.current = chapter != null ? { quote: find } : { char: was?.chapter === start ? was.char : 0 };
         setCh(start);
       } catch (e) {
         if (alive) setErr((e as Error).message || "Couldn't open the EPUB");
@@ -158,9 +167,14 @@ export function EpubReader({ path, chapter, onClose }: { path: string; chapter?:
     else if (l.frag) {
       const el = b.querySelector(`[data-eid="${CSS.escape(l.frag)}"]`);
       if (el) p = pageOfX(el.getBoundingClientRect());
+    } else if (l.quote) {
+      const nodes = textNodes();
+      const at = rangesFor(nodes.map((t) => t.data), l.quote)[0];
+      const rect = at ? rectAt(nodes[at.i], at.from) : null;
+      if (rect) p = pageOfX(rect);
     } else if (l.char) p = pageOfChar(l.char);
     goPage(Math.min(n - 1, Math.max(0, p)));
-  }, [boxW, step, pageOfX, pageOfChar, goPage]);
+  }, [boxW, step, pageOfX, pageOfChar, goPage, textNodes]);
 
   // a chapter's HTML goes in (pictures from inside the EPUB), then it's laid out
   useLayoutEffect(() => {
@@ -218,6 +232,37 @@ export function EpubReader({ path, chapter, onClose }: { path: string; chapter?:
     addEventListener("pagehide", bye);
     return () => { removeEventListener("pagehide", bye); bye(); };
   }, [path, epub]);
+
+  // ── highlights ──
+  const quotes = useMemo(() => parseHighlights(d?.body ?? "").filter((h) => chapterOf(h.comment) === ch + 1).map((h) => h.quote), [d?.body, ch]);
+  useEffect(() => {
+    const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
+    const HL = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
+    if (!reg || !HL || !chapterData) return;
+    const nodes = textNodes();
+    const ranges: Range[] = [];
+    for (const q of quotes) for (const { i, from, to } of rangesFor(nodes.map((t) => t.data), q)) {
+      const r = document.createRange();
+      r.setStart(nodes[i], from);
+      r.setEnd(nodes[i], to);
+      ranges.push(r);
+    }
+    if (ranges.length) reg.set("kp-epub", new HL(...ranges)); else reg.delete("kp-epub");
+    return () => { reg.delete("kp-epub"); };
+  }, [quotes, chapterData, textNodes]);
+
+  const chRef = useRef(ch);
+  chRef.current = ch;
+  const { sel, buttonProps } = useHeldSelection(box, (sl) => {
+    const text = cleanSelection(sl.toString());
+    return text ? { text, ch: chRef.current, around: aroundOf(sl) } : null;
+  });
+  const [explain, setExplain] = useState<ExplainTarget | null>(null);
+  const keep = (v: { text: string; ch: number }) => {
+    if (!epub || !book) return;
+    addHighlight(path, v.text, chapterLink(epub, v.ch + 1, chapterTitle(book, v.ch)));
+    showToast("Highlighted");
+  };
 
   // ── turning ──
   const nextLinear = (from: number, dir: 1 | -1) => {
@@ -351,6 +396,17 @@ export function EpubReader({ path, chapter, onClose }: { path: string; chapter?:
           </ol>
         </nav>
       )}
+      {sel && (
+        <div className="hl-float text-actions pdf-hl-btn">
+          <button type="button" className="btn" {...buttonProps((v) => setExplain({ path, title: `${d?.title ?? "Book"}, ${book ? chapterTitle(book, v.ch) : ""}`, quote: v.text, around: v.around, highlight: false }))}>
+            <IconSpark /> Claude
+          </button>
+          <button type="button" className="btn primary" {...buttonProps(keep)}>
+            <IconQuote /> Highlight
+          </button>
+        </div>
+      )}
+      {explain && <ExplainSheet key={explain.quote} target={explain} onClose={() => setExplain(null)} />}
     </dialog>
   );
 }

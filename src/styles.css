@@ -1849,6 +1849,9 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 
 /* ---------- Listen (read aloud) ---------- */
 ::highlight(kp-listen) { background-color: var(--accent-soft); }
+/* a highlight in the EPUB reader (components/EpubReader.tsx) */
+::highlight(kp-epub) { background-color: color-mix(in srgb, var(--hl-ink) 45%, transparent); }
+.hl-chapter { max-width: 14ch; }
 .listen-dock {
   position: fixed; z-index: 31; left: 50%; transform: translateX(-50%);
   bottom: calc(var(--tabbar-h) + 10px + env(safe-area-inset-bottom));
@@ -2194,6 +2197,8 @@ kbd {
 .pdf-canvas { display: block; }
 .pdf-page-n { position: absolute; right: -2px; bottom: -18px; font-size: .7rem; color: var(--muted); }
 .pdf-hl-btn { z-index: 5; bottom: calc(24px + env(safe-area-inset-bottom)); }
+.pdf-dlg .hl-float { left: 50%; } /* full screen: no sidebar to centre beside */
+.epub-dlg .pdf-hl-btn { bottom: calc(52px + env(safe-area-inset-bottom)); }
 /* pdf.js's text layer (from pdfjs-dist/web/pdf_viewer.css): the page's words, invisible, over the canvas, so they can be selected */
 .pdf-page .textLayer {
   position: absolute; inset: 0; overflow: clip; opacity: 1; line-height: 1; text-align: initial;

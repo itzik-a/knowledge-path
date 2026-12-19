@@ -39,7 +39,7 @@ import { highlightKey } from "../../shared/bookimport.ts";
 import { takeHighlight } from "../lib/hljump";
 import { mb, usePdfState, type PdfState } from "../state/pdfs";
 import { pickEpubFor } from "../state/epubs";
-import { epubOf } from "../../shared/epubs.ts";
+import { chapterOf, epubOf } from "../../shared/epubs.ts";
 import { PageImage } from "../components/PageImage";
 import { pageOf, pdfOf } from "../../shared/pdfs.ts";
 import type { CardMap } from "../../shared/cards.ts";
@@ -504,7 +504,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
         <NoteBody path={d.path} body={d.body} hideHighlights placeholder="What I think, what I learned, questions… [[link]] anything." />
       </section>
 
-      <Highlights path={d.path} hls={hls} pdf={!!pdf} />
+      <Highlights path={d.path} hls={hls} pdf={!!pdf} epub={!!epub} />
       <LinkedFrom ix={ix} path={d.path} skip={(x) => x.kind === "chapter" && !!book.folder && x.path.startsWith(book.folder + "/")} />
       <UnlinkedMentions ix={ix} path={d.path} />
       <RelatedCard ix={ix} d={d} />
@@ -665,7 +665,7 @@ function ChapterPage({ d, ix }: { d: Doc; ix: Index }) {
   );
 }
 
-function Highlights({ path, hls, pdf }: { path: string; hls: Highlight[]; pdf?: boolean }) {
+function Highlights({ path, hls, pdf, epub }: { path: string; hls: Highlight[]; pdf?: boolean; epub?: boolean }) {
   useVault();
   const cards = readCards();
   const [adding, setAdding] = useState(false);
@@ -699,8 +699,9 @@ function Highlights({ path, hls, pdf }: { path: string; hls: Highlight[]; pdf?: 
               <div className="hl-row">
                 <button type="button" className="hl" onClick={() => { setEdit(i); setAdding(false); }}>
                   <blockquote dir="auto"><QuoteText q={h.quote} /></blockquote>
-                  {h.comment && !(pdf && /^\[\[[^\]]+\.pdf#page=\d+\|p\. \d+\]\]$/i.test(h.comment.trim())) && <p className="muted small" dir="auto">{plainLinks(h.comment)}</p>}
+                  {h.comment && !(pdf && /^\[\[[^\]]+\.pdf#page=\d+\|p\. \d+\]\]$/i.test(h.comment.trim())) && !(epub && /^\[\[[^\]]+\.epub#chapter=\d+\|[^\]]*\]\]$/i.test(h.comment.trim())) && <p className="muted small" dir="auto">{plainLinks(h.comment)}</p>}
                 </button>
+                {epub && chapterOf(h.comment) && <button type="button" className="btn ghost sm hl-page hl-chapter" onClick={() => openSheet({ kind: "epub", path, chapter: chapterOf(h.comment), find: h.quote })} aria-label={`Open the book at ${plainLinks(h.comment!)}`} title={plainLinks(h.comment!)}><span className="clamp1">{plainLinks(h.comment!).replace(/^.*\.epub#chapter=\d+\|?/, "")}</span></button>}
                 {pdf && pageOf(h.comment) && <button type="button" className="btn ghost sm hl-page" onClick={() => openSheet({ kind: "pdf", path, page: pageOf(h.comment) })} aria-label={`Open the PDF at page ${pageOf(h.comment)}`}>p. {pageOf(h.comment)}</button>}
                 <CardToggle path={path} quote={h.quote} cards={cards} />
               </div>
