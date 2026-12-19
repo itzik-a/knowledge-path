@@ -695,6 +695,15 @@ export const SCREENS: Screen[] = [
     const text = await p.eval<string>(`document.querySelector(".read-panel")?.textContent ?? ""`);
     if (!text.includes("Leda · Chirp 3 HD") || !text.includes("Achernar · Chirp 3 HD")) fail("The Google voices aren't in the Aa panel");
   } },
+  { id: "sh-settings-voices-key", name: "Settings → Voices with a Google key: a voice per language", hash: "#home", steps: async ({ p, fail }) => {
+    await p.eval(`(() => { localStorage.setItem("knowledgePath.googleKey", "AIzaAudit"); localStorage.setItem("knowledgePath.google", JSON.stringify({ on: true, voice: {} }));
+      dispatchEvent(new StorageEvent("storage", { key: "knowledgePath.googleKey", newValue: "AIzaAudit" })); dispatchEvent(new StorageEvent("storage", { key: "knowledgePath.google" })); })()`);
+    await sheet({ kind: "data", section: "voices" })({ p } as Ctx);
+    await sleep(600);
+    const text = await p.eval<string>(`document.querySelector(".voice-picks")?.textContent ?? ""`);
+    if (!text.includes("Leda · Chirp 3 HD") || !text.includes("Achernar · Chirp 3 HD")) fail("The voice pickers aren't in Settings → Voices");
+    if ((await p.eval<number>(`document.querySelectorAll(".voice-picks .voice-row .icon-btn").length`)) !== 2) fail("A voice has no sample button");
+  } },
   { id: "aa-tap-out", name: "Tap outside the Aa panel", hash: "#library", steps: tapOut(".aa-btn", ".read-panel") },
   { id: "menu-tap-out", name: "Tap outside a ••• menu", hash: "#topics/Longevity", steps: tapOut(".main .menu > button", ".menu-list") },
   { id: "feed-entry", name: "Feed, an entry opened", hash: "#inbox/feed", steps: async ({ p }) => { await p.tap(".main article, .main .entry-card, .main .card"); await sleep(500); } },

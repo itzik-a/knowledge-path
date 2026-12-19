@@ -2228,6 +2228,11 @@ kbd {
 .read-panel .seg { display: flex; width: 100%; }
 .read-panel .seg button { flex: 1; padding-inline: 6px; }
 .read-row { display: grid; gap: 6px; }
+/* a Google voice: the picker and its sample button (components/GoogleVoices.tsx) */
+.voice-row { display: flex; gap: 8px; align-items: center; }
+.voice-row .select-box { flex: 1; min-width: 0; }
+.voice-row .icon-btn { flex: none; }
+.voice-picks { display: grid; gap: 12px; }
 .read-themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .read-theme { display: grid; justify-items: center; gap: 4px; padding: 4px 0; border: 0; border-radius: 12px; background: none; color: var(--muted); font-size: .78rem; font-weight: 600; min-height: 44px; }
 .read-theme[aria-checked="true"] { color: var(--ink); }

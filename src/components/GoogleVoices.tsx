@@ -1,13 +1,41 @@
-/* Google voices (PLAN.md §29, src/lib/cloudTts.ts): Vault & settings → Voices (the switch, the key, this month's
-   characters, clearing the saved clips) and the Google voice pickers the Aa panel shows while it's on. */
-import { useEffect, useState } from "react";
-import { clearClips, listVoices, setGoogleKey, setGooglePrefs, useGoogleChars, useGoogleKey, useGooglePrefs, cloudLang, type CloudVoice } from "../lib/cloudTts";
+/* Google voices (PLAN.md §29, src/lib/cloudTts.ts): Vault & settings → Voices (the switch, the key, a voice for
+   English and Hebrew with a sample, this month's characters, clearing the saved clips) and the same pickers in the
+   Aa panel while it's on. */
+import { useEffect, useRef, useState } from "react";
+import { clearClips, listVoices, playCloud, setGoogleKey, setGooglePrefs, stopCloud, useGoogleChars, useGoogleKey, useGooglePrefs, cloudLang, type CloudVoice } from "../lib/cloudTts";
 import { showToast } from "../lib/toast";
+import { IconPlay, IconStop } from "./Icons";
 import { Field, How, Select, Switch } from "./ui";
 
 const TESTED = [["en-US", "English"], ["he-IL", "Hebrew"]] as const;
+/** What a voice's sample says, per Google language code. */
+const SAMPLE: Record<string, string> = {
+  "en-US": "This is how your notes will sound when they're read aloud.",
+  "he-IL": "כך יישמעו הפתקים שלך כשהם מוקראים בקול.",
+};
 
-/** One language's Google voice: Google's best unless one is chosen on this device. */
+/** ▶ plays the sample in the voice chosen now (the clip is kept, so it's paid for once); ■ stops it. One at a time:
+    `playCloud` stops any other clip, which resolves false and puts its button back to ▶. */
+function SampleButton({ tag, label }: { tag: string; label: string }) {
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  busyRef.current = busy;
+  useEffect(() => () => { if (busyRef.current) stopCloud(); }, []);
+  const play = () => {
+    if (busy) { stopCloud(); setBusy(false); return; }
+    setBusy(true);
+    playCloud(SAMPLE[cloudLang(tag)] ?? SAMPLE["en-US"], tag, 1)
+      .catch((e: Error) => showToast(`The sample couldn't play: ${e.message}`))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <button type="button" className="icon-btn" aria-label={busy ? `Stop the ${label} sample` : `Play a ${label} sample`} title={busy ? "Stop" : "Play a sample"} onClick={play}>
+      {busy ? <IconStop width={18} height={18} /> : <IconPlay width={18} height={18} />}
+    </button>
+  );
+}
+
+/** One language's Google voice: Google's best unless one is chosen on this device, with a sample to hear it. */
 export function GoogleVoicePick({ tag, label }: { tag: string; label: string }) {
   const key = useGoogleKey();
   const p = useGooglePrefs();
@@ -24,8 +52,11 @@ export function GoogleVoicePick({ tag, label }: { tag: string; label: string }) 
   if (!voices) return <span className="muted small">{label}: loading Google's voices…</span>;
   if (!voices.length) return <span className="muted small">{label}: Google has no voice</span>;
   return (
-    <Select<string> label={label} value={p.voice[code] ?? ""} onChange={(v) => setGooglePrefs({ voice: { [code]: v } })}
-      options={[{ id: "", label: `Best: ${voices[0].label}` }, ...voices.map((v) => ({ id: v.name, label: v.label }))]} />
+    <div className="voice-row">
+      <Select<string> label={label} value={p.voice[code] ?? ""} onChange={(v) => { stopCloud(); setGooglePrefs({ voice: { [code]: v } }); }}
+        options={[{ id: "", label: `Best: ${voices[0].label}` }, ...voices.map((v) => ({ id: v.name, label: v.label }))]} />
+      <SampleButton key={p.voice[code] ?? ""} tag={tag} label={label} />
+    </div>
   );
 }
 
@@ -68,7 +99,12 @@ export function GoogleVoicesSection() {
             <button type="button" className="btn ghost sm" onClick={() => void clearClips().then(() => showToast("Saved clips cleared on this device"))}>Clear saved clips</button>
             <button type="button" className="btn ghost sm danger-text" onClick={() => { setGoogleKey(null); setNote(""); }}>Remove the key</button>
           </div>
-          <p className="muted small">Each language's voice is chosen in the <b>Aa</b> panel while Google voices are on; words in other languages use Google's best.</p>
+          <div className="voice-picks">
+            {TESTED.map(([tag, name]) => (
+              <div key={tag} className="field"><span className="field-label">{name} voice</span><GoogleVoicePick tag={tag} label={`${name} voice`} /></div>
+            ))}
+          </div>
+          <p className="muted small">Most natural first (Chirp 3 HD). Words in other languages use Google's best voice. The voices are this device's; the Aa panel has them too.</p>
         </>
       ) : (
         <>
