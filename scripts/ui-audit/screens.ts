@@ -463,6 +463,8 @@ export const SCREENS: Screen[] = [
     await sleep(2500);
     // 2 places, 4 stops on days 1–2 and the stay have a location (LX Factory has none)
     if ((await p.eval<number>(`document.querySelectorAll(".map-pin").length`)) !== 7) fail("The map doesn't show the trip's places");
+    // the pins are in the page even when the map is 0 px tall (MapLibre's CSS once overrode .map-canvas)
+    if ((await p.eval<number>(`document.querySelector(".map-canvas")?.getBoundingClientRect().height ?? 0`)) < 200) fail("The map has no height");
   } },
   { id: "trip-map-day", name: "A trip's map: one day, a marker's card", hash: doc("Trips/Lisbon.md"), steps: async ({ p, fail }) => {
     if (p.device.width < 1280) await p.tapText("Map", ".trip-tabs");

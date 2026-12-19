@@ -2963,7 +2963,8 @@ html.mac-overlay .topbar { padding-inline-start: 84px; }
 .map-days .chip { flex: none; }
 .day-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
 .map-box { position: relative; height: 62vh; min-height: 320px; border-radius: var(--radius); overflow: hidden; background: var(--surface-2); }
-.map-canvas { position: absolute; inset: 0; }
+/* .map-box raises it over MapLibre's .maplibregl-map { position: relative }, which loads later (the lazy chunk) and left it 0 px tall */
+.map-box .map-canvas { position: absolute; inset: 0; }
 .map-note { position: absolute; left: 12px; right: 12px; top: 12px; margin: 0; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--surface); box-shadow: 0 2px 10px rgba(0, 0, 0, .12); }
 .map-card { position: absolute; left: 10px; right: 10px; bottom: 10px; display: grid; gap: 6px; padding: 12px 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
 .map-card p { margin: 0; }
