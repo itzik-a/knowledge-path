@@ -1,0 +1,156 @@
+// Reading EPUBs (src/lib/epub.ts, shared/epubs.ts): small EPUBs made here with fflate, read with linkedom's DOMParser.
+import { describe, expect, it } from "vitest";
+import { DOMParser } from "linkedom";
+import { strToU8, zipSync } from "fflate";
+import { EpubError, chapterTitle, flatToc, openEpub, readChapter, spineIndexOf } from "../src/lib/epub.ts";
+import {
+  authorName, chapterLink, chapterOf, epubOf, epubPathFor, mergePlaces, progressOf, readPlaces, resolveHref, rtlLang, writePlaces,
+} from "../shared/epubs.ts";
+
+Object.assign(globalThis, { DOMParser });
+
+const CONTAINER = `<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`;
+
+function epub(files: Record<string, string | Uint8Array>): Uint8Array {
+  const all: Record<string, Uint8Array> = { mimetype: strToU8("application/epub+zip"), "META-INF/container.xml": strToU8(CONTAINER) };
+  for (const [k, v] of Object.entries(files)) all[k] = typeof v === "string" ? strToU8(v) : v;
+  return zipSync(all);
+}
+
+const OPF3 = `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>Meditations &amp; Notes</dc:title>
+    <dc:creator id="a1">Marcus Aurelius</dc:creator>
+    <dc:creator opf:role="trl" xmlns:opf="http://www.idpf.org/2007/opf">George Long</dc:creator>
+    <dc:language>en</dc:language>
+    <dc:description>&lt;p&gt;Twelve &lt;i&gt;books&lt;/i&gt;.&lt;/p&gt;</dc:description>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="c1" href="Text/ch%201.xhtml" media-type="application/xhtml+xml"/>
+    <item id="c2" href="Text/ch2.xhtml" media-type="application/xhtml+xml"/>
+    <item id="img" href="Images/cover.jpg" media-type="image/jpeg" properties="cover-image"/>
+    <item id="css" href="style.css" media-type="text/css"/>
+  </manifest>
+  <spine><itemref idref="c1"/><itemref idref="c2" linear="no"/></spine>
+</package>`;
+
+const NAV = `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body>
+  <nav epub:type="landmarks"><ol><li><a href="Text/ch2.xhtml">Not the contents</a></li></ol></nav>
+  <nav epub:type="toc"><ol>
+    <li><a href="Text/ch%201.xhtml">Book One</a><ol><li><a href="Text/ch%201.xhtml#s2">Part two</a></li></ol></li>
+    <li><a href="Text/ch2.xhtml">Book Two</a></li>
+  </ol></nav></body></html>`;
+
+const CH1 = `<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>x</title><style>p{color:red}</style><script>alert(1)</script></head>
+<body><h1 id="top" class="big">First &amp; best</h1><p style="color:red" onclick="evil()">From my <i>grandfather</i> Verus<a epub:type="noteref" href="ch2.xhtml#n1">1</a>.</p>
+<p><img src="../Images/cover.jpg" alt="A cover"/><img src="https://tracker.example/x.png"/></p><form><input value="x"/></form><custom-thing>kept text</custom-thing>
+<p><a href="https://example.com/a?b=1">out</a> <a href="javascript:alert(1)">bad</a></p><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><image xlink:href="../Images/cover.jpg"/></svg></body></html>`;
+
+describe("openEpub", () => {
+  const book = openEpub(epub({ "OEBPS/content.opf": OPF3, "OEBPS/nav.xhtml": NAV, "OEBPS/Text/ch 1.xhtml": CH1, "OEBPS/Text/ch2.xhtml": "<html xmlns='http://www.w3.org/1999/xhtml'><body><p id='n1'>A note.</p></body></html>", "OEBPS/Images/cover.jpg": new Uint8Array([1, 2, 3]) }));
+
+  it("reads the metadata", () => {
+    expect(book.meta.title).toBe("Meditations & Notes");
+    expect(book.meta.authors).toEqual(["Marcus Aurelius"]); // the translator left out
+    expect(book.meta.language).toBe("en");
+    expect(book.meta.rtl).toBe(false);
+    expect(book.meta.description).toBe("Twelve books.");
+  });
+
+  it("reads the spine in order, with paths decoded", () => {
+    expect(book.spine.map((s) => [s.href, s.linear])).toEqual([["OEBPS/Text/ch 1.xhtml", true], ["OEBPS/Text/ch2.xhtml", false]]);
+    expect(book.spine[0].size).toBeGreaterThan(100);
+    expect(spineIndexOf(book, "OEBPS/Text/ch2.xhtml#n1")).toBe(1);
+  });
+
+  it("reads the contents from nav.xhtml's toc, not the landmarks", () => {
+    expect(flatToc(book.toc).map((t) => [t.label, t.href, t.depth])).toEqual([
+      ["Book One", "OEBPS/Text/ch 1.xhtml", 0], ["Part two", "OEBPS/Text/ch 1.xhtml#s2", 1], ["Book Two", "OEBPS/Text/ch2.xhtml", 0],
+    ]);
+    expect(chapterTitle(book, 1)).toBe("Book Two");
+  });
+
+  it("finds the cover and its bytes", () => {
+    expect(book.cover).toBe("OEBPS/Images/cover.jpg");
+    expect([...book.bytes("OEBPS/Images/cover.jpg")!]).toEqual([1, 2, 3]);
+  });
+
+  it("cleans a chapter by its allowlist", () => {
+    const ch = readChapter(book, book.spine[0].href);
+    expect(ch.heading).toBe("First & best");
+    expect(ch.html).toContain(`<h1 data-eid="top">First &amp; best</h1>`);
+    expect(ch.html).toContain("<i>grandfather</i>");
+    expect(ch.html).toContain(`data-href="OEBPS/Text/ch2.xhtml#n1"`);
+    expect(ch.html).toContain(`data-etype="noteref"`);
+    expect(ch.html).toContain(`<img data-src="OEBPS/Images/cover.jpg" alt="A cover">`);
+    expect(ch.html).toContain(`href="https://example.com/a?b=1" target="_blank"`);
+    expect(ch.html).toContain("kept text");
+    for (const bad of ["script", "alert", "style", "onclick", "color:red", "class=", "tracker.example", "<form", "<input", "javascript:"]) expect(ch.html).not.toContain(bad);
+    expect(ch.images).toEqual(["OEBPS/Images/cover.jpg", "OEBPS/Images/cover.jpg"]); // the img, and the SVG cover's image
+  });
+});
+
+describe("EPUB 2, right to left, and refusals", () => {
+  const OPF2 = `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">
+    <dc:title>ספר</dc:title><dc:creator opf:file-as="Oz, Amos">Oz, Amos</dc:creator><dc:language>he</dc:language><meta name="cover" content="cv"/></metadata>
+    <manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="a" href="a.html" media-type="application/xhtml+xml"/><item id="cv" href="c.png" media-type="image/png"/></manifest>
+    <spine toc="ncx"><itemref idref="a"/></spine></package>`;
+  const NCX = `<?xml version="1.0"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap><navPoint id="p1"><navLabel><text>פרק א</text></navLabel><content src="a.html"/><navPoint id="p2"><navLabel><text>Inner</text></navLabel><content src="a.html#x"/></navPoint></navPoint></navMap></ncx>`;
+
+  it("reads toc.ncx, <meta name=cover>, a Hebrew book's direction and a 'Last, First' author", () => {
+    const b = openEpub(epub({ "OEBPS/content.opf": OPF2, "OEBPS/toc.ncx": NCX, "OEBPS/a.html": "<html><body><p>שלום</p></body></html>", "OEBPS/c.png": new Uint8Array([9]) }));
+    expect(b.meta.rtl).toBe(true);
+    expect(b.meta.authors).toEqual(["Amos Oz"]);
+    expect(b.cover).toBe("OEBPS/c.png");
+    expect(flatToc(b.toc).map((t) => [t.label, t.depth])).toEqual([["פרק א", 0], ["Inner", 1]]);
+    expect(readChapter(b, b.spine[0].href).html).toBe("<p>שלום</p>");
+  });
+
+  it("refuses what isn't an EPUB and DRM-protected ones", () => {
+    expect(() => openEpub(new Uint8Array([1, 2, 3]))).toThrow(EpubError);
+    expect(() => openEpub(zipSync({ a: strToU8("x") }))).toThrow(/container/);
+    const drm = `<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:enc="http://www.w3.org/2001/04/xmlenc#"><enc:EncryptedData><enc:EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#aes128-cbc"/></enc:EncryptedData></encryption>`;
+    expect(() => openEpub(epub({ "OEBPS/content.opf": OPF3, "META-INF/encryption.xml": drm }))).toThrow(/DRM/);
+    const fonts = drm.replace("http://www.w3.org/2001/04/xmlenc#aes128-cbc", "http://www.idpf.org/2008/embedding");
+    expect(() => openEpub(epub({ "OEBPS/content.opf": OPF3, "META-INF/encryption.xml": fonts }))).not.toThrow();
+  });
+});
+
+describe("shared/epubs.ts", () => {
+  it("resolves links inside the zip", () => {
+    expect(resolveHref("OEBPS/Text/a.xhtml", "../Images/x%20y.jpg")).toBe("OEBPS/Images/x y.jpg");
+    expect(resolveHref("OEBPS/Text/a.xhtml", "b.xhtml#n1")).toBe("OEBPS/Text/b.xhtml#n1");
+    expect(resolveHref("OEBPS/Text/a.xhtml", "#n2")).toBe("OEBPS/Text/a.xhtml#n2");
+    expect(resolveHref("OEBPS/Text/a.xhtml", "./c.xhtml")).toBe("OEBPS/Text/c.xhtml");
+    expect(resolveHref("OEBPS/a.xhtml", "https://x.org/y")).toBe("https://x.org/y");
+  });
+
+  it("names, links and chapters", () => {
+    expect(epubOf({ epub: "[[EPUBs/Meditations.epub]]" })).toBe("EPUBs/Meditations.epub");
+    expect(epubOf({ epub: "[[EPUBs/x.pdf]]" })).toBeUndefined();
+    expect(epubPathFor("Meditations.epub", (p) => p === "EPUBs/Meditations.epub")).toBe("EPUBs/Meditations 2.epub");
+    const link = chapterLink("EPUBs/M.epub", 7, "Book | Seven [draft]");
+    expect(link).toBe("[[EPUBs/M.epub#chapter=7|Book Seven draft]]");
+    expect(chapterOf(link)).toBe(7);
+    expect(chapterOf("[[PDFs/x.pdf#page=3|p. 3]]")).toBeUndefined();
+    expect(authorName("Tolkien, J. R. R.")).toBe("J. R. R. Tolkien");
+    expect(authorName("Smith, Jr.")).toBe("Smith, Jr.");
+    expect(rtlLang("he-IL")).toBe(true);
+    expect(rtlLang("en")).toBe(false);
+  });
+
+  it("places: one book a line, merged by the latest, progress by length", () => {
+    const a = writePlaces({ "EPUBs/B.epub": { chapter: 2, char: 10, at: 5 }, "EPUBs/A.epub": { chapter: 1, char: 0, at: 9 } });
+    expect(a.split("\n")[1]).toMatch(/^"EPUBs\/A\.epub"/);
+    const b = writePlaces({ "EPUBs/B.epub": { chapter: 4, char: 0, at: 7 }, "EPUBs/C.epub": { chapter: 0, char: 3, at: 1 } });
+    const m = readPlaces(mergePlaces(a, b));
+    expect(m["EPUBs/B.epub"].chapter).toBe(4);
+    expect(m["EPUBs/A.epub"].chapter).toBe(1);
+    expect(Object.keys(m)).toHaveLength(3);
+    expect(readPlaces("not json")).toEqual({});
+    expect(progressOf([100, 300, 100], 1, 150)).toBeCloseTo(0.5);
+    expect(progressOf([100], 0, 500)).toBe(1);
+  });
+});
