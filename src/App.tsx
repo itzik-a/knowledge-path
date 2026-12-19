@@ -50,6 +50,7 @@ const SitMode = lazyPart(() => import("./components/SitMode").then((m) => ({ def
 const Training = lazyPart(() => import("./workout/Training"));
 const Finance = lazyPart(() => import("./finance/Finance"));
 const PdfReader = lazyPart(() => import("./components/PdfReader").then((m) => ({ default: m.PdfReader })));
+const EpubReader = lazyPart(() => import("./components/EpubReader").then((m) => ({ default: m.EpubReader })));
 const SitDock = lazyPart(() => import("./components/SitMode").then((m) => ({ default: m.SitDock })));
 const Nutrition = lazyPart(() => import("./views/Nutrition"));
 const NutritionSheets = lazyPart(() => import("./components/nutrition/sheets").then((m) => ({ default: m.NutritionSheets })));
@@ -350,6 +351,7 @@ export function App() {
           {sheet?.kind === "cook" && <CookMode key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
           {sheet?.kind === "sit" && <SitMode key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
           {sheet?.kind === "pdf" && <PdfReader key={sheet.file ?? sheet.path} path={sheet.path} page={sheet.page} file={sheet.file} onClose={closeSheetReq} />}
+          {sheet?.kind === "epub" && <EpubReader key={`${sheet.path}#${sheet.chapter ?? ""}`} path={sheet.path} chapter={sheet.chapter} onClose={closeSheetReq} />}
           {sheet?.kind === "file" && <FileViewer key={sheet.path} path={sheet.path} note={sheet.note} onClose={closeSheetReq} />}
           {sheet?.kind === "image" && <ImageViewer key={sheet.target} target={sheet.target} note={sheet.note} alt={sheet.alt} onClose={closeSheetReq} />}
           {sheet?.kind === "sketch" && <SketchSheet key={sheet.path ?? "new"} path={sheet.path} note={sheet.note} onClose={closeSheetReq} />}

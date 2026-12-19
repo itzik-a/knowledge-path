@@ -440,7 +440,8 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
         </div>
         <div className="btn-row">
           {pdf && !(pdfState.kind === "missing" && d.fm.pdfLocal) && <button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "pdf", path: d.path })}><IconRead /> Read</button>}
-          {r.url && <a className={`btn ${pdf ? "" : "primary "}sm`} href={r.url} target="_blank" rel="noopener">Open <IconExternal /></a>}
+          {epub && !(epubState.kind === "missing" && d.fm.epubLocal) && <button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "epub", path: d.path })}><IconRead /> Read</button>}
+          {r.url && <a className={`btn ${pdf || epub ? "" : "primary "}sm`} href={r.url} target="_blank" rel="noopener">Open <IconExternal /></a>}
           {article && <button type="button" className="btn sm" aria-pressed={reading} onClick={() => setReading((x) => !x)}><IconRead /> {reading ? "Close reader" : "Read here"}</button>}
           <button type="button" className="btn ghost sm" onClick={() => setDetails(true)}><IconEdit /> Details</button>
           {canSummarise && !aiSummary && !sumJob && <button type="button" className="btn ghost sm" onClick={() => summarise(d.path)}><IconSpark /> Summarise</button>}

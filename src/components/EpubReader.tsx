@@ -1,0 +1,356 @@
+/* The EPUB reader (PLAN.md §45; lazy; sheet { kind: "epub", path: <the book's page>, chapter? }), full screen, in
+   pages like a Kindle. A chapter (src/lib/epub.ts, cleaned) is set in the app's reading type (the Aa panel: font,
+   size, spacing, alignment, theme) in CSS columns the height of the screen: one page, or two side by side when the
+   window is wide. The page box is the multi-column element itself, overflow hidden, and turning a page sets its
+   scrollLeft by one page (the box's width plus the gap); a right-to-left book's columns run the other way.
+   Turning: a swipe, a tap on the left or right edge, the arrow keys, Space / Shift-Space, Page Up / Down, a
+   trackpad's sideways swipe or the wheel. Past a chapter's last page comes the next chapter in the spine (books'
+   "non-linear" items, such as notes, only through their links).
+   Where I am is the chapter and the number of characters before the page's first one, so a different window or
+   text size opens at the same words; kept per book in `.hub/books/places.json` (src/state/bookPlaces.ts). */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { fragOf, pathOf, progressOf } from "../../shared/epubs.ts";
+import { epubOf } from "../../shared/epubs.ts";
+import { chapterTitle, flatToc, openEpub, readChapter, spineIndexOf, type EpubBook } from "../lib/epub";
+import { loadPdf } from "../state/pdfs";
+import { closeBook, placeOf, setPlace } from "../state/bookPlaces";
+import { useIndex } from "../state/store";
+import { useReading } from "../lib/reading";
+import { ReadingButton } from "./ReadingPanel";
+import { IconBack, IconClose, IconList } from "./Icons";
+
+/** The space between columns (and on each side of the page, but on a phone), in px. */
+const GAP = 48;
+/** From this wide (px of page box), two pages side by side. */
+const TWO_FROM = 900;
+
+type Pos = { ch: number; char: number };
+
+export function EpubReader({ path, chapter, onClose }: { path: string; chapter?: number; onClose: () => void }) {
+  const ix = useIndex();
+  const d = ix.docs.get(path);
+  const epub = d ? epubOf(d.fm) : undefined;
+  const reading = useReading();
+  const dlg = useRef<HTMLDialogElement>(null);
+  const view = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [book, setBook] = useState<EpubBook | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [ch, setCh] = useState(-1);
+  const [pg, setPg] = useState(0);
+  const [pages, setPages] = useState(1);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [toc, setToc] = useState(false);
+  const [back, setBack] = useState<Pos[]>([]);
+  // where to land once a chapter is laid out: a character, the last page, or an element's id
+  const land = useRef<{ char?: number; last?: boolean; frag?: string }>({});
+  const urls = useRef(new Map<string, string>());
+  const [dlgEl, setDlgEl] = useState<HTMLDialogElement | null>(null);
+
+  useEffect(() => { dlg.current?.showModal(); setDlgEl(dlg.current); }, []);
+  const close = () => dlg.current?.close();
+
+  // open the book: from this device, else downloaded from the vault
+  useEffect(() => {
+    if (!epub) return;
+    let alive = true;
+    (async () => {
+      try {
+        const blob = await loadPdf(epub);
+        const b = openEpub(new Uint8Array(await blob.arrayBuffer()));
+        if (!alive) return;
+        setBook(b);
+        const was = placeOf(epub);
+        const start = chapter != null ? Math.min(Math.max(0, chapter - 1), b.spine.length - 1) : was && was.chapter < b.spine.length ? was.chapter : Math.max(0, b.spine.findIndex((s) => s.linear));
+        land.current = chapter != null ? {} : { char: was?.chapter === start ? was.char : 0 };
+        setCh(start);
+      } catch (e) {
+        if (alive) setErr((e as Error).message || "Couldn't open the EPUB");
+      }
+    })();
+    const all = urls.current;
+    return () => { alive = false; for (const u of all.values()) URL.revokeObjectURL(u); all.clear(); };
+  }, [epub, chapter]);
+
+  // the page box's size follows the window
+  useEffect(() => {
+    const el = view.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  // the margin on each side: narrower on a phone
+  const side = size.w < 600 ? 24 : GAP;
+  const boxW = Math.max(0, size.w - side * 2);
+  const cols = boxW >= TWO_FROM ? 2 : 1;
+  const step = boxW + GAP;
+  const rtl = !!book?.meta.rtl;
+
+  const chapterData = useMemo(() => (book && ch >= 0 ? readChapter(book, book.spine[ch].href) : null), [book, ch]);
+  const title = book && ch >= 0 ? chapterTitle(book, ch, chapterData?.heading) : d?.title ?? "Book";
+
+  // ── measuring: which page a character is on, which character starts a page ──
+  const pageOfX = useCallback((r: DOMRect) => {
+    const b = box.current!;
+    const br = b.getBoundingClientRect();
+    const x = rtl ? br.right - r.right - b.scrollLeft : r.left - br.left + b.scrollLeft;
+    return Math.max(0, Math.floor((x + 1) / step));
+  }, [rtl, step]);
+
+  const textNodes = useCallback(() => {
+    const out: Text[] = [];
+    const b = box.current;
+    if (!b) return out;
+    const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) out.push(n as Text);
+    return out;
+  }, []);
+
+  const rectAt = (t: Text, i: number) => {
+    const r = document.createRange();
+    r.setStart(t, i);
+    r.setEnd(t, Math.min(t.length, i + 1));
+    return r.getClientRects()[0] ?? null;
+  };
+
+  const pageOfChar = useCallback((char: number) => {
+    let acc = 0;
+    for (const t of textNodes()) {
+      if (acc + t.length > char) {
+        const rect = rectAt(t, Math.max(0, char - acc));
+        return rect ? pageOfX(rect) : 0;
+      }
+      acc += t.length;
+    }
+    return Number.MAX_SAFE_INTEGER;
+  }, [textNodes, pageOfX]);
+
+  const charOfPage = useCallback((p: number) => {
+    let acc = 0;
+    for (const t of textNodes()) {
+      const i = t.data.search(/\S/);
+      if (i >= 0) {
+        const rect = rectAt(t, i);
+        if (rect && pageOfX(rect) >= p) return acc + i;
+      }
+      acc += t.length;
+    }
+    return acc;
+  }, [textNodes, pageOfX]);
+
+  // ── laying out a chapter ──
+  const goPage = useCallback((p: number) => {
+    const b = box.current;
+    if (!b) return;
+    b.scrollLeft = (rtl ? -1 : 1) * p * step;
+    setPg(p);
+  }, [rtl, step]);
+
+  const layout = useCallback(() => {
+    const b = box.current;
+    if (!b || !boxW) return;
+    const n = Math.max(1, Math.round((b.scrollWidth + GAP) / step));
+    setPages(n);
+    const l = land.current;
+    let p = 0;
+    if (l.last) p = n - 1;
+    else if (l.frag) {
+      const el = b.querySelector(`[data-eid="${CSS.escape(l.frag)}"]`);
+      if (el) p = pageOfX(el.getBoundingClientRect());
+    } else if (l.char) p = pageOfChar(l.char);
+    goPage(Math.min(n - 1, Math.max(0, p)));
+  }, [boxW, step, pageOfX, pageOfChar, goPage]);
+
+  // a chapter's HTML goes in (pictures from inside the EPUB), then it's laid out
+  useLayoutEffect(() => {
+    const b = box.current;
+    if (!b || !book || !chapterData) return;
+    b.innerHTML = chapterData.html;
+    for (const img of b.querySelectorAll<HTMLImageElement>("img[data-src]")) {
+      const p = img.dataset.src!;
+      let u = urls.current.get(p);
+      if (!u) {
+        const bytes = book.bytes(p);
+        if (bytes) { u = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: book.types.get(p) || "image/jpeg" })); urls.current.set(p, u); }
+      }
+      if (u) img.src = u;
+      // a picture changes the layout when it arrives: keep the same words on screen
+      img.addEventListener("load", () => { land.current = { char: charOfPage(pgRef.current) }; layout(); }, { once: true });
+    }
+    layout();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book, chapterData]);
+
+  // a new size or type: the same words stay on screen
+  const pgRef = useRef(pg);
+  pgRef.current = pg;
+  const firstSize = useRef(true);
+  useLayoutEffect(() => {
+    if (!chapterData || !boxW) return;
+    if (firstSize.current) { firstSize.current = false; layout(); return; }
+    land.current = { char: charOfPage(pgRef.current) };
+    layout();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boxW, size.h, cols, reading.font, reading.size, reading.spacing, reading.align]);
+  useEffect(() => { void document.fonts?.ready.then(() => { if (box.current) { land.current = { char: charOfPage(pgRef.current) }; layout(); } }); }, [layout, charOfPage]);
+
+  // the box must stay on its page (a drag-selection or the browser's find would scroll it)
+  useEffect(() => {
+    const b = box.current;
+    if (!b) return;
+    const keep = () => { const want = (rtl ? -1 : 1) * pgRef.current * step; if (Math.abs(b.scrollLeft - want) > 1) b.scrollLeft = want; };
+    b.addEventListener("scroll", keep);
+    return () => b.removeEventListener("scroll", keep);
+  }, [rtl, step]);
+
+  // ── where I am ──
+  const lengths = useMemo(() => book?.spine.map((s) => s.size) ?? [], [book]);
+  const char = useMemo(() => (chapterData && box.current ? charOfPage(pg) : 0), [chapterData, pg, pages, charOfPage]); // eslint-disable-line react-hooks/exhaustive-deps
+  const progress = book && ch >= 0 ? progressOf(lengths, ch, char) : 0;
+  useEffect(() => {
+    if (!epub || !book || ch < 0) return;
+    setPlace(epub, { chapter: ch, char, progress });
+  }, [epub, book, ch, char, progress]);
+  useEffect(() => {
+    if (!epub) return;
+    const bye = () => closeBook(path, epub);
+    addEventListener("pagehide", bye);
+    return () => { removeEventListener("pagehide", bye); bye(); };
+  }, [path, epub]);
+
+  // ── turning ──
+  const nextLinear = (from: number, dir: 1 | -1) => {
+    if (!book) return -1;
+    for (let i = from + dir; i >= 0 && i < book.spine.length; i += dir) if (book.spine[i].linear) return i;
+    return -1;
+  };
+  const turn = useCallback((dir: 1 | -1) => {
+    if (!book) return;
+    const p = pgRef.current + dir;
+    if (p >= 0 && p < pages) { goPage(p); return; }
+    const to = nextLinear(ch, dir);
+    if (to < 0) return;
+    land.current = dir > 0 ? {} : { last: true };
+    setCh(to);
+  }, [book, pages, ch, goPage]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const goTo = useCallback((href: string, remember = true) => {
+    if (!book) return;
+    const i = spineIndexOf(book, href);
+    if (i < 0) return;
+    if (remember) setBack((s) => [...s, { ch, char }]);
+    const frag = fragOf(href);
+    land.current = frag ? { frag } : {};
+    if (i === ch) layout(); else setCh(i);
+    setToc(false);
+  }, [book, ch, char, layout]);
+
+  const goBack = () => {
+    const last = back[back.length - 1];
+    if (!last) return;
+    setBack((s) => s.slice(0, -1));
+    land.current = { char: last.char };
+    if (last.ch === ch) layout(); else setCh(last.ch);
+  };
+
+  // keys
+  useEffect(() => {
+    const el = dlg.current;
+    if (!el) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if ((e.target as HTMLElement).closest?.("input, textarea, select, .read-panel")) return;
+      const fwd = rtl ? "ArrowLeft" : "ArrowRight", bwd = rtl ? "ArrowRight" : "ArrowLeft";
+      if (e.key === fwd || e.key === "PageDown" || (e.key === " " && !e.shiftKey)) { e.preventDefault(); turn(1); }
+      else if (e.key === bwd || e.key === "PageUp" || (e.key === " " && e.shiftKey)) { e.preventDefault(); turn(-1); }
+    };
+    el.addEventListener("keydown", key);
+    return () => el.removeEventListener("keydown", key);
+  }, [turn, rtl]);
+
+  // taps on the edges, swipes, the trackpad
+  const touch = useRef<{ x: number; y: number; t: number } | null>(null);
+  const wheel = useRef({ acc: 0, until: 0 });
+  const selecting = () => { const s = document.getSelection(); return !!s && !s.isCollapsed; };
+  const onClick = (e: React.MouseEvent) => {
+    const a = (e.target as HTMLElement).closest("a");
+    if (a) {
+      const to = a.getAttribute("data-href");
+      if (to) { e.preventDefault(); goTo(to); }
+      return; // an outside link opens by itself
+    }
+    if (selecting() || Date.now() - (touch.current?.t ?? 0) < 400) return;
+    const r = view.current!.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    if (x < 0.25) turn(rtl ? 1 : -1);
+    else if (x > 0.75) turn(rtl ? -1 : 1);
+  };
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) { touch.current = null; return; }
+    touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: 0 };
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const s = touch.current;
+    if (!s || selecting()) return;
+    const dx = e.changedTouches[0].clientX - s.x, dy = e.changedTouches[0].clientY - s.y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      s.t = Date.now(); // the click that follows isn't a tap on an edge
+      turn((dx < 0) !== rtl ? 1 : -1);
+    }
+  };
+  const onWheel = (e: React.WheelEvent) => {
+    const w = wheel.current;
+    const now = Date.now();
+    if (now < w.until) return;
+    const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? (rtl ? -e.deltaX : e.deltaX) : e.deltaY;
+    w.acc += delta;
+    if (Math.abs(w.acc) < 40) return;
+    turn(w.acc > 0 ? 1 : -1);
+    w.acc = 0;
+    w.until = now + 450;
+  };
+
+  const flat = useMemo(() => (book ? flatToc(book.toc) : []), [book]);
+  const pct = Math.round(progress * 100);
+  return (
+    <dialog ref={dlg} className="cook-dlg pdf-dlg epub-dlg" aria-label={`Reading ${d?.title ?? "a book"}`} onClose={onClose}>
+      <header className="cook-bar pdf-bar epub-bar">
+        <button type="button" className="icon-btn" onClick={close} aria-label="Close the book"><IconClose /></button>
+        {back.length > 0 && <button type="button" className="btn ghost sm" onClick={goBack}><IconBack /> Back</button>}
+        <h2 className="cook-title" dir="auto">{title}</h2>
+        {book && flat.length > 0 && <button type="button" className="icon-btn subtle" aria-label="Contents" title="Contents" aria-expanded={toc} onClick={() => setToc((t) => !t)}><IconList /></button>}
+        <ReadingButton inside={dlgEl} book />
+      </header>
+      <div ref={view} className="epub-view" onClick={onClick} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onWheel={onWheel}>
+        {!epub && <p className="pdf-msg muted">This page has no EPUB.</p>}
+        {epub && !book && !err && <p className="pdf-msg muted">Opening… (the first time on this device it's downloaded from the vault)</p>}
+        {err && <p className="pdf-msg">Couldn't open it: {err}</p>}
+        <div ref={box} className="epub-text prose" dir={rtl ? "rtl" : undefined} lang={book?.meta.language}
+          style={{ width: boxW, height: Math.max(0, size.h - 56), columnCount: cols, columnGap: GAP, visibility: book ? undefined : "hidden", "--page-h": `${Math.max(0, size.h - 56)}px` } as React.CSSProperties} />
+      </div>
+      {book && (
+        <footer className="epub-foot muted small" aria-live="polite">
+          <span>{pages > 1 ? `Page ${pg + 1} of ${pages} in this chapter` : "\u00a0"}</span>
+          <span>{pct}%</span>
+          <span className="epub-progress" aria-hidden="true" dir={rtl ? "rtl" : undefined}><span style={{ width: `${pct}%` }} /></span>
+        </footer>
+      )}
+      {toc && book && (
+        <nav className="epub-toc card" aria-label="Contents">
+          <div className="row-between"><h2>Contents</h2><button type="button" className="icon-btn subtle" aria-label="Close the contents" onClick={() => setToc(false)}><IconClose /></button></div>
+          <ol>
+            {flat.map((t, i) => {
+              const here = spineIndexOf(book, t.href) === ch && (!fragOf(t.href) || i === flat.findIndex((x) => pathOf(x.href) === pathOf(t.href)));
+              return (
+                <li key={i} style={{ paddingInlineStart: t.depth * 16 }}>
+                  <button type="button" className={`link${here ? " on" : ""}`} aria-current={here || undefined} dir="auto" onClick={() => goTo(t.href, false)}>{t.label}</button>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+      )}
+    </dialog>
+  );
+}

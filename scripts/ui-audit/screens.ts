@@ -28,6 +28,12 @@ export interface Screen {
 
 const doc = (path: string) => `#doc/${path.split("/").map(encodeURIComponent).join("/")}`;
 const sheet = (r: unknown) => async ({ p }: Ctx) => { await p.eval(`__audit.sheet(${JSON.stringify(r)})`); await sleep(700); };
+
+/** Add the made-up EPUB (scripts/ui-audit/epub.ts) and open it in the reader. */
+async function openEpub(c: Ctx, hebrew = false) {
+  await c.p.eval(`__audit.epub(${hebrew}).then((p) => __audit.sheet({ kind: "epub", path: p }))`);
+  await sleep(1500);
+}
 /** Finance's made-up market: holdings and a tracked pension, with prices. */
 const market = async ({ p }: Ctx) => { await p.eval(`__audit.financeMarket()`); await sleep(700); };
 /** Finance's made-up RSUs (an investment "audit-rsu"). */
@@ -850,6 +856,61 @@ export const SCREENS: Screen[] = [
     if (!(await c.p.eval<number>(`document.querySelector("img.res-image")?.naturalWidth ?? 0`))) c.fail("The cover isn't shown");
     const fm = await c.p.eval<string>(`__audit.read(${JSON.stringify("Resources/A Small Book of Walks.md")})`);
     if (fm && !/type: book/.test(fm)) c.fail("The page isn't a book");
+  } },
+  { id: "epub-read", name: "An EPUB in the reader: pages, turning by key and by tapping the edge", hash: "#home", steps: async (c) => {
+    await openEpub(c);
+    const foot = () => c.p.eval<string>(`document.querySelector(".epub-foot")?.textContent ?? ""`);
+    const f1 = await foot();
+    const m = /Page 1 of (\d+)/.exec(f1);
+    if (!m || Number(m[1]) < 2) return c.fail(`Expected a chapter of several pages: “${f1}”`);
+    if (!(await c.p.eval<boolean>(`(document.querySelector(".epub-text")?.textContent ?? "").includes("The path leaves the village")`))) c.fail("The chapter's text isn't there");
+    if (await c.p.eval<boolean>(`getComputedStyle(document.querySelector(".epub-text p")).color === "rgb(255, 0, 0)"`)) c.fail("The book's own CSS was used");
+    await c.p.key("ArrowRight"); await sleep(300);
+    if (!/Page 2 of/.test(await foot())) c.fail("→ didn't turn the page");
+    const r = await c.p.eval<{ x: number; y: number }>(`(() => { const r = document.querySelector(".epub-view").getBoundingClientRect(); return { x: r.right - 20, y: r.top + r.height / 2 }; })()`);
+    await c.p.tapAt(r.x, r.y); await sleep(300);
+    if (!/Page 3 of/.test(await foot())) c.fail("A tap on the right edge didn't turn the page");
+    const shown = await c.p.eval<string>(`(() => { const b = document.querySelector(".epub-text").getBoundingClientRect(); const w = document.createTreeWalker(document.querySelector(".epub-text"), NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const rg = document.createRange(); rg.selectNodeContents(n); const q = rg.getClientRects()[0]; if (q && q.left >= b.left - 1 && q.right <= b.right + 1 && n.data.trim()) return n.data.slice(0, 30); } return ""; })()`);
+    if (!shown) c.fail("Nothing readable on the page after turning");
+  } },
+  { id: "epub-link", name: "An EPUB: a footnote link and Back", hash: "#home", steps: async (c) => {
+    await openEpub(c);
+    await c.p.eval(`(() => { const a = document.querySelector('.epub-text a[data-href*="notes"]'); const b = document.querySelector(".epub-text"); return a; })()`);
+    for (let i = 0; i < 12 && !(await c.p.eval<boolean>(`(() => { const a = document.querySelector('.epub-text a[data-href*="notes"]'); const b = document.querySelector(".epub-text").getBoundingClientRect(); const r = a?.getBoundingClientRect(); return !!r && r.left >= b.left && r.right <= b.right; })()`)); i++) { await c.p.key("ArrowRight"); await sleep(150); }
+    if (!(await c.p.tap('.epub-text a[data-href*="notes"]'))) return c.fail("No footnote link");
+    await sleep(500);
+    if (!(await c.p.eval<boolean>(`(document.querySelector(".epub-text")?.textContent ?? "").includes("older than the village")`))) c.fail("The link didn't go to the note");
+    if (!(await c.p.tapText("Back", ".epub-bar"))) return c.fail("No Back button after following a link");
+    await sleep(500);
+    if (!(await c.p.eval<boolean>(`(document.querySelector(".epub-text")?.textContent ?? "").includes("The path leaves the village")`))) c.fail("Back didn't return to the chapter");
+  } },
+  { id: "epub-toc", name: "An EPUB's contents, and going to a chapter", hash: "#home", steps: async (c) => {
+    await openEpub(c);
+    if (!(await c.p.tap('.epub-bar [aria-label="Contents"]'))) return c.fail("No Contents button");
+    await sleep(300);
+    if (!(await c.p.tapText("Walls", ".epub-toc"))) return c.fail("Walls isn't in the contents");
+    await sleep(500);
+    const t = await c.p.eval<string>(`document.querySelector(".epub-bar .cook-title")?.textContent ?? ""`);
+    if (t !== "Walls") c.fail(`Expected the chapter Walls, got “${t}”`);
+    if (!(await c.p.tap('.epub-bar [aria-label="Contents"]'))) return;
+    await sleep(300);
+  } },
+  { id: "epub-rtl", name: "A Hebrew EPUB: right to left, ← turns forward", hash: "#home", steps: async (c) => {
+    await openEpub(c, true);
+    if ((await c.p.eval<string>(`document.querySelector(".epub-text")?.getAttribute("dir") ?? ""`)) !== "rtl") c.fail("The Hebrew book isn't right to left");
+    const f = () => c.p.eval<string>(`document.querySelector(".epub-foot")?.textContent ?? ""`);
+    if (/Page \d+ of \d+/.test(await f())) { await c.p.key("ArrowLeft"); await sleep(300); if (!/Page 2 of/.test(await f())) c.fail("← didn't turn forward in a right-to-left book"); }
+  } },
+  { id: "epub-aa", name: "An EPUB with the Aa panel open (inside the reader)", hash: "#home", steps: async (c) => {
+    await openEpub(c);
+    if (!(await c.p.tap(".epub-bar .aa-btn"))) return c.fail("No Aa button");
+    await sleep(400);
+    const inside = await c.p.eval<boolean>(`!!document.querySelector(".epub-dlg .read-panel")`);
+    if (!inside) return c.fail("The Aa panel didn't open inside the reader");
+    const px = () => c.p.eval<string>(`getComputedStyle(document.querySelector(".epub-text")).fontSize`);
+    const before = await px();
+    await c.p.tap('.read-panel [aria-label="Larger text"]'); await sleep(500);
+    if (before === (await px())) c.fail("Larger text didn't change the book's text");
   } },
   { id: "note-images", name: "A note with pictures", hash: "#home", core: true, steps: async (c) => {
     const r = await c.p.eval(`__audit.images().then((x) => { location.hash = "#doc/" + x.note.split("/").map(encodeURIComponent).join("/"); return x; })`) as { images?: string[] } | undefined;

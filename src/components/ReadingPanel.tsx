@@ -16,7 +16,9 @@ import { swallowClick } from "../lib/backdrop";
 
 const PANEL_W = 340;
 
-export function ReadingButton({ className = "icon-btn subtle" }: { className?: string }) {
+/** `inside`: the element the panel opens in (a full-screen <dialog> such as the EPUB reader, where anything outside
+    it can't be tapped); `book`: only what a book's pages use (no editor or page width). */
+export function ReadingButton({ className = "icon-btn subtle", inside, book }: { className?: string; inside?: HTMLElement | null; book?: boolean }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   return (
@@ -24,12 +26,12 @@ export function ReadingButton({ className = "icon-btn subtle" }: { className?: s
       <button ref={btn} type="button" className={`${className} aa-btn`} aria-label="Text and page" title="Text and page" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span aria-hidden="true">A<small>a</small></span>
       </button>
-      {open && <ReadingPanel anchor={btn} onClose={() => setOpen(false)} />}
+      {open && <ReadingPanel anchor={btn} onClose={() => setOpen(false)} inside={inside} book={book} />}
     </>
   );
 }
 
-function ReadingPanel({ anchor, onClose }: { anchor: React.RefObject<HTMLButtonElement | null>; onClose: () => void }) {
+function ReadingPanel({ anchor, onClose, inside, book }: { anchor: React.RefObject<HTMLButtonElement | null>; onClose: () => void; inside?: HTMLElement | null; book?: boolean }) {
   const r = useReading();
   const theme = useTheme();
   const big = useMedia("(min-width: 768px)");
@@ -95,26 +97,28 @@ function ReadingPanel({ anchor, onClose }: { anchor: React.RefObject<HTMLButtonE
         <span className="eyebrow">Alignment</span>
         <Seg value={r.align} options={ALIGNS} onChange={(align) => setReading({ align })} label="Alignment" />
       </div>
-      {big && (
+      {big && !book && (
         <div className="read-row">
           <span className="eyebrow">Page width</span>
           <Seg value={r.width} options={WIDTHS} onChange={(width) => setReading({ width })} label="Page width" />
         </div>
       )}
 
-      <div className="read-row">
-        <span className="eyebrow">Editor</span>
-        <Seg value={r.editor} options={EDITOR_MODES} onChange={(editor) => setReading({ editor })} label="Editor" />
-      </div>
+      {!book && (
+        <div className="read-row">
+          <span className="eyebrow">Editor</span>
+          <Seg value={r.editor} options={EDITOR_MODES} onChange={(editor) => setReading({ editor })} label="Editor" />
+        </div>
+      )}
 
-      {canListen() && <ListenRows />}
+      {canListen() && !book && <ListenRows />}
 
       <div className="read-foot">
         <span className="muted small">For this device</span>
         <button type="button" className="text-btn" disabled={isDefaultReading(r)} onClick={resetReading}>Reset</button>
       </div>
     </div>,
-    document.body,
+    inside ?? document.body,
   );
 }
 
