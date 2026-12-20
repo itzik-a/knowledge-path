@@ -457,10 +457,6 @@ export function removeShopItem(line: number) {
   showToast("Removed from the list", { label: "Undo", run: () => { const now = readFile(SHOPPING_PATH); if (now == null) return; const ls = splitFrontmatter(now).body.split("\n"); ls.splice(line, 0, was); writeFile(SHOPPING_PATH, setBody(now, ls.join("\n"))); } });
 }
 
-export function setRating(path: string, rating?: number) {
-  patch(path, { rating: rating || undefined });
-}
-
 /** Log a day this recipe was made (or change its note); Undo puts the day back as it was. */
 export function logCooked(path: string, date: string, note?: string, prev?: { note?: string } | null) {
   const c = readFile(path);

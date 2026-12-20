@@ -56,8 +56,8 @@ describe("recipe files", () => {
   });
 
   it("read the frontmatter, all of it optional", () => {
-    expect(recipeOf({})).toEqual({ provisional: false, servings: undefined, yield: undefined, prep: undefined, cook: undefined, total: undefined, source: undefined, image: undefined, site: undefined, author: undefined, rating: undefined, enrich: undefined, enrichError: undefined });
-    const r = recipeOf({ servings: "12 cookies", prep: 15, cook: "PT1H30M", rating: 4, url: "https://x.y/z" });
+    expect(recipeOf({})).toEqual({ provisional: false, servings: undefined, yield: undefined, prep: undefined, cook: undefined, total: undefined, source: undefined, image: undefined, site: undefined, author: undefined, enrich: undefined, enrichError: undefined });
+    const r = recipeOf({ servings: "12 cookies", prep: 15, cook: "PT1H30M", url: "https://x.y/z" });
     expect(r.servings).toBe(12);
     expect(r.yield).toBe("12 cookies");
     expect(r.prep).toBe("15 min");

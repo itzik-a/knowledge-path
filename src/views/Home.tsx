@@ -250,7 +250,7 @@ export function Home() {
   const again = useMemo(() => {
     const before = addDays(today, -21);
     const old = recipes.filter((d) => d.cooking?.cooked.length && d.cooking.cooked[0] < before)
-      .sort((a, b) => b.cooking!.cooked.length - a.cooking!.cooked.length || (b.recipe!.rating ?? 0) - (a.recipe!.rating ?? 0));
+      .sort((a, b) => b.cooking!.cooked.length - a.cooking!.cooked.length);
     return (old.length ? old : [...recipes].sort((a, b) => String(b.fm.added ?? "").localeCompare(String(a.fm.added ?? "")) || b.mtime - a.mtime)).slice(0, 3);
   }, [recipes, today]);
   const againOld = again.some((d) => d.cooking?.cooked.length);

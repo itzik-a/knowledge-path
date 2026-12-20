@@ -1,5 +1,5 @@
 /* Recipe pieces: the list row and card, the scale control (servings or ×), the ingredient list (scaled),
-   step text with its times marked, the stars, and the Cooked log. */
+   step text with its times marked, and the Cooked log. */
 import { textDir } from "../lib/dir";
 import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import type { Doc, Index } from "../../shared/index.ts";
@@ -10,7 +10,7 @@ import {
 import { todayISO } from "../../shared/vault.ts";
 import { medDate, shortDate } from "../lib/dates";
 import { docHref } from "../lib/route";
-import { logCooked, setRating, unlogCooked } from "../state/actions";
+import { logCooked, unlogCooked } from "../state/actions";
 import { TopicChips } from "./bits";
 import { IconCheck, IconEdit, IconTrash } from "./Icons";
 import { Seg, Stepper, useSessionState } from "./ui";
@@ -193,20 +193,6 @@ export function StepList({ groups, metric = false }: { groups: Group<StepLine>[]
             ))}
           </ol>
         </div>
-      ))}
-    </div>
-  );
-}
-
-// ── stars ─────────────────────────────────────────────────────
-
-export function Stars({ path, value }: { path: string; value?: number }) {
-  return (
-    <div className="stars" role="group" aria-label="Rating">
-      {[1, 2, 3, 4, 5].map((n) => (
-        <button key={n} type="button" aria-pressed={!!value && n <= value} aria-label={`${n} star${n > 1 ? "s" : ""}`} onClick={() => setRating(path, value === n ? undefined : n)}>
-          {value && n <= value ? "★" : "☆"}
-        </button>
       ))}
     </div>
   );

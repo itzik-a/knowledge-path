@@ -159,7 +159,7 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 
 ## 12. Recipes, cooking and the shopping list
 
-- **Recipes** with servings, times, grouped ingredients, numbered steps, notes, rating, tags and a **Cooked** log; Hebrew or English.
+- **Recipes** with servings, times, grouped ingredients, numbered steps, notes, tags and a **Cooked** log; Hebrew or English.
 - **Import** from a link (the enricher reads the page's recipe), from pasted text, or start from a name; turn a saved link into a recipe with **Make it a recipe**.
 - **Scaling** by servings or ×, with proper fractions.
 - **Units**: metric by default (cups → grams by ingredient, °F → °C, inches → cm), or as written.

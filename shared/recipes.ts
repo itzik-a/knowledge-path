@@ -8,7 +8,6 @@
      image: https://…
      tags: [breakfast, vegetarian]
      topics: ["[[Cooking]]"]
-     rating: 4
      ---
      Spicy. Less harissa for the kids.
 
@@ -51,7 +50,6 @@ export interface Recipe {
   image?: string;
   site?: string;
   author?: string;
-  rating?: number;
   enrich?: "pending" | "done" | "failed";
   enrichError?: string;
   /** Saved from a link and not yet named after the page. */
@@ -63,7 +61,6 @@ const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : type
 export function recipeOf(fm: Record<string, unknown>): Recipe {
   const sv = str(fm.servings) ?? str(fm.yield) ?? str(fm.serves);
   const n = sv ? Number(/\d+(?:[.,]\d+)?/.exec(sv)?.[0]?.replace(",", ".")) : NaN;
-  const rating = typeof fm.rating === "number" ? fm.rating : Number(str(fm.rating));
   return {
     servings: Number.isFinite(n) && n > 0 ? n : undefined,
     yield: sv && !/^\d+(?:[.,]\d+)?$/.test(sv) ? sv : undefined,
@@ -72,7 +69,6 @@ export function recipeOf(fm: Record<string, unknown>): Recipe {
     image: str(fm.image),
     site: str(fm.site),
     author: str(fm.author),
-    rating: Number.isFinite(rating) && rating > 0 ? Math.min(5, Math.round(rating)) : undefined,
     enrich: fm.enrich === "pending" || fm.enrich === "done" || fm.enrich === "failed" ? fm.enrich : undefined,
     enrichError: str(fm.enrichError),
     provisional: fm.provisional === true,

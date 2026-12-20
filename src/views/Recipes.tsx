@@ -4,7 +4,7 @@ import { versionsItem } from "../components/versionsItem";
 import { useMemo, useState } from "react";
 import type { Doc, Index } from "../../shared/index.ts";
 import { allIngredients, allSteps, parseRecipe, recipeTags } from "../../shared/recipes.ts";
-import { CookedLog, hasImperial, IngredientList, RecipeCard, ScaleControl, Stars, StepList, UnitsToggle, useMetric, useScale } from "../components/recipes";
+import { CookedLog, hasImperial, IngredientList, RecipeCard, ScaleControl, StepList, UnitsToggle, useMetric, useScale } from "../components/recipes";
 import { IconBack, IconCart, IconEdit, IconExternal, IconMore, IconPlay, IconPlus, IconSearch, IconSpark } from "../components/Icons";
 import { SHOPPING_PATH } from "../../shared/shopping.ts";
 import { shoppingLeft } from "./Shopping";
@@ -158,10 +158,7 @@ export function RecipePage({ d, ix }: { d: Doc; ix: Index }) {
         </div>
         {r.enrich === "pending" && r.source && <p className="muted small">Fetching the recipe from its page: it arrives after the next sync (a minute or two).</p>}
         {r.enrich === "failed" && <RecipePageFailed path={d.path} error={r.enrichError} />}
-        <div className="recipe-facts">
-          <Stars path={d.path} value={r.rating} />
-          {p.cooked.length > 0 && <span className="muted small">Cooked {p.cooked.length}× · last {medDate(p.cooked[0].date)}</span>}
-        </div>
+        {p.cooked.length > 0 && <div className="recipe-facts"><span className="muted small">Cooked {p.cooked.length}× · last {medDate(p.cooked[0].date)}</span></div>}
         <DocTopics ix={ix} d={d} />
       </section>
 
