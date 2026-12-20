@@ -1,7 +1,7 @@
 /* One file's page: a resource, a note, a journal entry, a study path, a habit, a recipe or a book's chapter (#doc/<path>). */
 import { LineIcon } from "../components/LineIcons";
 import { confirmAsk } from "../lib/confirm";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { kbBarBottom, listenDockTop, onKbBar, onListenDock } from "../lib/kbbar";
 import { useNarrow } from "../lib/narrow";
@@ -778,9 +778,20 @@ export function TitleInput({ d }: { d: Doc }) {
     if (v.trim() && v.trim() !== d.title) { const next = retitle(d.path, v); if (next !== d.path) history.replaceState(history.state, "", docHref(next)); window.dispatchEvent(new HashChangeEvent("hashchange")); }
     else setV(d.title);
   };
+  // a textarea, so a long title wraps onto more lines instead of running off the page (an <input> is one line); its height
+  // follows its text (again when its width changes: a rotation, the sidebar), and a new line can't be typed or pasted
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current; if (!el) return;
+    const fit = () => { el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`; };
+    fit();
+    const ro = new ResizeObserver(fit); ro.observe(el);
+    return () => ro.disconnect();
+  }, [v]);
   return (
-    <input className="title-input display" dir="auto" value={v} aria-label="Title" readOnly={d.sealed} onChange={(e) => setV(e.target.value)} onBlur={commit}
-      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); } if (e.key === "Escape") { setV(d.title); (e.target as HTMLInputElement).blur(); } }} />
+    <textarea ref={ref} rows={1} className={`title-input display${v.length > 48 ? " long" : ""}`} dir="auto" value={v} aria-label="Title" readOnly={d.sealed}
+      onChange={(e) => setV(e.target.value.replace(/\s*[\r\n]+\s*/g, " "))} onBlur={commit}
+      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } if (e.key === "Escape") { setV(d.title); e.currentTarget.blur(); } }} />
   );
 }
 

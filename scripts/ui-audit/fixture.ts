@@ -140,6 +140,7 @@ ${[
   put("Notes/Locked thoughts.md", { created: dayISO(-4), private: true }, "Private things, locked on every device but this one.");
   put("Notes/Meeting notes.md", { created: dayISO(-2), updated: stamp(-2, "11:00"), pinned: stamp(-2, "11:05") }, "Ideas for the app. #dev #ideas\n\n- Recent notes on Home\n- A floating keyboard bar");
   put("Notes/App ideas.md", { created: dayISO(-3), updated: stamp(-3, "18:20") }, "Small things for the hub. #ideas/app #ideas/app/notes\n\n- [ ] Tags as a tree in Notes\n- [x] A launcher");
+  put("Notes/Awareness is something a system tunes into rather than manufactures through code alone.md", { created: dayISO(-1) }, "A title long enough to need more than one line on a phone.");
   put("Notes/Remind me.md", { created: dayISO(-1), remind: stamp(1, "09:00"), repeat: "weekly" }, "Check the plan for the week.");
   put("Notes/Flashcards on sleep.md", { created: dayISO(-6), topics: L("Sleep") },
     "Some cards.\n\n## Cards\n- How long is caffeine's half-life?::Five to six hours\n- Most REM sleep comes in the ==second== half of the night.\n- What sets the body clock?::Morning light");

@@ -411,6 +411,14 @@ export const SCREENS: Screen[] = [
     await sleep(600);
     if (!(await p.eval<number>(`document.querySelectorAll(".cm-searchMatch, .cm-searchMatch-selected").length`))) fail("Find didn't find words that are in the note");
   } },
+  { id: "note-long-title", name: "A note with a long title: it wraps, all of it on the page", hash: doc("Notes/Awareness is something a system tunes into rather than manufactures through code alone.md"), steps: async ({ p, fail }) => {
+    const r = await p.eval<{ tag: string; scroll: number; client: number; h: number; lh: number } | null>(`(() => { const t = document.querySelector(".title-input.display"); if (!t) return null; const cs = getComputedStyle(t);
+      return { tag: t.tagName, scroll: t.scrollHeight, client: t.clientHeight, h: t.getBoundingClientRect().height, lh: parseFloat(cs.lineHeight) }; })()`);
+    if (!r) return fail("No title on the page");
+    if (r.tag !== "TEXTAREA") fail("The title is a one-line " + r.tag.toLowerCase());
+    if (r.scroll > r.client + 1) fail(`The title is cut: ${r.scroll}px of text in ${r.client}px`);
+    if (r.h < r.lh * 1.9) fail("The long title stays on one line");
+  } },
   { id: "note-long", name: "A long note (reading)", hash: doc("Notes/Long note.md"), bottom: true, core: true, steps: async ({ p, fail }) => {
     // on the iPhone the note reads edge to edge: its text 16px in, like the rest of the page (it was 36px in)
     if (!(await p.eval<boolean>(`innerWidth < 768`))) return;
