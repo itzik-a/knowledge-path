@@ -11,7 +11,10 @@
    Highlights: selecting a passage offers Highlight and Claude (as in the PDF reader); a highlight goes into the
    book page's `## Highlights` with its chapter as the comment (`chapterLink`), and the chapter's highlights are
    marked with the CSS Custom Highlight API (`::highlight(kp-epub)`), so the page's text is never changed. Opened
-   with `find` (a highlight's quote), the reader turns to the page it's on. */
+   with `find` (a highlight's quote), the reader turns to the page it's on.
+   PLAN.md §46: Search (the bar's magnifier, ⌘F) lists the book's matches by chapter (components/EpubSearch.tsx); a
+   tap turns to the match, marked (`::highlight(kp-epub-find)`), and the footer then steps through them (⌘G, ⇧⌘G).
+   A footnote link opens its note in a pop-up by the link (`footnoteOf`), with Go to the note for the whole page. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { chapterLink, chapterOf, epubOf, fragOf, pathOf, progressOf } from "../../shared/epubs.ts";
 import { cleanSelection, rangesFor } from "../../shared/pdfs.ts";
@@ -22,13 +25,15 @@ import { useHeldSelection } from "../lib/selection";
 import { ExplainSheet, aroundOf, type ExplainTarget } from "./Explain";
 import { WordDrawer, type DrawerWord } from "./WordDrawer";
 import { oneWord } from "../../shared/translate.ts";
-import { chapterTitle, flatToc, openEpub, readChapter, spineIndexOf, type EpubBook } from "../lib/epub";
+import { chapterTitle, flatToc, footnoteOf, openEpub, readChapter, spineIndexOf, type EpubBook } from "../lib/epub";
+import { swallowClick } from "../lib/backdrop";
+import { EpubSearchPanel, useBookSearch } from "./EpubSearch";
 import { loadPdf } from "../state/pdfs";
 import { closeBook, placeOf, setPlace } from "../state/bookPlaces";
 import { useIndex } from "../state/store";
 import { useReading } from "../lib/reading";
 import { ReadingButton } from "./ReadingPanel";
-import { IconBack, IconClose, IconList, IconQuote, IconSpark } from "./Icons";
+import { IconBack, IconClose, IconList, IconNext, IconQuote, IconSearch, IconSpark } from "./Icons";
 
 /** The space between columns (and on each side of the page, but on a phone), in px. */
 const GAP = 48;
@@ -178,18 +183,23 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
     goPage(Math.min(n - 1, Math.max(0, p)));
   }, [boxW, step, pageOfX, pageOfChar, goPage, textNodes]);
 
+  // a picture inside the EPUB as a URL, made once
+  const srcOf = useCallback((p: string) => {
+    let u = urls.current.get(p);
+    if (!u && book) {
+      const bytes = book.bytes(p);
+      if (bytes) { u = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: book.types.get(p) || "image/jpeg" })); urls.current.set(p, u); }
+    }
+    return u;
+  }, [book]);
+
   // a chapter's HTML goes in (pictures from inside the EPUB), then it's laid out
   useLayoutEffect(() => {
     const b = box.current;
     if (!b || !book || !chapterData) return;
     b.innerHTML = chapterData.html;
     for (const img of b.querySelectorAll<HTMLImageElement>("img[data-src]")) {
-      const p = img.dataset.src!;
-      let u = urls.current.get(p);
-      if (!u) {
-        const bytes = book.bytes(p);
-        if (bytes) { u = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: book.types.get(p) || "image/jpeg" })); urls.current.set(p, u); }
-      }
+      const u = srcOf(img.dataset.src!);
       if (u) img.src = u;
       // a picture changes the layout when it arrives: keep the same words on screen
       img.addEventListener("load", () => { land.current = { char: charOfPage(pgRef.current) }; layout(); }, { once: true });
@@ -282,6 +292,7 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
   };
   const turn = useCallback((dir: 1 | -1) => {
     if (!book) return;
+    setNote(null);
     const p = pgRef.current + dir;
     if (p >= 0 && p < pages) { goPage(p); return; }
     const to = nextLinear(ch, dir);
@@ -309,11 +320,87 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
     if (last.ch === ch) layout(); else setCh(last.ch);
   };
 
+  // ── searching (PLAN.md §46) ──
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const search = useBookSearch(book, query);
+  const [hitAt, setHitAt] = useState(-1);
+  const [found, setFound] = useState<{ ch: number; start: number; end: number } | null>(null);
+  const searchBack = useRef(false); // Back returns to where the search started, once per search
+  useEffect(() => { setHitAt(-1); searchBack.current = false; if (search.query.length < 2) setFound(null); }, [search.query]);
+  const goToHit = useCallback((i: number) => {
+    const h = search.hits[i];
+    if (!h || !book) return;
+    if (!searchBack.current) { setBack((s) => [...s, { ch, char }]); searchBack.current = true; }
+    setHitAt(i);
+    setFound({ ch: h.ch, start: h.start, end: h.end });
+    setSearchOpen(false);
+    setToc(false);
+    setNote(null);
+    land.current = { char: h.start };
+    if (h.ch === ch) layout(); else setCh(h.ch);
+  }, [search.hits, book, ch, char, layout]);
+  const stepHit = useCallback((dir: 1 | -1) => {
+    const n = search.hits.length;
+    if (n) goToHit(hitAt < 0 ? 0 : (hitAt + dir + n) % n);
+  }, [search.hits.length, hitAt, goToHit]);
+  const endSearch = () => { setFound(null); setHitAt(-1); setQuery(""); };
+  // the match marked on its page
+  useEffect(() => {
+    const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
+    const HL = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
+    if (!reg || !HL) return;
+    if (!found || found.ch !== ch || !chapterData) { reg.delete("kp-epub-find"); return; }
+    let acc = 0;
+    const r = document.createRange();
+    let started = false;
+    for (const t of textNodes()) {
+      if (!started && acc + t.length > found.start) { r.setStart(t, found.start - acc); started = true; }
+      if (started && acc + t.length >= found.end) { r.setEnd(t, found.end - acc); reg.set("kp-epub-find", new HL(r)); break; }
+      acc += t.length;
+    }
+    return () => { reg.delete("kp-epub-find"); };
+  }, [found, ch, chapterData, textNodes]);
+
+  // ── a footnote in a pop-up (PLAN.md §46) ──
+  const [note, setNote] = useState<{ html: string; href: string; r: DOMRect } | null>(null);
+  const noteBox = useRef<HTMLDivElement>(null);
+  const [notePos, setNotePos] = useState<React.CSSProperties | null>(null);
+  useLayoutEffect(() => {
+    const el = noteBox.current;
+    if (!note || !el) { setNotePos(null); return; }
+    for (const img of el.querySelectorAll<HTMLImageElement>("img[data-src]")) { const u = srcOf(img.dataset.src!); if (u) img.src = u; }
+    const vw = window.innerWidth, vh = window.visualViewport?.height ?? window.innerHeight;
+    const w = el.offsetWidth, h = el.offsetHeight, r = note.r;
+    const top0 = 60, bottom0 = vh - 56;
+    let top = r.bottom + 8;
+    if (top + h > bottom0) top = Math.max(top0, r.top - 8 - h);
+    const left = Math.min(Math.max(12, r.left + r.width / 2 - w / 2), vw - w - 12);
+    setNotePos({ top, left });
+  }, [note, srcOf]);
+  useEffect(() => {
+    if (!note) return;
+    const off = (e: Event) => { if (!noteBox.current?.contains(e.target as Node)) { setNote(null); swallowClick(); } };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setNote(null); } };
+    document.addEventListener("pointerdown", off, true);
+    document.addEventListener("keydown", esc, true);
+    return () => { document.removeEventListener("pointerdown", off, true); document.removeEventListener("keydown", esc, true); };
+  }, [note]);
+  /** A link inside the book: a footnote opens in the pop-up, anything else goes there. */
+  const follow = (a: HTMLAnchorElement, to: string) => {
+    const fn = book ? footnoteOf(book, to, { etype: a.dataset.etype, text: a.textContent ?? "", sup: !!a.closest("sup") || !!a.querySelector("sup") }) : null;
+    if (fn) { setDrawer(null); setNote({ html: fn.html, href: to, r: a.getBoundingClientRect() }); }
+    else goTo(to);
+  };
+
   // keys
   useEffect(() => {
     const el = dlg.current;
     if (!el) return;
     const key = (e: KeyboardEvent) => {
+      const mod = (e.metaKey || e.ctrlKey) && !e.altKey;
+      if (mod && e.key.toLowerCase() === "f") { e.preventDefault(); setToc(false); setSearchOpen(true); return; }
+      if (mod && e.key.toLowerCase() === "g") { e.preventDefault(); stepHit(e.shiftKey ? -1 : 1); return; }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if ((e.target as HTMLElement).closest?.("input, textarea, select, .read-panel")) return;
       const fwd = rtl ? "ArrowLeft" : "ArrowRight", bwd = rtl ? "ArrowRight" : "ArrowLeft";
@@ -322,7 +409,7 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
     };
     el.addEventListener("keydown", key);
     return () => el.removeEventListener("keydown", key);
-  }, [turn, rtl]);
+  }, [turn, rtl, stepHit]);
 
   // taps on the edges, swipes, the trackpad
   const touch = useRef<{ x: number; y: number; t: number } | null>(null);
@@ -332,7 +419,7 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
     const a = (e.target as HTMLElement).closest("a");
     if (a) {
       const to = a.getAttribute("data-href");
-      if (to) { e.preventDefault(); goTo(to); }
+      if (to) { e.preventDefault(); follow(a, to); }
       return; // an outside link opens by itself
     }
     if (drawer) { setDrawer(null); return; } // a tap on the page closes the drawer first
@@ -379,7 +466,8 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
         <button type="button" className="icon-btn" onClick={close} aria-label="Close the book"><IconClose /></button>
         {back.length > 0 && <button type="button" className="btn ghost sm" onClick={goBack}><IconBack /> Back</button>}
         <h2 className="cook-title" dir="auto">{title}</h2>
-        {book && flat.length > 0 && <button type="button" className="icon-btn subtle" aria-label="Contents" title="Contents" aria-expanded={toc} onClick={() => setToc((t) => !t)}><IconList /></button>}
+        {book && <button type="button" className="icon-btn subtle" aria-label="Search in this book" title="Search in this book (⌘F)" aria-expanded={searchOpen} onClick={() => { setToc(false); setSearchOpen((o) => !o); }}><IconSearch /></button>}
+        {book && flat.length > 0 && <button type="button" className="icon-btn subtle" aria-label="Contents" title="Contents" aria-expanded={toc} onClick={() => { setSearchOpen(false); setToc((t) => !t); }}><IconList /></button>}
         <ReadingButton inside={dlgEl} book />
       </header>
       <div ref={view} className="epub-view" onClick={onClick} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onWheel={onWheel}>
@@ -391,7 +479,16 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
       </div>
       {book && (
         <footer className="epub-foot muted small" aria-live="polite">
-          <span>{pages > 1 ? `Page ${pg + 1} of ${pages} in this chapter` : "\u00a0"}</span>
+          {hitAt >= 0 && search.hits.length > 0 ? (
+            <span className="epub-find">
+              <button type="button" className="icon-btn subtle" aria-label="The previous match" title="The previous match (⇧⌘G)" onClick={() => stepHit(-1)}><IconBack width={18} height={18} /></button>
+              <button type="button" className="link" onClick={() => setSearchOpen(true)} title="The matches">
+                <span>{hitAt + 1} of {search.hits.length}{search.done ? "" : "…"} · <bdi>“{search.query}”</bdi></span>
+              </button>
+              <button type="button" className="icon-btn subtle" aria-label="The next match" title="The next match (⌘G)" onClick={() => stepHit(1)}><IconNext width={18} height={18} /></button>
+              <button type="button" className="icon-btn subtle" aria-label="End the search" onClick={endSearch}><IconClose /></button>
+            </span>
+          ) : <span>{pages > 1 ? `Page ${pg + 1} of ${pages} in this chapter` : "\u00a0"}</span>}
           <span>{pct}%</span>
           <span className="epub-progress" aria-hidden="true" dir={rtl ? "rtl" : undefined}><span style={{ width: `${pct}%` }} /></span>
         </footer>
@@ -410,6 +507,23 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
             })}
           </ol>
         </nav>
+      )}
+      {searchOpen && book && (
+        <EpubSearchPanel book={book} query={query} setQuery={setQuery} search={search} current={hitAt} onPick={goToHit} onClose={() => setSearchOpen(false)} />
+      )}
+      {note && (
+        <div ref={noteBox} className="epub-note card" role="dialog" aria-label="Note" style={notePos ?? { visibility: "hidden", top: 0, left: 0 }}>
+          <div className="epub-note-text prose" dir={rtl ? "rtl" : "auto"} lang={book?.meta.language} dangerouslySetInnerHTML={{ __html: note.html }}
+            onClick={(e) => {
+              const a = (e.target as HTMLElement).closest("a");
+              const to = a?.getAttribute("data-href");
+              if (to) { e.preventDefault(); setNote(null); goTo(to); }
+            }} />
+          <div className="epub-note-foot">
+            <button type="button" className="btn ghost sm" onClick={() => { const to = note.href; setNote(null); goTo(to); }}>Go to the note</button>
+            <button type="button" className="icon-btn subtle" aria-label="Close the note" onClick={() => setNote(null)}><IconClose /></button>
+          </div>
+        </div>
       )}
       {sel && !single && (
         <div className="hl-float text-actions pdf-hl-btn">

@@ -2,9 +2,9 @@
 import { describe, expect, it } from "vitest";
 import { DOMParser } from "linkedom";
 import { strToU8, unzipSync, zipSync } from "fflate";
-import { EpubError, chapterTitle, flatToc, openEpub, readChapter, spineIndexOf, unwrapEpub } from "../src/lib/epub.ts";
+import { EpubError, chapterText, chapterTitle, flatToc, footnoteOf, isNoteMark, openEpub, readChapter, spineIndexOf, unwrapEpub } from "../src/lib/epub.ts";
 import {
-  authorName, chapterLink, chapterOf, epubBaseName, epubOf, isEpubName, epubPathFor, mergePlaces, progressOf, readPlaces, resolveHref, rtlLang, writePlaces,
+  authorName, chapterLink, chapterOf, epubBaseName, epubOf, excerptOf, findInText, foldForSearch, isEpubName, epubPathFor, mergePlaces, progressOf, readPlaces, resolveHref, rtlLang, writePlaces,
 } from "../shared/epubs.ts";
 
 Object.assign(globalThis, { DOMParser });
@@ -189,5 +189,72 @@ describe("a zipped EPUB folder (Apple Books keeps EPUBs as folders; WebKit zips 
     expect(isEpubName("x.zip")).toBe(false);
     expect(isEpubName("x", "application/epub+zip")).toBe(true);
     expect(epubBaseName("The Three-Body Problem.epub.zip")).toBe("The Three-Body Problem");
+  });
+});
+
+describe("searching inside a book", () => {
+  it("folds case, accents, Hebrew points and white space, and maps back", () => {
+    const { s, map } = foldForSearch("  Café\n  au  LAIT");
+    expect(s).toBe("cafe au lait");
+    expect(map[0]).toBe(2);
+    expect(findInText("שָׁלוֹם עולם", "שלום")).toEqual([{ start: 0, end: 7 }]);
+  });
+
+  it("finds every match as ranges of the original text", () => {
+    const t = "The walls.  The   WALLS again; the walls!";
+    const hits = findInText(t, "the walls");
+    expect(hits.length).toBe(3);
+    expect(t.slice(hits[1].start, hits[1].end)).toBe("The   WALLS");
+    expect(findInText(t, "walls", 2).length).toBe(2);
+    expect(findInText(t, "  ")).toEqual([]);
+  });
+
+  it("cuts the words around a hit at a word", () => {
+    const t = "Nobody remembers who built the walls. They follow no property line that the land registry knows of.";
+    const [h] = findInText(t, "walls");
+    const e = excerptOf(t, h, 20, 20);
+    expect(e.hit).toBe("walls");
+    expect(e.pre).toBe("…who built the ");
+    expect(e.post).toBe(". They follow no…");
+  });
+
+  it("reads a chapter's text as the reader shows it", () => {
+    const book = openEpub(epub({ "OEBPS/content.opf": OPF3, "OEBPS/nav.xhtml": NAV, "OEBPS/Text/ch 1.xhtml": CH1, "OEBPS/Text/ch2.xhtml": "<html><body><p>A note.</p></body></html>" }));
+    const { text: t, heading } = chapterText(book, 0);
+    expect(heading).toBe("First & best");
+    expect(t).toContain("First & best");
+    expect(t).not.toContain("alert");
+  });
+});
+
+describe("footnotes in a pop-up", () => {
+  const NOTES = `<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body>
+    <aside epub:type="footnote" id="fn1"><p>The walls are <i>older</i> than the village.</p></aside>
+    <p id="n2"><a href="ch2.xhtml#r2">2</a>. Some say a monastery.</p>
+    <ol><li id="n3">Or no one at all.</li></ol>
+    <dl><dt id="t1">Cairn</dt><dd>A heap of stones.</dd></dl>
+    <h2 id="later">Later</h2><p>${"Long text. ".repeat(300)}</p>
+  </body></html>`;
+  const book = openEpub(epub({ "OEBPS/content.opf": OPF3.replace('<spine>', '<spine>').replace('href="Text/ch2.xhtml"', 'href="Text/notes.xhtml"'), "OEBPS/nav.xhtml": NAV, "OEBPS/Text/ch 1.xhtml": CH1, "OEBPS/Text/notes.xhtml": NOTES }));
+  const at = (frag: string) => `OEBPS/Text/notes.xhtml#${frag}`;
+
+  it("opens a noteref's note, an epub:type note, and a numbered mark's paragraph", () => {
+    expect(footnoteOf(book, at("fn1"), { etype: "noteref", text: "1", sup: true })?.html).toBe("<p>The walls are <i>older</i> than the village.</p>");
+    expect(footnoteOf(book, at("fn1"), { text: "see here", sup: false })?.text).toBe("The walls are older than the village."); // the target says it's a note
+    expect(footnoteOf(book, at("n2"), { text: "2", sup: false })?.text).toBe("2. Some say a monastery.");
+    expect(footnoteOf(book, at("n3"), { text: "[3]", sup: false })?.html).toBe("Or no one at all.");
+    expect(footnoteOf(book, at("t1"), { text: "*", sup: true })?.text).toBe("Cairn A heap of stones.");
+  });
+
+  it("lets other links go there", () => {
+    expect(footnoteOf(book, at("n2"), { text: "the monastery chapter", sup: false })).toBeNull(); // not a mark
+    expect(footnoteOf(book, at("later"), { text: "4", sup: true })).toBeNull(); // a heading: the whole section, too long
+    expect(footnoteOf(book, "OEBPS/Text/notes.xhtml", { etype: "noteref", text: "1", sup: true })).toBeNull(); // no #id
+    expect(footnoteOf(book, at("nothing"), { etype: "noteref", text: "1", sup: true })).toBeNull();
+  });
+
+  it("knows a footnote's mark", () => {
+    for (const m of ["1", "[12]", "(3)", "*", "††", "iv", "a"]) expect(isNoteMark(m)).toBe(true);
+    for (const m of ["Chapter 1", "12345", "see"]) expect(isNoteMark(m)).toBe(false);
   });
 });

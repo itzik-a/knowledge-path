@@ -52,6 +52,11 @@ async function selectWord(p: Ctx["p"], word: string) {
   await sleep(1200);
 }
 
+/** Turns the EPUB's pages until its footnote link (chapter 1's) is on the page shown. */
+async function toFootnote(c: Ctx) {
+  for (let i = 0; i < 12 && !(await c.p.eval<boolean>(`(() => { const a = document.querySelector('.epub-text a[data-href*="notes"]'); const b = document.querySelector(".epub-text").getBoundingClientRect(); const r = a?.getBoundingClientRect(); return !!r && r.left >= b.left && r.right <= b.right; })()`)); i++) { await c.p.key("ArrowRight"); await sleep(150); }
+}
+
 async function openEpub(c: Ctx, hebrew = false) {
   await c.p.eval(`__audit.epub(${hebrew}).then((p) => __audit.sheet({ kind: "epub", path: p }))`);
   await sleep(1500);
@@ -906,16 +911,73 @@ export const SCREENS: Screen[] = [
     const shown = await c.p.eval<string>(`(() => { const b = document.querySelector(".epub-text").getBoundingClientRect(); const w = document.createTreeWalker(document.querySelector(".epub-text"), NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const rg = document.createRange(); rg.selectNodeContents(n); const q = rg.getClientRects()[0]; if (q && q.left >= b.left - 1 && q.right <= b.right + 1 && n.data.trim()) return n.data.slice(0, 30); } return ""; })()`);
     if (!shown) c.fail("Nothing readable on the page after turning");
   } },
-  { id: "epub-link", name: "An EPUB: a footnote link and Back", hash: "#home", steps: async (c) => {
+  { id: "epub-link", name: "An EPUB: a footnote link opens the note in a pop-up by it", hash: "#home", steps: async (c) => {
     await openEpub(c);
-    await c.p.eval(`(() => { const a = document.querySelector('.epub-text a[data-href*="notes"]'); const b = document.querySelector(".epub-text"); return a; })()`);
-    for (let i = 0; i < 12 && !(await c.p.eval<boolean>(`(() => { const a = document.querySelector('.epub-text a[data-href*="notes"]'); const b = document.querySelector(".epub-text").getBoundingClientRect(); const r = a?.getBoundingClientRect(); return !!r && r.left >= b.left && r.right <= b.right; })()`)); i++) { await c.p.key("ArrowRight"); await sleep(150); }
+    await toFootnote(c);
     if (!(await c.p.tap('.epub-text a[data-href*="notes"]'))) return c.fail("No footnote link");
     await sleep(500);
-    if (!(await c.p.eval<boolean>(`(document.querySelector(".epub-text")?.textContent ?? "").includes("older than the village")`))) c.fail("The link didn't go to the note");
+    const pop = await c.p.eval<string>(`document.querySelector(".epub-note")?.textContent ?? ""`);
+    if (!pop.includes("older than the village")) return c.fail(`The footnote didn't open in a pop-up: “${pop.slice(0, 80)}”`);
+    if (!(await c.p.eval<boolean>(`(document.querySelector(".epub-text")?.textContent ?? "").includes("The path leaves the village")`))) c.fail("The page left the chapter behind the pop-up");
+    if (!(await c.p.eval<boolean>(`(() => { const r = document.querySelector(".epub-note").getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; })()`))) c.fail("The pop-up runs off the screen");
+  } },
+  { id: "epub-note-go", name: "An EPUB: a footnote's Go to the note, then Back", hash: "#home", steps: async (c) => {
+    await openEpub(c);
+    await toFootnote(c);
+    if (!(await c.p.tap('.epub-text a[data-href*="notes"]'))) return c.fail("No footnote link");
+    await sleep(500);
+    if (!(await c.p.tapText("Go to the note", ".epub-note"))) return c.fail("No Go to the note in the pop-up");
+    await sleep(500);
+    if (!(await c.p.eval<boolean>(`(document.querySelector(".epub-text")?.textContent ?? "").includes("Some say a monastery")`))) c.fail("Go to the note didn't go to the notes");
     if (!(await c.p.tapText("Back", ".epub-bar"))) return c.fail("No Back button after following a link");
     await sleep(500);
     if (!(await c.p.eval<boolean>(`(document.querySelector(".epub-text")?.textContent ?? "").includes("The path leaves the village")`))) c.fail("Back didn't return to the chapter");
+  } },
+  { id: "epub-note-close", name: "An EPUB: a tap beside the footnote's pop-up closes it without turning the page", hash: "#home", steps: async (c) => {
+    await openEpub(c);
+    await toFootnote(c);
+    const before = await c.p.eval<string>(`document.querySelector(".epub-foot")?.textContent ?? ""`);
+    if (!(await c.p.tap('.epub-text a[data-href*="notes"]'))) return c.fail("No footnote link");
+    await sleep(400);
+    const r = await c.p.eval<{ x: number; y: number }>(`(() => { const r = document.querySelector(".epub-view").getBoundingClientRect(); const n = document.querySelector(".epub-note").getBoundingClientRect(); return { x: r.right - 16, y: n.top > r.top + 80 ? r.top + 40 : r.bottom - 40 }; })()`);
+    await c.p.tapAt(r.x, r.y);
+    await sleep(500);
+    if (await c.p.eval<boolean>(`!!document.querySelector(".epub-note")`)) c.fail("The pop-up stayed open after a tap beside it");
+    if ((await c.p.eval<string>(`document.querySelector(".epub-foot")?.textContent ?? ""`)) !== before) c.fail("The tap that closed the pop-up also turned the page");
+  } },
+  { id: "epub-search", name: "An EPUB: searching inside the book, the matches by chapter", hash: "#home", steps: async (c) => {
+    await openEpub(c);
+    if (!(await c.p.tap('.epub-bar [aria-label="Search in this book"]'))) return c.fail("No Search button in the reader's bar");
+    await sleep(300);
+    await c.p.type("the walls");
+    await sleep(900);
+    const status = await c.p.eval<string>(`document.querySelector(".epub-search-status")?.textContent ?? ""`);
+    if (!/^\d+ matches$/.test(status)) return c.fail(`No matches listed: “${status}”`);
+    const groups = await c.p.eval<string[]>(`[...document.querySelectorAll(".epub-search-group h3")].map((h) => h.textContent)`);
+    if (groups.join("|") !== "The Ridge|Walls|Going Slowly|Notes") c.fail(`The matches aren't by chapter: ${groups.join(", ")}`);
+  } },
+  { id: "epub-search-go", name: "An EPUB: a search match chosen, marked on its page, then the next one", hash: "#home", steps: async (c) => {
+    await openEpub(c);
+    await c.p.key("f", 4); // ⌘F
+    await sleep(300);
+    if (!(await c.p.eval<boolean>(`!!document.querySelector(".epub-search")`)) && !(await c.p.tap('.epub-bar [aria-label="Search in this book"]'))) return c.fail("No search panel");
+    await sleep(300);
+    await c.p.type("the walls");
+    await sleep(900);
+    // the first match in Walls
+    if (!(await c.p.eval<boolean>(`(() => { const b = [...document.querySelectorAll(".epub-search-group")].find((g) => g.querySelector("h3").textContent === "Walls")?.querySelector("button"); b?.click(); return !!b; })()`))) return c.fail("No match in Walls");
+    await sleep(700);
+    if (await c.p.eval<boolean>(`!!document.querySelector(".epub-search")`)) c.fail("The panel stayed open over the page");
+    if ((await c.p.eval<string>(`document.querySelector(".epub-bar .cook-title")?.textContent ?? ""`)) !== "Walls") c.fail("The match didn't open its chapter");
+    if (!(await c.p.eval<boolean>(`!!CSS.highlights?.get("kp-epub-find")`))) c.fail("The match isn't marked");
+    const onPage = await c.p.eval<boolean>(`(() => { const h = CSS.highlights?.get("kp-epub-find"); if (!h) return false; const r = [...h][0].getBoundingClientRect(); const b = document.querySelector(".epub-text").getBoundingClientRect(); return r.width > 0 && r.left >= b.left - 1 && r.right <= b.right + 1; })()`);
+    if (!onPage) c.fail("The marked match isn't on the page shown");
+    const foot = await c.p.eval<string>(`document.querySelector(".epub-find")?.textContent ?? ""`);
+    if (!/^\d+ of \d+/.test(foot)) c.fail(`The footer doesn't step through the matches: “${foot}”`);
+    if (!(await c.p.tap('.epub-find [aria-label="The next match"]'))) return c.fail("No next match button");
+    await sleep(500);
+    const foot2 = await c.p.eval<string>(`document.querySelector(".epub-find")?.textContent ?? ""`);
+    if (foot2 === foot) c.fail("The next match button didn't move on");
   } },
   { id: "epub-toc", name: "An EPUB's contents, and going to a chapter", hash: "#home", steps: async (c) => {
     await openEpub(c);
@@ -1133,6 +1195,26 @@ export const SCREENS: Screen[] = [
     const cards = await c.p.eval(`document.querySelectorAll(".file-card:not(.loading):not(.locked), .file-pic").length`);
     if (cards !== 4) c.fail(`Expected 4 opened files in the note, found ${cards}`);
   } },
+  { id: "note-file-epub-menu", name: "A zipped EPUB attached as the note's last line: its ⋯ menu above the format bar", hash: "#home", on: ["mac"], steps: async (c) => {
+    await c.p.eval(`__audit.epubNote("attach").then((n) => { location.hash = "#doc/" + n.split("/").map(encodeURIComponent).join("/"); })`);
+    await sleep(1400);
+    const card = await c.p.eval<string>(`document.querySelector(".file-card:not(.loading)")?.textContent ?? ""`);
+    if (!/EPUB/.test(card)) c.fail(`The card doesn't say EPUB: “${card}”`);
+    if (/\.zip/.test(card)) c.fail("The card shows the .zip");
+    if (!(await c.p.tap('.file-card .menu > button'))) return c.fail("No ⋯ on the file card");
+    await sleep(300);
+    const hidden = await c.p.eval<string>(`(() => { const l = document.querySelector(".file-card .menu-list"); const f = document.querySelector(".fmt-bar"); if (!l) return "no menu"; if (!f) return ""; const a = l.getBoundingClientRect(), b = f.getBoundingClientRect(); return a.bottom > b.top && a.top < b.bottom && a.right > b.left && a.left < b.right ? "under the format bar" : ""; })()`);
+    if (hidden) c.fail(`The file's menu: ${hidden}`);
+  } },
+  { id: "note-file-epub-open", name: "A zipped EPUB attached to a note opens in the EPUB reader", hash: "#home", steps: async (c) => {
+    await c.p.eval(`__audit.epubNote("attach").then((n) => { location.hash = "#doc/" + n.split("/").map(encodeURIComponent).join("/"); })`);
+    await sleep(1400);
+    await c.p.eval(`document.querySelector(".file-card .file-open")?.scrollIntoView({ block: "center" })`);
+    if (!(await c.p.tap(".file-card .file-open"))) return c.fail("No file card to open");
+    await sleep(1800);
+    if (!(await c.p.eval<boolean>(`!!document.querySelector(".epub-dlg[open]")`))) return c.fail("Open didn't open the EPUB reader");
+    if (!(await c.p.eval<boolean>(`(document.querySelector(".epub-text")?.textContent ?? "").includes("The path leaves the village")`))) c.fail("The book's text isn't in the reader");
+  } },
   { id: "note-files-locked", name: "Locked files without the passphrase", hash: "#home", steps: async (c) => {
     await c.p.eval(`__audit.files().then((x) => { location.hash = "#doc/" + x.note.split("/").map(encodeURIComponent).join("/"); })`);
     await sleep(800);
@@ -1140,6 +1222,13 @@ export const SCREENS: Screen[] = [
     await sleep(900);
     const locked = await c.p.eval(`document.querySelectorAll(".file-card.locked").length`);
     if (locked !== 4) c.fail(`Expected 4 locked file cards, found ${locked}`);
+  } },
+  { id: "note-drop-epub", name: "A zipped EPUB dropped on a note: in the Library, linked from the note", hash: "#home", steps: async (c) => {
+    const note = await c.p.eval<string>(`__audit.epubNote("drop").then((n) => { location.hash = "#doc/" + n.split("/").map(encodeURIComponent).join("/"); return n; })`);
+    await sleep(1200);
+    const body = await c.p.eval<string>(`__audit.read(${JSON.stringify(note)}) ?? ""`);
+    if (!/\[\[A Small Book of Walks( \d)?\]\]/.test(body)) c.fail(`The note doesn't link to the book: ${body.slice(-160)}`);
+    if (/file-card|\.zip/.test(body)) c.fail("The EPUB became a locked file too");
   } },
   { id: "sh-file-image", name: "A locked picture, full screen", hash: "#home", steps: async (c) => {
     await c.p.eval(`__audit.files().then((x) => __audit.sheet({ kind: "file", path: x.files[0], note: x.note }))`);

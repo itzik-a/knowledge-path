@@ -6,7 +6,7 @@
    for the reader to fill in; an element's id becomes `data-eid` (ids would clash with the app's). Works with the
    browser's DOMParser and linkedom's (tests): names are matched without their namespace prefix. */
 import { unzipSync, zipSync, type Zippable } from "fflate";
-import { authorName, pathOf, resolveHref, rtlLang } from "../../shared/epubs.ts";
+import { authorName, fragOf, pathOf, resolveHref, rtlLang } from "../../shared/epubs.ts";
 
 export class EpubError extends Error {}
 
@@ -297,3 +297,65 @@ export function chapterTitle(book: EpubBook, index: number, heading?: string): s
 
 /** Which spine item a path in the zip (with or without #id) is, or -1. */
 export const spineIndexOf = (book: EpubBook, href: string) => book.spine.findIndex((s) => s.href === pathOf(href));
+
+// ── searching and footnotes (PLAN.md §46) ──────────────────────────────────
+
+const htmlBody = (html: string) => new DOMParser().parseFromString(`<!doctype html><html><body>${html}</body></html>`, "text/html").body;
+
+/** A chapter's text as the reader shows it: the text of its cleaned HTML, so an index in it is the reader's
+    character offset (the place, a search hit); and its first heading, for its title. */
+export function chapterText(book: EpubBook, index: number): { text: string; heading?: string } {
+  const href = book.spine[index]?.href;
+  if (!href) return { text: "" };
+  const c = readChapter(book, href);
+  return { text: htmlBody(c.html)?.textContent ?? "", heading: c.heading };
+}
+
+/** epub:type values that mark a note, or the list of notes it's in. */
+const NOTE_TYPES = /\b(foot|end|rear)?notes?\b/;
+/** Where a note's text is, climbing from the element a link points to. */
+const NOTE_BLOCKS = new Set(["aside", "li", "p", "div", "dd", "section", "blockquote", "td", "dt"]);
+/** A note longer than this isn't one: the link goes there instead. */
+const NOTE_MAX = 2500;
+
+export interface LinkInfo {
+  /** the link's epub:type (`data-etype`), e.g. noteref */
+  etype?: string;
+  /** its text */
+  text: string;
+  /** whether it is (or is in) a superscript */
+  sup: boolean;
+}
+
+/** Whether a link looks like a footnote's mark by itself: 1, [2], *, †, iv. */
+export const isNoteMark = (text: string) => /^[[(]?(\d{1,4}|[*†‡§¶#]{1,3}|[ivxlc]{1,6}|[a-z])[\])]?$/i.test(text.trim());
+
+/** The note a link inside the book points to, as cleaned HTML for a pop-up, or null when the link should simply go
+    there: an EPUB 3 noteref, or a link to a note (epub:type footnote / endnote / note), or a footnote mark (a number
+    or a sign, or in a superscript) pointing at a short paragraph or list item. */
+export function footnoteOf(book: EpubBook, href: string, link: LinkInfo): { html: string; text: string } | null {
+  const frag = fragOf(href);
+  if (!frag) return null;
+  const html = readChapter(book, href).html;
+  if (!html) return null;
+  const body = htmlBody(html);
+  const target = body?.querySelector(`[data-eid="${frag.replace(/["\\]/g, "\\$&")}"]`);
+  if (!target) return null;
+  const typed = (el: Element | null) => { for (let e = el, k = 0; e && e !== body && k < 4; e = e.parentElement, k++) if (NOTE_TYPES.test(e.getAttribute("data-etype") ?? "")) return true; return false; };
+  const mark = link.text.trim();
+  const isNote = /\bnoteref\b/.test(link.etype ?? "") || typed(target) || ((link.sup || isNoteMark(mark)) && mark.length <= 6);
+  if (!isNote) return null;
+  // the note: the element pointed to when it's a block, else the block it's in
+  let block: Element | null = target;
+  while (block && block !== body && !NOTE_BLOCKS.has(block.localName)) block = block.parentElement;
+  if (!block || block === body) return null;
+  let out = block.localName === "p" || block.localName === "blockquote" ? block.outerHTML : block.innerHTML;
+  let text = block.textContent ?? "";
+  if (block.localName === "dt") {
+    const dd = block.nextElementSibling;
+    if (dd?.localName === "dd") { out = `<p><b>${block.innerHTML}</b></p>${dd.innerHTML}`; text += " " + (dd.textContent ?? ""); }
+  }
+  text = text.replace(/\s+/g, " ").trim();
+  if (!text || text.length > NOTE_MAX) return null;
+  return { html: out, text };
+}

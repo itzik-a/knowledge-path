@@ -128,3 +128,53 @@ export function authorName(s: string): string {
 export const isEpubName = (name: string, type = "") => /\.epub(\.zip)?$/i.test(name) || type === "application/epub+zip";
 /** The book's file name without `.epub` / `.epub.zip`. */
 export const epubBaseName = (name: string) => name.replace(/\.epub(\.zip)?$/i, "").replace(/\.zip$/i, "");
+
+// ── searching inside a book (PLAN.md §46) ─────────────────────────────────
+
+/** Text folded for searching: lower case, accents and Hebrew points dropped, runs of white space as one space;
+    `map[i]` is the index in the original text of the folded text's character i. */
+export function foldForSearch(text: string): { s: string; map: number[] } {
+  let s = "";
+  const map: number[] = [];
+  let space = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (/\s/.test(c)) {
+      if (!space && s) { s += " "; map.push(i); }
+      space = true;
+      continue;
+    }
+    space = false;
+    const f = c.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+    for (const x of f) { s += x; map.push(i); }
+  }
+  return { s, map };
+}
+
+export interface TextHit { start: number; end: number }
+
+/** Where `query` is in `text` (folded as above), as ranges of the original text; at most `max`. */
+export function findInText(text: string, query: string, max = Infinity): TextHit[] {
+  const q = foldForSearch(query.trim()).s;
+  if (!q) return [];
+  const { s, map } = foldForSearch(text);
+  const out: TextHit[] = [];
+  for (let at = s.indexOf(q); at >= 0 && out.length < max; at = s.indexOf(q, at + q.length)) {
+    out.push({ start: map[at], end: map[at + q.length - 1] + 1 });
+  }
+  return out;
+}
+
+/** The words around a hit, for a result's line: about `before` characters before it and `after` after, cut at a
+    word, white space as single spaces, "…" where it was cut. */
+export function excerptOf(text: string, h: TextHit, before = 40, after = 80): { pre: string; hit: string; post: string } {
+  const flat = (x: string) => x.replace(/\s+/g, " ");
+  let a = Math.max(0, h.start - before), b = Math.min(text.length, h.end + after);
+  if (a > 0) { const sp = text.indexOf(" ", a); if (sp >= 0 && sp < h.start) a = sp + 1; }
+  if (b < text.length) { const sp = text.lastIndexOf(" ", b); if (sp > h.end) b = sp; }
+  return {
+    pre: (a > 0 ? "…" : "") + flat(text.slice(a, h.start)).trimStart(),
+    hit: flat(text.slice(h.start, h.end)),
+    post: flat(text.slice(h.end, b)).trimEnd() + (b < text.length ? "…" : ""),
+  };
+}

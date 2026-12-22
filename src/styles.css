@@ -2216,6 +2216,30 @@ html.word-open .tabbar, html.word-open .fab { visibility: hidden; }
 .wd-claude-text { white-space: pre-line; }
 .wd-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 18px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .epub-dlg .pdf-hl-btn { bottom: calc(52px + env(safe-area-inset-bottom)); }
+/* searching inside a book, and footnotes in a pop-up (PLAN.md §46) */
+.epub-foot > span:first-child { min-height: 32px; display: flex; align-items: center; min-width: 0; } /* the same height with the find controls, so the page doesn't move */
+.epub-find { gap: 2px; }
+.epub-find .icon-btn { width: 32px; height: 32px; position: relative; }
+@media (pointer: coarse) { .epub-find .icon-btn::after { content: ""; position: absolute; inset: -6px; } .epub-find .link::after { content: ""; position: absolute; inset: -6px 0; } .epub-find { gap: 8px; } }
+.epub-find .link { position: relative; display: flex; align-items: center; min-width: 0; min-height: 32px; padding: 0 6px; border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer; }
+.epub-find .link > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.epub-search { display: grid; gap: 4px; align-content: start; }
+.epub-search-field { display: flex; align-items: center; gap: 6px; padding-inline-start: 12px; border-radius: 12px; background: var(--surface-2); color: var(--muted); }
+.epub-search-field input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; font: inherit; font-size: 16px; color: var(--ink); outline: none; }
+.epub-search-field input::-webkit-search-cancel-button { display: none; }
+.epub-search-status { margin: 4px 6px; }
+.epub-search-group h3 { margin: 12px 6px 2px; font-size: .76rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.epub-search-group ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.epub-search button.link { font-size: .92rem; line-height: 1.45; }
+.epub-search mark { padding: 0 1px; border-radius: 3px; background: color-mix(in srgb, var(--s4) 35%, transparent); color: inherit; font-weight: 600; }
+::highlight(kp-epub-find) { background-color: color-mix(in srgb, var(--s4) 55%, transparent); }
+.epub-note { position: fixed; z-index: 30; width: min(440px, calc(100vw - 24px)); max-height: 45vh; display: flex; flex-direction: column; padding: 0; box-shadow: var(--shadow-lg); animation: fade .12s ease-out; }
+.epub-note-text { overflow: auto; padding: 14px 16px 6px; font-size: calc(16px * var(--read-scale, 1)); line-height: 1.5; color: var(--ink); overflow-wrap: break-word; }
+.epub-note-text > :last-child { margin-bottom: 0; }
+.epub-note-text p { margin: 0 0 .5em; }
+.epub-note-text img { display: block; max-width: 100%; max-height: 30vh; height: auto; margin: .4em auto; }
+.epub-note-text a { color: var(--accent-ink, var(--accent)); text-decoration: none; }
+.epub-note-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 12px; border-top: 1px solid var(--line); }
 /* pdf.js's text layer (from pdfjs-dist/web/pdf_viewer.css): the page's words, invisible, over the canvas, so they can be selected */
 .pdf-page .textLayer {
   position: absolute; inset: 0; overflow: clip; opacity: 1; line-height: 1; text-align: initial;
