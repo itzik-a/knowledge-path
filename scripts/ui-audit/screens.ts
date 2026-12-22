@@ -1020,6 +1020,16 @@ export const SCREENS: Screen[] = [
     if (!text.includes("Capacity to do something well")) c.fail("No Wiktionary definition in the drawer");
     if (await c.p.eval<boolean>(`!!document.querySelector(".epub-dlg .pdf-hl-btn")`)) c.fail("The Highlight/Claude buttons show with the drawer");
     if (await c.p.eval<boolean>(`[...document.querySelectorAll(".word-drawer .btn")].some((b) => b.textContent.includes("In this sentence"))`)) c.fail("In this sentence shows without a Claude key");
+    if (!(await c.p.eval<boolean>(`(document.querySelector(".word-drawer .wd-wiki-row")?.textContent ?? "").includes("Skill")`))) c.fail("No Wikipedia line under Wiktionary's definition");
+    if (await c.p.eval<boolean>(`!!document.querySelector(".word-drawer .wd-wiki")`)) c.fail("Wikipedia opened for a word Wiktionary has");
+  } },
+  { id: "epub-word-wiki", name: "An EPUB: a word Wiktionary doesn't have shows Wikipedia's summary in the drawer", hash: "#home", steps: async (c) => {
+    await googleKeyOn(c.p);
+    await openEpub(c);
+    await selectIn(c.p, ".epub-text p", "cairn");
+    const text = await c.p.eval<string>(`document.querySelector(".word-drawer .wd-wiki")?.textContent ?? ""`);
+    if (!text.includes("A cairn is a human-made pile of stones")) return c.fail(`No Wikipedia summary in the drawer: “${text.slice(0, 120)}”`);
+    if (!(await c.p.eval<boolean>(`[...document.querySelectorAll(".word-drawer .wd-wiki a")].some((a) => a.href === "https://en.wikipedia.org/wiki/Cairn")`))) c.fail("No link to the Wikipedia article");
   } },
   { id: "epub-word-claude", name: "The word drawer: In this sentence (Claude, on the tap)", hash: "#home", steps: async (c) => {
     await googleKeyOn(c.p);

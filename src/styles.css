@@ -2211,6 +2211,16 @@ html.word-open .tabbar, html.word-open .fab { visibility: hidden; }
 .wd-senses { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: .95rem; }
 .wd-pos { font-style: italic; color: var(--muted); }
 .wd-lemma { margin-top: 6px; }
+/* Wikipedia in the drawer (PLAN.md §47): the summary, or one line to open it */
+.wd-wiki { display: flow-root; }
+.wd-wiki > p { margin: 2px 0 0; }
+.wd-wiki-pic { float: inline-end; width: 64px; height: 64px; margin: 2px 0 4px; margin-inline-start: 12px; border-radius: 8px; object-fit: cover; background: var(--surface-2); }
+.wd-wiki-text { font-size: .95rem; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.wd-wiki .text-btn { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; min-height: 44px; text-decoration: none; }
+.wd-wiki-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.wd-wiki-row .eyebrow { flex: none; }
+.wd-wiki-line { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92rem; }
+.wd-wiki-row svg { flex: none; color: var(--muted); }
 .wd-claude { padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
 .wd-claude .eyebrow { display: inline-flex; align-items: center; gap: 4px; }
 .wd-claude-text { white-space: pre-line; }

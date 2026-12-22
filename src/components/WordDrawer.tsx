@@ -3,16 +3,20 @@
    when a Google key is here); its definition (Wiktionary, in the language Google found, else the book's, else my
    languages' order; for a form like "ran" its dictionary form's too); then Highlight, Save as a card (into that
    language's Words note), "In this sentence" (Claude, only on that tap, never on rsarchive.org text or a locked
-   file) and Wiktionary's page. Only the word goes to Google and Wiktionary; the sentence only to Claude, on the tap. */
+   file) and Wiktionary's page. PLAN.md §47: Wikipedia's summary under the definition (src/lib/wikipedia.ts, in the
+   word's language), open when Wiktionary has nothing or the word looks like a name, else one line to open.
+   Only the word goes to Google, Wiktionary and Wikipedia; the sentence only to Claude, on the tap. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { byLanguage, langName, senseBack, wiktionaryPage, wordFront, type Sense, type WordEntry } from "../../shared/words.ts";
 import { sentenceOf } from "../../shared/translate.ts";
 import { lookupWiktionary, LookupError } from "../lib/wiktionary";
+import { lookupWikipedia } from "../lib/wikipedia";
+import { looksLikeName, type WikiSummary } from "../../shared/wikipedia.ts";
 import { translateWord, TranslateError, useTranslateOn } from "../lib/translate";
 import { canSay, sayWord } from "../lib/sayword";
 import { useClaudeKey } from "../lib/claude";
 import { askInContext, saveWordCard, wordLangsOf } from "../state/words";
-import { IconCards, IconClose, IconExternal, IconListen, IconQuote, IconSpark } from "./Icons";
+import { IconCards, IconChevronDown, IconClose, IconExternal, IconListen, IconQuote, IconSpark } from "./Icons";
 
 export interface DrawerWord {
   word: string;
@@ -22,6 +26,7 @@ export interface DrawerWord {
 
 type Tr = { state: "off" } | { state: "loading" } | { state: "done"; text: string; from?: string; to: string } | { state: "error"; text: string };
 type Wk = { state: "loading" } | { state: "done"; entries: WordEntry[] } | { state: "error"; text: string };
+type Wp = { state: "waiting" } | { state: "loading" } | { state: "done"; s: WikiSummary | null } | { state: "error" };
 type Cl = { state: "idle" } | { state: "busy" } | { state: "done"; text: string } | { state: "error"; text: string };
 
 const SENSES = 3;
@@ -43,6 +48,8 @@ export function WordDrawer({ w, lang, book, claude, onHighlight, onClose }: {
   const [wk, setWk] = useState<Wk>({ state: "loading" });
   const [lemma, setLemma] = useState<{ word: string; entries: WordEntry[] } | null>(null);
   const [cl, setCl] = useState<Cl>({ state: "idle" });
+  const [wp, setWp] = useState<Wp>({ state: "waiting" });
+  const [wpOpen, setWpOpen] = useState<boolean | null>(null); // null: as the word suggests
   const [all, setAll] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
   const asked = useRef<AbortController | null>(null);
@@ -50,7 +57,7 @@ export function WordDrawer({ w, lang, book, claude, onHighlight, onClose }: {
 
   useEffect(() => {
     const ac = new AbortController();
-    setTr({ state: trOn ? "loading" : "off" }); setWk({ state: "loading" }); setLemma(null); setCl({ state: "idle" }); setAll(false); setSaved(null);
+    setTr({ state: trOn ? "loading" : "off" }); setWk({ state: "loading" }); setLemma(null); setCl({ state: "idle" }); setAll(false); setSaved(null); setWp({ state: "waiting" }); setWpOpen(null);
     if (trOn) translateWord(word, ac.signal).then(
       (t) => setTr({ state: "done", ...t }),
       (e: unknown) => { if (!ac.signal.aborted) setTr({ state: "error", text: e instanceof TranslateError ? e.message : "Google Translate didn't answer." }); },
@@ -102,6 +109,18 @@ export function WordDrawer({ w, lang, book, claude, onHighlight, onClose }: {
   }, [lemma, group]);
 
   const code = group?.code ?? from ?? lang?.split("-")[0] ?? "en";
+
+  // Wikipedia, once the word's language is known (Google's answer, else the book's)
+  const wikiLangOf = tr.state === "loading" ? null : from ?? lang;
+  useEffect(() => {
+    if (wikiLangOf === null) return;
+    const ac = new AbortController();
+    setWp({ state: "loading" });
+    lookupWikipedia(word, wikiLangOf, ac.signal).then((s) => setWp({ state: "done", s }), () => { if (!ac.signal.aborted) setWp({ state: "error" }); });
+    return () => ac.abort();
+  }, [word, wikiLangOf]);
+  const wiki = wp.state === "done" ? wp.s : null;
+  const wikiShown = wpOpen ?? (looksLikeName(word) || (wk.state !== "loading" && !senses.length && !lemmaSenses.length));
   const shown = all ? senses : senses.slice(0, SENSES);
 
   const askClaude = () => {
@@ -170,6 +189,26 @@ export function WordDrawer({ w, lang, book, claude, onHighlight, onClose }: {
             </div>
           )}
         </section>
+
+        {wiki && (
+          wikiShown ? (
+            <section className="wd-wiki" lang={wiki.lang} dir={wiki.rtl ? "rtl" : "auto"}>
+              {wiki.thumb && <img className="wd-wiki-pic" src={wiki.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.hidden = true; }} />}
+              <span className="eyebrow" dir="ltr">Wikipedia</span>
+              <p className="wd-wiki-title"><b dir="auto">{wiki.title}</b>{wiki.description && <span className="muted" dir="auto"> · {wiki.description}</span>}</p>
+              {wiki.several
+                ? <p className="small muted" dir="ltr">“{wiki.title}” has several articles on Wikipedia.</p>
+                : <p className="wd-wiki-text" dir="auto">{wiki.extract}</p>}
+              <a className="text-btn small" href={wiki.url} target="_blank" rel="noopener" dir="ltr">{wiki.several ? "See them on Wikipedia" : "Read on Wikipedia"} <IconExternal width={13} height={13} /></a>
+            </section>
+          ) : (
+            <button type="button" className="wd-wiki-row" onClick={() => setWpOpen(true)} aria-expanded="false">
+              <span className="eyebrow">Wikipedia</span>
+              <span className="wd-wiki-line" dir="auto"><b>{wiki.title}</b>{wiki.description ? ` · ${wiki.description}` : wiki.several ? " · several articles" : ""}</span>
+              <IconChevronDown />
+            </button>
+          )
+        )}
 
         {cl.state !== "idle" && (
           <section className="wd-claude">

@@ -1444,7 +1444,7 @@ Reading a book as an EPUB in the app, page by page like a Kindle, and a drawer f
 ### Follow-ups (asked by the user 2026-12-19: later, not forgotten)
 - **Searching inside a book** (built 2026-12-23, §46): a search field in the reader's bar; matches listed with the words around them, by chapter; a tap turns to the page, the match marked.
 - **Footnotes in a pop-up** (built 2026-12-23, §46): a footnote link (EPUB 3's `epub:type="noteref"`, or a link to a short note at a chapter's end) opens the note in a small pop-up over the page instead of going there.
-- **Wikipedia in the drawer**: for a name or a term (a person, a place, an idea), Wikipedia's summary of it under the definition (its REST API, no key, only the word sent), most useful when Wiktionary has nothing.
+- **Wikipedia in the drawer** (built 2026-12-23, §47): for a name or a term (a person, a place, an idea), Wikipedia's summary of it under the definition (its REST API, no key, only the word sent), most useful when Wiktionary has nothing.
 
 ## 46. Searching inside a book, footnotes in a pop-up; EPUBs from Apple Books (planned and built 2026-12-23)
 
@@ -1460,4 +1460,16 @@ The first two of §45's follow-ups, asked by the user on 2026-12-23, with two bu
 192. **Searching inside a book**: `foldForSearch`, `findInText`, `excerptOf` (shared/epubs.ts), `chapterText`, components/EpubSearch.tsx (`useBookSearch`, the panel), the reader's button, ⌘F, the marked match, the footer's steps, Back.
 193. **Footnotes in a pop-up**: `footnoteOf` and `isNoteMark` (src/lib/epub.ts), the pop-up in the reader; tests; audit screens `epub-link` (the pop-up), `epub-note-go`, `epub-note-close`, `epub-search`, `epub-search-go`, `note-file-epub-menu`, `note-file-epub-open`, `note-drop-epub`; FEATURES.md, CLAUDE.md.
 
-**As built** (2026-12-23): all of it in the UI audit on the iPhone, iPad and Mac in each theme, not yet on the real devices (the Mac app's drop of an Apple Books EPUB is what to try first). Still a follow-up from §45: Wikipedia in the word drawer.
+**As built** (2026-12-23): all of it in the UI audit on the iPhone, iPad and Mac in each theme, not yet on the real devices (the Mac app's drop of an Apple Books EPUB is what to try first). Wikipedia in the word drawer followed the same day (§47).
+
+## 47. Wikipedia in the word drawer (planned and built 2026-12-23)
+
+The last of §45's follow-ups, asked by the user on 2026-12-23: for a name or a term, Wikipedia's summary in the word drawer, under the definition.
+
+- **What's asked**: Wikipedia's REST API page summary (`/api/rest_v1/page/summary/<word>`, redirects followed), no key, only the word sent, as with Google and Wiktionary (so on rsarchive.org text too). The wiki is the word's language: Google's answer when there is one (the lookup waits for it), else the book's, else English; for a word in Latin letters English is asked after the word's own wiki. Kept in memory for the session.
+- **How it shows** (my call): under the definitions, **open** (Wikipedia, the article's title · its short description, the first paragraph clamped to five lines, a small picture when it has one, Read on Wikipedia) when Wiktionary has nothing for the word or the word looks like a name (a capital first letter, not all capitals); otherwise **one line** (Wikipedia · title · description) that opens it, so common words aren't crowded. A disambiguation page says the word has several articles, with a link. Nothing is shown when there's no article or Wikipedia doesn't answer.
+
+### Milestone (194)
+194. **Wikipedia in the word drawer**: `shared/wikipedia.ts` (`wikiLang`, `wikipediaApi`, `wikipediaPage`, `readWikiSummary`, `wikisFor`, `looksLikeName`; `tests/wikipedia.test.ts`), `src/lib/wikipedia.ts` (`lookupWikipedia`), the drawer's section and row; `mocks.ts` answers Wikipedia for “skill” and “cairn”; screens `epub-word` (the line), `epub-word-wiki` (open); FEATURES.md, CLAUDE.md.
+
+**As built** (2026-12-23): checked in the UI audit on the iPhone, iPad and Mac in each theme, not yet on the real devices.

@@ -79,6 +79,16 @@ const HUB_ANSWERS: Record<string, unknown> = {
 /** Google Translate's made-up answers, by word (anything else comes back as itself). */
 const TRANSLATIONS: Record<string, [string, string]> = { skill: ["מיומנות", "en"], walking: ["הליכה", "en"], "שלום": ["Hello", "iw"], library: ["ספרייה", "en"] };
 
+/** Wikipedia's page summaries (the word drawer, PLAN.md §47), made up; other words fail offline. */
+const WIKIPEDIA: Record<string, unknown> = {
+  skill: { type: "standard", title: "Skill", description: "Learned ability to perform an action", lang: "en", dir: "ltr",
+    extract: "A skill is the learned ability to act with determined results with good execution, often within a given amount of time, energy, or both.",
+    content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Skill" } } },
+  cairn: { type: "standard", title: "Cairn", description: "Human-made pile of stones", lang: "en", dir: "ltr",
+    extract: "A cairn is a human-made pile of stones raised for a purpose, usually as a marker or as a burial mound. In modern times cairns are often raised as landmarks on hills and mountain tops, and to mark the way along a path over open ground.",
+    content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Cairn" } } },
+};
+
 /** A POST the audit may answer: its CORS preflight passes (the POST itself is answered or fails by its body). */
 export const preflightOk = (url: string) => url.startsWith("https://translation.googleapis.com/") || url.startsWith("https://api.anthropic.com/") || url.startsWith(HUB + "/");
 
@@ -112,6 +122,8 @@ export function mockFor(url: string, post?: string): string | undefined {
   if (url.startsWith("https://api.frankfurter.dev/v1/latest")) {
     return JSON.stringify({ amount: 1, base: "EUR", date: "2026-12-10", rates: { USD: 1.0512, ILS: 3.8721, GBP: 0.8334, JPY: 162.41, CHF: 0.9402 } });
   }
+  const wp = /^https:\/\/en\.wikipedia\.org\/api\/rest_v1\/page\/summary\/([^?#]+)/.exec(url);
+  if (wp) { const a = WIKIPEDIA[decodeURIComponent(wp[1]).toLowerCase()]; return a ? JSON.stringify(a) : undefined; }
   const m = /^https:\/\/en\.wiktionary\.org\/api\/rest_v1\/page\/definition\/([^?#]+)/.exec(url);
   if (!m) return undefined;
   const body = WIKTIONARY[decodeURIComponent(m[1])];
