@@ -7,8 +7,8 @@
 import type { Status } from "../../shared/vault.ts";
 import type { Doc } from "../../shared/index.ts";
 import { authorKeys, titleKey } from "../../shared/bookimport.ts";
-import { epubLink, epubOf, epubPathFor, isEpubPath } from "../../shared/epubs.ts";
-import { EpubError, openEpub, type EpubBook } from "../lib/epub";
+import { epubBaseName, epubLink, epubOf, epubPathFor, isEpubName, isEpubPath } from "../../shared/epubs.ts";
+import { EpubError, openEpub, unwrapEpub, type EpubBook } from "../lib/epub";
 import { showToast } from "../lib/toast";
 import { createResource, patchResource } from "./actions";
 import { allBlobs, putBlob } from "./db";
@@ -20,16 +20,16 @@ import { otherFiles } from "./sync";
 
 export { EpubError };
 
-export const isEpubFile = (f: File) => /\.epub$/i.test(f.name) || f.type === "application/epub+zip";
+export const isEpubFile = (f: File) => isEpubName(f.name, f.type);
 
 /** A book page on the shelf this EPUB is, if one is there without an EPUB yet: the same title, and an author in
     common when both say. */
-export function bookFor(book: EpubBook, ix = getIndex()): Doc | undefined {
+export function bookFor(book: EpubBook, ix = getIndex(), withEpub = false): Doc | undefined {
   const t = titleKey(book.meta.title);
   if (!t) return undefined;
   const mine = authorKeys(book.meta.authors.join(" & "));
   for (const d of ix.docs.values()) {
-    if (d.kind !== "resource" || d.resource?.type !== "book" || epubOf(d.fm)) continue;
+    if (d.kind !== "resource" || d.resource?.type !== "book" || !!epubOf(d.fm) !== withEpub) continue;
     if (titleKey(d.title) !== t) continue;
     const theirs = authorKeys(d.resource.author);
     if (!mine.size || !theirs.size || [...mine].some((k) => theirs.has(k))) return d;
@@ -53,21 +53,22 @@ async function coverOf(book: EpubBook): Promise<string | undefined> {
 /** Add an EPUB: read it, keep it here, make its page (or add it to the book already on the shelf, or to `into`),
     and send it to the vault if it fits. Throws EpubError with a message to show (not an EPUB, DRM). */
 export async function addEpub(file: File, o: { topics?: string[]; status?: Status; into?: string } = {}): Promise<string> {
-  const data = new Uint8Array(await file.arrayBuffer());
+  const data = unwrapEpub(new Uint8Array(await file.arrayBuffer())); // a zipped EPUB folder (Apple Books) made whole
   const book = openEpub(data); // throws EpubError
-  const title = book.meta.title.trim() || file.name.replace(/\.epub$/i, "");
+  const title = book.meta.title.trim() || epubBaseName(file.name);
+  const size = data.length;
   const kept = new Set((await allBlobs()).map((b) => b.path.toLowerCase()));
   const other = otherFiles();
   const path = epubPathFor(title, (p) => kept.has(p.toLowerCase()) || p in other);
-  const local = file.size > HUB_FILE_LIMIT;
-  await putBlob({ path, blob: new File([data], `${title}.epub`, { type: "application/epub+zip" }), size: file.size, uploaded: false, local, added: Date.now() });
+  const local = size > HUB_FILE_LIMIT;
+  await putBlob({ path, blob: new File([data as Uint8Array<ArrayBuffer>], `${title}.epub`, { type: "application/epub+zip" }), size, uploaded: false, local, added: Date.now() });
   filesChanged();
 
   const ix = getIndex();
   const into = o.into ? ix.docs.get(o.into) : bookFor(book, ix);
   const image = into?.resource?.image ? undefined : await coverOf(book);
   const fields = {
-    epub: epubLink(path), epubSize: file.size, epubLocal: local || undefined,
+    epub: epubLink(path), epubSize: size, epubLocal: local || undefined,
     language: book.meta.language && !into?.fm.language ? book.meta.language : undefined,
     image,
   };
@@ -80,9 +81,18 @@ export async function addEpub(file: File, o: { topics?: string[]; status?: Statu
     page = createResource({ title, type: "book", author: book.meta.authors.join(", ") || undefined, topics: o.topics ?? [], status: o.status, summary: book.meta.description });
     patchResource(page, fields);
   }
-  if (local) showToast(`${mb(file.size)} is more than the vault takes (${mb(HUB_FILE_LIMIT)}): it's only on this device`);
+  if (local) showToast(`${mb(size)} is more than the vault takes (${mb(HUB_FILE_LIMIT)}): it's only on this device`);
   else void uploadPending();
   return page;
+}
+
+/** The book page for an EPUB that came some other way (a locked file in a note, a drop): the shelf's book that already
+    has this EPUB (the same title and author), else a new one as `addEpub` makes it. Throws EpubError. */
+export async function bookPageFor(file: File, o: { topics?: string[] } = {}): Promise<{ page: string; added: boolean }> {
+  const book = openEpub(unwrapEpub(new Uint8Array(await file.arrayBuffer())));
+  const had = bookFor(book, getIndex(), true);
+  if (had) return { page: had.path, added: false };
+  return { page: await addEpub(file, o), added: true };
 }
 
 /** The file picker for Add the EPUB… on a book's page (call from a tap). */

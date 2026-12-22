@@ -122,3 +122,9 @@ export function authorName(s: string): string {
   const m = /^([^,]+),\s*([^,]+)$/.exec(t);
   return m && !/\b(jr|sr|ii|iii|phd)\.?$/i.test(m[2]) ? `${m[2]} ${m[1]}` : t;
 }
+
+/** Whether a file is an EPUB by its name or type, `.epub.zip` included: Apple Books keeps an EPUB as a folder, and
+    Safari and the Mac app's web view zip a folder when it's dropped or picked (unwrapped by `unwrapEpub`). */
+export const isEpubName = (name: string, type = "") => /\.epub(\.zip)?$/i.test(name) || type === "application/epub+zip";
+/** The book's file name without `.epub` / `.epub.zip`. */
+export const epubBaseName = (name: string) => name.replace(/\.epub(\.zip)?$/i, "").replace(/\.zip$/i, "");

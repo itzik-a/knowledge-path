@@ -62,8 +62,9 @@ export function appendAttachments(body: string, paths: string[]): string {
 }
 
 /** What kind of viewer a file gets. */
-export function fileKind(m: Pick<FileMeta, "name" | "type">): "image" | "pdf" | "text" | "other" {
+export function fileKind(m: Pick<FileMeta, "name" | "type">): "image" | "pdf" | "epub" | "text" | "other" {
   const t = m.type.toLowerCase(), n = m.name.toLowerCase();
+  if (t === "application/epub+zip" || /\.epub(\.zip)?$/.test(n)) return "epub"; // .epub.zip: a zipped EPUB folder (Apple Books)
   if (/^image\/(png|jpe?g|gif|webp|avif|heic|heif|bmp|svg\+xml)$/.test(t) || /\.(png|jpe?g|gif|webp|avif|heic|heif|bmp)$/.test(n)) return "image";
   if (t === "application/pdf" || n.endsWith(".pdf")) return "pdf";
   if (t.startsWith("text/") || /\.(txt|md|markdown|csv|tsv|json|log|ya?ml|xml|ini|conf)$/.test(n)) return "text";

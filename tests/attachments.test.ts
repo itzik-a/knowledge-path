@@ -74,6 +74,8 @@ describe("a file", () => {
     expect(fileKind({ name: "x", type: "image/png" })).toBe("image");
     expect(fileKind({ name: "contract.pdf", type: "" })).toBe("pdf");
     expect(fileKind({ name: "notes.txt", type: "" })).toBe("text");
+    expect(fileKind({ name: "The Three-Body Problem.epub.zip", type: "application/zip" })).toBe("epub");
+    expect(fileKind({ name: "book.epub", type: "" })).toBe("epub");
     expect(fileKind({ name: "data.csv", type: "text/csv" })).toBe("text");
     expect(fileKind({ name: "sheet.xlsx", type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })).toBe("other");
   });

@@ -129,6 +129,9 @@ export const closeSheet = (el: HTMLElement | null) => el?.closest("dialog")?.clo
 export type MenuItem = { label: string; run: () => void; danger?: boolean; checked?: boolean; icon?: ReactNode; note?: ReactNode };
 /** A small ⋯ menu. Items close it when chosen; "-" separates groups (dropped at the ends and where a group is empty),
     `checked` puts a tick before an item, `icon` an icon. */
+/** Bars that float over the page at the bottom, which an open menu stays above. */
+const FLOATING_BARS = ".fmt-bar, .tabbar";
+
 export function Menu({ label, items, up, icon, className, text, start }: {
   label: string; items: (MenuItem | "-" | false | null | undefined)[]; up?: boolean; icon?: ReactNode; className?: string;
   /** a text button ("Newest first ▾", PLAN.md §35's filter menus) in place of the icon */
@@ -148,7 +151,15 @@ export function Menu({ label, items, up, icon, className, text, start }: {
     if (!el || !btn) return;
     const b = btn.getBoundingClientRect();
     const vh = window.visualViewport?.height ?? window.innerHeight;
-    const below = vh - b.bottom - 12, above = b.top - 12;
+    // a bar floating over the page below the button (the note's format bar, the tab bar) is where the room ends:
+    // the list would open under it
+    let floor = vh;
+    for (const bar of document.querySelectorAll<HTMLElement>(FLOATING_BARS)) {
+      if (bar.contains(btn)) continue;
+      const r = bar.getBoundingClientRect();
+      if (r.height && r.top > b.bottom && r.top < floor && r.right > b.left - 240 && r.left < b.right + 240) floor = r.top;
+    }
+    const below = floor - b.bottom - 12, above = b.top - 12;
     const h = el.scrollHeight;
     const goUp = up ? !(h > above && below > above) : h > below && above > below;
     const room = goUp ? above : below;

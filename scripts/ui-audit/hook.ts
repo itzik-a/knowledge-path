@@ -21,7 +21,7 @@ import { fixtureFiles, fixtureFeed } from "./fixture";
 import { attachFiles } from "../../src/state/attachments";
 import { addImages } from "../../src/state/images";
 import { addEpub } from "../../src/state/epubs";
-import { auditEpub } from "./epub";
+import { auditEpub, auditEpubFolderZip } from "./epub";
 import { createNote } from "../../src/state/actions";
 import { lockDevice } from "../../src/state/privacy";
 import { kindleMessage } from "../../src/state/books";
@@ -41,6 +41,9 @@ type Audit = {
   finance: () => Promise<void>;
   /** A made-up EPUB added as a book (PLAN.md §45; scripts/ui-audit/epub.ts): its page's path */
   epub: (hebrew?: boolean) => Promise<string>;
+  /** A note with the EPUB as a zipped folder (Apple Books', as a drop on the Mac makes it, PLAN.md §46), attached as a
+      locked file or dropped (which puts it in the Library and links it): the note's path */
+  epubNote: (how: "attach" | "drop") => Promise<string>;
   /** How many live Finance transactions have a note with this text (the quick expense's screen). */
   financeTxns: (text: string) => number;
   /** Finance's market values: the S&P example with holdings, the pension following SPY, made-up prices */
@@ -173,6 +176,12 @@ const audit: Audit = {
   close: () => closeSheetReq(),
   async epub(hebrew) {
     return addEpub(await auditEpub(hebrew), { topics: [] });
+  },
+  async epubNote(how) {
+    const note = createNote({ title: how === "drop" ? "Books to read" : "A book from a friend", body: "Sent over the holidays.\n" });
+    const file = await auditEpubFolderZip();
+    if (how === "attach") await attachFiles(note, [file]); else await addImages(note, [file]);
+    return note;
   },
   async files() {
     const note = createNote({ title: "Passport and lease", body: "Scans for the renewal. ההסכם המלא למטה.\n" });

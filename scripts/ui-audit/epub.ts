@@ -1,7 +1,7 @@
 /* A small made-up EPUB for the UI audit (PLAN.md §45): built in the browser with fflate, its cover drawn on a
    canvas. English, three chapters long enough for several pages, a contents page (nav.xhtml), a footnote link
    and a picture; `hebrew` makes a short right-to-left one. None of it is from a real book. */
-import { strToU8, zipSync } from "fflate";
+import { strToU8, unzipSync, zipSync } from "fflate";
 
 const P = [
   "The path leaves the village between two stone walls and climbs toward the ridge, where the wind comes from three directions at once and the sheep stand with their backs to it.",
@@ -63,4 +63,14 @@ export async function auditEpub(hebrew = false): Promise<File> {
 <spine${hebrew ? ' page-progression-direction="rtl"' : ""}>${refs}<itemref idref="notes" linear="no"/></spine></package>`);
   const zip = zipSync(files);
   return new File([zip as Uint8Array<ArrayBuffer>], hebrew ? "sefer.epub" : "A Small Book of Walks.epub", { type: "application/epub+zip" });
+}
+
+/** The made-up EPUB as Apple Books keeps one, a folder, zipped the way WebKit zips a dropped folder
+    (`A Small Book of Walks.epub.zip`, its files under `A Small Book of Walks.epub/`), PLAN.md §46. */
+export async function auditEpubFolderZip(): Promise<File> {
+  const real = unzipSync(new Uint8Array(await (await auditEpub()).arrayBuffer()));
+  const dir = "A Small Book of Walks.epub/";
+  const out: Record<string, Uint8Array> = { [`${dir}iTunesMetadata.plist`]: strToU8("<plist/>") };
+  for (const [k, v] of Object.entries(real)) out[dir + k] = v;
+  return new File([zipSync(out) as Uint8Array<ArrayBuffer>], "A Small Book of Walks.epub.zip", { type: "application/zip" });
 }

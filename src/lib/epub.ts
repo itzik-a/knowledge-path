@@ -5,7 +5,7 @@
    come out as `<img data-src="<path in the zip>">` and links inside the book as `<a data-href="<path>#<id>">`,
    for the reader to fill in; an element's id becomes `data-eid` (ids would clash with the app's). Works with the
    browser's DOMParser and linkedom's (tests): names are matched without their namespace prefix. */
-import { unzipSync } from "fflate";
+import { unzipSync, zipSync, type Zippable } from "fflate";
 import { authorName, pathOf, resolveHref, rtlLang } from "../../shared/epubs.ts";
 
 export class EpubError extends Error {}
@@ -58,6 +58,30 @@ function parseXml(text: string, type: DOMParserSupportedType = "application/xml"
 
 /** Fonts obfuscated this way are allowed; anything else in encryption.xml is DRM. */
 const FONT_OBFUSCATION = new Set(["http://www.idpf.org/2008/embedding", "http://ns.adobe.com/pdf/enc#RC"]);
+
+/** An EPUB as it should be, from a zip of an EPUB's folder (`The Book.epub/mimetype`, `…/META-INF/container.xml`, …,
+    with macOS's `__MACOSX/` beside it or not): the folder's files at the top again, `mimetype` first and not
+    compressed. Anything else (a real EPUB, or not an EPUB at all) comes back as it was, for `openEpub` to read or
+    refuse. */
+export function unwrapEpub(data: Uint8Array): Uint8Array {
+  const names: string[] = [];
+  try {
+    unzipSync(data, { filter: (f) => { names.push(f.name); return false; } });
+  } catch {
+    return data;
+  }
+  if (names.includes("META-INF/container.xml")) return data;
+  const tops = names.filter((n) => !n.startsWith("__MACOSX/") && /^[^/]+\/META-INF\/container\.xml$/.test(n));
+  if (tops.length !== 1) return data;
+  const pre = tops[0].slice(0, tops[0].indexOf("/") + 1);
+  const files = unzipSync(data, { filter: (f) => f.name.startsWith(pre) && !f.name.endsWith("/") });
+  const out: Zippable = { mimetype: [new TextEncoder().encode("application/epub+zip"), { level: 0 }] };
+  for (const [n, b] of Object.entries(files)) {
+    const name = n.slice(pre.length);
+    if (name && name !== "mimetype") out[name] = b;
+  }
+  return zipSync(out, { level: 6 });
+}
 
 export function openEpub(data: Uint8Array): EpubBook {
   const sizes = new Map<string, number>();

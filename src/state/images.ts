@@ -10,14 +10,17 @@ import {
 } from "../../shared/images.ts";
 import { isPrivate, isSealed } from "../../shared/private.ts";
 import { setBody, splitFrontmatter } from "../../shared/vault.ts";
+import { isEpubName } from "../../shared/epubs.ts";
+import { linkNameOf } from "../../shared/mentions.ts";
 import { registerImages } from "../lib/attach";
 import { prepareImage, imageSize } from "../lib/imageprep";
 import { insertInEditor, openEditors } from "../lib/insert";
 import { showToast } from "../lib/toast";
 import { attachFiles, pickFiles } from "./attachments";
+import { EpubError, bookPageFor } from "./epubs";
 import { allBlobs, deleteBlob, getBlob, putBlob, type BlobRec } from "./db";
 import { hubFileSizes } from "./hubsync";
-import { allRecords, readFile, writeFile } from "./store";
+import { allRecords, getIndex, readFile, writeFile } from "./store";
 import { deleteVaultFile, fetchVaultFile, onSynced, otherFiles, putVaultFile, vaultConnected } from "./sync";
 
 const listeners = new Set<() => void>();
@@ -152,10 +155,17 @@ const isPicture = (f: File) => (f.type ? /^image\//i.test(f.type) && !/svg/i.tes
 /** Put files in a note: pictures as images (locked files in a locked note), anything else as a locked file. At the
     editor's cursor when it's open (a drop has put it where the files landed), else at the end. */
 export async function addImages(note: string, files: File[], o: { end?: boolean } = {}): Promise<string[]> {
+  const locked = lockedNote(note);
+  // an EPUB goes on the shelf (the + sheet's way: a book page, or the book already there) and the note links to it,
+  // so it opens in the EPUB reader; in a locked note it stays a locked file like the rest
+  const books = locked ? [] : files.filter((f) => isEpubName(f.name, f.type));
+  if (books.length) {
+    await addBooks(note, books, o);
+    files = files.filter((f) => !books.includes(f));
+  }
   const pics = files.filter(isPicture);
   const others = files.filter((f) => !isPicture(f));
   if (!pics.length && !others.length) return [];
-  const locked = lockedNote(note);
   const ready: { file: File; path?: string; w: number; h: number }[] = [];
   const failed: string[] = [];
   const toast = pics.length > 2 ? setTimeout(() => showToast(`Adding ${pics.length} pictures…`), 400) : null;
@@ -197,6 +207,30 @@ export async function addImages(note: string, files: File[], o: { end?: boolean 
   notify();
   void uploadImages();
   return ready.map((r) => r.path!);
+}
+
+/** EPUBs dropped in a note: each on the shelf, and a [[link]] to its book page in the note. */
+async function addBooks(note: string, files: File[], o: { end?: boolean }) {
+  const links: string[] = [];
+  let added = 0;
+  for (const f of files) {
+    try {
+      const r = await bookPageFor(f);
+      links.push(`[[${linkNameOf(getIndex(), r.page)}]]`);
+      if (r.added) added++;
+    } catch (e) {
+      showToast(e instanceof EpubError ? `${f.name}: ${e.message}` : `${f.name}: couldn't be added (${(e as Error).message})`);
+    }
+  }
+  if (!links.length) return;
+  const text = links.join("\n");
+  if (!insertInEditor(note, text + (o.end ? "\n¦" : ""), o.end ? { end: true } : undefined)) {
+    const c = readFile(note);
+    const body = c == null ? "" : splitFrontmatter(c).body;
+    const next = (body.replace(/\s+$/, "") ? body.replace(/\s+$/, "") + "\n\n" : "") + text + "\n";
+    writeFile(note, c == null ? next : setBody(c, next));
+  }
+  showToast(!added ? "Already in the Library: linked here" : links.length === 1 ? "Added to the Library and linked here" : `${links.length} books in the Library, linked here`);
 }
 
 /** A picture kept as an image file without putting it in a note (a book's cover, PLAN.md §45): prepared, kept here,

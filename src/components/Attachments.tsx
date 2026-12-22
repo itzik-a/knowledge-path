@@ -6,12 +6,27 @@ import { useEffect, useRef, useState } from "react";
 import { openSheet } from "../lib/sheets";
 import { confirmAsk } from "../lib/confirm";
 import { fileKind, mb, removeAttachment, saveCopy, useAttachment, type Opened } from "../state/attachments";
-import { IconClose, IconDownload, IconFile, IconLock, IconMore, IconPdf } from "./Icons";
+import { showToast } from "../lib/toast";
+import { bookPageFor } from "../state/epubs";
+import { IconBook, IconClose, IconDownload, IconFile, IconLock, IconMore, IconPdf } from "./Icons";
 import { Menu } from "./ui";
+
+/** An EPUB in a note opens in the EPUB reader from its book page: the shelf's book that has it, else one made now
+    (so its place and highlights are kept like any book's). */
+async function openEpubFile(f: Opened) {
+  try {
+    const { page, added } = await bookPageFor(new File([f.blob], f.meta.name, { type: f.meta.type }));
+    if (added) showToast("Added to the Library, to keep your place and highlights");
+    openSheet({ kind: "epub", path: page });
+  } catch (e) {
+    showToast((e as Error).message || "Couldn't open the EPUB");
+  }
+}
 
 function openFile(f: Opened, path: string, note?: string) {
   const k = fileKind(f.meta);
-  if (k === "pdf") openSheet({ kind: "pdf", path: note ?? "", file: path });
+  if (k === "epub") void openEpubFile(f);
+  else if (k === "pdf") openSheet({ kind: "pdf", path: note ?? "", file: path });
   else if (k === "image" || k === "text") openSheet({ kind: "file", path, note });
   else saveCopy(f);
 }
@@ -19,7 +34,7 @@ function openFile(f: Opened, path: string, note?: string) {
 const kindLabel = (f: Opened) => {
   const k = fileKind(f.meta);
   const ext = /\.([a-z0-9]{1,6})$/i.exec(f.meta.name)?.[1]?.toUpperCase();
-  return k === "pdf" ? "PDF" : k === "image" ? "Picture" : k === "text" ? "Text" : ext ?? "File";
+  return k === "pdf" ? "PDF" : k === "epub" ? "EPUB" : k === "image" ? "Picture" : k === "text" ? "Text" : ext ?? "File";
 };
 
 export function FileEmbed({ path, note }: { path: string; note?: string }) {
@@ -67,9 +82,9 @@ export function FileEmbed({ path, note }: { path: string; note?: string }) {
   return (
     <span className="file-card">
       <button type="button" className="file-open" onClick={() => openFile(f, path, note)}>
-        <span className="file-ic">{fileKind(f.meta) === "pdf" ? <IconPdf /> : <IconFile />}</span>
+        <span className="file-ic">{fileKind(f.meta) === "pdf" ? <IconPdf /> : fileKind(f.meta) === "epub" ? <IconBook /> : <IconFile />}</span>
         <span className="file-text">
-          <span className="file-name" dir="auto">{f.meta.name}</span>
+          <span className="file-name" dir="auto">{fileKind(f.meta) === "epub" ? f.meta.name.replace(/\.zip$/i, "") : f.meta.name}</span>
           <span className="file-sub muted"><IconLock width={13} height={13} /> {kindLabel(f)} · {mb(f.meta.size)}</span>
         </span>
       </button>

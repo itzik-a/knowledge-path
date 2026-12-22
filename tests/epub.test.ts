@@ -1,10 +1,10 @@
 // Reading EPUBs (src/lib/epub.ts, shared/epubs.ts): small EPUBs made here with fflate, read with linkedom's DOMParser.
 import { describe, expect, it } from "vitest";
 import { DOMParser } from "linkedom";
-import { strToU8, zipSync } from "fflate";
-import { EpubError, chapterTitle, flatToc, openEpub, readChapter, spineIndexOf } from "../src/lib/epub.ts";
+import { strToU8, unzipSync, zipSync } from "fflate";
+import { EpubError, chapterTitle, flatToc, openEpub, readChapter, spineIndexOf, unwrapEpub } from "../src/lib/epub.ts";
 import {
-  authorName, chapterLink, chapterOf, epubOf, epubPathFor, mergePlaces, progressOf, readPlaces, resolveHref, rtlLang, writePlaces,
+  authorName, chapterLink, chapterOf, epubBaseName, epubOf, isEpubName, epubPathFor, mergePlaces, progressOf, readPlaces, resolveHref, rtlLang, writePlaces,
 } from "../shared/epubs.ts";
 
 Object.assign(globalThis, { DOMParser });
@@ -152,5 +152,42 @@ describe("shared/epubs.ts", () => {
     expect(readPlaces("not json")).toEqual({});
     expect(progressOf([100, 300, 100], 1, 150)).toBeCloseTo(0.5);
     expect(progressOf([100], 0, 500)).toBe(1);
+  });
+});
+
+describe("a zipped EPUB folder (Apple Books keeps EPUBs as folders; WebKit zips one when it's dropped)", () => {
+  const files = { "OEBPS/content.opf": OPF3, "OEBPS/nav.xhtml": NAV, "OEBPS/Text/ch 1.xhtml": CH1, "OEBPS/Text/ch2.xhtml": "<html><body><p>2</p></body></html>" };
+  const folder: Record<string, Uint8Array> = {
+    "The Book.epub/META-INF/container.xml": strToU8(CONTAINER),
+    "The Book.epub/mimetype": strToU8("application/epub+zip"),
+    "The Book.epub/iTunesMetadata.plist": strToU8("<plist/>"),
+    "__MACOSX/The Book.epub/META-INF/._container.xml": strToU8("junk"),
+  };
+  for (const [k, v] of Object.entries(files)) folder[`The Book.epub/${k}`] = strToU8(v);
+  const zipped = zipSync(folder);
+
+  it("is unwrapped into an EPUB with mimetype first, and opens", () => {
+    expect(() => openEpub(zipped)).toThrow(/container/);
+    const fixed = unwrapEpub(zipped);
+    const names = Object.keys(unzipSync(fixed));
+    expect(names[0]).toBe("mimetype");
+    expect(names).toContain("META-INF/container.xml");
+    expect(names.some((n) => n.startsWith("__MACOSX") || n.startsWith("The Book.epub"))).toBe(false);
+    expect(openEpub(fixed).meta.title).toBe("Meditations & Notes");
+  });
+
+  it("leaves a real EPUB and what isn't one as they are", () => {
+    const real = epub(files);
+    expect(unwrapEpub(real)).toBe(real);
+    const junk = new Uint8Array([1, 2, 3]);
+    expect(unwrapEpub(junk)).toBe(junk);
+  });
+
+  it("is known by its name", () => {
+    expect(isEpubName("The Three-Body Problem.epub.zip")).toBe(true);
+    expect(isEpubName("x.EPUB")).toBe(true);
+    expect(isEpubName("x.zip")).toBe(false);
+    expect(isEpubName("x", "application/epub+zip")).toBe(true);
+    expect(epubBaseName("The Three-Body Problem.epub.zip")).toBe("The Three-Body Problem");
   });
 });
