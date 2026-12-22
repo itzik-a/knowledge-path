@@ -1473,3 +1473,15 @@ The last of §45's follow-ups, asked by the user on 2026-12-23: for a name or a 
 194. **Wikipedia in the word drawer**: `shared/wikipedia.ts` (`wikiLang`, `wikipediaApi`, `wikipediaPage`, `readWikiSummary`, `wikisFor`, `looksLikeName`; `tests/wikipedia.test.ts`), `src/lib/wikipedia.ts` (`lookupWikipedia`), the drawer's section and row; `mocks.ts` answers Wikipedia for “skill” and “cairn”; screens `epub-word` (the line), `epub-word-wiki` (open); FEATURES.md, CLAUDE.md.
 
 **As built** (2026-12-23): checked in the UI audit on the iPhone, iPad and Mac in each theme, not yet on the real devices.
+
+## 48. Words from the drawer to Language Path (planned in Language Path's PLAN.md §7h M8, built 2026-12-23)
+
+Asked by the user on 2026-12-23, as part of Language Path's round of improvements: a word met in a book here should land in Language Path's queue.
+
+- **How**: the word drawer gets **To Language Path** for a word in one of Language Path's eleven languages (`LP_LANGS`) on a device signed in to the sync service. It sends the word, its sentence (none on rsarchive.org text or a locked file: the same rule as Claude's In this sentence), the meaning a card would get, and the book's title to hub-sync's `/x/lp-inbox`, **sealed for Language Path's public key** (ECDH P-256 with a fresh key per word → HKDF-SHA-256 → AES-256-GCM): only Language Path, whose private key lives inside its own encrypted data, can open it. Language Path puts its public key there when "Words from Knowledge Hub" is turned on (its Settings → Sync), takes the words in after each sync and empties the inbox. A write names the version it read (409 → read again).
+- Without Language Path's key in the inbox the drawer says to turn it on there. At most 300 words wait.
+
+### Milestone (195)
+195. **To Language Path**: `src/lib/lpInbox.ts` (`sealFor`, a copy of language-path's `src/lib/inbox.ts`: change both together; `canSendToLp`, `sendToLp`, `LpInboxOff`), the drawer's button and its sent / error line; `tests/lpInbox.test.ts`.
+
+**As built** (2026-12-23): tests here and in Language Path (`tests/inbox.test.ts`), and a one-off check that a word sealed here opens with Language Path's code; not yet on the real devices (needs Language Path paired with the sync service).

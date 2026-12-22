@@ -16,7 +16,8 @@ import { translateWord, TranslateError, useTranslateOn } from "../lib/translate"
 import { canSay, sayWord } from "../lib/sayword";
 import { useClaudeKey } from "../lib/claude";
 import { askInContext, saveWordCard, wordLangsOf } from "../state/words";
-import { IconCards, IconChevronDown, IconClose, IconExternal, IconListen, IconQuote, IconSpark } from "./Icons";
+import { canSendToLp, sendToLp } from "../lib/lpInbox";
+import { IconCards, IconChevronDown, IconClose, IconExternal, IconInbox, IconListen, IconQuote, IconSpark } from "./Icons";
 
 export interface DrawerWord {
   word: string;
@@ -52,12 +53,13 @@ export function WordDrawer({ w, lang, book, claude, onHighlight, onClose }: {
   const [wpOpen, setWpOpen] = useState<boolean | null>(null); // null: as the word suggests
   const [all, setAll] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
+  const [lp, setLp] = useState<{ state: "idle" | "busy" | "sent" } | { state: "error"; text: string }>({ state: "idle" });
   const asked = useRef<AbortController | null>(null);
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const ac = new AbortController();
-    setTr({ state: trOn ? "loading" : "off" }); setWk({ state: "loading" }); setLemma(null); setCl({ state: "idle" }); setAll(false); setSaved(null); setWp({ state: "waiting" }); setWpOpen(null);
+    setTr({ state: trOn ? "loading" : "off" }); setWk({ state: "loading" }); setLemma(null); setCl({ state: "idle" }); setAll(false); setSaved(null); setLp({ state: "idle" }); setWp({ state: "waiting" }); setWpOpen(null);
     if (trOn) translateWord(word, ac.signal).then(
       (t) => setTr({ state: "done", ...t }),
       (e: unknown) => { if (!ac.signal.aborted) setTr({ state: "error", text: e instanceof TranslateError ? e.message : "Google Translate didn't answer." }); },
@@ -134,11 +136,21 @@ export function WordDrawer({ w, lang, book, claude, onHighlight, onClose }: {
     );
   };
 
+  const cardBack = () => [tr.state === "done" && tr.text.toLowerCase() !== word.toLowerCase() ? tr.text : "", senses.find((x) => !x.s.of)?.s ? senseBack(senses.find((x) => !x.s.of)!.s) : lemmaSenses[0] ? `${formOf}: ${senseBack(lemmaSenses[0].s)}` : ""].filter(Boolean).join(" — ");
   const save = () => {
     const pos = senses[0]?.pos;
-    const back = [tr.state === "done" && tr.text.toLowerCase() !== word.toLowerCase() ? tr.text : "", senses.find((x) => !x.s.of)?.s ? senseBack(senses.find((x) => !x.s.of)!.s) : lemmaSenses[0] ? `${formOf}: ${senseBack(lemmaSenses[0].s)}` : ""].filter(Boolean).join(" — ");
+    const back = cardBack();
     const r = saveWordCard(code, wordFront(word, code, pos), back);
     setSaved(r.text);
+  };
+  // Language Path's inbox (its PLAN.md §7h M8): the word, its sentence (not from text Claude may not see: rsarchive.org,
+  // a locked file), the meaning as a card would have it, the book
+  const toLp = () => {
+    setLp({ state: "busy" });
+    sendToLp({ word, lang: code, sentence: claude ? sentenceOf(w.around, word) : "", gloss: cardBack(), book: book ?? "" }).then(
+      () => setLp({ state: "sent" }),
+      (e: Error) => setLp({ state: "error", text: e.message }),
+    );
   };
   const canSave = (tr.state === "done" && tr.text.toLowerCase() !== word.toLowerCase()) || senses.length > 0 || lemmaSenses.length > 0;
 
@@ -219,12 +231,15 @@ export function WordDrawer({ w, lang, book, claude, onHighlight, onClose }: {
           </section>
         )}
         {saved && <p className="small" role="status">{saved}</p>}
+        {lp.state === "sent" && <p className="small" role="status">Sent to Language Path: it goes next in your {langName(code)} queue when Language Path syncs.</p>}
+        {lp.state === "error" && <p className="small" role="alert">{lp.text}</p>}
       </div>
 
       <div className="wd-actions">
         {onHighlight && <button type="button" className="btn sm" onClick={() => { onHighlight(); onClose(); }}><IconQuote /> Highlight</button>}
         <button type="button" className="btn sm" disabled={!canSave || !!saved} onClick={save}><IconCards /> {saved ? "Saved" : "Save as a card"}</button>
         {claude && claudeKey && <button type="button" className="btn sm" disabled={cl.state === "busy"} onClick={askClaude}><IconSpark /> In this sentence</button>}
+        {canSendToLp(code) && <button type="button" className="btn sm" disabled={lp.state === "busy" || lp.state === "sent"} onClick={toLp}><IconInbox /> {lp.state === "sent" ? "Sent" : "To Language Path"}</button>}
         <a className="btn ghost sm" href={wiktionaryPage(word, group?.lang)} target="_blank" rel="noopener">Wiktionary <IconExternal /></a>
       </div>
     </div>
