@@ -22,6 +22,8 @@ export interface Screen {
   bottom?: boolean;
   /** Finance: unlock it with the PIN first */
   finance?: boolean;
+  /** signed in, the vault on the sync service */
+  hub?: boolean;
   /** in the short list run for the extra themes and accents */
   core?: boolean;
 }
@@ -248,8 +250,8 @@ export const SCREENS: Screen[] = [
     const gap = await p.eval<number>(`(() => { const it = document.querySelector(".inbox-item"), row = it.querySelector(".item-row"), next = it.querySelector(".item-list ~ *"); return next.getBoundingClientRect().top - row.getBoundingClientRect().bottom; })()`);
     if (gap < 4) fail(`The hovered row's wash is ${Math.round(gap)}px from what comes under it`);
   } },
-  { id: "feed", name: "Inbox → Feed", hash: "#inbox/feed", bottom: true },
-  { id: "feed-settings", name: "Feed settings", hash: "#inbox/feed/settings", bottom: true },
+  { id: "feed", name: "Inbox → Feed", hash: "#inbox/feed", hub: true, bottom: true },
+  { id: "feed-settings", name: "Feed settings", hash: "#inbox/feed/settings", hub: true, bottom: true },
   { id: "paths", name: "Study paths", hash: "#paths" },
   { id: "people", name: "People", hash: "#people", bottom: true },
   { id: "people-timeline", name: "People → Timeline", hash: "#people", steps: async ({ p, fail }) => { if (!(await p.tapText("Timeline"))) fail("No Timeline switch on People"); await sleep(500); } },
@@ -749,7 +751,7 @@ export const SCREENS: Screen[] = [
   } },
   { id: "aa-tap-out", name: "Tap outside the Aa panel", hash: "#library", steps: tapOut(".aa-btn", ".read-panel") },
   { id: "menu-tap-out", name: "Tap outside a ••• menu", hash: "#topics/Longevity", steps: tapOut(".main .menu > button", ".menu-list") },
-  { id: "feed-entry", name: "Feed, an entry opened", hash: "#inbox/feed", steps: async ({ p }) => { await p.tap(".main article, .main .entry-card, .main .card"); await sleep(500); } },
+  { id: "feed-entry", name: "Feed, an entry opened", hash: "#inbox/feed", hub: true, steps: async ({ p }) => { await p.tap(".main article, .main .entry-card, .main .card"); await sleep(500); } },
   { id: "sidebar-slim", name: "Sidebar narrowed (⌘\\)", hash: "#library", on: ["mac"], steps: async ({ p }) => { await p.key("\\", 4); await sleep(500); } },
   { id: "cmd-k", name: "⌘K opens search", hash: "#home", on: ["mac"], steps: async ({ p, fail }) => { await p.key("k", 4); await sleep(600); if (!(await isOpen(p))) fail("⌘K didn't open search"); await p.type("sleep"); await sleep(700); } },
   { id: "escape", name: "Esc closes the + sheet", hash: "#home", on: ["mac"], steps: async ({ p, fail }) => { await p.key("n"); await sleep(600); if (!(await isOpen(p))) fail("n didn't open the + sheet"); await p.key("Escape"); await sleep(600); if (await isOpen(p)) fail("Escape didn't close the + sheet"); } },
@@ -847,17 +849,19 @@ export const SCREENS: Screen[] = [
     await sleep(600);
     if (!(await c.p.eval<boolean>(`/Sign in with the code/.test(document.querySelector("#hub-title")?.closest("section")?.innerText ?? "")`))) c.fail("No sign-in in the Sync service section");
   } },
-  { id: "home-backup", name: "Home, no backup made yet", hash: "#home", steps: async ({ p, fail }) => {
-    await p.eval(`__audit.hub({ url: "https://hub-sync.knowledge-hub-worker-ia.workers.dev", session: "audit", id: "s1", name: "Mac", active: true })`);
-    await sleep(900);
+  { id: "home-backup", name: "Home, no backup made yet", hash: "#home", hub: true, steps: async ({ p, fail }) => {
     if (!/no backup of the vault yet/.test(await p.eval<string>(`document.querySelector(".backup-nudge")?.innerText ?? ""`))) fail("Home doesn't ask for a backup");
   } },
-  { id: "sh-settings-backup", name: "Settings → Vault & sync, opened at Backup", hash: "#home", steps: async (c) => {
-    await c.p.eval(`__audit.hub({ url: "https://hub-sync.knowledge-hub-worker-ia.workers.dev", session: "audit", id: "s1", name: "Mac", active: true })`);
-    await sheet({ kind: "data", section: "backup" })(c);
-    await sleep(600);
-    const top = await c.p.eval<number>(`document.getElementById("backup-title")?.getBoundingClientRect().top ?? -1`);
-    if (top < 0 || top > await c.p.eval<number>(`innerHeight / 2`)) c.fail("Settings didn't open at Backup: " + top);
+  { id: "home-backup-open", name: "Home's Back up, opened at Backup", hash: "#home", hub: true, steps: async ({ p, fail }) => {
+    if (!(await p.tapText("Back up", ".backup-nudge"))) return fail("No Back up button on Home");
+    await sleep(900);
+    const [top, half] = await p.eval<[number, number]>(`[document.getElementById("backup-title")?.getBoundingClientRect().top ?? -1, innerHeight / 2]`);
+    if (top < 0 || top > half) fail(`Settings didn't open at Backup (${Math.round(top)}px down)`);
+  } },
+  { id: "home-backup-later", name: "Home's backup reminder put off with Later", hash: "#home", hub: true, steps: async ({ p, fail }) => {
+    if (!(await p.tapText("Later", ".backup-nudge"))) return fail("No Later button on Home");
+    await sleep(400);
+    if (await p.eval(`!!document.querySelector(".backup-nudge")`)) fail("Later didn't put the reminder away");
   } },
   { id: "sh-settings-hub-move", name: "Settings → Vault & sync, signed in: use the vault here, devices, passkeys", hash: "#home", steps: async (c) => {
     await c.p.eval(`__audit.hub({ url: "https://hub-sync.knowledge-hub-worker-ia.workers.dev", session: "audit", id: "s1", name: "Mac" })`);

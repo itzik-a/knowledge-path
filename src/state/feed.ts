@@ -73,7 +73,7 @@ async function runHere() {
     const r = await runFeedHere();
     feedFromVault();
     void syncNow();
-    showToast(r.added ? `Feed updated: ${r.added} new` : r.errors.length ? `Feed: nothing new (${r.errors.length} sources failed)` : "Feed updated: nothing new");
+    showToast(r.added ? `Feed updated: ${r.added} new` : r.errors.length ? `Feed: nothing new (${r.errors.length} ${r.errors.length === 1 ? "source" : "sources"} failed)` : "Feed updated: nothing new");
   } catch (e) {
     showToast(`Feed run failed: ${(e as Error).message}`);
   } finally {

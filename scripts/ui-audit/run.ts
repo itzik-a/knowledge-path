@@ -22,6 +22,8 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const OUT = join(ROOT, ".ui-audit");
 const APP = join(OUT, "app");
 const KEEP_RUNS = 10;
+/** The vault on the sync service, which `mocks.ts` answers for (its key doesn't open, so a sync ends in an error). */
+const SIGNED_IN = { url: "https://hub-sync.knowledge-hub-worker-ia.workers.dev", session: "audit", id: "s1", name: "Mac", active: true };
 
 /** Old runs go once a new one is written: all but the newest KEEP_RUNS, and never one with a review (README.md). */
 function pruneRuns() {
@@ -119,6 +121,10 @@ async function runVariant(v: Variant, screens: Screen[], runDir: string, prevDir
         await p.goto(`${base}${hash}`);
         await p.eval(`document.fonts.ready`);
         await settle(p);
+        if (s.hub) { // sign in, draw the page again, and sync as on coming back to the app
+          await p.eval(`(async () => { await __audit.hub(${JSON.stringify(SIGNED_IN)}); location.hash = "#more"; await new Promise((r) => setTimeout(r, 150)); location.hash = ${JSON.stringify(hash)}; document.dispatchEvent(new Event("visibilitychange")); })()`);
+          await sleep(900);
+        }
         if (s.finance) { await p.eval(`__audit.finance()`); await sleep(900); }
         if (s.steps) await s.steps(ctx);
         await settle(p);

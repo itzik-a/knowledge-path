@@ -51,7 +51,7 @@ export function FeedSettingsPage() {
             {runs.slice(0, 8).map((r) => (
               <li key={r.at}>
                 <span>{new Date(r.at).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
-                <span className="muted small">{r.added} new · {r.merged} joined a story{r.errors.length ? ` · ${r.errors.length} errors` : ""}</span>
+                <span className="muted small">{r.added} new · {r.merged} joined a story{r.errors.length ? ` · ${r.errors.length} ${r.errors.length === 1 ? "error" : "errors"}` : ""}</span>
                 {r.errors.length > 0 && <details className="small"><summary className="muted">Errors</summary><ul>{r.errors.map((e, i) => <li key={i} className="muted">{e}</li>)}</ul></details>}
               </li>
             ))}
