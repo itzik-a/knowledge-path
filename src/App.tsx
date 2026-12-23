@@ -95,6 +95,21 @@ import { FIN_SECTIONS, FinSettingsIcon, finHref, finRoute } from "./finance/nav"
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
 export function App() {
+  // nothing of the app without the notes kept on this device: a page made now could go over one that's there
+  return useVault().failed ? <NotRead /> : <Shell />;
+}
+
+/** The notes kept on this device couldn't be read (state/store.ts init): nothing was changed; try again. */
+function NotRead() {
+  return (
+    <div className="card boundary" role="alert">
+      <p><b>Your notes on this device couldn't be opened.</b> <span className="muted">Nothing was changed. This usually passes: try again, or close the app fully and open it.</span></p>
+      <button type="button" className="btn primary sm" onClick={() => location.reload()}>Try again</button>
+    </div>
+  );
+}
+
+function Shell() {
   const [route, setRoute] = useState<Route>(readHash);
   const { ready, index: ix } = useVault();
   const accent = useAccent();

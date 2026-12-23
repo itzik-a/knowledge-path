@@ -3,7 +3,8 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { Boundary } from "./components/Boundary";
 import { trackHistory } from "./lib/route";
-import { init } from "./state/store";
+import { flush, init, onSaveTrouble } from "./state/store";
+import { showToast } from "./lib/toast";
 import { startSync } from "./state/sync";
 import { startAppearance } from "./state/appearance";
 import "./lib/theme";
@@ -45,7 +46,13 @@ function startApp() {
   trackHistory();
   startExternalLinks();
   watchViewport();
-  void init().then(async () => {
+  let warned = false;
+  onSaveTrouble((e) => {
+    if (e && !warned) { warned = true; showToast("Couldn't save on this device yet: keep the app open", { label: "Try now", run: () => void flush() }); }
+    if (!e && warned) { warned = false; showToast("Saved on this device again"); }
+  });
+  void init().then(async (ok) => {
+    if (!ok) return; // the notes kept here couldn't be read: App says so, and nothing syncs over them
     startAppearance(); startSync(); startPdfs(); startAttachments(); startImages(); void startFeed(); startReminders(); startJobs();
     void startNative().catch((e) => console.error(e)); // the Mac app's menus, menu bar and capture window; nothing elsewhere
     startBooks(); // the Mac app: Apple Books and Kindle sync again once the vault has synced (PLAN.md §38)

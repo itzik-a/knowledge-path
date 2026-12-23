@@ -1,6 +1,6 @@
 name: Deploy to Cloudflare Pages
 
-# Every push to main builds the app and deploys it to https://minervault-hub.pages.dev (PLAN.md §43), what
+# Every push to main runs the tests, builds the app and deploys it to https://minervault-hub.pages.dev (PLAN.md §43), what
 # `npm run deploy:cf` does on the Mac. Needs two repository secrets: CLOUDFLARE_API_TOKEN (a token with
 # Account → Cloudflare Pages → Edit) and CLOUDFLARE_ACCOUNT_ID. Changes that never reach the site (the retired
 # address, the watch app, the Mac app's Rust) don't deploy.
@@ -28,6 +28,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: npm test
       - run: npm run build
       - run: npx wrangler@4 pages deploy dist --project-name minervault-hub --branch main --commit-hash "$GITHUB_SHA" --commit-message "$(git log -1 --format=%s)"
         env:

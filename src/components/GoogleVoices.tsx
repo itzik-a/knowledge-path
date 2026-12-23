@@ -117,7 +117,7 @@ export function GoogleVoicesSection() {
             <div className="btn-row"><button className="btn primary sm" type="submit" disabled={!v.trim()}>Save</button></div>
           </form>
           <How label="Getting a key">
-            <p>The same key as Language Path works. Otherwise, in the Google Cloud console: turn on the Cloud Text-to-Speech API, create an API key under Credentials and restrict it to that API and the website itzik-a.github.io.</p>
+            <p>The same key as Language Path works. Otherwise, in the Google Cloud console: turn on the Cloud Text-to-Speech API, create an API key under Credentials and restrict it to that API and the website minervault-hub.pages.dev (and any other app that uses the same key).</p>
             <p>The key stays on this device (not in the vault, not synced).</p>
           </How>
         </>

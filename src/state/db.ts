@@ -37,15 +37,31 @@ export interface BlobRec {
 }
 
 let dbp: Promise<IDBPDatabase> | null = null;
-const db = () => (dbp ??= openDB("knowledgePath", 2, {
-  upgrade(d, old) {
-    if (old < 1) {
-      d.createObjectStore("files", { keyPath: "path" });
-      d.createObjectStore("meta");
-    }
-    if (old < 2) d.createObjectStore("blobs", { keyPath: "path" });
-  },
-}));
+/** The open database. One that couldn't be opened, or that the browser closed (Safari can drop it while the app is
+    in the background), is opened again on the next use rather than failing until the app restarts. */
+function db(): Promise<IDBPDatabase> {
+  if (dbp) return dbp;
+  const p: Promise<IDBPDatabase> = openDB("knowledgePath", 2, {
+    upgrade(d, old) {
+      if (old < 1) {
+        d.createObjectStore("files", { keyPath: "path" });
+        d.createObjectStore("meta");
+      }
+      if (old < 2) d.createObjectStore("blobs", { keyPath: "path" });
+    },
+    terminated() { if (dbp === p) dbp = null; },
+  });
+  dbp = p;
+  p.catch(() => { if (dbp === p) dbp = null; });
+  return p;
+}
+
+/** After a read or a write failed: let go of the connection, so the next try opens a new one. */
+export function reopen() {
+  const old = dbp;
+  dbp = null;
+  void old?.then((d) => d.close()).catch(() => { /* it never opened */ });
+}
 
 export async function getBlob(path: string): Promise<BlobRec | undefined> {
   return (await db()).get("blobs", path) as Promise<BlobRec | undefined>;

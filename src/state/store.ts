@@ -6,7 +6,7 @@ import { buildIndex, parseDoc, type Doc, type Index } from "../../shared/index.t
 import { SEED } from "../../shared/seed.ts";
 import { basename, renameLinks, touchUpdated, withUpdated } from "../../shared/vault.ts";
 import { stampOf } from "../../shared/habits.ts";
-import { loadAll, saveFiles, type FileRec } from "./db";
+import { loadAll, reopen, saveFiles, type FileRec } from "./db";
 
 export type { FileRec };
 
@@ -15,7 +15,8 @@ let ready = false;
 let version = 0;
 const docCache = new Map<string, { content: string; mtime: number; doc: Doc }>();
 
-export interface Snapshot { version: number; ready: boolean; index: Index }
+/** `failed`: the files kept on this device couldn't be read (App says so instead of showing a vault without them). */
+export interface Snapshot { version: number; ready: boolean; index: Index; failed?: string }
 let snap: Snapshot = { version: 0, ready: false, index: buildIndex(new Map()) };
 
 const listeners = new Set<() => void>();
@@ -54,8 +55,25 @@ export async function flush() {
   const put = [...toPut].map((p) => files.get(p)).filter((r): r is FileRec => !!r);
   const del = [...toDel];
   toPut.clear(); toDel.clear();
-  try { await saveFiles(put, del); } catch (e) { console.error("Saving to IndexedDB failed", e); }
+  try {
+    await saveFiles(put, del);
+    if (failures && (put.length || del.length)) { failures = 0; saveListeners.forEach((l) => l(null)); }
+  } catch (e) {
+    console.error("Saving to IndexedDB failed", e);
+    // still to save, as they are by then (a file may have changed or gone meanwhile): tried again soon, less often
+    // while it keeps failing, and with the next change or on leaving the app
+    for (const p of [...put.map((r) => r.path), ...del]) { if (files.has(p)) toPut.add(p); else toDel.add(p); }
+    reopen();
+    failures++;
+    clearTimeout(flushTimer);
+    flushTimer = setTimeout(flush, Math.min(60_000, 2000 * 2 ** (failures - 1))) as unknown as number;
+    saveListeners.forEach((l) => l(e instanceof Error ? e : new Error(String(e))));
+  }
 }
+let failures = 0;
+const saveListeners = new Set<(e: Error | null) => void>();
+/** When saving on this device fails (each time), and null once it works again. */
+export function onSaveTrouble(l: (e: Error | null) => void) { saveListeners.add(l); return () => { saveListeners.delete(l); }; }
 if (typeof window !== "undefined") {
   window.addEventListener("pagehide", () => { void flush(); });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") void flush(); });
@@ -65,10 +83,23 @@ let persistOn = true;
 /** Tests: keep everything in memory. */
 export function memoryOnly() { persistOn = false; }
 
-/** Load the vault from this device; on the very first run, start from the starter vault. */
-export async function init() {
+/** Load the vault from this device; on the very first run, start from the starter vault. False when what's kept here
+    can't be read: that's not a first run, so nothing is started or written (the starter files would go over my
+    notes, edits not sent yet included) and the app offers to try again. `waits`: the pauses between tries. */
+export async function init(waits = [200, 800, 2000]): Promise<boolean> {
   let recs: FileRec[] = [];
-  try { if (persistOn) recs = await loadAll(); } catch (e) { console.error("IndexedDB unavailable", e); }
+  for (let i = 0; persistOn; i++) {
+    try { recs = await loadAll(); break; } catch (e) {
+      console.error("Reading IndexedDB failed", e);
+      reopen();
+      if (i >= waits.length) {
+        snap = { ...snap, version: ++version, failed: e instanceof Error ? e.message : String(e) };
+        listeners.forEach((l) => l());
+        return false;
+      }
+      await new Promise((r) => setTimeout(r, waits[i]));
+    }
+  }
   if (recs.length) {
     files = new Map(recs.map((r) => [r.path, r]));
   } else {
@@ -79,6 +110,7 @@ export async function init() {
   }
   ready = true;
   rebuild();
+  return true;
 }
 
 // ── reading ───────────────────────────────────────────────────
