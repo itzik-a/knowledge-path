@@ -2,6 +2,8 @@
    the device, with its own Claude key. DOM- and Node-free. Never for rsarchive.org
    text (its robots.txt). */
 
+import { noImages } from "./ask.ts";
+
 export type ExplainMode = "explain" | "define" | "context" | "ask";
 export const EXPLAIN_MODES: { id: ExplainMode; label: string }[] = [
   { id: "explain", label: "Explain" },
@@ -58,7 +60,7 @@ export function explainTitle(x: Pick<ExplainInput, "mode" | "question" | "quote"
 
 /** The answer as an Obsidian callout to keep in a page's notes. */
 export function explainBlock(x: Pick<ExplainInput, "mode" | "question" | "quote">, answer: string): string {
-  const body = answer.trim().split("\n").map((l) => (l.trim() ? `> ${l}` : ">")).join("\n");
+  const body = noImages(answer).trim().split("\n").map((l) => (l.trim() ? `> ${l}` : ">")).join("\n");
   return `> [!info] Claude · ${explainTitle(x)}\n${body}`;
 }
 
@@ -72,4 +74,4 @@ export function withExplanation(body: string, block: string): string {
 }
 
 /** The answer on one line, for a highlight's comment. */
-export const asComment = (answer: string) => answer.replace(/^[-*]\s+/gm, "").replace(/\s*\n+\s*/g, " ").trim();
+export const asComment = (answer: string) => noImages(answer).replace(/^[-*]\s+/gm, "").replace(/\s*\n+\s*/g, " ").trim();

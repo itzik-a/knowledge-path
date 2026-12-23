@@ -76,8 +76,9 @@ export interface SyncResult {
   pulled: number;
   pushed: number;
   conflicts: string[];
-  /** Files in the vault the app doesn't keep (images, PDFs): path → sha */
-  other: Record<string, string>;
+  /** Files in the vault the app doesn't keep (images, PDFs): path → sha. Missing when this sync didn't read the vault's
+      list (nothing had changed there), which isn't the same as there being none. */
+  other?: Record<string, string>;
   /** Files not pushed because the codec held them back. */
   held: string[];
 }
@@ -145,11 +146,12 @@ async function run(remote: Remote, local: LocalStore, prev: SyncState, opts: Opt
   const codec = opts.codec;
   const dirty = local.records().some((r) => r.dirty && isSynced(r.path));
   const h = await remote.head(opts.force ? undefined : prev.head);
-  if (h === "unchanged" && !dirty && prev.files) return { state: prev, pulled: 0, pushed: 0, conflicts: [], other: {}, held: [] };
+  if (h === "unchanged" && !dirty && prev.files) return { state: prev, pulled: 0, pushed: 0, conflicts: [], held: [] };
 
   const head: Head = h === "unchanged" ? { commit: prev.head!, tree: prev.tree! } : h;
   let entries: TreeEntry[];
-  if (head.tree === prev.tree && prev.files) entries = Object.entries(prev.files).map(([path, sha]) => ({ path, sha }));
+  const known = head.tree === prev.tree && !!prev.files; // the list as it was kept: the text files only
+  if (known) entries = Object.entries(prev.files!).map(([path, sha]) => ({ path, sha }));
   else entries = await remote.tree(head.tree);
 
   const remoteFiles = new Map<string, string>();
@@ -249,7 +251,7 @@ async function run(remote: Remote, local: LocalStore, prev: SyncState, opts: Opt
     local.settle(push.map((p) => ({ ...p, sha: p.content == null ? undefined : files?.[p.path] })));
     state = files ? { head: next.commit, tree: next.tree, files } : { head: next.commit, tree: next.tree };
   }
-  return { state, pulled, pushed: push.length, conflicts, other, held };
+  return { state, pulled, pushed: push.length, conflicts, other: known ? undefined : other, held };
 }
 
 export function commitMessage(push: { path: string; content: string | null }[]): string {

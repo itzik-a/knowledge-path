@@ -20,6 +20,10 @@ export interface Device {
 
 type Msg = { id?: number; method?: string; params?: Record<string, unknown>; result?: Record<string, unknown>; error?: { message: string }; sessionId?: string };
 
+/** `--site`: answers for the app's own address (run.ts), with the site's headers. */
+let siteFile: ((url: string) => { status: number; headers: { name: string; value: string }[]; body: Buffer } | null) | undefined;
+export const serveSite = (f: typeof siteFile) => { siteFile = f; };
+
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class Page {
@@ -29,12 +33,15 @@ export class Page {
   private session = "";
   errors: string[] = [];
   safeOk = false;
+  private closed = false;
 
   readonly device: Device;
 
   private constructor(proc: ChildProcess, device: Device) {
     this.proc = proc;
     this.device = device;
+    // a request answered as the page closes: its Chrome is gone, which mustn't end the other devices' runs
+    (proc.stdio[3] as NodeJS.WritableStream).on("error", (e) => { if (!this.closed) throw e; });
     let buf = "";
     (proc.stdio[4] as NodeJS.ReadableStream).on("data", (d: Buffer) => {
       buf += d.toString();
@@ -59,6 +66,11 @@ export class Page {
       // nothing leaves this Mac: every web request fails as if offline (the app runs from file://), except the
       // made-up answers in mocks.ts
       const { requestId: id, request } = m.params as { requestId: string; request: { url: string; method?: string; postData?: string } };
+      const own = siteFile?.(request.url);
+      if (own) {
+        void this.send("Fetch.fulfillRequest", { requestId: id, responseCode: own.status, body: own.body.toString("base64"), responseHeaders: own.headers }).catch(() => {});
+        return;
+      }
       // a CORS preflight for a mocked POST is answered by its headers alone
       const body = process.env.AUDIT_MAPS === "live" && request.url.startsWith("https://tiles.openfreemap.org/") ? null
         : request.method === "OPTIONS" && preflightOk(request.url) ? "" : mockFor(request.url, request.postData);
@@ -114,6 +126,7 @@ export class Page {
   }
 
   send(method: string, params: Record<string, unknown> = {}, inSession = true): Promise<Record<string, unknown>> {
+    if (this.closed) return Promise.reject(new Error(`${method}: the page is closed`));
     const id = ++this.nextId;
     return new Promise((res, rej) => {
       const timer = setTimeout(() => { this.wait.delete(id); rej(new Error(`${method} timed out`)); }, 60_000);
@@ -238,5 +251,5 @@ export class Page {
     writeFileSync(file, Buffer.from(r.data as string, "base64"));
   }
 
-  close() { this.proc.kill(); }
+  close() { this.closed = true; this.proc.kill(); }
 }

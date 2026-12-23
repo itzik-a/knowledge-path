@@ -8,7 +8,7 @@ import {
 } from "../shared/sealed.ts";
 import { passKeysOf } from "../shared/private.ts";
 import { syncOnce, type LocalStore, type SyncState } from "../src/lib/vaultsync.ts";
-import { HubError, serviceRemote, type Api, type Mirror } from "../src/state/hubsync.ts";
+import { HubError, knownVersion, serviceRemote, type Api, type Mirror } from "../src/state/hubsync.ts";
 
 const b64u = (b: Uint8Array) => Buffer.from(b).toString("base64url");
 const unb64u = (s: string) => new Uint8Array(Buffer.from(s, "base64url"));
@@ -257,8 +257,78 @@ describe("two devices through the sync service", () => {
     await svc.put(k, "PDFs/Book.pdf", manifestText({ fid, size: 10, chunks: 1, type: "application/pdf" }));
     const mac = await device(svc, k);
     const r = await mac.sync();
-    expect(Object.keys(r.other)).toEqual(["PDFs/Book.pdf"]);
+    expect(Object.keys(r.other!)).toEqual(["PDFs/Book.pdf"]);
     expect(mac.mirror.files[await fileIdOf(k, "PDFs/Book.pdf")].manifest).toContain(fid);
     expect(mac.s.readFile("PDFs/Book.pdf")).toBeUndefined();
+  });
+
+  it("Undo of a removal that has already synced puts the note back, here and there", async () => {
+    const svc = new FakeService();
+    const k = await keysFrom(newMaster());
+    const mac = await device(svc, k);
+    mac.s.writeFile("Notes/Undo.md", "keep me\n");
+    await mac.sync();
+    const phone = await device(svc, k);
+    await phone.sync();
+    const undo = mac.s.removeFiles(["Notes/Undo.md"]);
+    await mac.sync(); // a sync runs before the toast goes
+    await phone.sync();
+    expect(phone.s.readFile("Notes/Undo.md")).toBeUndefined();
+    undo();
+    expect(mac.s.readFile("Notes/Undo.md")).toBe("keep me\n");
+    await mac.sync(); // this one used to take it away again
+    await mac.sync();
+    await phone.sync();
+    for (const d of [mac, phone]) expect(d.s.readFile("Notes/Undo.md")).toBe("keep me\n");
+    expect((await svc.open(k))["Notes/Undo.md"]).toBe("keep me\n");
+  });
+
+  it("Undo before the sync, or after an edit elsewhere brought the note back, loses neither text", async () => {
+    const svc = new FakeService();
+    const k = await keysFrom(newMaster());
+    const mac = await device(svc, k);
+    mac.s.writeFile("Notes/A.md", "one\n");
+    mac.s.writeFile("Notes/B.md", "one\n");
+    await mac.sync();
+    const phone = await device(svc, k);
+    await phone.sync();
+    mac.s.removeFiles(["Notes/A.md"])();
+    await mac.sync();
+    expect((await svc.open(k))["Notes/A.md"]).toBe("one\n");
+
+    const undo = mac.s.removeFiles(["Notes/B.md"]);
+    phone.s.writeFile("Notes/B.md", "one\ntwo from the phone\n");
+    await phone.sync();
+    await mac.sync(); // an edit beats a removal: the note is back
+    undo();
+    await mac.sync();
+    expect(mac.s.readFile("Notes/B.md")).toBe("one\ntwo from the phone\n");
+    expect((await svc.open(k))["Notes/B.md"]).toBe("one\ntwo from the phone\n");
+  });
+
+  it("says nothing about the vault's other files when it didn't read the list, rather than that there are none", async () => {
+    const svc = new FakeService();
+    const k = await keysFrom(newMaster());
+    await svc.put(k, "PDFs/Book.pdf", manifestText({ fid: newFid(), size: 10, chunks: 1, type: "application/pdf" }));
+    const mac = await device(svc, k);
+    expect(Object.keys((await mac.sync()).other!)).toEqual(["PDFs/Book.pdf"]);
+    await mac.sync();
+    expect((await mac.sync()).other).toBeUndefined();
+    await svc.put(k, "PDFs/Book.pdf", null); // the last one, removed elsewhere: now there are none
+    expect((await mac.sync()).other).toEqual({});
+  });
+
+  it("knows the version it read of a file, for a quick push from the right one", async () => {
+    const svc = new FakeService();
+    const k = await keysFrom(newMaster());
+    const mac = await device(svc, k);
+    mac.s.writeFile("Notes/Q.md", "one\n");
+    await mac.sync();
+    expect(knownVersion("Notes/Q.md", mac.mirror)).toBe(mac.s.getRecord("Notes/Q.md")!.baseSha);
+    expect(knownVersion("Notes/None.md", mac.mirror)).toBeUndefined();
+    // another device's edit is read into the mirror by a sync that then stops before merging it
+    await svc.put(k, "Notes/Q.md", "theirs\n");
+    await serviceRemote(svc.api(), k, mac.mirror).head(undefined);
+    expect(knownVersion("Notes/Q.md", mac.mirror)).not.toBe(mac.s.getRecord("Notes/Q.md")!.baseSha); // so no quick push
   });
 });

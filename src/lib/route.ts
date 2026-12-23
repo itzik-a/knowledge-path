@@ -21,7 +21,8 @@ export function readHash(): Route {
 const enc = (p: string) => p.split("/").map(encodeURIComponent).join("/");
 export const docHref = (path: string) => `#doc/${enc(path)}`;
 export const topicHref = (id: string) => `#topics/${enc(id)}`;
-/** Ask the vault, with a question to ask at once and/or a topic to keep to. */
+/** Ask the vault, with a question and/or a topic to keep to. The question is asked at once only after `askNow` (a press in
+    this app); a link from anywhere else just fills it in, so no page can spend my key or put words in my mouth. */
 export const askHref = (q?: string, topic?: string) => {
   const p = new URLSearchParams();
   if (q) p.set("q", q);
@@ -29,6 +30,12 @@ export const askHref = (q?: string, topic?: string) => {
   const s = p.toString();
   return s ? `#ask?${s}` : "#ask";
 };
+let pressed = "";
+/** A press in this app that asks: call before going to the question's address. */
+export const askNow = (href: string) => { pressed = readParams(href).get("q")?.trim() ?? ""; };
+/** Was this question asked with a press here? True once per press. */
+export const wasPressed = (q: string) => { const yes = !!q && pressed === q; if (yes) pressed = ""; return yes; };
+const readParams = (href: string) => new URLSearchParams(href.includes("?") ? href.slice(href.indexOf("?") + 1) : "");
 export const tagHref = (tag: string) => `#tag/${enc(tag)}`;
 /** The graph view; with a path, that file's local graph. */
 export const graphHref = (path?: string) => (path ? `#notes/graph?of=${encodeURIComponent(path)}` : "#notes/graph");

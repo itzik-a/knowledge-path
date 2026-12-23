@@ -418,3 +418,15 @@ describe("renameLinks with $ in the new name", () => {
     expect(renameLinks("See [[Budget#Rent]].", "Budget", "Price $1 deal")).toBe("See [[Price $1 deal#Rent]].");
   });
 });
+
+describe("excerpt", () => {
+  it("leaves markup out, line by line", () => {
+    expect(excerpt("# Title\n\n> quoted\n\n- [ ] one\n2. two\n\n| a | b |\n|---|---|\n\n* * *\n\n**bold** end")).toBe("quoted one two a b bold end");
+    expect(excerpt("#\nnot a heading's text")).toBe("not a heading's text"); // an empty heading used to take the next line with it
+  });
+  it("is quick on a note with thousands of blank lines (it froze the app)", () => {
+    const t0 = performance.now();
+    for (const gap of ["\n".repeat(20_000), " \n".repeat(10_000), "- ".repeat(5_000), "|".repeat(5_000)]) excerpt(`a\n${gap}\nb`);
+    expect(performance.now() - t0).toBeLessThan(1000);
+  });
+});

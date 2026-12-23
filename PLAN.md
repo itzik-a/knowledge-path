@@ -1509,3 +1509,23 @@ A review of the whole app on 2026-12-23 listed fixes, improvements, things to re
 201. **The audit signs in** (`hub: true` on a screen): the feed's screens had only ever shown "Connect the vault".
 
 **As built** (2026-12-23): checked by the tests and the UI audit, not yet on the real devices.
+
+## 50. A bug and security hunt (2026-12-23, fixed 2026-12-24)
+
+Asked by the user on 2026-12-23: hunt for bugs and security issues. 17 found (by reading, and by running the parts on made-up data), all fixed after the user's yes.
+
+- **Losing something**: Undo after a deletion had synced lost the note at the next sync; Undo couldn't bring back a PDF or EPUB this device had never opened; leaving the app right after a failed sync could push over another device's edit; once a sync found nothing new, the list of the vault's PDFs and pictures could be emptied, or keep the last one after it was deleted elsewhere.
+- **Links**: renaming a note re-pointed links meant for a topic or another note of the same name.
+- **Claude**: pictures from the web in an answer loaded by themselves, so a saved page with planted text could have sent words from the notes away inside a picture's address; and a link with a question in it asked Claude without a press.
+- **Locked notes**: reminders showed a locked note's title; locking a device could leave a readable copy of the text last sent; `private: yes` or `"true"` didn't lock.
+- **Passphrases**: a change that failed halfway (the vault's, or Finance's) left the key and the data apart.
+- **The shell**: no Content-Security-Policy; the service worker could keep the wrong page for offline; two live connections at once; a freeze on a note with thousands of blank lines; footnotes doubled in embedded notes; an outdated message on the Unlock page.
+
+### Milestones (202–206)
+202. **Undo, renames and sync**: `removeFiles`, `renameFile` + `linkOpens`, `removePdf` + `isLeaving`, `SyncResult.other`, `knownVersion`, `startLive`; `tests/{hubsync,rename,pdf-undo,hub-client}.test.ts`.
+203. **Claude's text and Ask links**: `noImages`, `<Markdown answer>`, `askNow` / `wasPressed`; `tests/no-images.test.ts`, `tests/nav.test.ts`.
+204. **Locked notes and passphrases**: `privateIn`, `lockDevice`, `lockedTitle`, `changePassphrase` (both), `rewrapVaultKey`; `tests/{private,locked-device,finance-sync}.test.ts`.
+205. **The Content-Security-Policy**: `public/_headers`, `tests/headers.test.ts`, the audit's `--site`.
+206. **The rest**: `excerpt`, footnotes in embeds, the service worker's page (`tests/service-worker.test.ts`).
+
+**As built** (2026-12-24): each fix has a test that fails on the code before it, except the Unlock message; every screen of the UI audit run under the new policy on the iPhone and the Mac layout (523), nothing blocked and nothing new found. With `--site` the locked PDF opens in the audit too (from `file://` it never did); the contrast check then flags its text layer, which is transparent on purpose. Not yet on the real devices, nor in the Mac app's window. **Found and left**: adding a booking or a place to a trip page with an unclosed code fence fails after a second ("Maximum call stack size exceeded", `ensureSection` in shared/trips.ts), and `readLine` in shared/nutrition.ts is slow on a line with hundreds of `[[`.

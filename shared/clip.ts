@@ -1,6 +1,7 @@
 /* Claude on the clipboard (PLAN.md §28; DOM- and Node-free, tests in tests/clip.test.ts): the commands the launcher and
    ⌘K offer for the text on the clipboard, what's typed to get them, the prompts, and the note an answer is kept in.
    Only ever asked from these rows (never by itself), with this device's key. */
+import { noImages } from "./ask.ts";
 
 export type ClipCmd = "fix" | "translate" | "summarise" | "explain" | "ask";
 
@@ -72,6 +73,6 @@ export function clipNote(r: ClipReq, text: string, answer: string, model: string
   const q = r.cmd === "ask" && r.question ? `**${r.question.trim()}**\n\n` : "";
   return {
     title: `${what}: ${short || "clipboard"}`,
-    body: `${q}${answer.trim()}\n\n> [!quote] The copied text\n${quoted}\n\n*${model} · ${clipLabel(r)}*\n`,
+    body: `${q}${noImages(answer).trim()}\n\n> [!quote] The copied text\n${quoted}\n\n*${model} · ${clipLabel(r)}*\n`,
   };
 }

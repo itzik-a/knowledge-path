@@ -1,5 +1,6 @@
 /* Private notes: the encrypted block (Meld Encrypt's inline v3 format) and whole files in and out. */
 import { describe, expect, it } from "vitest";
+import { parseDoc } from "../shared/index.ts";
 import { decryptText, encryptText, isLockedName, isPrivate, lockedNameFor, newLockedName, withTitle, isSealed, isSealedSketch, makeCodec, openFile, openSketch, sealedPayload, sealFile, sealSketch } from "../shared/private.ts";
 import { INK, parseSketch, serializeSketch } from "../shared/sketch.ts";
 
@@ -49,7 +50,17 @@ describe("whole files", () => {
     const plain = "---\ntopics: [x]\n---\nOpen note\n";
     expect(await sealFile(plain, "pw")).toBe(plain);
     expect(await openFile(plain, "pw")).toBe(plain);
-    expect(isPrivate("---\nprivate: yes\n---\nx")).toBe(false); // only a real true
+    expect(isPrivate("---\nprivate: no\n---\nx")).toBe(false);
+    expect(isPrivate("---\nprivate: maybe later\n---\nx")).toBe(false);
+  });
+  it("lock a note whose property says yes another way", async () => {
+    // YAML 1.2 reads these as text, so until 2026-12-24 such a note went out in the clear without a word
+    for (const v of ["true", "yes", "Yes", '"true"', "'yes'"]) {
+      const text = `---\nprivate: ${v}\n---\nSecret line\n`;
+      expect(isPrivate(text), v).toBe(true);
+      expect(await sealFile(text, "pw-12345"), v).not.toContain("Secret line");
+      expect(parseDoc("Notes/A.md", text).private, v).toBe(true);
+    }
   });
 });
 

@@ -42,6 +42,14 @@ describe("note embeds", () => {
     expect(h).toContain('class="task-box" disabled');
     expect(h).not.toMatch(/<p[^>]*>\s*<div class="note-embed"/);
   });
+  it("keeps each note's footnotes and link definitions to itself", () => {
+    const n: Record<string, string> = { Child: "Child text[^1]\n\n[^1]: child note", Bare: "[x]" };
+    const e = { resolve: (t: string) => (n[t] ? `Notes/${t}.md` : undefined), embed: (t: string) => (n[t] ? { path: `Notes/${t}.md`, title: t, body: n[t] } : undefined) };
+    const h = renderMarkdown("Mine[^1]\n\n![[Child]]\n\n![[Bare]]\n\n[^1]: parent note\n\n[x]: https://b.example", e);
+    for (const t of ["child note", "parent note"]) expect(h.split(t).length - 1, t).toBe(1);
+    expect(h).toMatch(/note-embed[\s\S]*child note[\s\S]*parent note/);
+    expect(h).not.toContain("https://b.example"); // the embedded note has no such link
+  });
   it("an embed inside a sentence stays a link, and embeds stop going deeper", () => {
     expect(renderMarkdown("see ![[Kant]] here", env2)).not.toContain("note-embed");
     const deep = renderMarkdown("![[Loop]]", { ...env2, self: "Notes/Other.md" });

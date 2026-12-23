@@ -44,3 +44,16 @@ describe("cleanTabs", () => {
     expect(cleanTabs("home")).toEqual(DEFAULT_TABS);
   });
 });
+
+describe("a question in the address", () => {
+  it("is asked only after a press here, once, and only that question", async () => {
+    const { askHref, askNow, wasPressed } = await import("../src/lib/route.ts");
+    const q = "what's 50% of a & b?";
+    expect(wasPressed(q)).toBe(false); // a link from anywhere
+    askNow(askHref(q, "Philosophy"));
+    expect(wasPressed("another question")).toBe(false);
+    expect([wasPressed(q), wasPressed(q)]).toEqual([true, false]);
+    askNow(askHref());
+    expect(wasPressed("")).toBe(false);
+  });
+});

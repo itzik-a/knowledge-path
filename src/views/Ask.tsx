@@ -10,7 +10,7 @@ import { IconClose, IconCopy, IconPlus, IconSliders, IconSpark, IconTrash } from
 import { Markdown } from "../components/Markdown";
 import { Switch } from "../components/ui";
 import { modelName, useClaudeKey, useModelFor } from "../lib/claude";
-import { docHref } from "../lib/route";
+import { docHref, wasPressed } from "../lib/route";
 import { search } from "../lib/search";
 import { openSheet } from "../lib/sheets";
 import { showToast } from "../lib/toast";
@@ -77,7 +77,8 @@ export function Ask({ params }: { params: URLSearchParams }) {
     }
   }
 
-  // #ask?q=… (⌘K's "Ask Claude") asks at once; the q leaves the address so a reload doesn't ask again
+  // #ask?q=… from ⌘K's or the launcher's "Ask Claude" asks at once; from anywhere else it only fills the box in (Claude
+  // is asked on a press in the app, never by a link). The q leaves the address so a reload doesn't ask again
   const asked = useRef("");
   useEffect(() => {
     const pq = params.get("q")?.trim();
@@ -87,6 +88,7 @@ export function Ask({ params }: { params: URLSearchParams }) {
     asked.current = pq;
     history.replaceState(history.state, "", `#ask${pt ? `?topic=${encodeURIComponent(pt)}` : ""}`);
     if (thread.turns.length) setThread(fresh(pt));
+    if (!wasPressed(pq)) { setQ(pq); input.current?.focus(); return; }
     // after the thread above is in place
     setTimeout(() => void ask(pq), 0);
   }, [params.toString(), key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -143,7 +145,7 @@ export function Ask({ params }: { params: URLSearchParams }) {
               {run.steps.slice(-3).map((s, k) => <li key={run.steps.length - 3 + k}>{s}</li>)}
               {!run.text && <li><IconSpark className="spin-slow" /> {run.steps.length ? "Looking further…" : "Asking Claude…"}</li>}
             </ul>
-            {run.text && <div className="ask-answer" dir="auto"><Markdown body={run.text} /></div>}
+            {run.text && <div className="ask-answer" dir="auto"><Markdown body={run.text} answer /></div>}
             <button type="button" className="btn ghost sm" onClick={stop}>Stop</button>
           </section>
         )}
@@ -234,7 +236,7 @@ function TurnView({ t, onChange }: { t: AskTurn; onChange: (t: AskTurn) => void 
           <ul className="muted">{t.steps.map((s, k) => <li key={k}>{s}</li>)}</ul>
         </details>
       )}
-      <div className="ask-answer" dir="auto"><Markdown body={body} /></div>
+      <div className="ask-answer" dir="auto"><Markdown body={body} answer /></div>
       {t.note && <p className="muted small">{t.note}</p>}
       {t.answer.sources.length > 0 && (
         <ol className="ask-sources">

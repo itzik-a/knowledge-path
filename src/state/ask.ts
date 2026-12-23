@@ -2,6 +2,7 @@
    key and the model chosen for it (Sonnet 5.5 by default), streamed into the sheet. When it's done the answer goes into
    the note where the cursor was (else at the end), with Undo. Nothing goes through the vault; locked notes are never sent. */
 import { ASK_SYSTEM, answerBlock, askPrompt } from "../../shared/ask.ts";
+import { isPrivate } from "../../shared/private.ts";
 import { splitFrontmatter } from "../../shared/vault.ts";
 import { claudeClient, claudeError, modelFor, recordSpend } from "../lib/claude";
 import { insertInEditor } from "../lib/insert";
@@ -13,8 +14,8 @@ import { getIndex, readFile, writeFile } from "./store";
 export async function askNote(path: string, question: string, onText: (soFar: string) => void, signal?: AbortSignal): Promise<{ answer: string; usd: number; model: string }> {
   const c = readFile(path);
   if (c == null) throw new Error("The note isn't here any more");
-  const { fm, body } = splitFrontmatter(c);
-  if (fm.private === true) throw new Error("Locked notes aren't sent to Claude");
+  const { body } = splitFrontmatter(c);
+  if (isPrivate(c)) throw new Error("Locked notes aren't sent to Claude");
   const title = getIndex().docs.get(path)?.title ?? path;
   const { client, Anthropic } = await claudeClient();
   const model = modelFor("note");

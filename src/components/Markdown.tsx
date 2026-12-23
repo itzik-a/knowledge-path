@@ -14,7 +14,8 @@ import { findSketch } from "../state/sketches";
 import { createNote } from "../state/actions";
 import { readFile, useIndex } from "../state/store";
 
-export function Markdown({ body, from, onToggle, className, empty }: { body: string; from?: string; onToggle?: (line: number) => void; className?: string; empty?: string }) {
+/** `answer`: Claude's text, whose pictures from the web are never loaded. */
+export function Markdown({ body, from, onToggle, className, empty, answer }: { body: string; from?: string; onToggle?: (line: number) => void; className?: string; empty?: string; answer?: boolean }) {
   const ix = useIndex();
   const box = useRef<HTMLDivElement>(null);
   const html = useMemo(() => renderMarkdown(body, {
@@ -30,7 +31,8 @@ export function Markdown({ body, from, onToggle, className, empty }: { body: str
     },
     self: from,
     linkInfo: (url) => linkInfoOf(ix, url),
-  }), [body, ix, from]);
+    answer,
+  }), [body, ix, from, answer]);
   // locked files: each embed's place in the HTML gets its card (decrypted on this device only)
   const [files, setFiles] = useState<HTMLElement[]>([]);
   // pictures (components/Images.tsx): each embed's place gets its picture

@@ -79,7 +79,7 @@ export function RecipeAskSheet({ text: startText, topics: startTopics, onClose }
           <div className="recipe-ask-preview" dir="auto">
             <h2 className="recipe-ask-title">{w.title}</h2>
             {meta && <p className="muted small">{meta}</p>}
-            <Markdown body={w.body} />
+            <Markdown body={w.body} answer />
           </div>
           <div className="field">
             <span className="field-label">Topics</span>

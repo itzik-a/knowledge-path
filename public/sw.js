@@ -60,7 +60,9 @@ self.addEventListener("activate", (e) => {
 async function page(req) {
   const cache = await caches.open(CACHE);
   const network = fetch(req).then((res) => {
-    if (res.ok) cache.put(PAGE, res.clone());
+    // only the app's page: a file opened by its own address (the icon, the manifest) is a navigation too, and kept
+    // here it would be what opens offline
+    if (res.ok && isPage(res)) cache.put(PAGE, res.clone());
     return res;
   });
   const timeout = new Promise((resolve) => setTimeout(resolve, 3000));

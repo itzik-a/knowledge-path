@@ -7,20 +7,24 @@
 
    Only the newest KEEP_RUNS runs are kept (each is some 10 to 60 MB); a run with a review.json stays.
 
-   Options: --only=iphone-light,mac (variant ids or prefixes) · --screens=home,note-long · --jobs=4 · --no-build */
+   Options: --only=iphone-light,mac (variant ids or prefixes) · --screens=home,note-long · --jobs=4 · --no-build ·
+   --site (the app at an https address with the headers in public/_headers, so what the Content-Security-Policy
+   blocks shows as an error; its runs are kept apart, in .ui-audit/site) */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { join, resolve } from "node:path";
+import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Page, sleep, type Device } from "./chrome.ts";
+import { Page, serveSite, sleep, type Device } from "./chrome.ts";
 import { CHECKS_JS, type Finding } from "./checks.ts";
 import { SCREENS, type Ctx, type DeviceKind, type Screen } from "./screens.ts";
 import { writeReport, writeContactSheets } from "./report.ts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
-const OUT = join(ROOT, ".ui-audit");
-const APP = join(OUT, "app");
+const SITE = process.argv.includes("--site");
+const OUT = join(ROOT, ".ui-audit", ...(SITE ? ["site"] : []));
+const APP = join(ROOT, ".ui-audit", "app");
+const SITE_URL = "https://hub.audit/";
 const KEEP_RUNS = 10;
 const PASS = "audit passphrase";
 /** The vault on the sync service, which `mocks.ts` answers for (its key doesn't open, so a sync ends in an error). */
@@ -69,6 +73,19 @@ function localDay(d = new Date()) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+/** The built app as Cloudflare Pages serves it: the headers of the `/*` block, and the page for a file that isn't there. */
+function site() {
+  const headers = (/^\/\*\n((?:[ \t]+.*\n)+)/m.exec(readFileSync(join(APP, "_headers"), "utf8"))?.[1] ?? "").trim().split("\n")
+    .map((l) => ({ name: l.slice(0, l.indexOf(":")).trim(), value: l.slice(l.indexOf(":") + 1).trim() }));
+  const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2" };
+  return (url: string) => {
+    if (!url.startsWith(SITE_URL)) return null;
+    const path = resolve(APP, decodeURIComponent(new URL(url).pathname).slice(1) || "index.html");
+    const file = path.startsWith(APP + "/") && existsSync(path) ? path : join(APP, "index.html");
+    return { status: 200, headers: [...headers, { name: "Content-Type", value: TYPES[extname(file)] ?? "application/octet-stream" }], body: readFileSync(file) };
+  };
+}
+
 const hashOf = (file: string) => (existsSync(file) ? createHash("sha1").update(readFileSync(file)).digest("hex") : "");
 
 async function settle(p: Page) {
@@ -85,7 +102,7 @@ async function runVariant(v: Variant, screens: Screen[], runDir: string, prevDir
   rmSync(profile, { recursive: true, force: true });
   mkdirSync(profile, { recursive: true });
   const p = await Page.open(v.device, profile);
-  const base = `file://${APP}/index.html`;
+  const base = SITE ? SITE_URL : `file://${APP}/index.html`;
   const today = localDay();
   const result: VariantResult = { variant: v.id, label: v.device.label, theme: v.theme, accent: v.accent, width: v.device.width, height: v.device.height, safeOk: p.safeOk, shots: [] };
   try {
@@ -173,6 +190,7 @@ async function main() {
     const b = spawnSync("npx", ["vite", "build", "--config", "scripts/ui-audit/vite.audit.ts"], { cwd: ROOT, stdio: "inherit" });
     if (b.status !== 0) process.exit(b.status ?? 1);
   }
+  if (SITE) serveSite(site());
   const only = list(arg("only"));
   const pick = list(arg("screens"));
   const jobs = Number(arg("jobs") ?? 4);
@@ -203,6 +221,9 @@ async function main() {
   writeReport(runDir);
   pruneRuns();
   const n = results.reduce((s, r) => s + r.shots.reduce((t, x) => t + x.findings.length, 0), 0);
+  const errors = new Map<string, string[]>();
+  for (const r of results) for (const s of r.shots) for (const e of s.errors) errors.set(e, [...(errors.get(e) ?? []), s.screen]);
+  if (SITE) for (const [e, on] of errors) console.log(`error on ${on.length} (${[...new Set(on)].slice(0, 4).join(", ")}): ${e}`);
   console.log(`\nDone in ${run.seconds}s: ${n} findings.\nReport: ${join(latest, "report.html")}`);
 }
 

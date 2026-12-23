@@ -6,9 +6,19 @@ const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
 const quoted = (text: string) => text.trim().split("\n").map((l) => (l.trim() ? `> ${l}` : ">")).join("\n");
 const esc = (s: string) => s.replace(/[<>]/g, (c) => (c === "<" ? "‹" : "›"));
 
+/** Claude's text with its pictures as links. A picture loads by itself, and its address could carry words from my notes
+    to another site (a saved page can hold text meant to make Claude write one), so none is ever kept from an answer.
+    Embeds (`![[…]]`) come from the vault and stay (`![[a]](https://…)` is a picture). Errs on the side of taking a "!" too many: only in a paragraph that
+    has a link, or in a text with link definitions (`[x]: https://…`). tests/no-images.test.ts checks it against markdown-it. */
+export function noImages(md: string): string {
+  const defs = md.includes("]:");
+  return md.split(/(\n[ \t]*\n)/).map((p) => (defs || p.includes("](")
+    ? p.replace(/!+(?=\[)(?!\[\[(?=[^\]\n]*[^\s\]])[^[\]\n]+\]\](?![([]))/g, "") : p)).join("");
+}
+
 /** The answer, as a callout under the question. */
 export const answerBlock = (question: string, answer: string) =>
-  `> [!info] Claude: ${oneLine(question)}\n${quoted(answer)}`;
+  `> [!info] Claude: ${oneLine(question)}\n${quoted(noImages(answer))}`;
 
 export const ASK_SYSTEM = `You answer one person's question about a note in their personal knowledge library (notes, journal entries, reading notes).
 

@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import type { Status } from "../../shared/vault.ts";
 import { isPdfPath, pdfOf, pdfLink, pdfPathFor } from "../../shared/pdfs.ts";
 import { epubOf, isEpubPath } from "../../shared/epubs.ts";
-import { showToast } from "../lib/toast";
+import { ACTION_MS, showToast } from "../lib/toast";
 import { createResource, patchResource } from "./actions";
 import { allBlobs, deleteBlob, getBlob, putBlob, type BlobRec } from "./db";
 import { getIndex } from "./store";
@@ -83,23 +83,36 @@ export async function loadPdf(path: string): Promise<Blob> {
   return blob;
 }
 
-/** Take a PDF away, here and in the vault. Returns how to put it back (from memory, while the app is open). */
+/** Files only in the vault, on their way out once Undo has gone. */
+const leaving = new Map<string, ReturnType<typeof setTimeout>>();
+
+/** Take a PDF away, here and in the vault. Returns how to put it back (from memory, while the app is open). One this
+    device never downloaded is the vault's only copy as far as it knows: that one goes when Undo no longer shows. (If the
+    app closes first it stays in the vault, and Library offers it as a file without a page.) */
 export async function removePdf(path: string): Promise<() => void> {
   const rec = await getBlob(path);
+  if (!rec) {
+    if (!(path in otherFiles())) return () => {};
+    clearTimeout(leaving.get(path));
+    leaving.set(path, setTimeout(() => {
+      leaving.delete(path);
+      if (!referenced(path)) void deleteVaultFile(path).catch(() => {});
+    }, ACTION_MS + 4000));
+    return () => { clearTimeout(leaving.get(path)); leaving.delete(path); notify(); };
+  }
   await deleteBlob(path);
   notify();
-  const inVault = !!rec?.uploaded || path in otherFiles();
-  if (inVault) void deleteVaultFile(path).catch(() => {});
-  return () => {
-    if (!rec) return;
-    void putBlob({ ...rec, uploaded: false }).then(() => { notify(); void uploadPending(); });
-  };
+  if (rec.uploaded || path in otherFiles()) void deleteVaultFile(path).catch(() => {});
+  return () => { void putBlob({ ...rec, uploaded: false }).then(() => { notify(); void uploadPending(); }); };
 }
+
+/** Deleted a moment ago, still in the vault until Undo has gone. */
+export const isLeaving = (path: string) => leaving.has(path);
 
 /** PDFs in the vault without a page here (added in Obsidian, say): give each a saved link. */
 export function unlinkedPdfs(): string[] {
   const used = new Set([...getIndex().docs.values()].map((d) => pdfOf(d.fm)).filter(Boolean));
-  return Object.keys(otherFiles()).filter((p) => isPdfPath(p) && !used.has(p)).sort();
+  return Object.keys(otherFiles()).filter((p) => isPdfPath(p) && !used.has(p) && !isLeaving(p)).sort();
 }
 
 export function linkPdf(path: string): string {

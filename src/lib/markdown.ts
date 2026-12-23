@@ -25,6 +25,8 @@ export interface MdEnv {
   self?: string;
   /** A web address's picture and site from the vault's saved link with it, for a preview card. */
   linkInfo?: (url: string) => { image?: string; site?: string } | undefined;
+  /** Claude's text: pictures from the web are shown as links, never loaded (shared/ask.ts `noImages` says why). */
+  answer?: boolean;
 }
 
 /** The part of a body under a heading (to the next heading of the same level or higher); undefined if there's none. */
@@ -216,7 +218,7 @@ md.renderer.rules.wikilink = (tokens: Token[], idx: number, _o, envAny) => {
   if (embed && (tokens[idx].meta as { block?: boolean }).block && path && env?.embed && (env.depth ?? 0) < 2 && path !== env.self) {
     const e = env.embed(target, heading);
     if (e) {
-      const inner = renderMarkdown(e.body, { ...env, depth: (env.depth ?? 0) + 1, self: env.self })
+      const inner = renderMarkdown(e.body, { ...env, depth: (env.depth ?? 0) + 1 })
         .replace(/class="task-box"/g, 'class="task-box" disabled'); // its tasks belong to the other note: ticked there
       const name = heading ? `${e.title} › ${heading}` : e.title;
       return `<div class="note-embed"><a class="embed-title wikilink" href="${esc(docHref(e.path))}">${esc(name)}</a><div class="embed-body">${inner || '<p class="muted small">Empty</p>'}</div></div>`;
@@ -264,6 +266,17 @@ md.renderer.rules.link_open = (tokens, idx, opts, env, self) => {
   return defaultLink(tokens, idx, opts, env, self);
 };
 
+const defaultImage = md.renderer.rules.image!;
+md.renderer.rules.image = (tokens, idx, opts, env, self) => {
+  if (!(env as unknown as MdEnv | undefined)?.answer) return defaultImage(tokens, idx, opts, env, self);
+  const src = String(tokens[idx].attrGet("src") ?? "");
+  const alt = self.renderInlineAsText(tokens[idx].children ?? [], opts, env).trim();
+  if (!/^https?:\/\//i.test(src)) return esc(alt);
+  return `<a href="${esc(src)}" target="_blank" rel="noopener noreferrer">${esc(alt || src)}</a>`;
+};
+
 export function renderMarkdown(body: string, env: MdEnv): string {
-  return md.render(body, env as unknown as Record<string, unknown>);
+  // markdown-it keeps a text's footnotes and link definitions in its env: a copy without them each time, so an embedded
+  // note never gets its parent's (or adds its own to them)
+  return md.render(body, { ...env, footnotes: undefined, references: undefined } as unknown as Record<string, unknown>);
 }

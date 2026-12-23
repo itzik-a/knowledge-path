@@ -12,13 +12,16 @@ export const holdToasts = () => { held = true; };
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
+/** How long a toast with an action (Undo) stays. */
+export const ACTION_MS = 6000;
+
 /** A toast; `action` is usually Undo, `more` a second button before it (a next step to offer). */
 export function showToast(text: string, action?: ToastMsg["action"], more?: ToastMsg["more"]) {
   if (held) return;
   current = { id: ++n, text, action, more };
   emit();
   clearTimeout(timer);
-  timer = window.setTimeout(hideToast, more ? 9000 : action ? 6000 : 2500);
+  timer = window.setTimeout(hideToast, more ? 9000 : action ? ACTION_MS : 2500);
 }
 
 /** The toast showing now (tests). */

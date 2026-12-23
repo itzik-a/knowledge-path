@@ -2,7 +2,7 @@
    Every change made here goes through writeFile / removeFile / renameFile, which mark the file dirty
    for the next sync. Sync itself uses applyRemote() / settle(). */
 import { useSyncExternalStore } from "react";
-import { buildIndex, parseDoc, type Doc, type Index } from "../../shared/index.ts";
+import { buildIndex, linkOpens, parseDoc, type Doc, type Index } from "../../shared/index.ts";
 import { SEED } from "../../shared/seed.ts";
 import { basename, renameLinks, touchUpdated, withUpdated } from "../../shared/vault.ts";
 import { stampOf } from "../../shared/habits.ts";
@@ -202,7 +202,12 @@ export function removeFiles(paths: string[]): () => void {
   return () => {
     for (const r of before) {
       const now = files.get(r.path);
-      files.set(r.path, { ...r, rev: (now?.rev ?? r.rev) + 1, dirty: r.dirty || !!now?.dirty });
+      if (now && !now.deleted) continue; // back already: an edit elsewhere beat the removal, or it was made again
+      const rev = (now?.rev ?? r.rev) + 1;
+      // the removal reached the vault meanwhile (a sync runs before the toast goes): to the vault this is a new file.
+      // With its old base it looked synced and gone there, so the next sync took it away again
+      if (!now && inVault(r)) files.set(r.path, { ...r, base: undefined, baseSha: undefined, sent: undefined, dirty: true, rev });
+      else files.set(r.path, { ...r, ...(now ? { base: now.base, baseSha: now.baseSha, sent: now.sent } : {}), rev, dirty: r.dirty || !!now });
     }
     persist(touched);
     rebuild();
@@ -210,12 +215,17 @@ export function removeFiles(paths: string[]): () => void {
   };
 }
 
-/** Rename (or move) a file and re-point [[links]] to it in every other file. */
+/** Rename (or move) a file and re-point the [[links]] that open it, in every file. A link to another file with the same
+    name (a note and a topic both called Cooking) is left alone. */
 export function renameFile(from: string, to: string): boolean {
   const r = files.get(from);
   if (!r || r.deleted || from === to || (exists(to) && from.toLowerCase() !== to.toLowerCase())) return false;
   const content = !stamping || from.startsWith("Topics/") ? r.content : touchUpdated(to, r.content, nowStamp());
   const oldName = basename(from), newName = basename(to);
+  const ix = snap.index; // as it was: what each link opened before the rename
+  // another file has the new name already: links then need the path to open this one
+  const others = (ix.byName.get(newName.toLowerCase()) ?? []).some((p) => p !== from && basename(p).toLowerCase() === newName.toLowerCase());
+  const linkName = others ? to.replace(/\.md$/i, "") : newName;
   // remove the old path (kept as a removal if it was synced)
   if (inVault(r)) files.set(from, { ...r, deleted: true, dirty: true, rev: r.rev + 1 });
   else files.delete(from);
@@ -225,7 +235,8 @@ export function renameFile(from: string, to: string): boolean {
   if (oldName !== newName) {
     for (const f of files.values()) {
       if (f.deleted || !f.path.endsWith(".md")) continue;
-      const next = renameLinks(f.content, oldName, newName);
+      const at = f.path === to ? from : f.path;
+      const next = renameLinks(f.content, oldName, (target, inTopics) => (linkOpens(ix, target, at, inTopics) !== from ? null : inTopics ? newName : linkName));
       if (next !== f.content) { files.set(f.path, { ...f, content: next, dirty: true, rev: f.rev + 1 }); touched.push(f.path); }
     }
   }
@@ -302,12 +313,12 @@ export function settle(done: { path: string; rev: number; content: string | null
 }
 
 /** The same files with other text and nothing to sync: private notes decrypted or locked on this device. */
-export function replaceTexts(changes: { path: string; content: string; base?: string }[]) {
+export function replaceTexts(changes: { path: string; content: string; base?: string; sent?: string }[]) {
   const touched: string[] = [];
   for (const c of changes) {
     const r = files.get(c.path);
-    if (!r || r.deleted) continue;
-    files.set(c.path, { ...r, content: c.content, base: c.base ?? r.base, rev: r.rev + 1 });
+    if (!r) continue;
+    files.set(c.path, { ...r, content: c.content, base: c.base ?? r.base, sent: c.sent ?? r.sent, rev: r.rev + 1 });
     touched.push(c.path);
   }
   if (!touched.length) return;

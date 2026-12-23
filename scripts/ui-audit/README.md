@@ -40,7 +40,12 @@ in light and dark (Sepia, Graphite and Crimson on a short list). It visits every
   Then `npm run audit:report` puts it at the top of the report.
 
 Options: `--only=iphone-light,mac` (variant ids or prefixes) · `--screens=home,note-long` · `--jobs=5` ·
-`--no-build`.
+`--no-build` · `--site`.
+
+`--site` serves the build at an https address (answered inside Chrome, so no port) with the headers in
+`public/_headers`, as Cloudflare Pages does. What the Content-Security-Policy blocks then shows as an error, listed at
+the end of the run. Use it after changing the policy, the inline script in `index.html`, or anything that loads
+from a new kind of address (a frame, a worker, a font). Its runs are kept apart, in `.ui-audit/site/`.
 
 To add a screen, add it to `SCREENS` in `screens.ts`. A new sheet or page should get one. A step can call
 `ctx.fail("…")` when the app doesn't do what it should.

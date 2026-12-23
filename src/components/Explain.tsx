@@ -108,7 +108,7 @@ export function ExplainSheet({ target, onClose }: { target: ExplainTarget; onClo
         )}
         {st.kind === "running" && !st.text && <p className="muted small" role="status"><IconSpark className="spin-slow" /> Asking Claude…</p>}
         {st.kind === "error" && <p className="form-error" role="alert">{st.message}</p>}
-        {answer && <div className="explain-answer" aria-live="polite"><Markdown body={answer} /></div>}
+        {answer && <div className="explain-answer" aria-live="polite"><Markdown body={answer} answer /></div>}
         {st.kind === "done" && asked && (
           <>
             <div className="btn-row">

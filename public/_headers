@@ -1,7 +1,11 @@
+# Content-Security-Policy: scripts only from this site, and the one inline script in index.html by its hash (when that
+# script changes, `npm test` says the new hash: tests/headers.test.ts). Pictures and connections stay open to any https
+# address: saved pages' pictures, and the sync service's own address, which is a setting. `ipc:` is the Mac app's bridge.
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-YMOa4Aan87NCtjjc5QuxqPkea9DAsPOzJaspeyv1cJo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http:; font-src 'self' data: blob:; media-src 'self' data: blob: https:; connect-src 'self' data: blob: https: wss: ipc: http://ipc.localhost; worker-src 'self' blob:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
 
 /sw.js
   Cache-Control: no-cache

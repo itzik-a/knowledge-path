@@ -60,7 +60,7 @@ export function AskSheet({ path, onClose }: { path: string; onClose: () => void 
           </>
         )}
         {running && !st.text && <p className="muted small" role="status"><IconSpark className="spin-slow" /> Asking Claude…</p>}
-        {running && st.text && <div className="explain-answer" aria-live="polite"><Markdown body={st.text} /></div>}
+        {running && st.text && <div className="explain-answer" aria-live="polite"><Markdown body={st.text} answer /></div>}
         {st.kind === "error" && <p className="form-error" role="alert">{st.message}</p>}
       </form>
     </Sheet>

@@ -50,12 +50,15 @@ export function reminderInput(now = Date.now()): ReminderInput {
   return { now, habits, notes, timers, sit, href: docHref };
 }
 
-/** How a page's reminder reads: its title and first line. A locked note shows only what every device can read (some
-    have no passphrase), so all of them work out the same text. */
+/** A locked page's name for a notification: its file name when that says something, never the title in its properties
+    (encrypted in the vault). Only what every device can read, with the passphrase or without, so all of them work out
+    the same text and none puts a locked title on a lock screen. */
+const lockedTitle = (d: Doc, neutral: string) => (isLockedName(d.name) ? neutral : d.name);
+
+/** How a page's reminder reads: its title and first line; a locked note "A locked note", without a line. */
 export function noteIn(d: Doc): NoteIn | undefined {
   if (!d.remind) return undefined;
-  const hidden = d.private && isLockedName(d.name) && !(typeof d.fm.title === "string" && d.fm.title.trim());
-  const title = hidden ? "A locked note" : d.kind === "journal" && d.date ? `Journal · ${d.date}` : d.title;
+  const title = d.kind === "journal" && d.date ? `Journal · ${d.date}` : d.private ? lockedTitle(d, "A locked note") : d.title;
   const line = d.private ? "" : d.excerpt.split("\n")[0].trim();
   const body = line && line !== title ? (line.length > 140 ? `${line.slice(0, 139)}…` : line) : undefined;
   return { path: d.path, title: title || "A note", ...(body ? { body } : {}), remind: d.remind };
@@ -65,8 +68,7 @@ export function noteIn(d: Doc): NoteIn | undefined {
     "Thu 24 Dec 06:10". Only what the frontmatter says, so every device works out the same text. */
 export function bookingAlertsIn(d: Doc): NoteIn[] {
   if (d.kind !== "trip") return [];
-  const hidden = d.private && isLockedName(d.name) && !(typeof d.fm.title === "string" && d.fm.title.trim());
-  const trip = hidden ? "a locked trip" : d.title;
+  const trip = d.private ? lockedTitle(d, "a locked trip") : d.title;
   return alertsOf(d.fm).map((a) => ({
     path: d.path, id: `${d.path}#${a.icon}${a.start}`,
     title: `${a.icon} ${bookingKind(kindOfIcon(a.icon)).label} · ${trip}`,

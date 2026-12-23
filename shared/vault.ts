@@ -527,19 +527,21 @@ export function firstLine(body: string): string {
 /** A short plain-text excerpt of a body (no markup, links as their text). */
 export function excerpt(body: string, max = 160): string {
   // Bear's previews: the note's words, none of Markdown's marks (PLAN.md §33)
+  // every line pattern keeps to its line ([^\S\n], not \s): one that could run on over blank lines took a second on a
+  // note with 1,600 of them, and minutes on more
   const s = withoutCode(body)
     .replace(/<!--[\s\S]*?-->|%%[\s\S]*?%%/g, " ")
-    .replace(/^#{1,6}\s+.*$/gm, " ")
+    .replace(/^#{1,6}(?:[^\S\n].*)?$/gm, " ")
     .replace(/!\[\[[^\]]*\]\]/g, " ")
     .replace(WIKILINK_RE, (_m, _e, inner: string) => { const l = parseLinkInner(inner); return l.alias ?? l.target; })
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/^\s*>\s?/gm, "")
+    .replace(/^[^\S\n]*>[^\S\n]?/gm, "")
     .replace(/^\[![\w-]+\][+-]?\s*/gm, "")
-    .replace(/^\s*\|?(\s*:?-{3,}:?\s*\|)+\s*:?-*:?\s*$/gm, " ")
-    .replace(/^\s*([-*_])(\s*\1){2,}\s*$/gm, " ")
+    .replace(/^.*---.*$/gm, (l) => (/^\|?(\s*:?-{3,}:?\s*\|)+\s*:?-*:?$/.test(l.trim()) ? " " : l)) // a table's rule
+    .replace(/^[^\S\n]*([-*_])(?:[^\S\n]*\1){2,}[^\S\n]*$/gm, " ")
     .replace(/[ \t]*\|[ \t]*/g, " ")
-    .replace(/^\s*([-*+]|\d+[.)]) (\[[ xX]\] )?/gm, "")
+    .replace(/^[^\S\n]*([-*+]|\d+[.)]) (\[[ xX]\] )?/gm, "")
     .replace(/\[\^[^\]]+\]:?/g, "")
     .replace(/\s\^[\w-]+$/gm, "")
     .replace(/[*_~=`]{1,3}/g, "")
@@ -548,10 +550,25 @@ export function excerpt(body: string, max = 160): string {
   return s.length > max ? s.slice(0, max - 1).trimEnd() + "…" : s;
 }
 
-/** Re-point every [[Old]] / [[Old|alias]] / [[Old#h]] link in a text to New. */
-export function renameLinks(text: string, oldName: string, newName: string): string {
+/** Re-point every [[Old]] / [[Old|alias]] / [[Old#h]] link in a text to New. `newName` can decide link by link: it gets the
+    target as written (with its folder, if any) and whether it's in the `topics:` property, and null leaves the link alone. */
+export function renameLinks(text: string, oldName: string, newName: string | ((target: string, inTopics: boolean) => string | null)): string {
   const esc = oldName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return text.replace(new RegExp(`(!?\\[\\[)(?:[^\\]|#\\n]*/)?${esc}((?:#[^\\]|\\n]*)?(?:\\|[^\\]\\n]*)?\\]\\])`, "gi"), (_m, open: string, rest: string) => open + newName + rest); // a function: "$" in a name is just "$"
+  const [from, to] = topicsLines(text);
+  // a function: "$" in a name is just "$"
+  return text.replace(new RegExp(`(!?\\[\\[)((?:[^\\[\\]|#\\n]*/)?${esc})((?:#[^\\]|\\n]*)?(?:\\|[^\\]\\n]*)?\\]\\])`, "gi"),
+    (m, open: string, target: string, rest: string, at: number) => {
+      const name = typeof newName === "string" ? newName : newName(target, at >= from && at < to);
+      return name == null ? m : open + name + rest;
+    });
+}
+
+/** Where a file's `topics:` property starts and ends (0, 0 without one): its links name topics, never other files. */
+function topicsLines(text: string): [number, number] {
+  const { body, raw } = splitFrontmatter(text);
+  if (raw == null) return [0, 0];
+  const m = /^topics:.*(?:\n(?:[ \t-].*|[ \t]*$))*/m.exec(text.slice(0, text.length - body.length));
+  return m ? [m.index, m.index + m[0].length] : [0, 0];
 }
 
 export const isHttpUrl = (u: unknown): u is string => typeof u === "string" && /^https?:\/\/\S+$/i.test(u.trim());

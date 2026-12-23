@@ -23,12 +23,13 @@ const sealedFiles = () => allRecords().filter((r) => !r.deleted && isSealedFile(
 
 /** Decrypt what's still encrypted here with `pass`; how many it opened. */
 async function reveal(pass: Pass): Promise<number> {
-  const opened: { path: string; was: string; content: string; base?: string }[] = [];
+  const opened: { path: string; was: string; content: string; base?: string; sent?: string }[] = [];
   for (const r of sealedFiles()) {
     const content = await openAny(r.path, r.content, pass);
     if (content == null) continue;
     const base = r.base == null ? undefined : r.base === r.content ? content : (await openAny(r.path, r.base, pass)) ?? r.base;
-    opened.push({ path: r.path, was: r.content, content, base });
+    const sent = r.sent == null ? undefined : r.sent === r.content ? content : (await openAny(r.path, r.sent, pass)) ?? r.sent;
+    opened.push({ path: r.path, was: r.content, content, base, sent });
   }
   await whenIdle();
   // only files that didn't change meanwhile (a sync may have brought newer ones; it decrypts those itself)
@@ -48,13 +49,15 @@ export async function enterPassphrase(pass: string): Promise<boolean> {
   return true;
 }
 
-/** A new passphrase: every private note goes to the vault again, encrypted with it, and the files key is wrapped with it. */
+/** A new passphrase: every private note goes to the vault again, encrypted with it, and the files key is wrapped with it.
+    The vault's own key on the sync service first: if that can't be done (offline, say) this throws and nothing has
+    changed, rather than leaving a vault that opens with the old passphrase and notes that open with the new one. */
 export async function changePassphrase(pass: string) {
   const old = getPassphrase();
+  if (old) await rewrapVaultKey(old, pass); // PLAN.md §43
   await savePassphrase(pass);
   forgetKeys();
   if (old) void rewrapFilesKey(old, pass); // locked files: only their key is wrapped again
-  if (old) void rewrapVaultKey(old, pass).catch((e) => showToast(`The sync service's vault key wasn't wrapped with the new passphrase: ${(e as Error).message}`)); // PLAN.md §43
   markDirty([...md().filter((r) => isPrivate(r.content) && !isSealed(r.content)).map((r) => r.path), ...lockedSketches()]);
   void syncNow();
   showToast("Passphrase changed: type the new one on your other devices");
@@ -64,18 +67,26 @@ export async function changePassphrase(pass: string) {
 export async function lockDevice() {
   const pass = getPassphrase();
   if (!pass) return;
+  // a push not heard back from: settled first if it can be, as an encrypted text can't be told to be mine later
+  if (allRecords().some((r) => r.sent != null)) await syncNow();
   await whenIdle();
-  const out: { path: string; content: string; base?: string }[] = [];
+  const out: { path: string; content: string; base?: string; sent?: string }[] = [];
   for (const p of lockedSketches()) { // before the notes: it reads their embeds
     const r = allRecords().find((x) => x.path === p)!;
     const content = await sealSketch(r.content, pass);
-    out.push({ path: p, content, base: r.base == null ? undefined : r.base === r.content ? content : await sealSketch(r.base, pass) });
+    const seal = async (t: string | undefined) => (t == null ? undefined : t === r.content ? content : sealSketch(t, pass));
+    out.push({ path: p, content, base: await seal(r.base), sent: await seal(r.sent) });
   }
   for (const r of md()) {
     if (!isPrivate(r.content) || isSealed(r.content)) continue;
     const content = await sealFile(r.content, pass);
-    out.push({ path: r.path, content, base: r.base == null ? undefined : r.base === r.content ? content : await sealFile(r.base, pass) });
+    // its other copies: the text last synced and the one last sent. One from before it was locked is dropped ("", not
+    // missing: that would say it was never in the vault); at worst a later clash keeps both versions
+    const seal = async (t: string | undefined) => (t == null ? undefined : t === r.content ? content : isPrivate(t) ? sealFile(t, pass) : "");
+    out.push({ path: r.path, content, base: await seal(r.base), sent: await seal(r.sent) });
   }
+  // removed here and still waiting to be removed from the vault: only that they're gone is needed
+  for (const r of allRecords()) if (r.deleted) out.push({ path: r.path, content: "", base: r.base == null ? undefined : "", sent: r.sent == null ? undefined : "" });
   replaceTexts(out);
   await savePassphrase(null);
   forgetKeys();

@@ -311,14 +311,24 @@ export async function createVaultKey(): Promise<void> {
   master.fill(0);
 }
 
-/** The passphrase changed: the vault key is wrapped again (nothing else changes). */
+/** The passphrase is changing: the vault key is wrapped with the new one (nothing else changes). Throws when it can't be. */
 export async function rewrapVaultKey(oldPass: Pass, newPass: Pass): Promise<void> {
-  if (!signedIn()) return;
+  if (!signedIn()) {
+    if (hubActive()) throw new HubError("this device is signed out of the sync service, whose vault opens with the passphrase too. Sign in again first (Vault & settings → Sync)", 401);
+    return;
+  }
   const api = hubApi();
   const { wrapped } = await api<{ wrapped: string | null }>("GET", "/v/keys");
   if (!wrapped) return;
   const master = await unwrapMaster(wrapped, oldPass);
-  if (!master) return;
+  if (!master) {
+    // the new one opens it: changed on another device, or by an earlier try here whose answer never came
+    const already = await unwrapMaster(wrapped, newPass);
+    if (!already) throw new HubError("the vault's passphrase was changed on another device. Forget the passphrase here, then type the new one", 409);
+    already.fill(0);
+    await setMeta("vaultWrapped", wrapped).catch(() => {});
+    return;
+  }
   const again = await wrapMaster(master, newPass);
   await api("PUT", "/v/keys", { wrapped: again, base: wrapped });
   await setMeta("vaultWrapped", again).catch(() => {});
@@ -465,7 +475,7 @@ export async function hubRemote(): Promise<Remote | null> {
 }
 
 /** The keepalive push for one small change when the app goes away (src/state/sync.ts quickPush). */
-export async function hubQuickPush(path: string, content: string): Promise<number> {
+export async function hubQuickPush(path: string, content: string): Promise<void> {
   if (!keys) throw new HubError("No vault key here", 0);
   const m = await theMirror();
   const id = await fileIdOf(keys, path);
@@ -473,7 +483,13 @@ export async function hubQuickPush(path: string, content: string): Promise<numbe
   const r = await hubApi()<{ seq: number; vers: Record<string, number> }>("POST", "/v/push", { changes: [{ id, base: baseOf(m, id), body }] }, { keepalive: body.length < 60_000 });
   setFile(m, id, { ver: r.vers[id], path });
   await saveMirror();
-  return r.vers[id];
+}
+
+/** The version of a file this device has read from the service (its "sha", as a synced file's `baseSha` has it), or
+    undefined when it knows of none. */
+export function knownVersion(path: string, m: Mirror | null = mirror): string | undefined {
+  for (const [id, f] of Object.entries(m?.files ?? {})) if (f.path === path) return shaOf(id, f.ver);
+  return undefined;
 }
 
 // ── big files ─────────────────────────────────────────────────
@@ -555,6 +571,9 @@ export async function hubDeleteFile(path: string): Promise<void> {
 
 // ── live ──────────────────────────────────────────────────────
 let ws: WebSocket | null = null;
+/** Counts starts and stops, so a start still waiting for its ticket gives way to a later one, or to a stop. */
+let liveRun = 0;
+let opening = false;
 let retry = 0;
 let retryTimer = 0;
 let pingTimer = 0;
@@ -576,16 +595,21 @@ const extraListeners = new Set<(name: string) => void>();
 export function whenExtraChanged(f: (name: string) => void): () => void { extraListeners.add(f); return () => { extraListeners.delete(f); }; }
 
 export async function startLive() {
-  if (ws || !hubActive() || !signedIn() || document.visibilityState !== "visible") return;
+  if (ws || opening || !hubActive() || !signedIn() || document.visibilityState !== "visible") return;
   clearTimeout(retryTimer);
   const cfg = hubConfig()!;
+  const run = ++liveRun;
+  opening = true;
   let socket: WebSocket;
   try {
     const { ticket } = await hubApi()<{ ticket: string }>("POST", "/v/ticket", {});
+    if (run !== liveRun) return; // stopped meanwhile (and perhaps started again)
     socket = new WebSocket(`${cfg.url.replace(/^http/, "ws")}/v/live?ticket=${encodeURIComponent(ticket)}`);
   } catch {
-    scheduleRetry();
+    if (run === liveRun) scheduleRetry();
     return;
+  } finally {
+    if (run === liveRun) opening = false;
   }
   ws = socket;
   socket.onopen = () => { retry = 0; };
@@ -600,7 +624,8 @@ export async function startLive() {
     } catch { /* not ours */ }
   };
   socket.onclose = (e) => {
-    if (ws === socket) ws = null;
+    if (ws !== socket) return; // stopped here: a newer connection may be up
+    ws = null;
     clearInterval(pingTimer);
     if (e.code !== 4001) scheduleRetry();
   };
@@ -615,6 +640,8 @@ function scheduleRetry() {
 }
 
 export function stopLive() {
+  liveRun++;
+  opening = false;
   clearTimeout(retryTimer);
   clearInterval(pingTimer);
   const s = ws;

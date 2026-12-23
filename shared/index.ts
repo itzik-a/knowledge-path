@@ -9,7 +9,7 @@ import {
 import { habitOf, parseLog, parseStamp, type Habit, type LogEntry } from "./habits.ts";
 import { parseRecipe, recipeOf, summarize, type Recipe, type RecipeSummary } from "./recipes.ts";
 import { parseTrip, summarizeTrip, tripOf, type TripInfo, type TripSummary } from "./trips.ts";
-import { isLockedName, sealedPayload } from "./private.ts";
+import { isLockedName, privateIn, sealedPayload } from "./private.ts";
 import { chapterOf, type ChapterInfo } from "./books.ts";
 import { remindOf, type NoteRemind } from "./reminders.ts";
 import { SHOPPING_PATH } from "./shopping.ts";
@@ -113,7 +113,7 @@ export function parseDoc(path: string, content: string, mtime = 0): Doc {
   const fmTitle = typeof fm.title === "string" && fm.title.trim() ? fm.title.trim() : undefined;
   return {
     path, kind, name, fm, body, mtime, date,
-    private: fm.private === true || undefined, sealed: sealed || undefined,
+    private: privateIn(split) || undefined, sealed: sealed || undefined,
     ...pinOf(kind, fm.pinned),
     created: dayOf(fm.created) ?? dayOf(fm.added), updated: parseStamp(fm.updated) ?? dayOf(fm.updated),
     remind: remindOf(kind, fm),
@@ -177,6 +177,25 @@ export function resolve(ix: Pick<Index, "byName" | "docs">, target: string, from
   return c.find((p) => dirname(p) === dir) ?? c[0];
 }
 
+/** Topics by id and by name, lower case. */
+function topicKeys(topics: Map<string, Topic>, order: string[]): Map<string, string> {
+  const keys = new Map<string, string>();
+  for (const id of order) {
+    const t = topics.get(id)!;
+    keys.set(id.toLowerCase(), id);
+    if (!keys.has(t.name.toLowerCase())) keys.set(t.name.toLowerCase(), id);
+  }
+  return keys;
+}
+const topicIn = (keys: Map<string, string>, ref: string) => keys.get(ref.toLowerCase()) ?? keys.get(basename(ref).toLowerCase());
+
+/** The file a [[link]] written in `from` opens. In a `topics:` property (`inTopics`) that's the topic of that name, even
+    when a note has the name too. */
+export function linkOpens(ix: Index, target: string, from: string, inTopics = false): string | undefined {
+  const id = inTopics ? topicIn(topicKeys(ix.topics, ix.topicOrder), target) : undefined;
+  return id ? ix.topics.get(id)!.path : resolve(ix, target, from);
+}
+
 export function buildIndex(docs: Map<string, Doc>): Index {
   const byName = new Map<string, string[]>();
   for (const p of docs.keys()) {
@@ -238,19 +257,14 @@ export function buildIndex(docs: Map<string, Doc>): Index {
   }
 
   // topic lookup by id, name and tag
-  const topicKey = new Map<string, string>();
-  for (const id of topicOrder) {
-    const t = topics.get(id)!;
-    topicKey.set(id.toLowerCase(), id);
-    if (!topicKey.has(t.name.toLowerCase())) topicKey.set(t.name.toLowerCase(), id);
-  }
+  const topicKey = topicKeys(topics, topicOrder);
   const topicTag = new Map<string, string>();
   for (const id of topicOrder) {
     const t = topics.get(id)!;
     topicTag.set(slug(id), id);
     if (!topicTag.has(slug(t.name))) topicTag.set(slug(t.name), id);
   }
-  const findTopic = (ref: string) => topicKey.get(ref.toLowerCase()) ?? topicKey.get(basename(ref).toLowerCase());
+  const findTopic = (ref: string) => topicIn(topicKey, ref);
 
   const ix: Index = { docs, topics, topicOrder, topicsOf: new Map(), itemsOf: new Map(), backlinks: new Map(), tags: new Map(), byName, people: emptyPeople() };
   const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => { const a = m.get(k); if (a) { if (!a.includes(v)) a.push(v); } else m.set(k, [v]); };

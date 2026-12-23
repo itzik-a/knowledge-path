@@ -5,6 +5,8 @@
    Undo. Locked notes are never sent. */
 import { profilePatch, withProfile, type Profile } from "../../shared/people.ts";
 import { PROFILE_SYSTEM, profileContext, profilePrompt } from "../../shared/profile.ts";
+import { noImages } from "../../shared/ask.ts";
+import { isPrivate } from "../../shared/private.ts";
 import { setBody, setFrontmatter, splitFrontmatter } from "../../shared/vault.ts";
 import { claudeClient, claudeError, claudeKey, modelFor, modelName, recordSpend } from "../lib/claude";
 import { confirmAsk } from "../lib/confirm";
@@ -28,7 +30,7 @@ export async function askProfile(note: string): Promise<boolean> {
   const d = getIndex().docs.get(note);
   const c = readFile(note);
   if (!d || c == null) return false;
-  if (splitFrontmatter(c).fm.private === true) { showToast("Locked notes aren't sent to Claude"); return false; }
+  if (isPrivate(c)) { showToast("Locked notes aren't sent to Claude"); return false; }
   if (!claudeKey()) { openSheet({ kind: "claudeKey" }); return false; }
   if (jobOf(profileJob(note)) && !jobOf(profileJob(note))?.error) { showToast("A profile is already being written"); return false; }
   const ok = await confirmAsk({ title: `Write a profile of ${d.title}?`, body: `Claude writes who they were, their ideas and works, a comparison, for and against, and sources, linked to what's in your library. Anything already on the page stays, above it. ${cost()}`, ok: "Write it" });
@@ -56,7 +58,7 @@ async function writeProfile(note: string, progress: (chars: number) => void, sig
   const ix = getIndex();
   const c = readFile(note);
   if (c == null) throw new Error("The page isn't here any more");
-  if (splitFrontmatter(c).fm.private === true) throw new Error("Locked notes aren't sent to Claude");
+  if (isPrivate(c)) throw new Error("Locked notes aren't sent to Claude");
   const name = ix.docs.get(note)?.title ?? note;
   const model = modelFor("profile");
   const [{ client, Anthropic }, { zodOutputFormat }, { z }] = await Promise.all([claudeClient(), import("@anthropic-ai/sdk/helpers/zod"), import("zod")]);
@@ -95,6 +97,6 @@ async function writeProfile(note: string, progress: (chars: number) => void, sig
   const { fm, body } = splitFrontmatter(now);
   const topics = getIndex().topics;
   const patch = profilePatch(fm, out, (id) => { const t = topics.get(id); return t ? `[[${t.name}]]` : undefined; });
-  writeFile(note, setBody(setFrontmatter(now, patch), withProfile(body, out.body)));
+  writeFile(note, setBody(setFrontmatter(now, patch), withProfile(body, noImages(out.body))));
   showToast(`The profile of ${name} is on the page`, { label: "Undo", run: () => writeFile(note, now) });
 }

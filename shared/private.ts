@@ -33,11 +33,15 @@ const ITERATIONS = 220_000;
 const MIN_ITER = 220_000, MAX_ITER = 2_000_000;
 const SEALED_RE = /^\s*(?:%%)?🔐γ (?:💡[^]*?💡)?([A-Za-z0-9+/]+={0,2}) 🔐(?:%%)?\s*$/u;
 
+/** A `private:` property that says yes: `true`, or `yes` / "true" / "yes" as other apps (and older YAML) write it. */
+const saysPrivate = (v: unknown): boolean => v === true || (typeof v === "string" && /^(?:true|yes)$/i.test(v.trim()));
+
 /** A locked note. Also when its frontmatter doesn't parse as YAML but has a `private: true` line: a broken property
     elsewhere must never send the note in the clear (it fails closed). */
-export function isPrivate(text: string): boolean {
-  const { fm, raw } = splitFrontmatter(text);
-  return fm.private === true || (fm.private == null && raw != null && /^private:[ \t]*(?:true|True|TRUE|yes|Yes)[ \t]*(?:#.*)?$/m.test(raw));
+export const isPrivate = (text: string): boolean => privateIn(splitFrontmatter(text));
+/** The same, from a file already split. */
+export function privateIn({ fm, raw }: Pick<ReturnType<typeof splitFrontmatter>, "fm" | "raw">): boolean {
+  return saysPrivate(fm.private) || (fm.private == null && raw != null && /^private:[ \t]*(["']?)(?:true|yes)\1[ \t]*(?:#.*)?$/im.test(raw));
 }
 
 /** The base64 payload when a body is one encrypted block, else null. */

@@ -75,10 +75,10 @@ export function AskLinkSheet({ path, onClose }: { path: string; onClose: () => v
           </>
         )}
         {running && !st.text && <p className="muted small" role="status"><IconSpark className="spin-slow" /> {st.note ?? "Asking Claude…"}</p>}
-        {running && st.text && <div className="explain-answer" aria-live="polite"><Markdown body={st.text} /></div>}
+        {running && st.text && <div className="explain-answer" aria-live="polite"><Markdown body={st.text} answer /></div>}
         {done && (
           <>
-            <div className="explain-answer"><Markdown body={done.r.answer} /></div>
+            <div className="explain-answer"><Markdown body={done.r.answer} answer /></div>
             {done.r.fetchError && !done.r.fetched && (
               <p className="muted small">Claude couldn't open the page: {done.r.fetchError}.</p>
             )}

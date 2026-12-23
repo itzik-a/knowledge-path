@@ -3,6 +3,7 @@
    their answers, the prompt, what the library tells Claude, reading its answer back, and turning a reviewed draft into
    the path and its new saved links. The answers and the draft live in `.hub/roadmap/<topic>.json`, so every device
    shows them. DOM- and Node-free. */
+import { noImages } from "./ask.ts";
 import { exploreContext } from "./explore.ts";
 import { itemsIn, type Index } from "./index.ts";
 import { FOLDER, HUB, RESOURCE_TYPES, safeName, setFrontmatter, uniquePath, type ResourceType } from "./vault.ts";
@@ -71,7 +72,8 @@ export interface RoadmapFile { topic: string; prefs?: RoadmapPrefs; draft?: Road
 const slug = (id: string) => id.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
 export const roadmapPath = (topicId: string) => `${HUB}/roadmap/${slug(topicId)}.json`;
 
-const str = (v: unknown, max = 2000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+/** Claude searched the web for this: no pictures from there end up in the path (`noImages`). */
+const str = (v: unknown, max = 2000) => (typeof v === "string" ? noImages(v).trim().slice(0, max) : "");
 const oneOf = <T extends string>(all: readonly T[], v: unknown, d: T): T => (all.includes(v as T) ? (v as T) : d);
 
 /** The answers, from whatever was saved (anything missing or odd falls back to the default). */

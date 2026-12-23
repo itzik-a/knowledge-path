@@ -7,7 +7,7 @@ import {
   type CoachInput, type CoachKind, type CoachOut, type FeedbackFile, type Round,
 } from "../../shared/coach.ts";
 import { essayId } from "../../shared/essay.ts";
-import { isSealed } from "../../shared/private.ts";
+import { isPrivate, isSealed } from "../../shared/private.ts";
 import { journalDate, setFrontmatter, splitFrontmatter } from "../../shared/vault.ts";
 import { claudeClient, claudeError, modelFor, recordSpend } from "../lib/claude";
 import { readFile, writeFile } from "./store";
@@ -20,9 +20,8 @@ const localStamp = (d = new Date()) => {
 /** The key a piece's feedback goes by, or undefined for a locked or missing page (`make`: give it an `id:` if it has none). */
 export function coachKey(path: string, make = false): string | undefined {
   const c = readFile(path);
-  if (c == null || isSealed(c)) return undefined;
+  if (c == null || isSealed(c) || isPrivate(c)) return undefined;
   const { fm } = splitFrontmatter(c);
-  if (fm.private) return undefined;
   const day = journalDate(path);
   if (day) return `journal-${day}`;
   let id = essayId(fm);

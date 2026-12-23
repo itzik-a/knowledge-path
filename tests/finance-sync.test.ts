@@ -155,4 +155,31 @@ describe("Finance on the sync service", { timeout: 60_000 }, () => {
     await lock.unlock("2468");
     expect(JSON.stringify(lock.syncCfg())).not.toContain("ghp_secret");
   });
+
+  it("a new passphrase that couldn't be written changes nothing here or there, and one that was opens the data", async () => {
+    signedIn();
+    await lock.setUp("2468");
+    act.addTxn({ kind: "expense", date: "2026-11-02", amount: 77, currency: "ILS", categoryId: "c-food", note: "Falafel" });
+    await sync.connectService();
+    await sync.unlock(PASS);
+    const before = { body: svc.body, cfg: JSON.stringify(lock.syncCfg()) };
+    const NEW = "a brand new passphrase";
+    // another device writes in between: refused
+    svc.race = async () => { svc.ver++; };
+    await expect(sync.changePassphrase(NEW)).rejects.toThrow(/Another device changed Finance/);
+    expect({ body: svc.body, cfg: JSON.stringify(lock.syncCfg()) }).toEqual(before);
+    // this device goes on syncing with the old one
+    act.addTxn({ kind: "expense", date: "2026-11-03", amount: 12, currency: "ILS", categoryId: "c-food", note: "Coffee" });
+    await sync.syncNow();
+    expect(svc.body).not.toBe(before.body);
+
+    await sync.changePassphrase(NEW);
+    await freshDevice();
+    signedIn();
+    await lock.setUp("1357");
+    await sync.connectService();
+    await expect(sync.unlock(PASS)).rejects.toThrow(/doesn't open/);
+    await sync.unlock(NEW);
+    expect(notes()).toEqual(expect.arrayContaining(["Falafel", "Coffee"]));
+  });
 });

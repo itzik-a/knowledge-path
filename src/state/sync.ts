@@ -18,7 +18,7 @@ import { allRecords, applyRemote, flush, getRecord, markSent, onLocalChange, set
 import { isPrivate } from "../../shared/private.ts";
 import { isSketchPath } from "../../shared/sketch.ts";
 import { isSynced } from "../../shared/vault.ts";
-import { HubError, currentMirror, hubActive, hubDeleteFile, hubFetchFile, hubPutFile, hubQuickPush, hubRemote, loadVaultKeys, startLive, stopLive, vaultKeys, whenRemoteChanges, whenSignedOut } from "./hubsync";
+import { HubError, hubActive, hubDeleteFile, hubFetchFile, hubPutFile, hubQuickPush, hubRemote, knownVersion, loadVaultKeys, startLive, stopLive, vaultKeys, whenRemoteChanges, whenSignedOut } from "./hubsync";
 
 /** The vault syncs: this device uses the sync service. */
 export const vaultConnected = hubActive;
@@ -106,7 +106,7 @@ export function syncNow(force = false): Promise<void> {
       }
       const r = await syncOnce(remote, localStore, prev, { force, codec });
       await setMeta("sync", r.state);
-      if (Object.keys(r.other).length || force) setOther(r.other);
+      if (r.other) setOther(r.other);
       status.last = Date.now();
       syncedOnce = true;
       pulledCount += r.pulled;
@@ -181,7 +181,9 @@ function hubQuick(): boolean {
   if (!syncedOnce || running || !vaultKeys()) return false;
   let locked: Set<string> | undefined;
   const r = quickPushOf(allRecords(), (x) =>
-    !(x.path.endsWith(".md") && isPrivate(x.content)) && !(isSketchPath(x.path) && (locked ??= lockedSketches()).has(x.path)));
+    // from the version this device merged last: a newer one read by a sync that then failed isn't in this text
+    knownVersion(x.path) === x.baseSha
+    && !(x.path.endsWith(".md") && isPrivate(x.content)) && !(isSketchPath(x.path) && (locked ??= lockedSketches()).has(x.path)));
   if (!r) return false;
   const { path, content, rev } = r;
   markSent([{ path, content }]);
@@ -189,10 +191,9 @@ function hubQuick(): boolean {
   running = (async () => {
     setStatus({ kind: "busy" });
     try {
-      const ver = await hubQuickPush(path, content);
+      await hubQuickPush(path, content);
       // its "sha" as the service remote names it: the next sync sees it unchanged
-      const id = Object.entries(currentMirror()?.files ?? {}).find(([, f]) => f.path === path)?.[0];
-      settle([{ path, rev, content, sha: id ? `${id}.${ver}` : undefined }]);
+      settle([{ path, rev, content, sha: knownVersion(path) }]);
       status.last = Date.now();
       setStatus({ kind: unsent() ? "pending" : "ok" });
     } catch {

@@ -15,7 +15,7 @@ import { guessType, isHttpUrl, journalPath, setBody, splitFrontmatter, titleFrom
 import { docIcon, habitIconOf, topicIcon } from "../components/bits";
 import { shortDate } from "../lib/dates";
 import { inMacApp, openOutside } from "../lib/native";
-import { askHref, docHref, go, topicHref } from "../lib/route";
+import { askHref, askNow, docHref, go, topicHref } from "../lib/route";
 import { search, snippet } from "../lib/search";
 import { openSheet, type SheetReq } from "../lib/sheets";
 import { currentToast, hideToast, showToast } from "../lib/toast";
@@ -422,7 +422,7 @@ function run(item: LaunchItem, action: string | undefined, ctx: LaunchCtx, nav: 
       return ok();
     }
     case "new": return make(rest as Verb, item.arg ?? "", ctx, nav, sheet);
-    case "ask": nav(item.href ?? askHref()); return ok();
+    case "ask": if (item.href) askNow(item.href); nav(item.href ?? askHref()); return ok();
     case "web": if (item.url) openWeb(item.url); return ok();
     case "clip": {
       // keeping an answer (the clip view runs Claude itself)

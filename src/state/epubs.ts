@@ -14,7 +14,7 @@ import { createResource, patchResource } from "./actions";
 import { allBlobs, putBlob } from "./db";
 import { HUB_FILE_LIMIT } from "./hubsync";
 import { storeImage } from "./images";
-import { filesChanged, mb, uploadPending } from "./pdfs";
+import { filesChanged, isLeaving, mb, uploadPending } from "./pdfs";
 import { getIndex } from "./store";
 import { otherFiles } from "./sync";
 
@@ -111,7 +111,7 @@ export function pickEpubFor(page: string) {
 /** EPUBs in the vault without a page here (added on another device before its page synced, or in Obsidian). */
 export function unlinkedEpubs(): string[] {
   const used = new Set([...getIndex().docs.values()].map((d) => epubOf(d.fm)).filter(Boolean));
-  return Object.keys(otherFiles()).filter((p) => isEpubPath(p) && !used.has(p)).sort();
+  return Object.keys(otherFiles()).filter((p) => isEpubPath(p) && !used.has(p) && !isLeaving(p)).sort();
 }
 
 /** A page for an EPUB already in the vault (its title from the file name; the reader reads the rest). */

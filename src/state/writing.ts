@@ -1,6 +1,6 @@
 /* Learning to write (PLAN.md §41): the course's settings (`writing` in .hub/settings.json), lessons written into the
    vault when first opened, and new writing pieces. The course itself is shared/writing.ts. */
-import { isSealed } from "../../shared/private.ts";
+import { isPrivate, isSealed } from "../../shared/private.ts";
 import { ESSAY_STAGES, essayId, rebuildBody, replaceParagraph, snapDir, snapPath, snapStamp, stagePatch, type EssayStage } from "../../shared/essay.ts";
 import { KERNEL_SETS, drillBody, kernelBlock, kernelSet, withSection } from "../../shared/drills.ts";
 import { droppedLine, findSeedLine, grownLine, seedTitle, type Seed } from "../../shared/seeds.ts";
@@ -156,7 +156,7 @@ export function saveSnapshot(path: string): boolean {
   const c = readFile(path);
   if (c == null) return false;
   const { fm, body } = splitFrontmatter(c);
-  if (fm.private) { showToast("Locked pieces have no snapshots"); return false; }
+  if (isPrivate(c)) { showToast("Locked pieces have no snapshots"); return false; }
   let id = essayId(fm);
   if (!id) {
     id = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -188,8 +188,7 @@ export function deleteSnapshot(snap: string) {
 export function rebuildArticle(path: string) {
   const c = readFile(path);
   if (c == null) return;
-  const { fm } = splitFrontmatter(c);
-  if (!fm.private) saveSnapshot(path);
+  if (!isPrivate(c)) saveSnapshot(path);
   const now = readFile(path)!;
   writeFile(path, setFrontmatter(setBody(now, rebuildBody(splitFrontmatter(now).body)), { rebuilt: todayISO(), stage: "revise" }));
   showToast("Write the new outline from memory, then rebuild the draft from the old one's best parts", { label: "Undo", run: () => writeFile(path, now) });

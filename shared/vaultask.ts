@@ -7,6 +7,7 @@
    text), people, study paths, recipes and topic overviews. Never food days, habits, `.hub/` data (Finance, Training's
    JSON), templates, book chapters (today they're all rsarchive.org's, which Claude never reads) or an rsarchive.org
    link's text; a locked note only when I tick "Include locked notes" for the question (and never one still sealed). */
+import { noImages } from "./ask.ts";
 import type { Doc, Index } from "./index.ts";
 import { resolve, subtree } from "./index.ts";
 import { isRsarchive } from "./books.ts";
@@ -391,15 +392,15 @@ export function answerMarkdown(a: AskAnswer, href: (s: AskSource, quote: string)
 
 /** The answer as Obsidian Markdown to keep in a note: footnotes [^n] for the citations, and a Sources list. */
 export function answerForNote(a: AskAnswer, linkName: (path: string) => string): { body: string; sources: string } {
-  const body = a.parts.map((p) => {
+  const body = noImages(a.parts.map((p) => {
     if (!p.cites.length) return p.text;
     const m = /(\s*)$/.exec(p.text)!;
     return `${p.text.slice(0, p.text.length - m[1].length)}${p.cites.map((c) => `[^${c.n}]`).join("")}${m[1]}`;
-  }).join("").trim();
+  }).join("")).trim();
   const sources = a.sources.map((s) => {
     const where = s.web ? `[${s.title.replace(/[[\]]/g, "")}](${s.ref})` : `[[${linkName(s.ref)}]]`;
     const q = s.quotes[0] ? `: “${s.quotes[0].replace(/\s+/g, " ").slice(0, 200)}${s.quotes[0].length > 200 ? "…" : ""}”` : "";
-    return `[^${s.n}]: ${where}${q}`;
+    return `[^${s.n}]: ${where}${noImages(q)}`;
   }).join("\n");
   return { body, sources };
 }

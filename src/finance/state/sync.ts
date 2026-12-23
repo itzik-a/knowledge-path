@@ -124,9 +124,10 @@ async function readHub(): Promise<AppState | null> {
   try { return normalize(JSON.parse(text)); } catch { return null; }
 }
 
-async function writeHub(s: AppState) {
+/** `by`: encrypted with this key instead of the connection's (a passphrase being changed). */
+async function writeHub(s: AppState, by?: { key: CryptoKey; salt: string }) {
   const text = serialize(s);
-  const env = await encrypt(await getKey(), cfg!.salt!, cfg!.iter ?? ITERATIONS, text);
+  const env = by ? await encrypt(by.key, by.salt, ITERATIONS, text) : await encrypt(await getKey(), cfg!.salt!, cfg!.iter ?? ITERATIONS, text);
   try {
     const r = await extraPut(NAME, JSON.stringify(env), hubLast?.ver ?? 0);
     hubLast = { ver: r.ver, text };
@@ -280,16 +281,33 @@ export async function unlock(passphrase: string) {
   await syncNow();
 }
 
-/** Encrypt everything again with a new passphrase (new salt). Other devices will ask for it on their next sync. */
+/** Encrypt everything again with a new passphrase (new salt). Other devices will ask for it on their next sync. This
+    device takes the new key only once the data is on the service with it: a write that fails changes nothing. */
 export async function changePassphrase(passphrase: string) {
   if (!cfg?.key) throw new Error("Not connected.");
   await syncNow(); // bring in what's there first
   const salt = newSalt();
   const d = await deriveKey(passphrase, salt);
-  cfg.key = d.raw; cfg.salt = salt; cfg.iter = ITERATIONS; key = d.key;
-  saveCfg();
-  await writeHub(getState());
-  setStatus({ kind: "ok", text: "Synced", last: Date.now(), detail: undefined });
+  const g = gen;
+  // in the queue with the syncs, so none runs between the write and the new key
+  const run = async () => {
+    if (g !== gen || !cfg?.key || !isStateOpen()) throw new Error("Finance was locked meanwhile, so the passphrase hasn't changed.");
+    try {
+      await writeHub(getState(), { key: d.key, salt });
+    } catch (e) {
+      if (e instanceof Conflict) throw new Error("Another device changed Finance just now, so the passphrase hasn't changed. Try again.");
+      if (e instanceof HubError && e.status === 0) throw new Error("Couldn't reach the sync service, so the passphrase hasn't changed. Try again when you're online.");
+      throw e;
+    }
+    if (g !== gen || !cfg) return; // locked while it was written: Finance asks for the new passphrase next time
+    cfg = { ...cfg, key: d.raw, salt, iter: ITERATIONS };
+    key = d.key;
+    saveCfg();
+    setStatus({ kind: "ok", text: "Synced", last: Date.now(), detail: undefined });
+  };
+  const done = chain.then(run, run);
+  chain = done.catch(() => {});
+  await done;
 }
 
 export function disconnect() {
