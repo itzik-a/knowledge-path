@@ -1,5 +1,4 @@
 /* HTTP and text helpers for the enricher. */
-import { createHash } from "node:crypto";
 
 /* A browser-like agent: several news sites refuse requests that don't look like a browser.
    "KnowledgePath" at the end says what it is. */
@@ -56,8 +55,6 @@ export async function pool<T, R>(items: T[], n: number, fn: (item: T, i: number)
   return out;
 }
 
-export const hash = (s: string, len = 16) => createHash("sha256").update(s).digest("base64url").slice(0, len);
-
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", hellip: "…", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“" };
 
 export function decodeEntities(s: string): string {
@@ -84,15 +81,3 @@ export function stripHtml(html: string): string {
 }
 
 export const isHttpUrl = (u: unknown): u is string => typeof u === "string" && /^https?:\/\//i.test(u);
-
-/** The same article often arrives with tracking parameters; drop them for matching. */
-export function canonicalUrl(u: string): string {
-  try {
-    const url = new URL(u);
-    url.hash = "";
-    for (const k of [...url.searchParams.keys()]) {
-      if (/^(utm_|fbclid|gclid|mc_|ref$|cmpid|smid|partner)/i.test(k)) url.searchParams.delete(k);
-    }
-    return url.toString();
-  } catch { return u; }
-}

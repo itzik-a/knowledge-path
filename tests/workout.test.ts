@@ -105,7 +105,7 @@ describe("Training's store in the vault", () => {
   });
 
   it("an exercise note is a vault note under the Exercise topic, found by its exercise id", () => {
-    a.setExerciseNote("plank", "Squeeze the glutes.");
+    w.update((st) => { st.exerciseNotes.plank = { note: "Squeeze the glutes.", updatedAt: Date.now() }; });
     const paths = s.allRecords().map((r) => r.path).filter((p) => p.startsWith("Training/"));
     expect(paths).toEqual(["Training/Exercises/Plank.md"]);
     const { fm, body } = splitFrontmatter(s.readFile(paths[0])!);

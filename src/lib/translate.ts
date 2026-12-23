@@ -6,13 +6,12 @@
    request and answer are shared/translate.ts. */
 import { useSyncExternalStore } from "react";
 import { TRANSLATE_API, readTranslation, translateBody, translateError, translateTarget } from "../../shared/translate.ts";
-import { getGooglePrefs, googleKey, useGoogleKey, useGooglePrefs } from "./cloudTts";
+import { googleKey, useGoogleKey, useGooglePrefs } from "./cloudTts";
 import { readSettings, useSettings, writeSetting } from "../state/settings";
 
 export class TranslateError extends Error {}
 
 /** Translation can be asked: a Google key here, and not switched off. */
-export const translateOn = () => !!googleKey() && getGooglePrefs().translate !== false;
 export function useTranslateOn() {
   const key = useGoogleKey();
   const p = useGooglePrefs();

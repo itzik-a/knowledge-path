@@ -42,8 +42,6 @@
 .pin-pad .text-btn { justify-self: center; }
 .pin-pad.compact { margin: 0; max-width: none; justify-items: start; text-align: start; }
 .pin-pad.compact .btn { justify-self: start; min-width: 0; }
-.pin-check { display: flex; gap: 10px; align-items: flex-start; text-align: start; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface-2); }
-.pin-check input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
 .fin-settings { gap: 0; }
 .fin-settings > .dlg-section:first-child { border-top: 0; padding-top: 0; }
 .fin-settings > .dlg-section { padding-bottom: 18px; }

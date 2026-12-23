@@ -392,8 +392,6 @@ function editNote(id: string, fn: (n: NonNullable<AppState["exerciseNotes"][stri
   });
 }
 
-export const setExerciseNote = (id: string, note: string) => editNote(id, (n) => { n.note = note.trim() || undefined; });
-
 export const addExerciseLink = (id: string, url: string, label?: string) =>
   editNote(id, (n) => { n.links = [...(n.links ?? []), { url, ...(label?.trim() ? { label: label.trim() } : {}) }]; });
 

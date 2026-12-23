@@ -8,9 +8,6 @@ export const vaultImage = (src: string | undefined) => {
   return m ? m[1].trim() : undefined;
 };
 
-/** A web address `image:` can be shown straight from (http(s) or a data/blob URL); not a vault embed. */
-export const webImage = (src: string | undefined) => (src && !vaultImage(src) ? src : undefined);
-
 export function PageImage({ src, className, loading }: { src: string; className?: string; loading?: "lazy" }) {
   const target = vaultImage(src);
   if (target) return <VaultImage target={target} className={className} />;

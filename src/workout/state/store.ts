@@ -322,25 +322,15 @@ function write(before: AppState, next: AppState, stamp: boolean) {
   if (changes.length) writeFiles(changes);
 }
 
-const localListeners = new Set<() => void>();
-
-/** Called after changes made on this device (not after the sync brings others'). */
-export function onLocalChange(l: () => void) {
-  localListeners.add(l);
-  return () => { localListeners.delete(l); };
-}
-
-/** Apply a local change: copy, mutate, write the files that changed, notify. */
+/** Apply a local change: copy, mutate, write the files that changed. */
 export function update(fn: (draft: AppState) => void) {
   const before = getState();
   const next = structuredClone(before);
   fn(next);
   write(before, next, true);
-  localListeners.forEach((l) => l());
 }
 
 /** Replace the state wholesale (an import): written as given, `updatedAt` kept. */
 export function replaceState(s: unknown, _opts: { local?: boolean } = {}) {
   write(getState(), normalize(s), false);
-  localListeners.forEach((l) => l());
 }

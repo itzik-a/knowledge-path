@@ -573,8 +573,6 @@ code { font: .85em ui-monospace, "SF Mono", Menlo, monospace; background: var(--
 
 /* private notes */
 .inline-icon { width: 1em; height: 1em; vertical-align: -0.12em; margin-inline: 4px; color: var(--muted); }
-.private-badge { display: inline-flex; align-items: center; gap: 3px; margin-inline-start: 8px; color: var(--accent); }
-.private-badge svg { width: 12px; height: 12px; }
 .locked-body { display: grid; justify-items: center; gap: 10px; padding: 28px 16px; border-radius: 14px; background: var(--accent-soft); text-align: center; }
 .locked-body > svg { width: 28px; height: 28px; color: var(--accent); }
 .locked-body p { max-width: 34ch; }
@@ -777,7 +775,7 @@ html.sheet-open .edit-float { display: none; }
   .side-slim .side-top { flex-direction: column; gap: 8px; }
   .side-slim .side-top .brand { flex: none; padding: 0; }
   .side-slim .side-toggle { width: 44px; border-radius: 50%; margin: 0; }
-  .side-slim :is(.brand span, .side-label, .side-nav a > span:not(.badge)) { display: none; }
+  .side-slim :is(.brand span, .side-nav a > span:not(.badge)) { display: none; }
   .side-slim .side-actions { flex-direction: column; gap: 4px; padding: 0; }
   .side-slim .side-actions .grow { display: none; }
   .side-slim .side-scroll > :not(.side-main) { display: none; }
@@ -944,10 +942,6 @@ a.chip { color: var(--ink); }
   .head-tools { gap: 0; margin-inline-end: -8px; } /* into the card's padding (the buttons are clear): 7 fit a 375 px phone */
   .head-tools .aa-btn { display: none; }
 }
-/* the iPhone: Back (its chevron) and the page's tools on one row (DocPage's DocBar), not the tools on a row of their own */
-.doc-bar { display: flex; align-items: center; justify-content: space-between; gap: 0 4px; flex-wrap: wrap; margin: -6px -8px -6px 0; }
-.doc-bar > .back { margin: 0 0 0 -10px; }
-.doc-bar > .head-tools { margin-inline-end: 0; }
 .back.back-icon { width: 44px; justify-content: center; padding: 0; }
 .title-input {
   width: 100%; padding: 2px 0; margin: 0; border: 0; border-radius: 6px; background: transparent; color: var(--ink);
@@ -1180,7 +1174,6 @@ a.crumb.eyebrow { display: inline-flex; align-items: center; min-height: 44px; m
 
 /* library */
 .filters { gap: 12px; }
-.folder-name { font-size: .8rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 
 /* Notes, organised like Bear (views/NotesView.tsx, PLAN.md §31): the sections column (from 700 px of main area, else a
    sheet), the bar with the section's name and the sort, and Bear's rows (title and date, two lines of text) */
@@ -1279,7 +1272,6 @@ body:has(.notes-view.has-pane.has-nav) { --beside: 530px; }
 .note-col { display: grid; gap: 14px; align-content: start; min-width: 0; padding: 6px 40px 0; }
 .note-col > * { width: 100%; max-width: 760px; justify-self: center; min-width: 0; }
 .note-col > .back { display: none; } /* the list beside it is the way back */
-.note-col-bar { display: flex; align-items: center; margin-bottom: -8px; }
 .note-col-empty { display: grid; justify-items: center; align-content: center; gap: 10px; min-height: calc(100dvh - 40px); color: var(--muted); } /* the page's height less the column's top padding: centred on the screen */
 .note-col-empty .btn { justify-self: center; }
 .note-col-logo { width: 256px; height: auto; aspect-ratio: 48 / 45; color: color-mix(in srgb, var(--ink) 22%, transparent); margin-bottom: 8px; }
@@ -1317,10 +1309,6 @@ body:has(.notes-view.has-pane.has-nav) { --beside: 530px; }
 :where(:root[data-theme="dark"]) ::highlight(kp-find-now) { color: var(--bg); }
 
 /* sheets */
-.colors { display: flex; flex-wrap: wrap; gap: 10px; }
-.colors button { width: 36px; height: 36px; border: 0; border-radius: 50%; position: relative; }
-.colors button::after { content: ""; position: absolute; inset: -4px; }
-.colors button[aria-checked="true"] { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--ink); }
 .emoji-input { width: 64px; flex: none; text-align: center; font-size: 1.3rem; padding: 8px 4px; }
 /* the topic and habit sheets' icon: a button with the icon, which opens a grid of them (PLAN.md §39) */
 .icon-choose { width: 64px; height: 48px; flex: none; display: grid; place-items: center; border: 0; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--ink); cursor: pointer; }
@@ -2449,19 +2437,13 @@ button.recipe-card { position: relative; width: 100%; padding: 0; border: 0; fon
 .feed-select-bar > .muted { flex: 1; min-width: 0; }
 .keep-title { line-height: 1.35; }
 .keep-list { display: grid; gap: 4px; padding-inline-start: 18px; list-style: disc; font-size: .94rem; }
-.feed-peek { display: grid; gap: 6px; }
-.feed-peek a { color: var(--ink); font-weight: 550; line-height: 1.35; }
 /* settings */
 .feed-settings-group { display: grid; gap: 10px; }
 .feed-settings-group > .card-head, .feed-settings-group > p { padding: 0 4px; }
 .feed-topic.off > :not(.card-head) { opacity: .55; }
-.feed-topic-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .run-list { display: grid; }
 .run-list li { display: grid; gap: 1px; padding: 8px 0; border-top: 1px solid var(--line); }
 .run-list li:first-child { border-top: 0; }
-.filtered-list { display: grid; }
-.filtered-list li { display: grid; gap: 1px; padding: 7px 0; border-top: 1px solid var(--line); }
-.filtered-list a { color: var(--ink); line-height: 1.35; }
 .add-source { display: grid; gap: 8px; }
 .add-source-row { display: flex; gap: 8px; }
 .add-source-row .text-input { flex: 1; min-width: 0; }
@@ -2475,11 +2457,6 @@ button.recipe-card { position: relative; width: 100%; padding: 0; border: 0; fon
 .source-main > span { overflow-wrap: anywhere; }
 .source-name { display: inline-flex; align-items: center; gap: 5px; font-weight: 650; }
 .mini-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.auto-times { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.auto-times > .field-label { flex-basis: 100%; }
-.auto-time { display: inline-flex; align-items: center; gap: 2px; }
-.auto-time .text-input { width: auto; min-width: 7.5em; }
-.note-line { padding: 8px 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
 .feed-bar .head-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; margin-left: auto; }
 .spin { animation: spin 1.1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

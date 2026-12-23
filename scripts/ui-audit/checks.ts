@@ -12,18 +12,6 @@ export interface Finding {
   end?: boolean;
 }
 
-export interface CheckOpts {
-  touch: boolean;
-  safeTop: number;
-  safeBottom: number;
-  /** the on-screen keyboard is up (the home indicator's strip is under it) */
-  kb?: boolean;
-  /** false: skip the contrast check */
-  contrast?: boolean;
-  /** the bottom-of-list pass: the page scrolled to its end */
-  bottom?: boolean;
-}
-
 export const CHECKS_JS = String.raw`
 window.__checks = function (o) {
   const out = [];
