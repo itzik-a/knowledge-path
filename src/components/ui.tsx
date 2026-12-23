@@ -1,6 +1,7 @@
 
 /* Small shared UI pieces. */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { IconCheck, IconChevronDown, IconMinus, IconPlus } from "./Icons";
 import { backdropClose, swallowClick } from "../lib/backdrop";
 
@@ -127,10 +128,18 @@ export function Sheet({ title, onClose, children, actions, wide }: { title: stri
 export const closeSheet = (el: HTMLElement | null) => el?.closest("dialog")?.close();
 
 export type MenuItem = { label: string; run: () => void; danger?: boolean; checked?: boolean; icon?: ReactNode; note?: ReactNode };
-/** A small ⋯ menu. Items close it when chosen; "-" separates groups (dropped at the ends and where a group is empty),
-    `checked` puts a tick before an item, `icon` an icon. */
+/** The element where it is, or on the page (document.body) when `lift`. */
+const portalIf = (lift: boolean, el: ReactNode) => (lift ? createPortal(el, document.body) : el);
+
 /** Bars that float over the page at the bottom, which an open menu stays above. */
 const FLOATING_BARS = ".fmt-bar, .tabbar";
+/** Bars stuck at the top of the page (the phone's top bar, a note's head), which an open menu stays below. */
+const TOP_BARS = ".topbar, .note-top";
+
+/** A small ⋯ menu. Items close it when chosen; "-" separates groups (dropped at the ends and where a group is empty),
+    `checked` puts a tick before an item, `icon` an icon. A menu inside a note's editor (a file card's ⋯) opens on
+    the page itself (a portal, `position: fixed`): CodeMirror's scroller is a stacking context (`z-index: 0`), so the
+    list drawn there went under the note's sticky head and the format bar whatever its own z-index. */
 
 export function Menu({ label, items, up, icon, className, text, start }: {
   label: string; items: (MenuItem | "-" | false | null | undefined)[]; up?: boolean; icon?: ReactNode; className?: string;
@@ -144,30 +153,64 @@ export function Menu({ label, items, up, icon, className, text, start }: {
   const list = useRef<HTMLDivElement>(null);
   // the list fits on screen: opened upward when there's no room below and more above, and scrolling when neither has
   // room for it all
-  const [flip, setFlip] = useState<{ up: boolean; max?: number } | null>(null);
+  const [flip, setFlip] = useState<{ up: boolean; max?: number; fixed?: CSSProperties } | null>(null);
+  // inside a note's editor and not in a sheet: the list goes on the page (see above)
+  const [lifted, setLifted] = useState(false);
   useLayoutEffect(() => {
-    if (!open) { setFlip(null); return; }
-    const el = list.current, btn = ref.current;
-    if (!el || !btn) return;
-    const b = btn.getBoundingClientRect();
-    const vh = window.visualViewport?.height ?? window.innerHeight;
-    // a bar floating over the page below the button (the note's format bar, the tab bar) is where the room ends:
-    // the list would open under it
-    let floor = vh;
-    for (const bar of document.querySelectorAll<HTMLElement>(FLOATING_BARS)) {
-      if (bar.contains(btn)) continue;
-      const r = bar.getBoundingClientRect();
-      if (r.height && r.top > b.bottom && r.top < floor && r.right > b.left - 240 && r.left < b.right + 240) floor = r.top;
-    }
-    const below = floor - b.bottom - 12, above = b.top - 12;
-    const h = el.scrollHeight;
-    const goUp = up ? !(h > above && below > above) : h > below && above > below;
-    const room = goUp ? above : below;
-    setFlip({ up: goUp, max: h > room ? Math.max(120, room) : undefined });
-  }, [open, up]);
+    if (!open) { setFlip(null); setLifted(false); return; }
+    const btn = ref.current;
+    if (!btn) return;
+    const lift = !!btn.closest(".cm-editor") && !btn.closest("dialog");
+    if (lift !== lifted) { setLifted(lift); return; } // measured again once the list is where it will be
+    const el = list.current;
+    if (!el) return;
+    const place = () => {
+      const b = btn.getBoundingClientRect();
+      const vh = window.visualViewport?.height ?? window.innerHeight;
+      const vw = document.documentElement.clientWidth;
+      // a bar floating over the page below the button (the note's format bar, the tab bar) is where the room ends:
+      // the list would open under it. A lifted list is drawn over those bars, so only the window ends it.
+      let floor = vh;
+      if (!lift) {
+        for (const bar of document.querySelectorAll<HTMLElement>(FLOATING_BARS)) {
+          if (bar.contains(btn)) continue;
+          const r = bar.getBoundingClientRect();
+          if (r.height && r.top > b.bottom && r.top < floor && r.right > b.left - 240 && r.left < b.right + 240) floor = r.top;
+        }
+      }
+      // and a bar stuck at the top above the button is where the room above ends
+      let ceil = 0;
+      for (const bar of document.querySelectorAll<HTMLElement>(TOP_BARS)) {
+        if (bar.contains(btn)) continue;
+        const r = bar.getBoundingClientRect();
+        if (r.height && r.bottom <= b.top && r.bottom > ceil && getComputedStyle(bar).position !== "static") ceil = r.bottom;
+      }
+      const below = floor - b.bottom - 12, above = b.top - ceil - 12;
+      const h = el.scrollHeight;
+      const goUp = up ? !(h > above && below > above) : h > below && above > below;
+      const room = goUp ? above : below;
+      let fixed: CSSProperties | undefined;
+      if (lift) {
+        const w = el.offsetWidth;
+        const left = start ? Math.min(b.left, vw - w - 8) : Math.max(8, b.right - w);
+        fixed = goUp ? { position: "fixed", left, top: "auto", right: "auto", bottom: vh - b.top + 4, zIndex: 30 }
+          : { position: "fixed", left, top: b.bottom + 4, right: "auto", bottom: "auto", zIndex: 30 };
+      }
+      setFlip({ up: goUp, max: h > room ? Math.max(120, room) : undefined, fixed });
+    };
+    place();
+    if (!lift) return;
+    // a lifted list follows its button when the page scrolls or the window changes
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => { window.removeEventListener("scroll", place, true); window.removeEventListener("resize", place); };
+  }, [open, up, start, lifted]);
   useEffect(() => {
     if (!open) return;
-    const off = (e: Event) => { if (!ref.current?.contains(e.target as Node)) { setOpen(false); swallowClick(); } };
+    const off = (e: Event) => {
+      const t = e.target as Node;
+      if (!ref.current?.contains(t) && !list.current?.contains(t)) { setOpen(false); swallowClick(); }
+    };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("pointerdown", off);
     document.addEventListener("keydown", esc);
@@ -186,9 +229,9 @@ export function Menu({ label, items, up, icon, className, text, start }: {
       {text != null
         ? <button type="button" className="menu-pick" title={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><span className="clamp1">{text}</span><IconChevronDown width={14} height={14} /></button>
         : <button type="button" className="icon-btn subtle" aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen((o) => !o)}>{icon}</button>}
-      {open && (
-        <div ref={list} className={`menu-list${(flip ? flip.up : up) ? " up" : ""}${start ? " start" : ""}${marks ? " has-marks" : ""}`} role="menu"
-          style={flip?.max ? { maxHeight: flip.max, overflowY: "auto", overscrollBehavior: "contain" } : undefined}>
+      {open && portalIf(lifted,
+        <div ref={list} className={`menu-list${(flip ? flip.up : up) ? " up" : ""}${start ? " start" : ""}${marks ? " has-marks" : ""}${lifted ? " lifted" : ""}`} role="menu"
+          style={{ ...flip?.fixed, ...(lifted && !flip?.fixed ? { visibility: "hidden" } : null), ...(flip?.max ? { maxHeight: flip.max, overflowY: "auto", overscrollBehavior: "contain" } : null) }}>
           {shown.map((it, i) => it === "-"
             ? <hr key={`sep${i}`} role="separator" />
             : (

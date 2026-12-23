@@ -1205,7 +1205,7 @@ export const SCREENS: Screen[] = [
     const cards = await c.p.eval(`document.querySelectorAll(".file-card:not(.loading):not(.locked), .file-pic").length`);
     if (cards !== 4) c.fail(`Expected 4 opened files in the note, found ${cards}`);
   } },
-  { id: "note-file-epub-menu", name: "A zipped EPUB attached as the note's last line: its ⋯ menu above the format bar", hash: "#home", on: ["mac"], steps: async (c) => {
+  { id: "note-file-epub-menu", name: "A zipped EPUB attached as the note's last line: its ⋯ menu above the note's head and the format bar", hash: "#home", on: ["mac"], steps: async (c) => {
     await c.p.eval(`__audit.epubNote("attach").then((n) => { location.hash = "#doc/" + n.split("/").map(encodeURIComponent).join("/"); })`);
     await sleep(1400);
     const card = await c.p.eval<string>(`document.querySelector(".file-card:not(.loading)")?.textContent ?? ""`);
@@ -1213,8 +1213,12 @@ export const SCREENS: Screen[] = [
     if (/\.zip/.test(card)) c.fail("The card shows the .zip");
     if (!(await c.p.tap('.file-card .menu > button'))) return c.fail("No ⋯ on the file card");
     await sleep(300);
-    const hidden = await c.p.eval<string>(`(() => { const l = document.querySelector(".file-card .menu-list"); const f = document.querySelector(".fmt-bar"); if (!l) return "no menu"; if (!f) return ""; const a = l.getBoundingClientRect(), b = f.getBoundingClientRect(); return a.bottom > b.top && a.top < b.bottom && a.right > b.left && a.left < b.right ? "under the format bar" : ""; })()`);
+    // every item is what's on top at its own middle: nothing (the note's head, the format bar) is drawn over it
+    const hidden = await c.p.eval<string>(`(() => { const l = document.querySelector(".menu-list"); if (!l) return "no menu"; const bad = []; for (const b of l.querySelectorAll("button")) { const r = b.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; const top = document.elementFromPoint(x, y); if (y < 0 || y > innerHeight || !top || !b.contains(top)) bad.push(b.textContent + " under " + (top?.className || top?.tagName || "nothing")); } return bad.join("; "); })()`);
     if (hidden) c.fail(`The file's menu: ${hidden}`);
+    // and it opens next to its ⋯
+    const gap = await c.p.eval<number>(`(() => { const l = document.querySelector(".menu-list").getBoundingClientRect(), b = document.querySelector(".file-card .menu > button").getBoundingClientRect(); return Math.min(Math.abs(l.top - b.bottom), Math.abs(b.top - l.bottom)); })()`);
+    if (gap > 12) c.fail(`The file's menu opens ${Math.round(gap)} px from its button`);
   } },
   { id: "note-file-epub-open", name: "A zipped EPUB attached to a note opens in the EPUB reader", hash: "#home", steps: async (c) => {
     await c.p.eval(`__audit.epubNote("attach").then((n) => { location.hash = "#doc/" + n.split("/").map(encodeURIComponent).join("/"); })`);
