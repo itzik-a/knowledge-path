@@ -187,7 +187,7 @@ function ReadList({ books }: { books: Doc[] }) {
                   <BookCover d={d} />
                   <span className="grow anime-text">
                     <span className="anime-title" dir="auto">{d.title}</span>
-                    <span className="anime-meta" dir="auto">{[d.resource!.author, d.resource!.finished ? medDate(d.resource!.finished) : "", d.resource!.rating ? "★".repeat(d.resource!.rating) : ""].filter(Boolean).join(" · ")}</span>
+                    <span className="anime-meta" dir="auto">{[d.resource!.author, d.resource!.finished ? medDate(d.resource!.finished) : ""].filter(Boolean).join(" · ")}</span>
                   </span>
                 </a>
               </li>

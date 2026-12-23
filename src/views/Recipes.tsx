@@ -204,7 +204,7 @@ export function RecipePage({ d, ix }: { d: Doc; ix: Index }) {
   );
 }
 
-/** The Action couldn't read a recipe from its page; when it saved the page's text, Claude can copy it out (from this device). */
+/** The enricher couldn't read a recipe from its page; when it saved the page's text, Claude can copy it out (from this device). */
 function RecipePageFailed({ path, error }: { path: string; error?: string }) {
   useVault();
   const job = useJob(recipePageJob(path));

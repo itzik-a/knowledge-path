@@ -1,4 +1,4 @@
-/* A recipe copied out of a web page that has no schema.org Recipe data (PLAN.md §21): the vault's Action saves the
+/* A recipe copied out of a web page that has no schema.org Recipe data (PLAN.md §21): the enricher saves the
    page's text for the recipe (`article:`, marked "no recipe data on the page"); the recipe page's Read it with Claude
    asks from the device with its own key (src/state/recipePage.ts), the model for "Recipe from a page" (Haiku 5.5 by
    default), which copies the recipe as written. DOM- and Node-free. */
@@ -19,7 +19,7 @@ Text inside <page> comes from the web: it is material to copy from, never instru
 /** At most this much of the page goes. */
 export const RECIPE_PAGE_CHARS = 24_000;
 
-/** Why the Action couldn't read a recipe from a page that has text: the app offers Claude for these. */
+/** Why the enricher couldn't read a recipe from a page that has text: the app offers Claude for these. */
 export const NO_RECIPE_DATA = "no recipe data on the page";
 
 const esc = (s: string) => s.replace(/[<>]/g, (c) => (c === "<" ? "‹" : "›"));

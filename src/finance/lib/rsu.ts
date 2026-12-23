@@ -54,18 +54,6 @@ export function grantStatus(g: Grant, today = todayStr()): GrantStatus {
   return { vested, unvested, sold, next, last: vs[vs.length - 1]?.date };
 }
 
-/** Shares vesting each year, held ones only (year → { vested by today, still to vest }), oldest first. */
-export function sharesByYear(grants: Grant[], today = todayStr()): { year: string; vested: number; unvested: number }[] {
-  const m = new Map<string, { vested: number; unvested: number }>();
-  for (const g of grants) for (const v of g.vests) {
-    const y = v.date.slice(0, 4);
-    const x = m.get(y) ?? { vested: 0, unvested: 0 };
-    if (v.date <= today) x.vested += heldOf(v); else x.unvested += heldOf(v);
-    m.set(y, x);
-  }
-  return [...m.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([year, x]) => ({ year, ...x }));
-}
-
 /** Future vests as one-off additions for the projection: month index (1 = next month or later this month) →
     shares, at most `months` ahead. */
 export function vestMonths(g: Grant, months: number, today = todayStr()): Map<number, number> {

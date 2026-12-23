@@ -205,9 +205,6 @@ export function wordFront(word: string, lang: string, pos?: string): string {
   return side(`${word} (${langName(lang)}${p ? `, ${p}` : ""})`);
 }
 
-/** The card line: "kot (Polish, noun)::cat". */
-export const wordCardLine = (front: string, back: string) => `${side(front)}::${side(back)}`;
-
 /** A sense as the back of a card: its text, and its example with the translation when short. */
 export function senseBack(s: Sense): string {
   const ex = s.example && s.example.text.length + (s.example.translation?.length ?? 0) <= 140

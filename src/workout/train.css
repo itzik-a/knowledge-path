@@ -145,7 +145,6 @@
   border: 0; border-radius: var(--radius-sm); background: var(--surface-2);
   font-weight: 550; -webkit-appearance: none; appearance: none;
 }
-@keyframes t-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 /* ---------- Workouts list ---------- */
 .train .workouts { display: grid; gap: 14px; }
@@ -282,7 +281,6 @@
 }
 
 /* ---------- Resume bar ---------- */
-@keyframes t-pulse { 50% { opacity: .3; } }
 .train .start-btn { flex: none; }
 .train .play-btn { background: var(--accent-soft); color: var(--accent); }
 .train .workout-card { grid-template-columns: minmax(0, 1fr) auto auto; }
@@ -542,7 +540,6 @@ html.playing body { padding-bottom: 0; }
 .train .dlg { overflow-y: auto; overscroll-behavior: contain; }
 
 /* ---------- Sync & backup ---------- */ /* changes saved here, waiting for the next batched sync */
-@keyframes t-rise { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
 .train .dlg-body { display: grid; gap: 18px; padding: 10px 20px calc(24px + env(safe-area-inset-bottom)); }
 
 /* ---------- Movement animations (src/components/MoveAnim.tsx) ---------- */

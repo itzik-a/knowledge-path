@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  appendImages, changeImage, fitWithin, imageEmbed, imageEmbeds, imageOpts, imagePathOf, imageTargets, isImageName, isImagePath,
+  appendImages, changeImage, fitWithin, imageEmbed, imageEmbeds, imageOpts, imagePathOf, isImageName, isImagePath,
   newImagePath, outputType, removeImage, swapImage,
 } from "../shared/images.ts";
 
@@ -43,7 +43,6 @@ describe("the embed", () => {
     const es = imageEmbeds(body);
     expect(es.map((e) => [e.target, e.alt, e.width, e.block])).toEqual([["a.png", undefined, 40, false], ["Images/b.jpg", "Sea", 480, true]]);
     expect(body.slice(es[1].index, es[1].index + es[1].raw.length)).toBe("![[Images/b.jpg|Sea|480]]");
-    expect([...imageTargets([body, "![[e.gif]]"])]).toEqual(["a.png", "Images/b.jpg", "e.gif"]);
   });
 
   it("changes, swaps and removes one embed (a name and its path are the same image)", () => {

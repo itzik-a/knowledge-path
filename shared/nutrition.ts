@@ -17,7 +17,6 @@ export * from "./foods-file.ts";
 
 export const ME_PATH = "Nutrition/Me.md";
 export const foodDayPath = (date: string) => `Nutrition/${date.slice(0, 4)}/${date}.md`;
-export const foodDayDate = (path: string) => /^Nutrition\/\d{4}\/(\d{4}-\d{2}-\d{2})\.md$/.exec(path)?.[1];
 
 export const DEFAULT_MEALS = ["Breakfast", "Lunch", "Dinner", "Snacks"];
 /** The meal a time of day belongs to, for adding without choosing. */

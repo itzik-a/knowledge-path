@@ -1,7 +1,7 @@
 /* Ask the vault (PLAN.md §16, milestones 61–62), the parts that need no DOM, Node or SDK: what Claude may read, the
    tools it calls (search, read, topic, backlinks) and their results as `search_result` blocks with citations on,
    and the answer it gives back, turned into text with numbered sources. The loop itself runs on the device with its
-   own Claude key (src/state/vaultask.ts); nothing here goes through the vault's Action.
+   own Claude key (src/state/vaultask.ts).
 
    What Claude sees: notes, the journal, saved links (my notes, highlights, cards, the summary and the saved article
    text), people, study paths, recipes and topic overviews. Never food days, habits, `.hub/` data (Finance, Training's

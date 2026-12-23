@@ -153,10 +153,3 @@ export function outputType(inputType: string, hasAlpha: boolean): ImageType {
 }
 
 export const extOf = (type: string) => (type === "image/png" ? "png" : type === "image/gif" ? "gif" : "jpg");
-
-/** The images every note embeds, as targets. */
-export function imageTargets(bodies: Iterable<string>): Set<string> {
-  const out = new Set<string>();
-  for (const b of bodies) for (const e of imageEmbeds(b)) out.add(e.target);
-  return out;
-}

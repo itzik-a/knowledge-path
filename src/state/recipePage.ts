@@ -1,5 +1,5 @@
 /* Read it with Claude (PLAN.md §21; the prompt is shared/recipe-page.ts): a recipe whose page had no recipe data, but
-   whose text the vault's Action saved (`article:`), is copied out of that text by Claude from this device with its own
+   whose text the enricher saved (`article:`), is copied out of that text by Claude from this device with its own
    key (the model for "Recipe from a page", Haiku 5.5 by default), as a short job. The recipe is filled in only where
    it's empty (`fillRecipe`), its servings and times where missing; a recipe saved from a link alone takes the dish's
    name. With Undo. */
@@ -17,7 +17,7 @@ import { getIndex, readFile, renameFile, writeFile } from "./store";
 
 export const recipePageJob = (path: string) => `recipePage:${path}`;
 
-/** The page text the Action saved for a recipe, if any. */
+/** The page text the enricher saved for a recipe, if any. */
 export function recipePageText(path: string): string | null {
   const a = getIndex().docs.get(path)?.fm.article;
   const t = typeof a === "string" ? readFile(a) : undefined;

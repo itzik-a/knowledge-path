@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   appendAttachments, attachmentEmbeds, fileKind, isAttachmentPath, keyIdOf, keysFile, keysOf, newAttachmentPath, newFilesKey,
-  openBytes, removeAttachmentEmbed, rewrapKeys, sealBytes, unwrapKey,
+  openBytes, removeAttachmentEmbed, sealBytes, unwrapKey,
 } from "../shared/attachments.ts";
 
 describe("the files key", () => {
@@ -15,15 +15,6 @@ describe("the files key", () => {
     // the unwrapped key opens what the original sealed
     const sealed = await sealBytes(new Uint8Array([1, 2, 3]), { name: "a.bin", type: "", size: 3 }, key, entry.id);
     expect((await openBytes(sealed, opened!))?.bytes).toEqual(new Uint8Array([1, 2, 3]));
-  });
-
-  it("re-wraps with a new passphrase, and refuses when the old one is wrong", async () => {
-    const { entry } = await newFilesKey("old pass");
-    expect(await rewrapKeys([entry], "not it", "new pass")).toBeNull();
-    const [next] = (await rewrapKeys([entry], "old pass", "new pass"))!;
-    expect(next.id).toBe(entry.id);
-    expect(await unwrapKey(next, "new pass")).not.toBeNull();
-    expect(await unwrapKey(next, "old pass")).toBeNull();
   });
 
   it("writes one key a line and reads back only well-formed keys", () => {

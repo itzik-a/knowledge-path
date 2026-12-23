@@ -394,7 +394,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
   const pdfState = usePdfState(pdf);
   const epub = epubOf(d.fm);
   const epubState = usePdfState(epub);
-  // Claude reads the link itself when the Action saved nothing (PLAN.md §40): Ask, Save with Claude, Paste
+  // Claude reads the link itself when the enricher saved nothing (PLAN.md §40): Ask, Save with Claude, Paste
   const canRead = canReadLink(d.path) && r.enrich !== "pending";
   const hasText = !!(article && savedArticle(d.path));
   const fetchJ = useJob(fetchJob(d.path));

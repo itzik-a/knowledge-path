@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanSelection, pageLink, pageOf, pdfOf, pdfPathFor, piecesFor, rangesFor } from "../shared/pdfs.ts";
+import { cleanSelection, pageLink, pageOf, pdfOf, pdfPathFor, rangesFor } from "../shared/pdfs.ts";
 
 describe("pdfs", () => {
   it("reads a resource's PDF link", () => {
@@ -25,9 +25,9 @@ describe("pdfs", () => {
   });
   it("finds the text pieces a highlight covers", () => {
     const pieces = ["Over himself, over his", " own body and mind, ", "the individual is sove", "reign. Next sentence."];
-    expect(piecesFor(pieces, "body and mind, the individual is sovereign")).toEqual([1, 2, 3]);
-    expect(piecesFor(pieces, "not on this page")).toEqual([]);
-    expect(piecesFor(pieces, "the ==individual== is")).toEqual([2]);
+    expect(rangesFor(pieces, "body and mind, the individual is sovereign").map((r) => r.i)).toEqual([1, 2, 3]);
+    expect(rangesFor(pieces, "not on this page").map((r) => r.i)).toEqual([]);
+    expect(rangesFor(pieces, "the ==individual== is").map((r) => r.i)).toEqual([2]);
   });
   it("marks only the quoted characters of a piece", () => {
     const pieces = ["individual. Over himself, over his own body and mind,", "the individual is sovereign."];

@@ -11,7 +11,7 @@
    - Cleaning up, at most once a day after the page loads: built files (assets/) no page has asked for in KEEP_MS
      go (a deploy leaves the old version's files behind, and nothing else removes them), and so does anything
      with a query an older version kept. When a file was last used is the `x-kp-used` header of its cached copy.
-   - Anything else (the GitHub API, YouTube, images on other sites) is not touched. */
+   - Anything else (the sync service, YouTube, images on other sites) is not touched. */
 const CACHE = "knowledge-path-v1";
 const MAP_CACHE = "knowledge-path-map";
 const MAP_MAX = 6000;

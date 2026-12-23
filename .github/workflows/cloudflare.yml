@@ -2,13 +2,13 @@ name: Deploy to Cloudflare Pages
 
 # Every push to main runs the tests, builds the app and deploys it to https://minervault-hub.pages.dev (PLAN.md §43), what
 # `npm run deploy:cf` does on the Mac. Needs two repository secrets: CLOUDFLARE_API_TOKEN (a token with
-# Account → Cloudflare Pages → Edit) and CLOUDFLARE_ACCOUNT_ID. Changes that never reach the site (the retired
-# address, the watch app, the Mac app's Rust) don't deploy.
+# Account → Cloudflare Pages → Edit) and CLOUDFLARE_ACCOUNT_ID. Changes that never reach the site (the watch
+# app, the Mac app's Rust) don't deploy.
 
 on:
   push:
     branches: [main]
-    paths-ignore: [old-address/**, watch/**, src-tauri/**, .github/workflows/deploy.yml, .github/workflows/mac.yml]
+    paths-ignore: [watch/**, src-tauri/**, .github/workflows/mac.yml]
   workflow_dispatch:
 
 permissions:

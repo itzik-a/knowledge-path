@@ -388,7 +388,7 @@ export function makeRecipe(path: string): string | undefined {
   const notes = body.trim();
   writeFile(to, setFrontmatter("", {
     title: fm.title, source: r.url, image: r.image, site: r.site, author: r.author,
-    topics: fm.topics, tags: fm.tags, rating: r.rating, added: r.added ?? todayISO(),
+    topics: fm.topics, tags: fm.tags, added: r.added ?? todayISO(),
     enrich: r.url ? "pending" : undefined,
   }) + recipeBody({ notes: notes || undefined }));
   // the saved article text isn't needed any more

@@ -30,7 +30,7 @@ export function exploreContext(index: Index, id: string): string {
   const overview = (index.docs.get(t.path)?.body ?? "").trim();
   const items = itemsIn(index, id);
   const res = items.filter((d) => d.kind === "resource").slice(0, 120)
-    .map((d) => `- ${d.title}${d.resource!.author ? ` (${d.resource!.author})` : ""} · ${d.resource!.type} · ${d.resource!.status}${d.resource!.rating ? ` · rated ${d.resource!.rating}/5` : ""}`);
+    .map((d) => `- ${d.title}${d.resource!.author ? ` (${d.resource!.author})` : ""} · ${d.resource!.type} · ${d.resource!.status}`);
   // locked notes stay out of it altogether, titles included
   const notes = items.filter((d) => (d.kind === "note" || d.kind === "path") && !d.private).slice(0, 60).map((d) => `- ${d.title}`);
   const journal = items.filter((d) => d.kind === "journal" && !d.private).length;

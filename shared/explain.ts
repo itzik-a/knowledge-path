@@ -1,5 +1,5 @@
 /* Explain a passage (PLAN.md §16, milestone 60): what's sent to Claude and how the answer is kept. Asked only from
-   the device, with its own Claude key (never through the vault's Action). DOM- and Node-free. Never for rsarchive.org
+   the device, with its own Claude key. DOM- and Node-free. Never for rsarchive.org
    text (its robots.txt). */
 
 export type ExplainMode = "explain" | "define" | "context" | "ask";

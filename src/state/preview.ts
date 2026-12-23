@@ -51,7 +51,7 @@ export function previewOf(ix: Index, id: string): LaunchPreview | null {
     const parts = [r.summary ? `> ${r.summary.replace(/\n+/g, "\n> ")}` : "", d.body.trim()].filter(Boolean).join("\n\n");
     return {
       title: d.title,
-      meta: [r.author, r.site, STATUS[r.status] ?? r.status, r.rating ? "★".repeat(r.rating) : ""].filter(Boolean).join(" · "),
+      meta: [r.author, r.site, STATUS[r.status] ?? r.status].filter(Boolean).join(" · "),
       html: render(ix, parts, d.path),
       image: r.image && /^https:\/\//.test(r.image) ? r.image : undefined,
     };

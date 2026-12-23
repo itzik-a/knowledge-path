@@ -489,9 +489,6 @@ export function updatePlace(body: string, line: number, patch: PlacePatch, key?:
   return lines.join("\n");
 }
 
-/** Tick or untick: been there. */
-export const setVisited = (body: string, line: number, done: boolean, key?: string) => updatePlace(body, line, { done }, key);
-
 export function removePlace(body: string, line: number, key?: string): string {
   const p = placeAt(body, line, key);
   if (!p) return body;

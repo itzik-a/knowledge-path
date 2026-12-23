@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  addItems, amountStep, averageDays, dayResult, lineWithAmount, emptyFoods, foodDayDate, foodDayPath, foodKey, gramsOf, mealForHour, meBody, mergeFoods,
+  addItems, amountStep, averageDays, dayResult, lineWithAmount, emptyFoods, foodDayPath, foodKey, gramsOf, mealForHour, meBody, mergeFoods,
   parseDay, parseFoods, parseMe, parseSupplement, readLine, recipePerServing, resolveName, serializeFoods, setItem, splitEntry, type Ctx,
 } from "../shared/nutrition";
 import { foodFromRow, type Food, type FoodFile } from "../shared/nutrients";
@@ -16,7 +16,6 @@ const foodRead = (t: string) => { const r = readLine(t); if (r.kind !== "food") 
 describe("the food log's files", () => {
   it("paths and kind", () => {
     expect(foodDayPath("2026-11-29")).toBe("Nutrition/2026/2026-11-29.md");
-    expect(foodDayDate("Nutrition/2026/2026-11-29.md")).toBe("2026-11-29");
     expect(kindOf("Nutrition/2026/2026-11-29.md")).toBe("food");
     expect(kindOf("Nutrition/Me.md")).toBe("food");
     expect(kindOf("Nutrition/Ideas.md")).toBe("note");

@@ -1,4 +1,4 @@
-/* The enricher's steps 1–1c (see run.ts), shared by the vault's GitHub Action (run.ts, on a checkout) and the app
+/* The enricher's steps 1–1c run by the app
    (src/jobs/enrich.ts, on the device's copy, fetching through the sync service; PLAN.md §43, milestone 177). Nothing
    here touches Node or the DOM: `ctx` reads pages, keeps files and says what's taken. */
 import { isRsarchive } from "../shared/books.ts";

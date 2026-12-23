@@ -1,5 +1,5 @@
 /* Ask the vault (PLAN.md §16, milestones 61–62): the loop with Claude on this device, with its own Claude key (the
-   model chosen for "Ask the vault", Sonnet 5.5 by default); never through the vault's Action. Claude calls the tools
+   model chosen for "Ask the vault", Sonnet 5.5 by default). Claude calls the tools
    in shared/vaultask.ts (search, read, topic, backlinks; with "Also the web", web search too) until it answers, citing
    the passages it used. Threads stay on this device (IndexedDB, the last 50); one that may read locked notes is
    never stored. Save as note writes Notes/Asked/<question>.md; Add to note puts the answer in a note as a callout. */

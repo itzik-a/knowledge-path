@@ -1,17 +1,16 @@
 /* Books from the Rudolf Steiner Archive (rsarchive.org), read here chapter by chapter.
    Used by the app and the enricher, so it stays free of DOM and Node APIs.
 
-   A saved link (a resource) is the book's home: its status, rating, topics, notes and highlights.
-   "Make it a book" sets `book: pending` on it; the enricher (enricher/rsarchive/, run from the vault's
-   workflow) fetches the book and writes:
+   A saved link (a resource) is the book's home: its status, topics, notes and highlights.
+   "Make it a book" sets `book: pending` on it; the enricher (enricher/rsarchive/, run on the
+   device by src/jobs/) fetches the book and writes:
      - one note per chapter in Books/<Title (GA n)>/<NN chapter>.md (kind "chapter"): frontmatter
        book: "[[<home>]]", order, section, date, place, translator, source, german, summary; the text
        with [^1] footnotes and Obsidian block ids on numbered paragraphs (… ^p12), images linked on
        rsarchive.org (the app syncs text only); a ← previous · Contents · next → line at the end;
      - on the home: book: "Books/<Title (GA n)>", chapters: N, and type, author, translator, ga, image,
        summary where they were missing.
-   An EPUB is never kept in the vault: the app asks for one (.hub/requests/, see enricher/epubs.ts), it's
-   pushed to a branch of its own, epub/<id>, and the app deletes that branch once the EPUB is saved. That
+   An EPUB of one is made on the device (src/jobs/epubHere.ts) and handed over, never kept in the vault. That
    works with or without making it a book first.
    `book: failed` with `bookError` says why it didn't work. */
 import type { Doc, Index } from "./index.ts";

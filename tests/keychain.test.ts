@@ -51,14 +51,14 @@ describe("the Mac app's Keychain", () => {
   beforeEach(() => { h.chain.clear(); h.meta.clear(); h.ls.clear(); h.hasChain = true; });
 
   it("moves plain secrets and the passphrase out of localStorage into the Keychain", async () => {
-    h.ls.set("knowledgePath.vault", '{"token":"ghp_x"}');
+    h.ls.set("knowledgePath.watchGist", '{"token":"ghp_x"}');
     h.ls.set("knowledgePath.claudeKey", "sk-ant-x");
     h.ls.set("knowledgePath.passphrase", "correct horse");
     h.ls.set("knowledgePath.theme", "dark"); // not a secret: stays
     const a = await start();
     expect(a.secretsWhere()).toBe("keychain");
-    expect(a.getSecret("knowledgePath.vault")).toBe('{"token":"ghp_x"}');
-    expect(JSON.parse(h.chain.get("secrets")!)).toEqual({ "knowledgePath.vault": '{"token":"ghp_x"}', "knowledgePath.claudeKey": "sk-ant-x" });
+    expect(a.getSecret("knowledgePath.watchGist")).toBe('{"token":"ghp_x"}');
+    expect(JSON.parse(h.chain.get("secrets")!)).toEqual({ "knowledgePath.watchGist": '{"token":"ghp_x"}', "knowledgePath.claudeKey": "sk-ant-x" });
     expect(h.chain.get("passphrase")).toBe("correct horse");
     expect([...h.ls.keys()]).toEqual(["knowledgePath.theme"]);
     expect(a.getPassphrase()).toBeTruthy();

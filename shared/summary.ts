@@ -1,6 +1,6 @@
 /* A Claude summary of a saved link (PLAN.md §21), only when I ask (Summarise on its page): from the device with its own
    key (src/state/summary.ts), the model for "Link summaries" (Haiku 5.5 by default). Claude reads the article text the
-   vault's Action saved (`.hub/articles/`), else what the link already has (its title and the page's description), at
+   enricher saved (`.hub/articles/`), else what the link already has (its title and the page's description), at
    most SUMMARY_CHARS. Never an rsarchive.org link (its robots.txt asks for reference use only). It suggests topics and tags the link is missing, chips to tap (it never files anything itself). DOM- and Node-free. */
 
 export const SUMMARY_CHARS = 12_000;

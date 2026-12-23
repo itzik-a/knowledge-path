@@ -1,8 +1,8 @@
-/* Reading a saved link with Claude when the vault's Action couldn't (PLAN.md §40): **Ask about this link** (a question
+/* Reading a saved link with Claude when the enricher couldn't (PLAN.md §40): **Ask about this link** (a question
    answered from the saved article text, else from the page itself, which Claude opens with Anthropic's web fetch tool),
    **Save the article with Claude** (Claude opens the page once; the text that comes back from the fetch is saved as
    the link's article, `.hub/articles/<name>.md`, the enricher's format, so Read here, Summarise, highlights and Ask the
-   vault work as if the Action had read it) and **Paste the article** (my own copy, no Claude). From the device with its
+   vault work as if the enricher had read it) and **Paste the article** (my own copy, no Claude). From the device with its
    own key only (src/state/linkread.ts); never an rsarchive.org link. The prompts, the article file and reading the
    fetch tool's result live here. DOM- and Node-free. */
 import { articleText } from "./summary.ts";

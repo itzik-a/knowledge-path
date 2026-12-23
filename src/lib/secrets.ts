@@ -1,4 +1,4 @@
-/* This device's secrets (PLAN.md §43, milestone 169): the vault token, the Claude and Google keys, the push Worker's
+/* This device's secrets (PLAN.md §43, milestone 169): the Claude and Google keys, the push Worker's
    key, the watch's gist token and the sync service's session. They used to sit in localStorage as plain text; now
    they're sealed with a **device key**, a random AES-256-GCM key made here as a CryptoKey that can't be read out
    (non-extractable) and kept in IndexedDB. The sealed values are in IndexedDB meta "secrets". The app can still use
@@ -16,7 +16,6 @@ import { keychainRead, keychainWrite } from "./native";
 
 /** The localStorage names that hold secrets. */
 export const SECRET_NAMES = [
-  "knowledgePath.vault",
   "knowledgePath.claudeKey",
   "knowledgePath.googleKey",
   "knowledgePath.push",

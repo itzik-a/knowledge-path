@@ -5,7 +5,7 @@ import { netWorth, snapshotsOf } from "../src/finance/lib/finance";
 import { emptyMarket, liveValue, liveValues, wants } from "../src/finance/lib/market";
 import { project } from "../src/finance/lib/compound";
 import { runAll, vestLumps } from "../src/finance/lib/projection";
-import { date102, grantStatus, guessOrder, parseVests, saleScenarios, sharesByYear, taxOnSale, taxPerShare, vestMonths } from "../src/finance/lib/rsu";
+import { date102, grantStatus, guessOrder, parseVests, saleScenarios, taxOnSale, taxPerShare, vestMonths } from "../src/finance/lib/rsu";
 import { seedState } from "../src/finance/seed";
 import type { AppState, Grant, Source } from "../src/finance/types";
 
@@ -65,7 +65,6 @@ describe("a grant", () => {
     expect(st.unvested).toBe(200);
     expect(st.sold).toBe(20);
     expect(st.next?.date).toBe("2027-03-15");
-    expect(sharesByYear([grant()], TODAY)).toEqual([{ year: "2026", vested: 130, unvested: 0 }, { year: "2027", vested: 0, unvested: 100 }, { year: "2028", vested: 0, unvested: 100 }]);
   });
 
   it("has its 102 date 24 months after the grant", () => {

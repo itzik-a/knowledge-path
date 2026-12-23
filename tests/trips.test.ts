@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addBooking, addDay, addPacking, addPlace, bookingLine, dayTitle, fillDays, minutesIn, movePlace, parseBookingText, parsePlaceText,
-  parseTrip, placeLine, removeBooking, removeDay, removePlace, renumberDays, setDayTitle, setLeg, setPacked, setVisited,
+  parseTrip, placeLine, removeBooking, removeDay, removePlace, renumberDays, setDayTitle, setLeg, setPacked,
   summarizeTrip, tripDates, tripOf, tripPhase, updateBooking, updatePlace, NEW_TRIP_BODY,
 } from "../shared/trips.ts";
 import { kindOf } from "../shared/vault.ts";
@@ -128,7 +128,7 @@ describe("changing a trip", () => {
     const p = parseTrip(NOTE).places[1];
     let b = updatePlace(NOTE, p.line, { note: "Sunday market", lat: 38.7, lng: -9.17 }, p.key);
     expect(b).toContain("- [ ] [LX Factory](geo:38.7,-9.17) tag:shop · Sunday market");
-    b = setVisited(b, p.line, true, p.key);
+    b = updatePlace(b, p.line, { done: true }, p.key);
     expect(parseTrip(b).places[1].done).toBe(true);
     const j = parseTrip(b).days[0].places[0];
     b = removePlace(b, j.line, j.key);

@@ -1,5 +1,5 @@
 /* Explain a passage (PLAN.md §16, milestone 60; the prompt and the kept callout are shared/explain.ts): only from this
-   device, with its own Claude key (the model chosen for Explain, Sonnet 5.5 by default; streamed); never through the vault's Action. Keeping an answer
+   device, with its own Claude key (the model chosen for Explain, Sonnet 5.5 by default; streamed). Keeping an answer
    puts it in the page's notes as a callout, or with the highlight as its comment. */
 import { EXPLAIN_SYSTEM, asComment, explainBlock, explainPrompt, withExplanation, type ExplainInput } from "../../shared/explain.ts";
 import { addHighlight as addHl, setBody, setFrontmatter, splitFrontmatter } from "../../shared/vault.ts";

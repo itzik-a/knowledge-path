@@ -1,7 +1,7 @@
 /* Claude from this device (PLAN.md §16, §21): one key per device for every feature that asks Claude (Ask the vault,
    /ask in a note, Explain, link summaries, profiles, Explore, roadmaps, flashcards, recipes, Nutrition's estimate and food lookup,
    handwriting), kept on this device only (sealed, src/lib/secrets.ts), never in the vault, so what's sent goes from here
-   to Anthropic and nowhere else (the vault's Action never calls Claude). The SDK is loaded the first time
+   to Anthropic and nowhere else (the enricher never calls Claude). The SDK is loaded the first time
    it's used. Which model each feature uses is one choice for all devices (`claudeModels` in `.hub/settings.json`, only
    what isn't the default). Each call's cost goes into a per-device tally by month (`knowledgePath.claudeSpend`), shown in Vault &
    settings → Claude. */

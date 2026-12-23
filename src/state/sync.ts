@@ -18,7 +18,6 @@ import { allRecords, applyRemote, flush, getRecord, markSent, onLocalChange, set
 import { isPrivate } from "../../shared/private.ts";
 import { isSketchPath } from "../../shared/sketch.ts";
 import { isSynced } from "../../shared/vault.ts";
-import { getSecret, setSecret } from "../lib/secrets";
 import { HubError, currentMirror, hubActive, hubDeleteFile, hubFetchFile, hubPutFile, hubQuickPush, hubRemote, loadVaultKeys, startLive, stopLive, vaultKeys, whenRemoteChanges, whenSignedOut } from "./hubsync";
 
 /** The vault syncs: this device uses the sync service. */
@@ -213,15 +212,11 @@ function leave() {
   if (unsent() && !hubQuick()) void syncNow();
 }
 
-/** Where devices kept the GitHub vault's token before the move (PLAN.md §43): removed at start. */
-const OLD_GITHUB = "knowledgePath.vault";
-
 export function startSync() {
   void getMeta<Record<string, string>>("other").then((o) => { if (o && !Object.keys(lastOther).length) { lastOther = o; syncListeners.forEach((l) => l()); } });
   onLocalChange(schedulePush);
   whenRemoteChanges(() => void syncNow());
   whenSignedOut(() => { stopLive(); setStatus({ kind: "error", detail: "Signed out of the sync service: sign in again (Vault & settings → Sync)" }); });
-  if (getSecret(OLD_GITHUB)) void setSecret(OLD_GITHUB, null); // the GitHub vault's token, from before the move
   if (hubActive()) void loadVaultKeys().then(() => { void syncNow(); void startLive(); });
   document.addEventListener("visibilitychange", () => {
     if (!vaultConnected()) return;

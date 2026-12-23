@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildIndex, parseDoc } from "../shared/index.ts";
-import { allNames, contextOf, findMentions, linkFor, linkMentions, linkNameOf, makeMatcher, maskText, mentionsIn, relatedQuery, relatedTo, unlinkedMentions } from "../shared/mentions.ts";
+import { allNames, findMentions, linkFor, linkMentions, linkNameOf, makeMatcher, maskText, mentionsIn, relatedQuery, relatedTo, unlinkedMentions } from "../shared/mentions.ts";
 
 const ix = (files: Record<string, string>) => buildIndex(new Map(Object.entries(files).map(([p, c]) => [p, parseDoc(p, c)])));
 
@@ -71,7 +71,6 @@ describe("linking", () => {
     const m = makeMatcher([{ name: "The Stoa", target: "S" }, { name: "סטואה", target: "H" }]);
     const out = linkMentions(body, findMentions(body, m), (t) => (t === "S" ? "The Stoa" : "סטואה"));
     expect(out).toBe("On [[The Stoa|the stoa]].\n| a | [[The Stoa]] |\nולמדתי ב[[סטואה]]");
-    expect(contextOf("a ".repeat(100) + "X" + " b".repeat(100), 200, 201, 20)).toMatch(/^….*X.*…$/);
   });
 });
 

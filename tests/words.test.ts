@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  byLanguage, claudeBack, wordsPrompt, langOf, lookupWorthy, plainText, readWiktionary, senseBack, wordCardLine, wordFront, wordQuery, wordsTitle,
+  byLanguage, claudeBack, wordsPrompt, langOf, lookupWorthy, plainText, readWiktionary, senseBack, wordFront, wordQuery, wordsTitle,
 } from "../shared/words.ts";
 
 // trimmed from Wiktionary's real answers (2026-12-11)
@@ -109,8 +109,7 @@ describe("byLanguage", () => {
 
 describe("cards", () => {
   it("makes the line", () => {
-    expect(wordCardLine(wordFront("kot", "pl", "Noun"), "cat")).toBe("kot (Polish, noun)::cat");
-    expect(wordCardLine("a::b\nc", "x  ::  y")).toBe("a:b c::x : y");
+    expect(wordFront("a::b\nc", "pl", "Noun")).toBe("a:b c (Polish, noun)");
   });
   it("adds a short example", () => {
     expect(senseBack({ text: "physically attractive", example: { text: "Ela é muito gata.", translation: "She is very beautiful." } }))

@@ -110,17 +110,6 @@ export async function unwrapKey(entry: KeyEntry, pass: Pass): Promise<CryptoKey 
   }
 }
 
-/** The same keys wrapped with a new passphrase; null when the old one doesn't open one of them. */
-export async function rewrapKeys(keys: KeyEntry[], oldPass: Pass, newPass: Pass): Promise<KeyEntry[] | null> {
-  const out: KeyEntry[] = [];
-  for (const k of keys) {
-    const raw = await decryptText(k.key, oldPass);
-    if (raw == null) return null;
-    out.push({ id: k.id, key: await encryptText(raw, newPass) });
-  }
-  return out;
-}
-
 // ── a file ────────────────────────────────────────────────────
 
 const MAGIC = [0x4b, 0x50, 0x46, 1]; // "KPF", version 1

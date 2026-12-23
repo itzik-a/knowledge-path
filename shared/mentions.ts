@@ -179,14 +179,6 @@ export function linkMentions(body: string, ms: Mention[], linkName: (target: str
   return out;
 }
 
-/** A line of text around a mention, for a row. */
-export function contextOf(body: string, start: number, end: number, len = 110): string {
-  const a = Math.max(0, start - Math.floor(len / 2));
-  const b = Math.min(body.length, end + Math.floor(len / 2));
-  const s = body.slice(a, b).replace(/\s+/g, " ").trim();
-  return (a > 0 ? "…" : "") + s + (b < body.length ? "…" : "");
-}
-
 // ── which files and names take part ────────────────────────────────
 const SOURCE_KINDS = new Set(["note", "journal", "resource", "person", "path", "recipe"]);
 const TARGET_KINDS = new Set(["note", "resource", "person", "path", "recipe", "topic"]);

@@ -62,6 +62,3 @@ export function rangesFor(pieces: string[], quote: string): { i: number; from: n
   }
   return out;
 }
-
-/** Which pieces a highlight touches (any part of them). */
-export const piecesFor = (pieces: string[], quote: string) => rangesFor(pieces, quote).map((r) => r.i);

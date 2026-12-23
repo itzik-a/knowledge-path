@@ -291,7 +291,6 @@ export interface Resource {
   author?: string;
   status: Status;
   progress?: number;
-  rating?: number;
   added?: string;
   finished?: string;
   image?: string;
@@ -315,14 +314,12 @@ const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : t
 
 export function resourceOf(fm: Record<string, unknown>): Resource {
   const progress = num(fm.progress);
-  const rating = num(fm.rating);
   return {
     type: oneOf(RESOURCE_TYPES, fm.type, "other"),
     url: str(fm.url),
     author: str(fm.author),
     status: oneOf(STATUSES, fm.status, "saved"),
     progress: progress == null ? undefined : Math.max(0, Math.min(100, Math.round(progress))),
-    rating: rating == null ? undefined : Math.max(0, Math.min(5, Math.round(rating))),
     added: str(fm.added),
     finished: str(fm.finished),
     image: str(fm.image),
