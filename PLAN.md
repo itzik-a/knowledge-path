@@ -1495,7 +1495,7 @@ A review of the whole app on 2026-12-23 listed fixes, improvements, things to re
   - the Anime page, its Home card, the launcher's +1 rows, AniList and the imports. `Anime.md` stays in the vault as an ordinary note.
   - from the feed: 👍 / 👎, scores, thresholds, the Top order, what Claude's reading cost, and the automatic-run settings. All of it was left from before §21, when Claude read the feed. Old files still read.
   - star ratings on saved links (their control went on 2026-11-21; a `rating:` in a file is left alone).
-  - what the move off GitHub left: the page at the old address and its workflow, and the code that cleared the old vault's files.
+  - what the move off GitHub left: the source of the old address's page and its workflow, and the code that cleared the old vault's files. The page already published there stays up until GitHub Pages is turned off, which waits for the user, like deleting the old vault repo.
   - functions only tests used, and unused CSS.
 - **The week ahead** (Flashcards): a bar a day for seven days with the reviews due, today with everything overdue, for all cards or the page picked. New cards have no day until they're first answered, so they're only counted beside the total. Not shown until a card has been reviewed.
 - **A nudge to back up** (my call on the details): Home shows a notice when no device has made a backup in 30 days, or ever. The date travels between devices as `lastBackup` in `.hub/settings.json`, so a backup on the Mac counts on the iPhone. Back up opens Vault & sync at Backup; Later hides the notice on that device for a week. Nothing is backed up by itself, and the notice waits for the first sync, so it doesn't ask for a backup another device has just made.
