@@ -450,7 +450,7 @@ describe("sync", () => {
     const x = await device(); await x.sync(gh);
     const y = await device(); await y.sync(gh);
     const xs = structuredClone(base); xs.sources[0] = { ...xs.sources[0], enabled: false, updatedAt: now - 5 };
-    const ys = structuredClone(base); ys.topics.push({ id: "ai", name: "AI", description: "AI", minScore: 60, enabled: true, updatedAt: now - 4 });
+    const ys = structuredClone(base); ys.topics.push({ id: "ai", name: "AI", description: "AI", enabled: true, updatedAt: now - 4 });
     x.s.writeFile(sp, serializeSettings(xs));
     y.s.writeFile(sp, serializeSettings(ys));
     x.s.writeFile(mp, serializeMarks({ e0: { s: "kept", at: now - 100 }, e1: { s: "dismissed", at: now - 3 } }, now));

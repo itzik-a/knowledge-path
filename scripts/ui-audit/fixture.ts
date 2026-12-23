@@ -55,7 +55,7 @@ export function fixtureFiles(): Record<string, string> {
 
   // ── saved links ─────────────────────────────────────────────
   put("Resources/The Body Keeps the Score.md", {
-    type: "book", author: "Bessel van der Kolk", year: "2014", status: "in-progress", progress: 40, rating: 4, kindle: "B00G3L1C2K",
+    type: "book", author: "Bessel van der Kolk", year: "2014", status: "in-progress", progress: 40, kindle: "B00G3L1C2K",
     topics: L("פסיכולוגיה"), added: dayISO(-30), updated: stamp(-1, "21:10"),
     summary: "How trauma reshapes the body and the brain, and the therapies that help people recover.",
   }, `My notes: the chapters on the body's memory are the strongest.
@@ -79,14 +79,14 @@ ${[
     ["Gentleness is stronger than severity, water is stronger than rock, love is stronger than force.", "Govinda"],
     ["Time is not real; the river taught him that.", "Om"],
   ].map(([q, c]) => `> ${q}\n${c}`).join("\n\n")}`);
-  put("Resources/The Stranger.md", { type: "book", author: "Albert Camus", status: "done", progress: 100, applebooks: "AUDIT-APPLE-2", finished: "2025-08-14", added: dayISO(-200), rating: 4 }, "");
+  put("Resources/The Stranger.md", { type: "book", author: "Albert Camus", status: "done", progress: 100, applebooks: "AUDIT-APPLE-2", finished: "2025-08-14", added: dayISO(-200) }, "");
   put("Resources/Meditations.md", { type: "book", author: "Marcus Aurelius", status: "done", kindle: "B00AUDITMED", finished: dayISO(-20), added: dayISO(-90) }, "");
   put("Resources/Why We Sleep.md", { type: "book", author: "Matthew Walker", year: "2017", status: "next", topics: L("Sleep"), added: dayISO(-12),
     summary: "The science of sleep and dreams, and the case for treating sleep as the foundation of health." }, "");
   put("Resources/Huberman Lab - Sleep Toolkit.md", { title: "Huberman Lab: Sleep Toolkit", type: "video", url: "https://www.youtube.com/watch?v=h2aWYjSA1Jc",
     site: "YouTube", status: "saved", topics: L("Sleep"), added: dayISO(-3), summary: "Tools for falling asleep and staying asleep, from light to temperature." }, "");
   put("Resources/BDNF and exercise.md", { type: "article", url: "https://www.lifespan.io/news/bdnf-exercise/", site: "Lifespan.io", author: "Lifespan staff",
-    status: "done", rating: 5, topics: L("Exercise"), added: dayISO(-40), summarized: dayISO(-39), suggestedTopics: L("Sleep"), suggestedTags: ["neuro", "to-read"],
+    status: "done", topics: L("Exercise"), added: dayISO(-40), summarized: dayISO(-39), suggestedTopics: L("Sleep"), suggestedTags: ["neuro", "to-read"],
     summary: "Exercise raises BDNF, a growth factor for neurons; the article reviews the studies in older adults and what intensity seems to matter." }, "Good overview. Follow up on the intensity question.");
   put("Resources/מאמר על שינה ובריאות.md", { type: "article", url: "https://example.org/sleep-he", site: "example.org", status: "saved", topics: L("Sleep"), added: dayISO(-2),
     summary: "סקירה קצרה של מחקרים על שינה, זיכרון ו-REM, עם המלצות מעשיות לשגרת ערב." }, "");
@@ -103,7 +103,7 @@ ${[
   for (let i = 1; i <= 30; i++) {
     put(`Resources/Reading item ${pad(i)}.md`, {
       type: i % 3 ? "article" : "book", author: i % 4 ? `Author ${i}` : undefined, status: statuses[i % 4],
-      topics: L(i % 2 ? "Longevity" : "Philosophy"), added: dayISO(-i), rating: i % 5 === 0 ? 3 : undefined,
+      topics: L(i % 2 ? "Longevity" : "Philosophy"), added: dayISO(-i),
     }, i % 6 === 0 ? `A note on item ${i}.` : "");
   }
 
@@ -243,7 +243,7 @@ ${[
   put("Trips/Paris 2025.md", { start: "2025-04-10", end: "2025-04-13", cities: ["Paris"], created: "2025-03-01" }, "## Places\n- [x] [Louvre](geo:48.8606,2.3376) tag:see\n");
 
   // ── recipes ─────────────────────────────────────────────────
-  put("Recipes/Shakshuka.md", { servings: 4, prep: 10, cook: 25, tags: ["dinner", "vegetarian"], rating: 5, added: dayISO(-50) }, `A weeknight classic.
+  put("Recipes/Shakshuka.md", { servings: 4, prep: 10, cook: 25, tags: ["dinner", "vegetarian"], added: dayISO(-50) }, `A weeknight classic.
 
 ## Ingredients
 - 2 tbsp olive oil
@@ -298,11 +298,11 @@ Feta on top is good.
 
   // ── app data ────────────────────────────────────────────────
   const settings: FeedSettings = {
-    v: 1, keepDays: 7, auto: { on: false } as FeedSettings["auto"], prefsAt: 1,
+    v: 1, keepDays: 7, prefsAt: 1,
     topics: [
-      { id: "t-sleep", name: "Sleep science", description: "New research on sleep.", minScore: 0, enabled: true, updatedAt: 1 },
-      { id: "t-ai", name: "AI", description: "Models and tools.", minScore: 0, enabled: true, updatedAt: 1 },
-      { id: "t-il", name: "חדשות", description: "ישראל", minScore: 0, enabled: true, updatedAt: 1 },
+      { id: "t-sleep", name: "Sleep science", description: "New research on sleep.", enabled: true, updatedAt: 1 },
+      { id: "t-ai", name: "AI", description: "Models and tools.", enabled: true, updatedAt: 1 },
+      { id: "t-il", name: "חדשות", description: "ישראל", enabled: true, updatedAt: 1 },
     ],
     sources: [
       { id: "s-ns", kind: "rss", name: "Sleep News", url: "https://example.org/feed", topics: ["t-sleep"], enabled: true, updatedAt: 1 },
@@ -340,7 +340,7 @@ Feta on top is good.
   return f;
 }
 
-/** The feed as the collector would write it: 36 plain entries over three days. */
+/** The feed as the collector would write it: 36 entries over three days. */
 export function fixtureFeed(): FeedFile {
   const now = Date.now(), H = 3600_000;
   const entries: Entry[] = Array.from({ length: 36 }, (_, i) => {
@@ -349,16 +349,15 @@ export function fixtureFeed(): FeedFile {
     const title = he ? `כותרת חדשות מספר ${i + 1} על מחקר חדש בתחום השינה והזיכרון` : `Headline ${i + 1}: a study finds ${i % 2 ? "a new model beats the old one" : "more deep sleep after exercise"}${i % 7 === 0 ? ", in a headline long enough to wrap onto three lines on a phone" : ""}`;
     const at = now - i * 2 * H;
     return {
-      id: `e${i}`, title, tldr: he ? "תקציר קצר של הכתבה." : "A short excerpt from the feed, cut near a sentence end.", bullets: [], lang: he ? "he" : "en",
-      topics: [{ topic: src.topic, score: 0 }], score: 0, plain: true,
-      sources: [{ url: `https://example.org/story/${i}`, title, sourceId: src.id, sourceName: src.name, kind: "article", publishedAt: at, basis: "excerpt" }],
+      id: `e${i}`, title, tldr: he ? "תקציר קצר של הכתבה." : "A short excerpt from the feed, cut near a sentence end.", lang: he ? "he" : "en",
+      topics: [{ topic: src.topic }],
+      sources: [{ url: `https://example.org/story/${i}`, title, sourceId: src.id, sourceName: src.name, kind: "article", publishedAt: at }],
       publishedAt: at, createdAt: at, updatedAt: at,
     };
   });
   return {
-    v: 1, updatedAt: now - H, lastRead: now - H, entries, filtered: [],
+    v: 1, updatedAt: now - H, entries,
     health: { "s-ns": { lastRun: now - H, ok: true, items: 20, newItems: 4 }, "s-ai": { lastRun: now - H, ok: true, items: 30, newItems: 6 }, "s-he": { lastRun: now - H, ok: false, items: 0, newItems: 0, error: "HTTP 406" } },
-    runs: [{ at: now - H, ms: 4200, candidates: 40, added: 10, merged: 1, dropped: 0, errors: ["ynet: HTTP 406"], kind: "request" }],
-    requests: {},
+    runs: [{ at: now - H, ms: 4200, candidates: 40, added: 10, merged: 1, errors: ["ynet: HTTP 406"] }],
   };
 }

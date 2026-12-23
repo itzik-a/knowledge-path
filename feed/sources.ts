@@ -1,13 +1,7 @@
 /* Finding a source's feed, and reading new items out of it (RSS 2.0, Atom, RSS 1.0 / RDF, YouTube, Google News). */
 import { XMLParser } from "fast-xml-parser";
-import type { Edition, PendingItem, Source } from "../shared/feed.ts";
-import { canonicalUrl, getText, hash, isHttpUrl, stripHtml } from "./net.ts";
-
-/** An item as read, plus what only lives for one run. */
-export interface RawItem extends PendingItem {
-  /** the whole article when the feed carries it (content:encoded), so the page needn't be fetched */
-  fullText?: string;
-}
+import type { Edition, FeedItem, Source } from "../shared/feed.ts";
+import { canonicalUrl, getText, hash, isHttpUrl, stripHtml } from "../enricher/net.ts";
 
 const EDITIONS: Record<Edition, string> = {
   "en-US": "hl=en-US&gl=US&ceid=US:en",
@@ -125,7 +119,7 @@ function imageOf(it: X, html: string): string | undefined {
 }
 
 /** Read a feed and return its items, newest first. */
-export async function readFeed(s: Source, feedUrl: string): Promise<RawItem[]> {
+export async function readFeed(s: Source, feedUrl: string): Promise<FeedItem[]> {
   const { text } = await getText(feedUrl, { accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5" });
   let doc: X;
   try { doc = parser.parse(text) as X; } catch (e) { throw new Error(`Not a valid feed: ${(e as Error).message}`); }
@@ -138,7 +132,7 @@ export async function readFeed(s: Source, feedUrl: string): Promise<RawItem[]> {
   const isYouTube = /youtube\.com\/feeds\//.test(feedUrl);
   const isGoogleNews = /news\.google\.com\/rss/.test(feedUrl);
   const now = Date.now();
-  const items: RawItem[] = [];
+  const items: FeedItem[] = [];
   for (const it of raw) {
     const url = linkOf(it);
     let title = stripHtml(txt(it.title));
@@ -147,7 +141,6 @@ export async function readFeed(s: Source, feedUrl: string): Promise<RawItem[]> {
     const descHtml = txt(it.description) || txt(it.summary) || txt(group["media:description"]);
     const contentHtml = txt(it["content:encoded"]) || txt(it.content);
     let snippet = stripHtml(descHtml || contentHtml);
-    const full = contentHtml ? stripHtml(contentHtml) : "";
     const when = Date.parse(txt(it.pubDate) || txt(it.published) || txt(it.updated) || txt(it["dc:date"]));
 
     let sourceName = s.name;
@@ -168,7 +161,6 @@ export async function readFeed(s: Source, feedUrl: string): Promise<RawItem[]> {
       url,
       title,
       snippet: snippet.slice(0, 5000),
-      fullText: full.length > 1500 ? full.slice(0, 30_000) : undefined,
       publishedAt: Number.isFinite(when) ? Math.min(when, now) : now,
       image: imageOf(it, descHtml + contentHtml),
       hints: s.topics ?? [],

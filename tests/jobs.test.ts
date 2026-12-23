@@ -6,7 +6,7 @@ import { createHash } from "../src/jobs/node-shim.ts";
 import { enrich, type EnrichCtx } from "../enricher/steps.ts";
 import type { Page } from "../enricher/extract.ts";
 import { collect } from "../feed/collect.ts";
-import { setPageFetch } from "../feed/net.ts";
+import { setPageFetch } from "../enricher/net.ts";
 import { FEED_DATA_PATH, FEED_STATE_PATH, mergeFeedData, normalizeState, parseFeed, parseFeedSettings } from "../shared/feed.ts";
 import { splitFrontmatter } from "../shared/vault.ts";
 
@@ -60,7 +60,7 @@ describe("the enricher's steps", () => {
 describe("a feed run on the device", () => {
   afterEach(() => setPageFetch(async () => { throw new Error("no network in tests"); }));
 
-  it("reads a source through the given fetch and adds plain entries", async () => {
+  it("reads a source through the given fetch and adds its new items as entries", async () => {
     const now = Date.now();
     const rss = `<?xml version="1.0"?><rss version="2.0"><channel><title>T</title>
       <item><title>Moon base plans announced for 2030</title><link>https://news.example/a?utm_source=x</link><pubDate>${new Date(now - 3_600_000).toUTCString()}</pubDate><description>A long excerpt about the base that says more than the headline does, in a sentence.</description></item>
@@ -70,13 +70,13 @@ describe("a feed run on the device", () => {
     setPageFetch(async (url) => { asked.push(url); return { url, status: 200, type: "application/rss+xml; charset=utf-8", data: new TextEncoder().encode(rss) }; });
     const settings = parseFeedSettings(JSON.stringify({ sources: [{ id: "s1", kind: "search", name: "Moon", query: "moon base", enabled: true, updatedAt: 1 }], topics: [], keepDays: 3 }));
     const data = { feed: parseFeed(undefined), state: normalizeState(undefined) };
-    const r = await collect("request", data, settings, { now });
+    const r = await collect(data, settings, now);
     expect(asked[0]).toMatch(/^https:\/\/news\.google\.com\/rss\/search\?q=moon%20base/);
     expect(r.added).toBe(1);
-    expect(data.feed.entries[0]).toMatchObject({ title: "Moon base plans announced for 2030", plain: true });
-    expect(data.feed.runs[0]).toMatchObject({ added: 1, kind: "request" });
+    expect(data.feed.entries[0]).toMatchObject({ title: "Moon base plans announced for 2030" });
+    expect(data.feed.runs[0]).toMatchObject({ added: 1, errors: [] });
     // a second run finds nothing new
-    expect((await collect("request", data, settings, { now: now + 60_000 })).added).toBe(0);
+    expect((await collect(data, settings, now + 60_000)).added).toBe(0);
   });
 
   it("keeps the later run's feed when two devices ran it", () => {

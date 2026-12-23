@@ -1,14 +1,13 @@
 /* The Inbox's Feed tab (#inbox/feed): what the collector found, waiting for a decision. Nothing here is part of the
    knowledge base until it's kept: Keep makes it a saved link with the topics chosen (none: it waits in To file),
-   Dismiss sets it aside; both with Undo. Feed topic chips, Latest (by day) or Top (by score, only while entries Claude
-   scored before PLAN.md §21 are waiting), select mode to keep or dismiss several. Run now reads the sources on this device
+   Dismiss sets it aside; both with Undo. Feed topic chips, the entries by day, select mode to keep or dismiss several. Run now reads the sources on this device
    (no Claude); Settings is #inbox/feed/settings. */
 import { useEffect, useMemo, useState } from "react";
-import { entryInTopic as inTopic, type Entry, type EntrySource, type Topic } from "../../shared/feed.ts";
+import { entryInTopic as inTopic, type Entry, type Topic } from "../../shared/feed.ts";
 import { TopicPicker } from "../components/bits";
-import { IconCheck, IconClose, IconExternal, IconRefresh, IconSliders, IconThumbDown, IconThumbUp, IconVideo } from "../components/Icons";
-import { Seg, Sheet, closeSheet, useSessionState } from "../components/ui";
-import { dismissEntries, keepEntries, runNow, useFeed, useFeedMarks, useFeedSettings, useRunning, useWaiting, vote } from "../state/feed";
+import { IconCheck, IconClose, IconExternal, IconRefresh, IconSliders, IconVideo } from "../components/Icons";
+import { Sheet, closeSheet, useSessionState } from "../components/ui";
+import { dismissEntries, keepEntries, runNow, useFeed, useFeedMarks, useFeedSettings, useRunning, useWaiting } from "../state/feed";
 import { useIndex } from "../state/store";
 import { vaultConnected } from "../state/sync";
 
@@ -30,18 +29,12 @@ function dayLabel(t: number, now = Date.now()): string {
 }
 const isRtl = (lang?: string) => !!lang && /^(he|iw|ar|fa|ur|yi)\b/i.test(lang);
 const safeUrl = (u?: string) => (u && /^https?:\/\//i.test(u) ? u : undefined);
-const BASIS: Record<EntrySource["basis"], string> = { full: "", excerpt: "summary from the excerpt only", description: "from the video description", headline: "headline only" };
-const scoreClass = (s: number) => (s >= 85 ? "score hi" : s >= 70 ? "score mid" : "score");
 
 export function FeedTab() {
   const { feed, status, error } = useFeed();
   const settings = useFeedSettings();
   const waiting = useWaiting();
   const [topicId, setTopicId] = useSessionState("knowledgePath.feedTopic", "");
-  const [sortPick, setSort] = useSessionState<"latest" | "top">("knowledgePath.feedSort", "latest");
-  // Top only means something while entries Claude scored (before §21) are waiting
-  const scored = waiting.some((e) => !e.plain);
-  const sort = scored ? sortPick : "latest";
   const [open, setOpen] = useState<string | null>(null);
   const [sel, setSel] = useState<Set<string> | null>(null);
   // like Select's bar: room under the list so the bar doesn't hide the last entry, no + button, Escape stops
@@ -57,15 +50,14 @@ export function FeedTab() {
   const topics = useMemo(() => settings.topics.filter((t) => !t.deletedAt), [settings]);
   const topicMap = useMemo(() => new Map(topics.map((t) => [t.id, t])), [topics]);
   const topic = topicMap.get(topicId);
-  const shown = (topic ? waiting.filter((e) => inTopic(e, topic)) : waiting).slice().sort(sort === "top" ? (a, b) => b.score - a.score || b.publishedAt - a.publishedAt : (a, b) => b.publishedAt - a.publishedAt);
+  const shown = topic ? waiting.filter((e) => inTopic(e, topic)) : waiting; // newest first already
   const toggleSel = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const picked = sel ? shown.filter((e) => sel.has(e.id)) : [];
 
   if (!vaultConnected()) return <div className="card empty"><p className="muted">Connect the vault (Vault &amp; settings) to read the feed.</p></div>;
 
   const groups: { label: string; items: Entry[] }[] = [];
-  if (sort === "latest") for (const e of shown) { const l = dayLabel(e.publishedAt); const g = groups.at(-1); if (g?.label === l) g.items.push(e); else groups.push({ label: l, items: [e] }); }
-  else groups.push({ label: "", items: shown });
+  for (const e of shown) { const l = dayLabel(e.publishedAt); const g = groups.at(-1); if (g?.label === l) g.items.push(e); else groups.push({ label: l, items: [e] }); }
 
   return (
     <>
@@ -86,7 +78,6 @@ export function FeedTab() {
               return <button key={t.id} type="button" className="chip" aria-pressed={topic?.id === t.id} onClick={() => setTopicId(topic?.id === t.id ? "" : t.id)}>{t.name} <span className="muted">{n}</span></button>;
             })}
           </div>
-          {scored && <Seg<"latest" | "top"> label="Order" value={sort} onChange={setSort} options={[{ id: "latest", label: "Latest" }, { id: "top", label: "Top" }]} />}
         </div>
       )}
       {feed && !shown.length && (
@@ -95,8 +86,8 @@ export function FeedTab() {
         </div>
       )}
       {groups.map((g) => (
-        <section key={g.label || "all"} className="feed-day" aria-label={g.label || "Entries"}>
-          {g.label && <h2 className="eyebrow feed-day-head">{g.label}</h2>}
+        <section key={g.label} className="feed-day" aria-label={g.label}>
+          <h2 className="eyebrow feed-day-head">{g.label}</h2>
           {g.items.map((e) => (
             <EntryCard key={e.id} entry={e} topics={topicMap} keepDays={settings.keepDays} open={open === e.id} onToggle={() => setOpen(open === e.id ? null : e.id)}
               selecting={!!sel} selected={!!sel?.has(e.id)} onSelect={() => toggleSel(e.id)} onKeep={() => setKeeping([e])} />
@@ -126,7 +117,7 @@ function FeedBar({ count, selecting, onSelect, canSelect }: { count: number; sel
       <p className="muted small">
         {running ? (
           <span className="feed-running"><span className="dot busy" />Reading the sources on this device… keep the app open.</span>
-        ) : last ? <>Last run {ago(last.at)}{last.added ? `, ${last.added} new` : ""}{feed?.waiting ? ` · ${feed.waiting} items read since, for the next run` : ""}</>
+        ) : last ? <>Last run {ago(last.at)}{last.added ? `, ${last.added} new` : ""}</>
           : feed ? "Not run yet" : ""}
         {count > 0 && <> · {count} to review</>}
       </p>
@@ -154,8 +145,6 @@ function EntryCard({ entry, topics, keepDays, open, onToggle, selecting, selecte
   entry: Entry; topics: Map<string, Topic>; keepDays: number; open: boolean; onToggle: () => void;
   selecting: boolean; selected: boolean; onSelect: () => void; onKeep: () => void;
 }) {
-  const marks = useFeedMarks();
-  const myVote = marks[entry.id]?.v ?? 0;
   const dir = isRtl(entry.lang) ? "rtl" : "ltr";
   const top = entry.topics[0];
   const topic = top && topics.get(top.topic);
@@ -168,9 +157,7 @@ function EntryCard({ entry, topics, keepDays, open, onToggle, selecting, selecte
       <button type="button" className="entry-toggle" aria-expanded={selecting ? undefined : open} aria-pressed={selecting ? selected : undefined} onClick={selecting ? onSelect : onToggle}>
         <span className="entry-meta">
           {selecting && <span className={`feed-pick${selected ? " on" : ""}`} aria-hidden="true">{selected && <IconCheck width={14} height={14} />}</span>}
-          {topic && (entry.plain
-            ? <span className="score" title={`${first?.sourceName ?? "Its source"} covers ${topic.name}`}>{topic.name}{entry.topics.length > 1 ? ` +${entry.topics.length - 1}` : ""}</span>
-            : <span className={scoreClass(top.score)} title={`${topic.name}: scored ${top.score} of 100`}>{topic.name} · {top.score}</span>)}
+          {topic && <span className="entry-topic" title={`${first?.sourceName ?? "Its source"} covers ${topic.name}`}>{topic.name}{entry.topics.length > 1 ? ` +${entry.topics.length - 1}` : ""}</span>}
           <span className="entry-src">{first?.kind === "video" && <IconVideo />}{first?.sourceName}{others > 0 && ` +${others}`}</span>
           <span className="muted">· {ago(entry.publishedAt)}</span>
           {left <= 2 && <span className="muted">· {left <= 0 ? "goes today" : left === 1 ? "goes tomorrow" : "2 days left"}</span>}
@@ -186,13 +173,6 @@ function EntryCard({ entry, topics, keepDays, open, onToggle, selecting, selecte
 
       {open && !selecting && (
         <div className="entry-more">
-          {entry.bullets.length > 0 && <ul className="bullets" dir={dir}>{entry.bullets.map((b, i) => <li key={i}>{b}</li>)}</ul>}
-          {entry.why && (
-            <div className="why" dir={dir}>
-              <span className="eyebrow">{dir === "rtl" ? "למה זה חשוב" : "Why it matters"}</span>
-              <p>{entry.why}</p>
-            </div>
-          )}
           <div className="entry-sources">
             <span className="eyebrow">{entry.sources.length === 1 ? "Source" : `${entry.sources.length} sources`}</span>
             <ul>
@@ -202,13 +182,12 @@ function EntryCard({ entry, topics, keepDays, open, onToggle, selecting, selecte
                     <span className="src-name">{s.kind === "video" && <IconVideo />}{s.sourceName} <IconExternal width={14} height={14} /></span>
                     <span className="src-title" dir="auto">{s.title}</span>
                   </a>
-                  <span className="muted small">{ago(s.publishedAt)}{!entry.plain && BASIS[s.basis] && ` · ${BASIS[s.basis]}`}</span>
+                  <span className="muted small">{ago(s.publishedAt)}</span>
                 </li>
               ))}
             </ul>
           </div>
-          {entry.topics.length > 1 && entry.plain && <p className="muted small">Feed topics: {entry.topics.map((t) => topics.get(t.topic)?.name ?? t.topic).join(" · ")}</p>}
-          {entry.topics.length > 1 && !entry.plain && <p className="muted small">Scores: {entry.topics.map((t) => `${topics.get(t.topic)?.name ?? t.topic} ${t.score}`).join(" · ")}</p>}
+          {entry.topics.length > 1 && <p className="muted small">Feed topics: {entry.topics.map((t) => topics.get(t.topic)?.name ?? t.topic).join(" · ")}</p>}
         </div>
       )}
 
@@ -216,10 +195,6 @@ function EntryCard({ entry, topics, keepDays, open, onToggle, selecting, selecte
         <div className="entry-actions">
           <button type="button" className="btn primary sm" onClick={onKeep}><IconCheck width={16} height={16} /> Keep</button>
           <button type="button" className="btn ghost sm" onClick={() => dismissEntries([entry.id])}><IconClose width={16} height={16} /> Dismiss</button>
-          <span className="entry-votes">
-            <button type="button" className={`icon-btn subtle${myVote === 1 ? " on" : ""}`} aria-pressed={myVote === 1} aria-label="More like this" title="More like this" onClick={() => vote(entry.id, 1)}><IconThumbUp /></button>
-            <button type="button" className={`icon-btn subtle${myVote === -1 ? " on" : ""}`} aria-pressed={myVote === -1} aria-label="Less like this" title="Less like this" onClick={() => vote(entry.id, -1)}><IconThumbDown /></button>
-          </span>
         </div>
       )}
     </article>
@@ -260,7 +235,7 @@ function KeepSheet({ entries, topics, onClose, onDone }: { entries: Entry[]; top
         <div className="field">
           <span className="field-label">Topics</span>
           <TopicPicker value={chosen} onChange={setChosen} suggested={suggested} />
-          <span className="muted small">{entries.length === 1 ? "It becomes" : "They become"} a saved link with the summary; the article is fetched as for any link. Without a topic, {entries.length === 1 ? "it waits" : "they wait"} in To file.</span>
+          <span className="muted small">{entries.length === 1 ? "It becomes" : "They become"} a saved link with the feed's excerpt; the article is fetched as for any link. Without a topic, {entries.length === 1 ? "it waits" : "they wait"} in To file.</span>
         </div>
         <button type="button" className="btn primary" onClick={(e) => keep(e.currentTarget)}>{chosen.length ? `Keep under ${chosen.length === 1 ? ix.topics.get(chosen[0])?.name ?? "1 topic" : `${chosen.length} topics`}` : "Keep without a topic"}</button>
       </div>

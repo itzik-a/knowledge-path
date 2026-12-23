@@ -90,8 +90,8 @@ export function useFeedSettings(): FeedSettings {
   return useMemo(() => parseFeedSettings(text), [text]);
 }
 
-/** Change the feed settings; `prefs` marks a change to days to keep or automatic runs (merged as one). */
-export function updateFeedSettings(fn: (s: FeedSettings) => void, opts: { prefs?: boolean } = {}) {
+/** Change the feed settings; `prefs` marks a change to days to keep. */
+function updateFeedSettings(fn: (s: FeedSettings) => void, opts: { prefs?: boolean } = {}) {
   const s = parseFeedSettings(readFile(FEED_SETTINGS_PATH));
   fn(s);
   if (opts.prefs) s.prefsAt = Date.now();
@@ -104,24 +104,21 @@ export function useFeedMarks(): FeedMarks {
   return useMemo(() => parseMarks(text), [text]);
 }
 
-/** Change marks (null removes one; `exact` writes them as given instead of over the old ones); returns what they
-    were, for Undo. */
-function setMarks(changes: Record<string, Partial<Mark> | null>, exact = false): FeedMarks {
+/** Change marks (null removes one); returns what they were, for Undo. */
+function setMarks(changes: Record<string, Omit<Mark, "at"> | null>): FeedMarks {
   const m = parseMarks(readFile(FEED_MARKS_PATH));
   const before: FeedMarks = {};
   const now = Date.now();
   for (const [id, patch] of Object.entries(changes)) {
     if (m[id]) before[id] = m[id];
     if (patch === null) { delete m[id]; continue; }
-    const next: Mark = { ...(exact ? {} : m[id]), ...patch, at: now };
-    for (const k of Object.keys(next) as (keyof Mark)[]) if (next[k] === undefined) delete next[k];
-    m[id] = next;
+    m[id] = { ...patch, at: now };
   }
   writeFile(FEED_MARKS_PATH, serializeMarks(m, now));
   return before;
 }
 function restoreMarks(ids: string[], before: FeedMarks) {
-  setMarks(Object.fromEntries(ids.map((id) => [id, before[id] ? { ...before[id] } : null])), true);
+  setMarks(Object.fromEntries(ids.map((id) => [id, before[id] ?? null])));
 }
 
 /** Entries still waiting for a decision (with my marks applied). */
@@ -146,7 +143,7 @@ function existingFor(e: Entry): string | undefined {
 /** Keep entries: each becomes a saved link with the topics chosen (none: it waits in To file). */
 export function keepEntries(entries: Entry[], topics: string[]) {
   const made: string[] = [];
-  const changes: Record<string, Partial<Mark>> = {};
+  const changes: Record<string, Omit<Mark, "at">> = {};
   let already = 0;
   for (const e of entries) {
     const had = existingFor(e);
@@ -170,12 +167,6 @@ export function keepEntries(entries: Entry[], topics: string[]) {
 export function dismissEntries(ids: string[]) {
   const before = setMarks(Object.fromEntries(ids.map((id) => [id, { s: "dismissed" as const }])));
   showToast(ids.length === 1 ? "Dismissed" : `Dismissed ${ids.length}`, { label: "Undo", run: () => restoreMarks(ids, before) });
-}
-
-/** 👍 / 👎 (the same again clears it). */
-export function vote(id: string, v: 1 | -1) {
-  const cur = parseMarks(readFile(FEED_MARKS_PATH))[id]?.v;
-  setMarks({ [id]: { v: cur === v ? undefined : v } });
 }
 
 // ── sources and feed topics (settings) ──────────────────────────
@@ -217,7 +208,7 @@ export function deleteSource(id: string) {
 
 export function addTopic(name: string, description: string): string {
   const id = newId();
-  updateFeedSettings((x) => { x.topics.push({ id, name: name.trim(), description: description.trim(), minScore: 60, enabled: true, updatedAt: Date.now() }); });
+  updateFeedSettings((x) => { x.topics.push({ id, name: name.trim(), description: description.trim(), enabled: true, updatedAt: Date.now() }); });
   return id;
 }
 

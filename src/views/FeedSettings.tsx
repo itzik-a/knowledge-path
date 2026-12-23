@@ -21,7 +21,6 @@ const GROUPS: { kind: SourceKind; label: string }[] = [
 const EDITIONS: { id: Edition; label: string }[] = [{ id: "en-US", label: "English" }, { id: "he-IL", label: "Hebrew" }];
 const DAY = 86_400_000;
 const host = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; } };
-const KIND: Record<string, string> = { request: "Run now", manual: "by hand", scheduled: "automatic" };
 
 function healthLine(h: SourceHealth | undefined, s: Source) {
   if (!s.enabled) return { text: "Off", bad: false };
@@ -51,8 +50,8 @@ export function FeedSettingsPage() {
           <ul className="run-list">
             {runs.slice(0, 8).map((r) => (
               <li key={r.at}>
-                <span>{new Date(r.at).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} <span className="muted small">· {KIND[r.kind ?? ""] ?? "run"}{r.slot ? ` ${r.slot}` : ""}</span></span>
-                <span className="muted small">{r.added} new · {r.merged} joined a story{r.dropped ? ` · ${r.dropped} filtered` : ""}{r.errors.length ? ` · ${r.errors.length} errors` : ""}</span>
+                <span>{new Date(r.at).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                <span className="muted small">{r.added} new · {r.merged} joined a story{r.errors.length ? ` · ${r.errors.length} errors` : ""}</span>
                 {r.errors.length > 0 && <details className="small"><summary className="muted">Errors</summary><ul>{r.errors.map((e, i) => <li key={i} className="muted">{e}</li>)}</ul></details>}
               </li>
             ))}
