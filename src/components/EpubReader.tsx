@@ -415,6 +415,9 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
   const touch = useRef<{ x: number; y: number; t: number } | null>(null);
   const wheel = useRef({ acc: 0, until: 0 });
   const selecting = () => { const s = document.getSelection(); return !!s && !s.isCollapsed; };
+  // the drawer showing when the press began: a double-click, a drag or a long press opens the drawer before its own
+  // click arrives, and that click must not close it again
+  const pressedOn = useRef<typeof drawer>(null);
   const onClick = (e: React.MouseEvent) => {
     const a = (e.target as HTMLElement).closest("a");
     if (a) {
@@ -422,7 +425,7 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
       if (to) { e.preventDefault(); follow(a, to); }
       return; // an outside link opens by itself
     }
-    if (drawer) { setDrawer(null); return; } // a tap on the page closes the drawer first
+    if (drawer) { if (pressedOn.current === drawer) setDrawer(null); return; } // a tap on the page closes the drawer first
     if (selecting() || e.detail > 1 || Date.now() - (touch.current?.t ?? 0) < 400) return;
     const r = view.current!.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width;
@@ -470,7 +473,7 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
         {book && flat.length > 0 && <button type="button" className="icon-btn subtle" aria-label="Contents" title="Contents" aria-expanded={toc} onClick={() => { setSearchOpen(false); setToc((t) => !t); }}><IconList /></button>}
         <ReadingButton inside={dlgEl} book />
       </header>
-      <div ref={view} className="epub-view" onClick={onClick} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onWheel={onWheel}>
+      <div ref={view} className="epub-view" onPointerDownCapture={() => { pressedOn.current = drawer; }} onClick={onClick} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onWheel={onWheel}>
         {!epub && <p className="pdf-msg muted">This page has no EPUB.</p>}
         {epub && !book && !err && <p className="pdf-msg muted">Opening… (the first time on this device it's downloaded from the vault)</p>}
         {err && <p className="pdf-msg">Couldn't open it: {err}</p>}

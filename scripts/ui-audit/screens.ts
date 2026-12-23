@@ -1023,6 +1023,29 @@ export const SCREENS: Screen[] = [
     if (!(await c.p.eval<boolean>(`(document.querySelector(".word-drawer .wd-wiki-row")?.textContent ?? "").includes("Skill")`))) c.fail("No Wikipedia line under Wiktionary's definition");
     if (await c.p.eval<boolean>(`!!document.querySelector(".word-drawer .wd-wiki")`)) c.fail("Wikipedia opened for a word Wiktionary has");
   } },
+  // a real double-click and a drag: the click that ends them must not close the drawer they opened; the next one does
+  { id: "epub-word-dblclick", name: "An EPUB: a double-clicked word's drawer stays open until a click on the page", hash: "#home", on: ["mac"], steps: async (c) => {
+    await googleKeyOn(c.p);
+    await openEpub(c);
+    const at = await c.p.eval<{ l: number; r: number; y: number }>(`(() => { const t = document.querySelectorAll(".epub-text p")[1].firstChild; const i = t.data.indexOf("skill");
+      const g = document.createRange(); g.setStart(t, i); g.setEnd(t, i + 5); const b = g.getBoundingClientRect(); return { l: b.left, r: b.right, y: b.top + b.height / 2 }; })()`);
+    const mouse = (type: string, x: number, clickCount: number) => c.p.send("Input.dispatchMouseEvent", { type, x, y: at.y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount });
+    const open = () => c.p.eval<boolean>(`document.querySelector(".word-drawer .wd-word")?.textContent === "skill"`);
+    const x = (at.l + at.r) / 2;
+    const double = async () => { for (const n of [1, 2]) { await mouse("mousePressed", x, n); await sleep(90); await mouse("mouseReleased", x, n); await sleep(60); } await sleep(1200); };
+    await double();
+    if (!(await open())) c.fail("The drawer a double-click opened closed by itself");
+    const text = () => c.p.eval<string>(`document.querySelector(".epub-foot")?.textContent ?? ""`);
+    const before = await text();
+    const v = await c.p.eval<[number, number]>(`(() => { const r = document.querySelector(".epub-view").getBoundingClientRect(); return [r.right - 20, r.top + 60]; })()`);
+    await c.p.tapAt(v[0], v[1]); await sleep(900);
+    if (await c.p.eval<boolean>(`!!document.querySelector(".word-drawer")`)) c.fail("A click on the page didn't close the drawer");
+    if ((await text()) !== before) c.fail("The click that closed the drawer turned the page too");
+    await mouse("mousePressed", at.l + 1, 1);
+    for (let i = 1; i <= 6; i++) { await mouse("mouseMoved", at.l + 1 + ((at.r - at.l - 1) * i) / 6, 1); await sleep(30); }
+    await sleep(100); await mouse("mouseReleased", at.r, 1); await sleep(1200);
+    if (!(await open())) c.fail("The drawer opened by dragging over a word closed by itself");
+  } },
   { id: "epub-word-wiki", name: "An EPUB: a word Wiktionary doesn't have shows Wikipedia's summary in the drawer", hash: "#home", steps: async (c) => {
     await googleKeyOn(c.p);
     await openEpub(c);
