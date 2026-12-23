@@ -1,6 +1,6 @@
 # Knowledge Path: plan
 
-My knowledge hub: every topic I'm interested in, with the material I collect for each one (articles, videos, books, podcasts, papers, courses), a place to study and explore them, and my notes and journal, all filed under the same topics. It installs on the iPhone Home Screen and runs in the browser on the MacBook. It works offline and syncs through a private GitHub repo of Markdown files (the "vault") that also opens in Obsidian.
+My knowledge hub: every topic I'm interested in, with the material I collect for each one (articles, videos, books, podcasts, papers, courses), a place to study and explore them, and my notes and journal, all filed under the same topics. It installs on the iPhone Home Screen and runs in the browser on the MacBook. It works offline and syncs through my own service (§43; a private GitHub repo until 2026-12-17). The data is a "vault" of Markdown files that also opens in Obsidian.
 
 ## 1. Concepts
 
@@ -390,7 +390,7 @@ Status 2026-11-28: 44–46 built. Checked: 309 tests (the math from Finance Path
 
 47 done 2026-11-28 (at my request): Finance Path's last release (finance-path 05d8733: "Moved to Knowledge Hub", sends a device's last changes to the gist once, then never writes; a backup for a device that never synced), then its Pages taken down and the repo archived. Its CLAUDE.md sections are in this CLAUDE.md ("Finance inside").
 
-## 14. Anime (planned and built 2026-11-29)
+## 14. Anime (planned and built 2026-11-29, removed 2026-12-23: §49)
 
 The shows I want to watch, the ones I'm watching and the ones I've watched, in **one note**, like the shopping list: `Anime.md` at the vault's top, readable and editable in Obsidian as plain Markdown, which the app shows as a page of covers with progress. AniList fills in the details.
 
@@ -1485,3 +1485,27 @@ Asked by the user on 2026-12-23, as part of Language Path's round of improvement
 195. **To Language Path**: `src/lib/lpInbox.ts` (`sealFor`, a copy of language-path's `src/lib/inbox.ts`: change both together; `canSendToLp`, `sendToLp`, `LpInboxOff`), the drawer's button and its sent / error line; `tests/lpInbox.test.ts`.
 
 **As built** (2026-12-23): tests here and in Language Path (`tests/inbox.test.ts`), and a one-off check that a word sealed here opens with Language Path's code; not yet on the real devices (needs Language Path paired with the sync service).
+
+## 49. A clean-up, the week ahead in Flashcards, a nudge to back up (planned and built 2026-12-23)
+
+A review of the whole app on 2026-12-23 listed fixes, improvements, things to remove and features to consider. The user picked the fixes, the improvements, the removals, the dead code and two of the features, and asked for the Anime page to go: it wasn't used.
+
+- **Edits survive this device's storage failing.** When IndexedDB refuses a write (a full disk, or iOS closing the database behind the app), the change stays in memory and is tried again, 2 s later and then less often, up to once a minute; a toast says to keep the app open, with Try now, and another says when it's saved. When the vault can't be read at start, the app says so and offers Reload. It never starts as an empty vault, which would have looked like everything was gone.
+- **Removed**:
+  - the Anime page, its Home card, the launcher's +1 rows, AniList and the imports. `Anime.md` stays in the vault as an ordinary note.
+  - from the feed: 👍 / 👎, scores, thresholds, the Top order, what Claude's reading cost, and the automatic-run settings. All of it was left from before §21, when Claude read the feed. Old files still read.
+  - star ratings on saved links (their control went on 2026-11-21; a `rating:` in a file is left alone).
+  - what the move off GitHub left: the page at the old address and its workflow, and the code that cleared the old vault's files.
+  - functions only tests used, and unused CSS.
+- **The week ahead** (Flashcards): a bar a day for seven days with the reviews due, today with everything overdue, for all cards or the page picked. New cards have no day until they're first answered, so they're only counted beside the total. Not shown until a card has been reviewed.
+- **A nudge to back up** (my call on the details): Home shows a notice when no device has made a backup in 30 days, or ever. The date travels between devices as `lastBackup` in `.hub/settings.json`, so a backup on the Mac counts on the iPhone. Back up opens Vault & sync at Backup; Later hides the notice on that device for a week. Nothing is backed up by itself, and the notice waits for the first sync, so it doesn't ask for a backup another device has just made.
+
+### Milestones (196–201)
+196. **Storage failures**: `db()` reopens a closed database, `flush()` puts back what didn't save and retries, `init()` retries and then returns false, `onSaveTrouble`, `NotRead` in App.tsx; `tests/store-storage.test.ts`. The Google key's help names the app's own address. Tests run before a deploy.
+197. **Lighter start**: the Shortcuts sheet, and with it the editor, load on demand (the startup file went from 1.45 MB to 1.06 MB); the audit keeps its last 10 runs; CLAUDE.md's details moved to `docs/` by area.
+198. **Removals** and dead code, as above; one copy of the network code (`enricher/net.ts`); the shelf styles Books and Writing shared with Anime are now `shelf-*`.
+199. **The week ahead**: `dueByDay` (shared/cards.ts), `WeekAhead` in views/Review.tsx.
+200. **The backup nudge**: `lastBackup`, `backupLate`, `backupMade`, `shareLastBackup` (src/state/backup.ts), `components/BackupNudge.tsx`; audit screens `home-backup`, `home-backup-open`, `home-backup-later`.
+201. **The audit signs in** (`hub: true` on a screen): the feed's screens had only ever shown "Connect the vault".
+
+**As built** (2026-12-23): checked by the tests and the UI audit, not yet on the real devices.

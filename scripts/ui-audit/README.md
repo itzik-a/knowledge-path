@@ -33,6 +33,9 @@ in light and dark (Sepia, Graphite and Crimson on a short list). It visits every
 - **The run's folder**: `.ui-audit/runs/<time>/` holds `shots/<variant>/<screen>.png` (and `-end.png`, the page
   scrolled to its end), `results.json`, `contact/` and `report.html`. Screenshots that differ from the run before
   are outlined in the report.
+- **Signed in**: a screen with `hub: true` is signed in to the sync service (`mocks.ts` answers for it; the vault
+  key doesn't open, so its sync ends in an error). The others are signed out.
+- **Old runs**: a new run deletes all but the newest 10 (`KEEP_RUNS`), never one with a `review.json`.
 - **A review**: put `review.json` in the run's folder, in the form `[{ title, severity, detail, shots, fix }]`.
   Then `npm run audit:report` puts it at the top of the report.
 

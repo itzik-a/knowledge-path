@@ -2,11 +2,10 @@
 
 My knowledge hub: topics of interest, the material I collect for each (articles, videos, books, podcasts), study paths and highlights, and my notes and journal, all filed under the same topics.
 
-- Installable web app for iPhone and Mac: https://minervault-hub.pages.dev/ (it used to be https://itzik-a.github.io/knowledge-path/)
-- The data is Markdown files (the vault). Until it moves: a private GitHub repo that also opens in Obsidian, where a GitHub Action fills in saved links and recipes, fetches books and EPUBs, and reads the feed's sources (a browser can't read other sites; it never calls Claude and needs no secret).
-- After the move (PLAN.md §43): my own sync service, [hub-sync](https://github.com/itzik-a/hub-sync) on Cloudflare, which keeps only sealed files (encrypted on each device with a key my passphrase opens), sends changes to open devices within seconds, keeps versions for 90 days and signs in with passkeys. The app then does the Action's work itself, reading pages through the service.
+- Installable web app for iPhone and Mac: https://minervault-hub.pages.dev/
+- The data is Markdown files (the vault), which also open in Obsidian through Export as Markdown. They sync through my own service, [hub-sync](https://github.com/itzik-a/hub-sync) on Cloudflare (PLAN.md §43): it keeps only sealed files (encrypted on each device with a key my passphrase opens), sends changes to open devices within seconds, keeps versions for 90 days and signs in with passkeys. The app fills in saved links and recipes, fetches books and reads the feed's sources itself, reading pages through the service.
 - Claude is asked from each device with its own key (Vault & settings → Claude): Ask the vault, /ask, Explain, link summaries, profiles, Explore, flashcards, recipes, Nutrition, handwriting.
-- Reminders (fasts, habits, flashcards, timers, and your own on any note) come by Web Push from a small Cloudflare Worker in its own private repo, `itzik-a/push-worker` (its README has the one-time setup); then Vault & settings → Reminders on each device.
+- Reminders (fasts, habits, timers, and your own on any note) come by Web Push from a small Cloudflare Worker in its own private repo, `itzik-a/push-worker` (its README has the one-time setup); then Vault & settings → Reminders on each device.
 
 ## The Mac app
 
@@ -19,11 +18,11 @@ npm run mac:build    # src-tauri/target/release/bundle/macos/Knowledge Hub.app a
 
 Install: open the `.dmg` and drag **Knowledge Hub** to Applications. The app isn't signed (no Apple Developer account), so a build downloaded from a GitHub Release is blocked the first time: open it once, then System Settings → Privacy & Security → **Open Anyway**. A build made on this Mac opens as is. Pushing a tag `mac-v*` builds a universal `.dmg` (Intel and Apple Silicon) into a Release. The app changes only when the Rust side does; the web app reaches it on every deploy.
 
-See [PLAN.md](PLAN.md) for the concepts and decisions and [CLAUDE.md](CLAUDE.md) for how it's built.
+See [PLAN.md](PLAN.md) for the concepts and decisions and [CLAUDE.md](CLAUDE.md) for how it's built (its details by area are in [docs/](docs/)).
 
 ```sh
 npm install
 npm start      # dev server (nvm use + vite)
-npm test       # vault format and sync tests
+npm test       # the tests (also run before every deploy)
 npm run build
 ```
