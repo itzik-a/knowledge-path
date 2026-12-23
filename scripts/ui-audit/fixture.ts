@@ -4,6 +4,7 @@
    Dates follow today, so "today" screens are never empty. */
 import { setFrontmatter } from "../../shared/vault.ts";
 import { serializeSketch, boxPath, INK } from "../../shared/sketch.ts";
+import { CARDS_PATH, cardKey, qaKey, writeCards } from "../../shared/cards.ts";
 import type { FeedFile, Entry, FeedSettings } from "../../shared/feed.ts";
 
 const md = (fm: Record<string, unknown>, body: string) => setFrontmatter("", fm) + body.trim() + "\n";
@@ -144,6 +145,13 @@ ${[
   put("Notes/Remind me.md", { created: dayISO(-1), remind: stamp(1, "09:00"), repeat: "weekly" }, "Check the plan for the week.");
   put("Notes/Flashcards on sleep.md", { created: dayISO(-6), topics: L("Sleep") },
     "Some cards.\n\n## Cards\n- How long is caffeine's half-life?::Five to six hours\n- Most REM sleep comes in the ==second== half of the night.\n- What sets the body clock?::Morning light");
+  // some of them answered before, for "The week ahead": one overdue, then two on one day and one later
+  const seen = (key: string, src: string, days: number) => [key, { src, added: dayISO(-9), at: Date.now() - 86_400_000, srs: { due: Date.now() + days * 86_400_000, stability: 4, difficulty: 5, elapsed_days: 1, scheduled_days: 4, learning_steps: 0, reps: 2, lapses: 0, state: 2 as const } }] as const;
+  const sleepCards = "Notes/Flashcards on sleep.md";
+  f[CARDS_PATH] = writeCards(Object.fromEntries([
+    seen(qaKey("How long is caffeine's half-life?"), sleepCards, -1), seen(qaKey("What sets the body clock?"), sleepCards, 2),
+    seen(cardKey("Most REM sleep comes in the second half of the night."), sleepCards, 2), seen(qaKey("kot (Polish, noun)"), "Words/Polish words.md", 5),
+  ]));
   for (let i = 1; i <= 18; i++) {
     put(`Notes/${i % 3 === 0 ? "Projects/" : ""}Short note ${pad(i)}.md`, { created: dayISO(-i - 2), updated: stamp(-i, "10:00"), topics: i % 4 === 0 ? L("Philosophy") : undefined },
       `${para(i)}${i % 5 === 0 ? " #ideas" : ""}`);

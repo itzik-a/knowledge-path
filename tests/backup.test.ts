@@ -1,5 +1,5 @@
 /* Back up now and restore (src/state/backup.ts, PLAN.md §43 milestone 176), with the store and the service stood in. */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keysFrom, newMaster, wrapMaster, type VaultKeys } from "../shared/sealed.ts";
 
 const vault = new Map<string, string>();
@@ -16,6 +16,7 @@ vi.mock("../src/state/hubsync", () => ({
 vi.mock("../src/state/store", () => ({
   allRecords: () => [...vault].map(([path, content]) => ({ path, content })),
   readFile: (p: string) => vault.get(p),
+  writeFile: (p: string, c: string) => { vault.set(p, c); },
   writeFiles: (c: { path: string; content: string }[]) => c.forEach((x) => vault.set(x.path, x.content)),
   removeFiles: (ps: string[]) => ps.forEach((p) => vault.delete(p)),
 }));
@@ -28,7 +29,7 @@ vi.mock("../src/state/sync", () => ({
 vi.mock("../src/state/db", () => ({ getBlob: async () => undefined }));
 vi.mock("../src/lib/passphrase", () => ({ getPassphrase: () => null }));
 
-const { makeBackup, openBackup, restoreBackup } = await import("../src/state/backup");
+const { backupLate, backupMade, lastBackup, LATER_MS, makeBackup, openBackup, restoreBackup, shareLastBackup } = await import("../src/state/backup");
 
 describe("backups", () => {
   beforeEach(async () => {
@@ -71,5 +72,41 @@ describe("backups", () => {
     const o = (await openBackup(await makeBackup(false), "correct horse"))!;
     expect(o.inside.big).toEqual({});
     await expect(openBackup(new Blob(["{}"]), "x")).rejects.toThrow(/isn't a Knowledge Hub backup/);
+  });
+});
+
+describe("when Home asks for a backup", () => {
+  const DAY = 86_400_000, NOW = Date.UTC(2026, 11, 23, 12);
+  const ls = new Map<string, string>();
+  beforeEach(() => {
+    ls.clear(); vault.clear();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => { ls.set(k, v); }, removeItem: (k: string) => { ls.delete(k); } });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("asks with none, or after 30 days, unless Later was tapped this week", () => {
+    expect(backupLate(0, 0, NOW)).toBe(true);
+    expect(backupLate(NOW - 29 * DAY, 0, NOW)).toBe(false);
+    expect(backupLate(NOW - 31 * DAY, 0, NOW)).toBe(true);
+    expect(backupLate(NOW - 31 * DAY, NOW + LATER_MS, NOW)).toBe(false);
+    expect(backupLate(NOW - 31 * DAY, NOW + LATER_MS, NOW + LATER_MS)).toBe(true);
+  });
+
+  it("counts a backup made on another device, and keeps the other settings", () => {
+    vault.set(".hub/settings.json", '{\n  "accent": "teal"\n}\n');
+    backupMade(NOW);
+    expect(JSON.parse(vault.get(".hub/settings.json")!)).toEqual({ accent: "teal", lastBackup: NOW });
+    ls.clear(); // as on the other device: only the synced settings know
+    expect(lastBackup()).toBe(NOW);
+  });
+
+  it("tells the others of a backup from before the date was shared, and never puts an older one over a newer", () => {
+    ls.set("knowledgePath.lastBackup", String(NOW - DAY));
+    shareLastBackup();
+    expect(lastBackup({})).toBe(NOW - DAY);
+    expect(JSON.parse(vault.get(".hub/settings.json")!).lastBackup).toBe(NOW - DAY);
+    vault.set(".hub/settings.json", JSON.stringify({ lastBackup: NOW }));
+    shareLastBackup();
+    expect(JSON.parse(vault.get(".hub/settings.json")!).lastBackup).toBe(NOW);
   });
 });

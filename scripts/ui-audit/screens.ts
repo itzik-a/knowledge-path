@@ -847,6 +847,18 @@ export const SCREENS: Screen[] = [
     await sleep(600);
     if (!(await c.p.eval<boolean>(`/Sign in with the code/.test(document.querySelector("#hub-title")?.closest("section")?.innerText ?? "")`))) c.fail("No sign-in in the Sync service section");
   } },
+  { id: "home-backup", name: "Home, no backup made yet", hash: "#home", steps: async ({ p, fail }) => {
+    await p.eval(`__audit.hub({ url: "https://hub-sync.knowledge-hub-worker-ia.workers.dev", session: "audit", id: "s1", name: "Mac", active: true })`);
+    await sleep(900);
+    if (!/no backup of the vault yet/.test(await p.eval<string>(`document.querySelector(".backup-nudge")?.innerText ?? ""`))) fail("Home doesn't ask for a backup");
+  } },
+  { id: "sh-settings-backup", name: "Settings → Vault & sync, opened at Backup", hash: "#home", steps: async (c) => {
+    await c.p.eval(`__audit.hub({ url: "https://hub-sync.knowledge-hub-worker-ia.workers.dev", session: "audit", id: "s1", name: "Mac", active: true })`);
+    await sheet({ kind: "data", section: "backup" })(c);
+    await sleep(600);
+    const top = await c.p.eval<number>(`document.getElementById("backup-title")?.getBoundingClientRect().top ?? -1`);
+    if (top < 0 || top > await c.p.eval<number>(`innerHeight / 2`)) c.fail("Settings didn't open at Backup: " + top);
+  } },
   { id: "sh-settings-hub-move", name: "Settings → Vault & sync, signed in: use the vault here, devices, passkeys", hash: "#home", steps: async (c) => {
     await c.p.eval(`__audit.hub({ url: "https://hub-sync.knowledge-hub-worker-ia.workers.dev", session: "audit", id: "s1", name: "Mac" })`);
     await sheet({ kind: "data", section: "vault" })(c);

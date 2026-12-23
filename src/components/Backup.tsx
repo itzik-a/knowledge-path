@@ -57,7 +57,7 @@ export function BackupSection() {
 
   return (
     <>
-      <h4 className="hub-sub">Backup</h4>
+      <h4 className="hub-sub" id="backup-title">Backup</h4>
       <p className="muted small">A copy of the whole vault outside Cloudflare: to Files or iCloud Drive on the iPhone and iPad, to Downloads on the Mac (Time Machine keeps it). It's sealed: it opens with your passphrase. {last ? `Last one from this device: ${ago(last)}.` : "None made from this device yet."}</p>
       <label className="row-between small"><span>With PDFs and files</span><Switch on={withFiles} onChange={setWithFiles} label="With PDFs and files" /></label>
       <div className="btn-row">

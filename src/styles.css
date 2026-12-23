@@ -2127,6 +2127,14 @@ kbd {
 .fc-grade.g3 { background: var(--accent-soft); color: var(--accent); }
 .fc-grade.g3 .fc-when { color: inherit; }
 .review-done { gap: 8px; }
+/* the week ahead: one bar a day on a shared baseline, its count above it */
+.fc-days { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.fc-days li { display: grid; grid-template-rows: 1fr auto auto; justify-items: center; align-items: end; min-height: 118px; font-variant-numeric: tabular-nums; }
+.fc-day-n { font-size: .85rem; font-weight: 600; margin-bottom: 4px; }
+.fc-day-bar { width: 24px; border-radius: 4px 4px 0 0; background: var(--accent); }
+.fc-day-name { justify-self: stretch; padding-top: 6px; border-top: 1px solid var(--line); text-align: center; font-size: .8rem; color: var(--muted); }
+.fc-days li.now .fc-day-name { color: var(--ink); font-weight: 650; }
+@media (hover: hover) { .fc-days li:hover .fc-day-bar { opacity: .8; } }
 .fc-group { display: grid; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line); }
 .fc-group-head { font-weight: 650; color: var(--ink); }
 .fc-list { display: grid; }
@@ -2463,6 +2471,8 @@ button.recipe-card { position: relative; width: 100%; padding: 0; border: 0; fon
 .sub-head { margin: 14px 0 2px; font-size: .95rem; }
 .card.notice { padding: 12px 16px; }
 .card.notice p { margin: 0; }
+.backup-nudge { gap: 10px; }
+#backup-title { scroll-margin-top: 72px; }
 .card.notice.warn { box-shadow: inset 3px 0 0 var(--danger), var(--shadow, none); }
 .author-line a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }
 .mini-btn { display: inline-flex; align-items: center; gap: 3px; margin-inline-start: 6px; padding: 2px 8px; min-height: 26px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--accent); font-size: .78rem; font-weight: 600; vertical-align: 1px; position: relative; }

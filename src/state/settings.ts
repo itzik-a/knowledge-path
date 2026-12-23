@@ -6,7 +6,8 @@
    `sketchPaper` ({ kind, gap }: the paper a new sketch starts on; none = plain) and `sketchColors` (pinned ink
    colours in the drawing sheet, "#rrggbb", at most 6) and `reminders` ({ cardsAt: "09:00", cardsMin: 1 }: when
    flashcard reminders come and how many cards are worth one, PLAN.md §17) and `webSearch` (the launcher's default web search
-   engine, shared/launch.ts ENGINES; none = Google, PLAN.md §26). */
+   engine, shared/launch.ts ENGINES; none = Google, PLAN.md §26) and `lastBackup` (when a backup was last made, on any
+   device, in ms; src/state/backup.ts). */
 import { ENGINES, engineById } from "../../shared/launch.ts";
 import { useSyncExternalStore } from "react";
 import { showToast } from "../lib/toast";

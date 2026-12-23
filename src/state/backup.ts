@@ -9,6 +9,7 @@ import type { Pass } from "../../shared/private.ts";
 import { getPassphrase } from "../lib/passphrase";
 import { HubError, hubApi, vaultKeys } from "./hubsync";
 import { getBlob } from "./db";
+import { readSettings, writeSetting } from "./settings";
 import { allRecords, readFile, removeFiles, writeFiles } from "./store";
 import { fetchVaultFile, otherFiles, putVaultFile, syncNow } from "./sync";
 
@@ -22,7 +23,14 @@ interface Inside { files: Record<string, string>; big: Record<string, string> }
 const b64 = (b: Uint8Array) => { let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
-export const lastBackup = () => Number(localStorage.getItem(LAST)) || 0;
+const lastHere = () => Number(localStorage.getItem(LAST)) || 0;
+
+/** When a backup was last made: on this device, or on any other (`lastBackup` in the synced settings, PLAN.md §49). */
+export const lastBackup = (s = readSettings()) => Math.max(lastHere(), Number(s.lastBackup) || 0);
+
+/** Home asks for a backup when the last one is over 30 days old, or there's none; Later holds it back for a week. */
+export const LATER_MS = 7 * 86_400_000;
+export const backupLate = (last: number, laterUntil: number, now = Date.now()) => now - last > 30 * 86_400_000 && now >= laterUntil;
 
 /** The backup file (and how big the files in it were). */
 export async function makeBackup(withFiles: boolean, progress: (s: string) => void = () => {}): Promise<File> {
@@ -49,7 +57,16 @@ export async function makeBackup(withFiles: boolean, progress: (s: string) => vo
   return new File([JSON.stringify(head)], `Knowledge Hub backup ${stamp}.khbackup`, { type: "application/octet-stream" });
 }
 
-export function backupMade() { localStorage.setItem(LAST, String(Date.now())); }
+export function backupMade(now = Date.now()) {
+  localStorage.setItem(LAST, String(now));
+  writeSetting("lastBackup", now);
+}
+
+/** A backup made here that the other devices don't know of yet (from before 2026-12-23): tell them. */
+export function shareLastBackup() {
+  const here = lastHere();
+  if (here > (Number(readSettings().lastBackup) || 0)) writeSetting("lastBackup", here);
+}
 
 export interface Opened { at: string; inside: Inside; add: string[]; change: string[]; bigAdd: string[] }
 

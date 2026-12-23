@@ -76,7 +76,7 @@ const PAGES = GROUPS.flatMap((g) => g.pages);
 // older section names that open a page
 const SECTION_PAGE: Record<string, Page> = {
   sync: "vault", priv: "vault", private: "vault", en: "vault", theme: "appearance", notes: "appearance",
-  cap: "more", capture: "more", push: "reminders",
+  cap: "more", capture: "more", push: "reminders", backup: "vault",
 };
 
 export function DataSheet({ onClose, section }: { onClose: () => void; section?: string }) {
@@ -89,6 +89,8 @@ export function DataSheet({ onClose, section }: { onClose: () => void; section?:
     setPage(p);
     box.current?.closest("dialog")?.scrollTo({ top: 0 });
   };
+  // Home's backup reminder opens the page at its Backup part
+  useEffect(() => { if (section === "backup") document.getElementById("backup-title")?.scrollIntoView({ block: "start" }); }, [section]);
   const info = PAGES.find((x) => x.id === page);
   return (
     <Sheet title={info?.label ?? "Vault & settings"} onClose={onClose}>
