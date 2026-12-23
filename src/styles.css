@@ -2568,7 +2568,6 @@ button.life { width: 100%; padding: 0; border: 0; background: none; font: inheri
 .shelf-open .shelf-cover { width: 100%; border-radius: 10px; box-shadow: var(--shadow); font-size: 1.8rem; }
 .shelf-open .shelf-title { font-size: .88rem; font-weight: 600; }
 .shelf-open:active .shelf-cover { transform: scale(.98); }
-.clamp4 { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .shelf-home { list-style: none; margin: 0; padding: 0; display: grid; }
 .shelf-row .shelf-main { gap: 12px; }
 
