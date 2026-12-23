@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildIndex, parseDoc, type Doc } from "../shared/index.ts";
-import { addPageCards, cardKey, cardLine, clozeParts, collectCards, isCloze, mergeCards, parseCardLine, parseCards, parsePageCards, qaKey, removePageCard, reviewQueue, withoutCards, writeCards, type CardRec } from "../shared/cards.ts";
+import { addPageCards, cardKey, cardLine, clozeParts, collectCards, dueByDay, isCloze, mergeCards, parseCardLine, parseCards, parsePageCards, qaKey, removePageCard, reviewQueue, withoutCards, writeCards, type CardRec } from "../shared/cards.ts";
 
 const ix = (files: Record<string, string>) => buildIndex(new Map(Object.entries(files).map(([p, c]) => [p, parseDoc(p, c)] as [string, Doc])));
 const rec = (o: Partial<CardRec> = {}): CardRec => ({ src: "Resources/M.md", added: "2026-11-26", at: 1, ...o });
@@ -102,5 +102,18 @@ describe("cards written in a page (## Cards)", () => {
     expect(parsePageCards(removePageCard(two, qaKey("Q1"))).map((c) => c.q)).toEqual(["Q2"]);
     expect(removePageCard(removePageCard(two, qaKey("Q1")), qaKey("Q2"))).toBe("Text.\n\n## Highlights\n\n> q\n");
     expect(withoutCards(body)).toBe("Notes here.\n\n## Highlights\n\n> A quote");
+  });
+
+  it("counts the reviews due each day of the week ahead: overdue ones today, new cards left out", () => {
+    const now = new Date(2026, 11, 23, 15, 0).getTime();
+    const at = (day: number, h: number, m = 0) => ({ rec: rec({ srs: srs(new Date(2026, 11, day, h, m).getTime()) }) });
+    const cards = [
+      at(20, 9), at(23, 14), at(23, 23, 59), // overdue, due since 14:00, due tonight
+      at(24, 0), at(29, 23, 59), // midnight belongs to the day it starts; the seventh day
+      at(30, 0), // past the week
+      { rec: rec() }, { rec: rec({ srs: srs(now - 1000, 0) }) }, // new
+    ];
+    expect(dueByDay(cards, now)).toEqual([3, 1, 0, 0, 0, 0, 1]);
+    expect(dueByDay([], now)).toEqual([0, 0, 0, 0, 0, 0, 0]);
   });
 });

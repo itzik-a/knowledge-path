@@ -1,10 +1,11 @@
 /* #review: flashcards from highlights and from pages' `## Cards` (shared/cards.ts, src/state/cards.ts). The cards
    due now, one at a time: the front (a cloze with its words hidden, a question, or where a passage is from and my
    comment), Show, then how well I remembered (Again / Hard / Good / Easy, FSRS picks when it comes back). "Type the
-   answer" (this session) asks for a question's answer first, then shows both. Below, every card by source. */
+   answer" (this session) asks for a question's answer first, then shows both. Below, how many reviews each of the next
+   seven days holds, and every card by source. */
 import { todayISO } from "../../shared/vault.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { clozeParts, isCloze, isNew, reviewQueue, type Card } from "../../shared/cards.ts";
+import { clozeParts, dueByDay, isCloze, isNew, reviewQueue, type Card } from "../../shared/cards.ts";
 import { plainLinks } from "../../shared/books.ts";
 import { IconCards, IconChevronDown } from "../components/Icons";
 import { docHref } from "../lib/route";
@@ -12,7 +13,7 @@ import { preview, Rating, spanText, type Grade } from "../lib/srs";
 import { showToast } from "../lib/toast";
 import { gradeCard, removeCard, useCards } from "../state/cards";
 import { Switch, useLocalState } from "../components/ui";
-import { medDate } from "../lib/dates";
+import { addDays, medDate, parseISO, shortDate } from "../lib/dates";
 import { canSay, sayWord } from "../lib/sayword";
 import { IconListen } from "../components/Icons";
 import { useIndex } from "../state/store";
@@ -105,6 +106,7 @@ export function Review({ of }: { of?: string }) {
         </section>
       )}
 
+      <WeekAhead cards={cards} now={now} />
       {cards.length > 0 && <AllCards cards={cards} now={now} />}
     </>
   );
@@ -191,6 +193,37 @@ function FlashCard({ card, left, done, typing, onAnswer }: { card: Card; left: n
           ))}
         </div>
       )}
+    </section>
+  );
+}
+
+/** Reviews due each day for a week, today with what's overdue. Nothing until a card has been answered once. */
+function WeekAhead({ cards, now }: { cards: Card[]; now: number }) {
+  const days = useMemo(() => dueByDay(cards, now), [cards, now]);
+  const fresh = useMemo(() => cards.filter(isNew).length, [cards]);
+  if (fresh === cards.length) return null;
+  const total = days.reduce((a, b) => a + b, 0), max = Math.max(1, ...days);
+  const today = todayISO(new Date(now));
+  return (
+    <section className="card fc-week" aria-labelledby="fc-week-title">
+      <div className="card-head">
+        <h2 id="fc-week-title">The week ahead</h2>
+        <span className="muted small">{total} {total === 1 ? "review" : "reviews"}{fresh ? ` · ${fresh} new` : ""}</span>
+      </div>
+      <ol className="fc-days">
+        {days.map((n, i) => {
+          const day = addDays(today, i);
+          const label = `${i ? shortDate(day) : "Today"}: ${n} ${n === 1 ? "review" : "reviews"}`;
+          return (
+            <li key={day} className={i ? undefined : "now"} title={label} aria-label={label}>
+              <span className="fc-day-n" aria-hidden="true">{n}</span>
+              <span className="fc-day-bar" aria-hidden="true" style={{ height: `${(n / max) * 72}px` }} />
+              <span className="fc-day-name" aria-hidden="true">{i ? parseISO(day).toLocaleDateString("en-GB", { weekday: "short" }) : "Today"}</span>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="muted small">Today includes anything overdue. New cards join once you've answered them.</p>
     </section>
   );
 }

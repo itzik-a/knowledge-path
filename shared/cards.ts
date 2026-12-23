@@ -292,6 +292,20 @@ export function collectCards(ix: Index, recs: CardMap): { cards: Card[]; lost: s
 export const isNew = (c: Pick<Card, "rec">) => !c.rec.srs || c.rec.srs.state === 0;
 export const isDue = (c: Pick<Card, "rec">, now: number) => !c.rec.srs || c.rec.srs.due <= now;
 
+/** Reviews due on each of the next `days` days (this device's days), today first, with everything overdue. New cards
+    have no day yet, so they aren't in it. */
+export function dueByDay(cards: Pick<Card, "rec">[], now: number, days = 7): number[] {
+  const d = new Date(now);
+  const ends = Array.from({ length: days }, (_, i) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + i + 1).getTime());
+  const out = ends.map(() => 0);
+  for (const c of cards) {
+    if (isNew(c)) continue;
+    const i = ends.findIndex((end) => c.rec.srs!.due < end);
+    if (i >= 0) out[i]++;
+  }
+  return out;
+}
+
 /** What to review now: cards due (the most overdue first), then new ones (oldest first), at most `newLimit` new. */
 export function reviewQueue(cards: Card[], now: number, newLimit = Infinity): Card[] {
   const due = cards.filter((c) => !isNew(c) && isDue(c, now)).sort((a, b) => a.rec.srs!.due - b.rec.srs!.due);
