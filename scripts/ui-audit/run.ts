@@ -22,6 +22,7 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const OUT = join(ROOT, ".ui-audit");
 const APP = join(OUT, "app");
 const KEEP_RUNS = 10;
+const PASS = "audit passphrase";
 /** The vault on the sync service, which `mocks.ts` answers for (its key doesn't open, so a sync ends in an error). */
 const SIGNED_IN = { url: "https://hub-sync.knowledge-hub-worker-ia.workers.dev", session: "audit", id: "s1", name: "Mac", active: true };
 
@@ -94,7 +95,7 @@ async function runVariant(v: Variant, screens: Screen[], runDir: string, prevDir
     await p.eval(`(() => {
       localStorage.setItem("knowledgePath.introDone", "true");
       localStorage.setItem("knowledgePath.theme", ${JSON.stringify(v.theme)});
-      localStorage.setItem("knowledgePath.passphrase", "audit passphrase");
+      localStorage.setItem("knowledgePath.passphrase", ${JSON.stringify(PASS)});
       ${v.accent ? `localStorage.setItem("knowledgePath.accent", ${JSON.stringify(v.accent)});` : ""}
     })()`);
     await p.eval(`__audit.seed()`);
@@ -115,6 +116,7 @@ async function runVariant(v: Variant, screens: Screen[], runDir: string, prevDir
       const ctx: Ctx = { p, today, train, fail: (message) => shot.findings.push({ check: "flow", severity: "high", message, where: s.name }) };
       try {
         await p.setViewport(v.device.height);
+        if (await p.eval<boolean>(`window.__audit ? __audit.fresh(${JSON.stringify(PASS)}) : false`)) await sleep(1500); // the store writes in batches
         await p.eval(`(() => { const s = ${JSON.stringify(stored)}; localStorage.clear(); for (const [k, v] of Object.entries(JSON.parse(s))) localStorage.setItem(k, v); })()`).catch(() => {});
         p.errors = [];
         const hash = typeof s.hash === "function" ? s.hash(ctx) : s.hash;

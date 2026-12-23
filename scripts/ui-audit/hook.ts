@@ -23,9 +23,10 @@ import { addImages } from "../../src/state/images";
 import { addEpub } from "../../src/state/epubs";
 import { auditEpub, auditEpubFolderZip } from "./epub";
 import { createNote } from "../../src/state/actions";
-import { lockDevice } from "../../src/state/privacy";
+import { enterPassphrase, lockDevice } from "../../src/state/privacy";
+import { getPassphrase } from "../../src/lib/passphrase";
 import { kindleMessage } from "../../src/state/books";
-import { setSecret, type SecretName } from "../../src/lib/secrets";
+import { SECRET_NAMES, setSecret, type SecretName } from "../../src/lib/secrets";
 import { setHubConfig, type HubCfg } from "../../src/state/hubsync";
 
 type Audit = {
@@ -69,6 +70,9 @@ type Audit = {
   lockDevice: () => Promise<void>;
   /** a secret on this device (src/lib/secrets.ts): they're sealed, so localStorage no longer reaches them */
   secret: (name: SecretName, value: string | null) => Promise<void>;
+  /** Between screens (run.ts): no key or sign-in left by the last one, and the passphrase back if it was forgotten
+   *  (all in IndexedDB, which clearing localStorage doesn't reach). True: it was, and the notes are being written. */
+  fresh: (pass: string) => Promise<boolean>;
   /** the sync service's config on this device (src/state/hubsync.ts; its answers come from mocks.ts) */
   hub: (c: HubCfg | null) => Promise<void>;
   /** Books: a Kindle sync read and waiting to be brought in (Settings → Books shows its preview) */
@@ -236,6 +240,12 @@ const audit: Audit = {
   },
   lockDevice: () => lockDevice(),
   secret: (name, value) => setSecret(name, value),
+  async fresh(pass) {
+    for (const n of SECRET_NAMES) await setSecret(n, null);
+    if (getPassphrase()) return false;
+    if (!(await enterPassphrase(pass))) throw new Error("the audit's passphrase didn't open the vault again");
+    return true;
+  },
   hub: (c) => setHubConfig(c),
   trainIds: () => {
     const s = trainState();
