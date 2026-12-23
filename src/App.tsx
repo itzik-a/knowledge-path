@@ -16,7 +16,6 @@ import { HabitSheet } from "./components/HabitSheet";
 import { TimerStartSheet } from "./components/TimerStartSheet";
 import { AskSheet } from "./components/AskSheet";
 import { AskLinkSheet, PasteArticleSheet } from "./components/LinkRead";
-import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { PersonSheet } from "./components/PersonSheet";
 import { PeriodSheet } from "./components/PeriodSheet";
 import { RemindSheet } from "./components/NoteRemind";
@@ -42,6 +41,8 @@ import { LegsSheet } from "./components/LegsSheet";
 
 // loaded on first use (main.tsx fetches the small ones once the app is idle); lazyPart reloads onto a new
 // version when an app left open since an older one asks for a file the deploy removed (src/lib/lazy.ts)
+// the Shortcuts sheet lists the editor's own keys and slash commands, so it brings the editor's code (CodeMirror) with it
+const ShortcutsSheet = lazyPart(() => import("./components/ShortcutsSheet").then((m) => ({ default: m.ShortcutsSheet })));
 const SketchSheet = lazyPart(() => import("./components/SketchSheet").then((m) => ({ default: m.SketchSheet })));
 const VersionsSheet = lazyPart(() => import("./components/Versions").then((m) => ({ default: m.VersionsSheet })));
 const CookMode = lazyPart(() => import("./components/CookMode").then((m) => ({ default: m.CookMode })));
@@ -336,7 +337,7 @@ function Shell() {
       {sheet?.kind === "search" && <SearchDialog key={sheet.word ? JSON.stringify(sheet.word) : "search"} word={sheet.word as WordStart | undefined} onClose={() => { if (currentSheet()?.kind === "search") closeSheetReq(); }} />}
       {sheet?.kind === "data" && <DataSheet onClose={closeSheetReq} section={sheet.section} />}
       {sheet?.kind === "private" && <PrivateSheet then={sheet.then} onClose={closeSheetReq} />}
-      {sheet?.kind === "shortcuts" && <ShortcutsSheet onClose={closeSheetReq} section={sheet.section} />}
+      {sheet?.kind === "shortcuts" && <Boundary quiet onClose={closeSheetReq}><Suspense fallback={null}><ShortcutsSheet onClose={closeSheetReq} section={sheet.section} /></Suspense></Boundary>}
       {sheet?.kind === "ask" && <AskSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "askLink" && <AskLinkSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "pasteArticle" && <PasteArticleSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}

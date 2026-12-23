@@ -5,9 +5,11 @@
    results.json, report.html, contact sheets) and points .ui-audit/latest at it; the report marks screenshots that
    changed since the run before.
 
+   Only the newest KEEP_RUNS runs are kept (each is some 10 to 60 MB); a run with a review.json stays.
+
    Options: --only=iphone-light,mac (variant ids or prefixes) · --screens=home,note-long · --jobs=4 · --no-build */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,6 +21,14 @@ import { writeReport, writeContactSheets } from "./report.ts";
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const OUT = join(ROOT, ".ui-audit");
 const APP = join(OUT, "app");
+const KEEP_RUNS = 10;
+
+/** Old runs go once a new one is written: all but the newest KEEP_RUNS, and never one with a review (README.md). */
+function pruneRuns() {
+  const dir = join(OUT, "runs");
+  const runs = readdirSync(dir).filter((n) => /^\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d$/.test(n)).sort();
+  for (const n of runs.slice(0, -KEEP_RUNS)) if (!existsSync(join(dir, n, "review.json"))) rmSync(join(dir, n), { recursive: true, force: true });
+}
 
 /* The Home Screen app as iOS lays it out: the status bar style is "default" (index.html), so the web view starts
    below the status bar (no top inset, a shorter view) and runs down to the home indicator (a bottom inset). */
@@ -183,6 +193,7 @@ async function main() {
   symlinkSync(join("runs", stamp), latest);
   await writeContactSheets(runDir, results);
   writeReport(runDir);
+  pruneRuns();
   const n = results.reduce((s, r) => s + r.shots.reduce((t, x) => t + x.findings.length, 0), 0);
   console.log(`\nDone in ${run.seconds}s: ${n} findings.\nReport: ${join(latest, "report.html")}`);
 }
