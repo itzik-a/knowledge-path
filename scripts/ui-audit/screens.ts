@@ -724,7 +724,7 @@ export const SCREENS: Screen[] = [
   { id: "edit-note-scrolled", name: "Editing, scrolled down", hash: doc("Notes/Long note.md"), steps: async (c) => { await editNote(c); await c.p.eval(`(document.querySelector(".cm-scroller")?.scrollHeight > innerHeight ? document.querySelector(".cm-scroller") : document.scrollingElement).scrollBy(0, 900)`); await sleep(800); } },
   { id: "select-library", name: "Library, two selected", hash: "#library", steps: selectTwo, bottom: true },
   { id: "select-inbox", name: "Inbox, two selected", hash: "#inbox", steps: selectTwo, bottom: true },
-  { id: "select-feed", name: "Feed, two selected", hash: "#inbox/feed", steps: selectTwo, bottom: true },
+  { id: "select-feed", name: "Feed, two selected", hash: "#inbox/feed", steps: selectTwo, bottom: true, hub: true },
   { id: "select-notes", name: "Notes, two selected", hash: "#notes", steps: selectTwo, bottom: true },
   { id: "aa", name: "The Aa panel", hash: doc("Notes/Long note.md"), steps: async ({ p, fail }) => { if (!(await p.tap(".main .aa-btn, .topbar .aa-btn, .aa-btn"))) fail("No Aa button"); await sleep(500); } },
   { id: "listen-read", name: "Reading aloud, scrolled", hash: doc("Notes/Long note.md"), steps: async (c) => { await startListen(c); await sleep(400); if (!(await c.p.eval<boolean>(`!!document.querySelector(".cm-listen")`))) c.fail("The paragraph being read isn't marked in the editor"); await c.p.eval(`scrollTo(0, 1400)`); await dockFree(c); } },
