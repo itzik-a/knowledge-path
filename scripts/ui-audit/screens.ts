@@ -256,7 +256,6 @@ export const SCREENS: Screen[] = [
   { id: "habits", name: "Habits", hash: "#habits", bottom: true },
   { id: "recipes", name: "Recipes", hash: "#recipes", bottom: true },
   { id: "shopping", name: "Shopping list", hash: "#shopping", bottom: true },
-  { id: "anime", name: "Anime", hash: "#anime" },
   { id: "books", name: "Books → Reading", hash: "#books" },
   { id: "books-want", name: "Books → Want to read", hash: "#books/want" },
   { id: "books-read", name: "Books → Read", hash: "#books/read", bottom: true },
@@ -275,7 +274,7 @@ export const SCREENS: Screen[] = [
   { id: "books-only", name: "Books → Want to read, Kindle & Apple Books only", hash: "#books/want", steps: async ({ p, fail }) => {
     if (!(await p.tapText("Kindle & Apple Books"))) return fail("No Kindle & Apple Books chip");
     await sleep(400);
-    const names = await p.eval(`[...document.querySelectorAll(".anime-title")].map((e) => e.textContent).join("|")`) as string;
+    const names = await p.eval(`[...document.querySelectorAll(".shelf-title")].map((e) => e.textContent).join("|")`) as string;
     if (/Rome in Seven Sieges/.test(names)) fail("The filter still shows books saved by hand: " + names);
     if (!(await p.eval(`!!document.querySelector(".card.empty")`))) fail("No empty state with the filter on");
   } },
@@ -1295,7 +1294,6 @@ export const SCREENS: Screen[] = [
   { id: "sh-period", name: "Period", hash: doc("Resources/Citizens.md"), steps: sheet({ kind: "period", path: "Resources/Citizens.md" }) },
   { id: "link-period", name: "A saved link with a period", hash: doc("Resources/Citizens.md") },
   { id: "sh-remind", name: "Reminder", hash: doc("Notes/Remind me.md"), steps: sheet({ kind: "remind", path: "Notes/Remind me.md" }) },
-  { id: "sh-anime-add", name: "Add a show", hash: "#anime", steps: sheet({ kind: "animeAdd", status: "watching" }) },
   { id: "sh-food-add", name: "Add food", hash: "#nutrition", steps: ({ today, ...c }) => sheet({ kind: "foodAdd", date: today })({ today, ...c }) },
   { id: "sh-food-me", name: "Targets & supplements", hash: "#nutrition", steps: sheet({ kind: "foodMe" }) },
   { id: "sh-claude-key", name: "Claude key", hash: "#home", steps: sheet({ kind: "claudeKey" }) },

@@ -40,7 +40,7 @@ export function bookFrom(d: Doc): string | undefined {
 export const isSyncedBook = (d: Doc) => bookFrom(d) != null;
 
 export function BookCover({ d, className }: { d: Doc; className?: string }) {
-  const cls = `anime-cover book-cover${className ? " " + className : ""}`;
+  const cls = `shelf-cover book-cover${className ? " " + className : ""}`;
   const src = d.resource?.image;
   if (src) return <PageImage className={cls} src={src} loading="lazy" />;
   return <span className={`${cls} none`} aria-hidden="true">{[...d.title.trim()][0]?.toUpperCase() ?? "?"}</span>;
@@ -51,14 +51,14 @@ export function ReadingRow({ d, compact }: { d: Doc; compact?: boolean }) {
   const r = d.resource!;
   const from = bookFrom(d);
   return (
-    <li className={compact ? "anime-row" : "card anime-card"}>
-      <a className="anime-main" href={docHref(d.path)}>
+    <li className={compact ? "shelf-row" : "card shelf-card"}>
+      <a className="shelf-main" href={docHref(d.path)}>
         <BookCover d={d} />
-        <span className="anime-text">
-          <span className="anime-title" dir="auto">{d.title}</span>
-          {r.author && <span className="anime-meta clamp1" dir="auto">{r.author}</span>}
+        <span className="shelf-text">
+          <span className="shelf-title" dir="auto">{d.title}</span>
+          {r.author && <span className="shelf-meta clamp1" dir="auto">{r.author}</span>}
           {r.progress != null && <span className="progress" aria-hidden="true"><span style={{ width: `${r.progress}%` }} /></span>}
-          <span className="anime-meta">{[r.progress != null ? `${r.progress}%` : "Reading", !compact && from].filter(Boolean).join(" · ")}</span>
+          <span className="shelf-meta">{[r.progress != null ? `${r.progress}%` : "Reading", !compact && from].filter(Boolean).join(" · ")}</span>
         </span>
       </a>
     </li>
@@ -127,7 +127,7 @@ export function Books({ sub }: { sub?: string }) {
         </div>
       )}
 
-      <Seg<Tab> label="Shelf" className="full anime-tabs books-tabs" value={tab} onChange={(id) => location.replace(TABS.find((t) => t.id === id)!.href)}
+      <Seg<Tab> label="Shelf" className="full shelf-tabs books-tabs" value={tab} onChange={(id) => location.replace(TABS.find((t) => t.id === id)!.href)}
         options={TABS.map((t) => ({ id: t.id, label: <>{t.label}{count[t.id] ? <span className="seg-count"> {count[t.id]}</span> : null}</> }))} />
 
       {tab === "highlights" && books.length ? <AllHighlights books={withHls} only={only} /> : !books.length && only && all.length ? (
@@ -147,16 +147,16 @@ export function Books({ sub }: { sub?: string }) {
           </div>
         </section>
       ) : tab === "reading" ? (
-        reading.length ? <ul className="anime-watching">{reading.map((d) => <ReadingRow key={d.path} d={d} />)}</ul>
+        reading.length ? <ul className="shelf-cards">{reading.map((d) => <ReadingRow key={d.path} d={d} />)}</ul>
           : <section className="card empty"><p className="muted">Nothing on the go. Start something from To read.</p></section>
       ) : tab === "want" ? (
         want.length ? (
-          <ul className="anime-grid">
+          <ul className="shelf-grid">
             {want.map((d) => (
-              <li key={d.path} className="anime-tile">
-                <a className="anime-open" href={docHref(d.path)}>
+              <li key={d.path} className="shelf-tile">
+                <a className="shelf-open" href={docHref(d.path)}>
                   <BookCover d={d} />
-                  <span className="anime-title" dir="auto">{d.title}</span>
+                  <span className="shelf-title" dir="auto">{d.title}</span>
                   {d.resource!.status === "next" && <span className="tag book-next">Up next</span>}
                 </a>
               </li>
@@ -180,14 +180,14 @@ function ReadList({ books }: { books: Doc[] }) {
       {[...groups].map(([year, list]) => (
         <section key={year || "none"} className="card">
           <h2 className="row-between"><span>{year || "No date"}</span><span className="muted small">{list.length}</span></h2>
-          <ul className="item-list anime-rows">
+          <ul className="item-list shelf-rows">
             {list.map((d) => (
               <li key={d.path}>
                 <a className="item-row" href={docHref(d.path)}>
                   <BookCover d={d} />
-                  <span className="grow anime-text">
-                    <span className="anime-title" dir="auto">{d.title}</span>
-                    <span className="anime-meta" dir="auto">{[d.resource!.author, d.resource!.finished ? medDate(d.resource!.finished) : ""].filter(Boolean).join(" · ")}</span>
+                  <span className="grow shelf-text">
+                    <span className="shelf-title" dir="auto">{d.title}</span>
+                    <span className="shelf-meta" dir="auto">{[d.resource!.author, d.resource!.finished ? medDate(d.resource!.finished) : ""].filter(Boolean).join(" · ")}</span>
                   </span>
                 </a>
               </li>
@@ -237,9 +237,9 @@ function AllHighlights({ books, only }: { books: { d: Doc; hls: Highlight[] }[];
           <section key={d.path} className="card books-hl-book">
             <a className="books-hl-head" href={docHref(d.path)}>
               <BookCover d={d} />
-              <span className="grow anime-text">
-                <span className="anime-title" dir="auto">{d.title}</span>
-                <span className="anime-meta" dir="auto">{[d.resource?.author, `${hls.length} highlight${hls.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}</span>
+              <span className="grow shelf-text">
+                <span className="shelf-title" dir="auto">{d.title}</span>
+                <span className="shelf-meta" dir="auto">{[d.resource?.author, `${hls.length} highlight${hls.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}</span>
               </span>
             </a>
             <ul className="hl-list">

@@ -2258,10 +2258,6 @@ html.word-open .tabbar, html.word-open .fab { visibility: hidden; }
 .pdf-page .textLayer mark.pdf-hl { position: static; color: transparent; background: color-mix(in srgb, var(--hl-ink) 45%, transparent); border-radius: 2px; }
 .hl blockquote mark, .hl-card blockquote mark { background: var(--accent-soft); color: inherit; border-radius: 4px; padding: 0 2px; }
 
-/* a tab's shorter name where three tabs share a phone's width (Anime's “To watch”), so none wraps */
-.lbl-short { display: none; }
-@media (max-width: 480px) { .lbl-long { display: none; } .lbl-short { display: inline; } }
-
 /* ---------- 44px tap targets for small links on touch screens ----------
    An invisible hit area 44px high (and at least 44 wide) centred on the link; the link looks the same. Where two
    links are stacked close (Home's Training card) each reaches only away from the other. */
@@ -2537,67 +2533,40 @@ button.life { width: 100%; padding: 0; border: 0; background: none; font: inheri
   .main.t-sub .resume-bar, .main.tv-catalog .resume-bar { position: fixed; z-index: 15; top: 14px; left: calc(var(--sidebar-w) + 24px); max-width: 420px; box-shadow: var(--shadow-lg); }
 }
 
-/* ---------- Anime (views/Anime.tsx, components/anime.tsx, components/AnimeSheet.tsx) ---------- */
-.anime-tabs .seg-count { color: var(--muted); font-variant-numeric: tabular-nums; }
-.anime-cover { flex: none; display: block; width: 56px; aspect-ratio: 2 / 3; border-radius: 8px; object-fit: cover; background: var(--surface-2); }
-.anime-cover.none { display: grid; place-items: center; color: var(--muted); font-weight: 700; font-size: 1.2rem; }
-.anime-text { display: grid; gap: 3px; min-width: 0; flex: 1; }
-.anime-title { font-weight: 650; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.anime-meta { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
-.anime-next { font-size: .85rem; font-weight: 600; color: var(--accent); }
-.anime-next.muted { color: var(--muted); font-weight: 500; }
-.anime-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
-.anime-main .progress { max-width: none; }
-.anime-plus { flex: none; min-width: 64px; font-variant-numeric: tabular-nums; }
-.anime-watching { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-@media (min-width: 1000px) { .anime-watching { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.anime-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 12px; }
-.anime-card .anime-cover { width: 64px; }
-.anime-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
-.anime-row + .anime-row { border-top: 1px solid var(--line); }
-.anime-row .anime-cover { width: 42px; border-radius: 6px; font-size: .95rem; }
-.anime-rows .anime-cover { width: 42px; border-radius: 6px; font-size: .95rem; }
-.anime-rows .item-row { align-items: center; }
-.anime-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 16px 12px; }
-@media (min-width: 768px) { .anime-grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); } }
-.anime-tile { position: relative; min-width: 0; }
-.anime-open { display: grid; gap: 6px; width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
-.anime-open .anime-cover { width: 100%; border-radius: 10px; box-shadow: var(--shadow); font-size: 1.8rem; }
-.anime-open .anime-title { font-size: .88rem; font-weight: 600; }
-.anime-open:active .anime-cover { transform: scale(.98); }
-.anime-tile .grip { position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; background: var(--glass); color: var(--ink); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none;
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-.anime-tile .grip::after { content: ""; position: absolute; inset: -4px; } /* 44 px to tap */
-.anime-tile.lifted { z-index: 3; opacity: .85; pointer-events: none; }
-.anime-tile.lifted .grip { pointer-events: auto; }
-.anime-tile.over .anime-cover { outline: 3px solid var(--accent); outline-offset: 2px; }
-.anime-sheet-head { display: flex; align-items: center; gap: 14px; }
-.anime-sheet-head .anime-cover { width: 84px; border-radius: 10px; font-size: 1.8rem; }
-.anime-sheet-head .grow { display: grid; gap: 6px; min-width: 0; }
-.anime-title-input { font-size: 1.15rem; }
-.anime-steppers { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
-.anime-steppers .field { width: 96px; }
-.anime-info { display: grid; gap: 6px; }
-.anime-genres { display: flex; flex-wrap: wrap; gap: 6px; }
-.anime-synopsis { white-space: pre-line; font-size: .92rem; line-height: 1.5; }
-.anime-results { list-style: none; margin: 0; padding: 0; display: grid; }
-.anime-results li + li { border-top: 1px solid var(--line); }
-.anime-result { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 4px; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; border-radius: 10px; }
-.anime-result:hover { background: var(--surface-2); }
-.anime-result .anime-cover { width: 40px; border-radius: 6px; }
-.anime-result.have { opacity: .55; }
+/* ---------- Shelves: covers, rows and tabs (Books, Writing's tabs, Home's Reading card) ---------- */
+.shelf-tabs .seg-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.shelf-cover { flex: none; display: block; width: 56px; aspect-ratio: 2 / 3; border-radius: 8px; object-fit: cover; background: var(--surface-2); }
+.shelf-cover.none { display: grid; place-items: center; color: var(--muted); font-weight: 700; font-size: 1.2rem; }
+.shelf-text { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.shelf-title { font-weight: 650; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.shelf-meta { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.shelf-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.shelf-main .progress { max-width: none; }
+.shelf-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+@media (min-width: 1000px) { .shelf-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.shelf-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 12px; }
+.shelf-card .shelf-cover { width: 64px; }
+.shelf-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.shelf-row + .shelf-row { border-top: 1px solid var(--line); }
+.shelf-row .shelf-cover { width: 42px; border-radius: 6px; font-size: .95rem; }
+.shelf-rows .shelf-cover { width: 42px; border-radius: 6px; font-size: .95rem; }
+.shelf-rows .item-row { align-items: center; }
+.shelf-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 16px 12px; }
+@media (min-width: 768px) { .shelf-grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); } }
+.shelf-tile { position: relative; min-width: 0; }
+.shelf-open { display: grid; gap: 6px; width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.shelf-open .shelf-cover { width: 100%; border-radius: 10px; box-shadow: var(--shadow); font-size: 1.8rem; }
+.shelf-open .shelf-title { font-size: .88rem; font-weight: 600; }
+.shelf-open:active .shelf-cover { transform: scale(.98); }
 .clamp4 { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.anime-of { padding-bottom: 12px; font-variant-numeric: tabular-nums; }
-.anime-pref { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.anime-search { gap: 10px; }
-.anime-home { list-style: none; margin: 0; padding: 0; display: grid; }
-.anime-row .anime-main { gap: 12px; }
+.shelf-home { list-style: none; margin: 0; padding: 0; display: grid; }
+.shelf-row .shelf-main { gap: 12px; }
 
-/* ---------- Books (views/Books.tsx, components/BooksSync.tsx; PLAN.md §38): the anime list's covers and rows ---------- */
-a.anime-main, a.anime-open { text-decoration: none; color: var(--ink); }
-.anime-row a.anime-main { padding: 2px 0; }
+/* ---------- Books (views/Books.tsx, components/BooksSync.tsx; PLAN.md §38) ---------- */
+a.shelf-main, a.shelf-open { text-decoration: none; color: var(--ink); }
+.shelf-row a.shelf-main { padding: 2px 0; }
 .book-cover.none { background: var(--accent-soft, var(--surface-2)); color: var(--accent); font-family: var(--font-serif, inherit); }
-.anime-open .book-next { justify-self: start; }
+.shelf-open .book-next { justify-self: start; }
 .books-from { margin: 0 0 14px; }
 .books-pdfs { display: grid; gap: 8px; margin: 6px 0 4px; }
 /* four tabs: they scroll sideways rather than run off a narrow screen */
@@ -2609,7 +2578,7 @@ a.anime-main, a.anime-open { text-decoration: none; color: var(--ink); }
 .books-hl-book { display: grid; gap: 12px; }
 .books-hl-book > .btn { justify-self: start; }
 .books-hl-head { display: flex; align-items: center; gap: 12px; color: var(--ink); text-decoration: none; }
-.books-hl-head .anime-cover { width: 42px; border-radius: 6px; font-size: .95rem; }
+.books-hl-head .shelf-cover { width: 42px; border-radius: 6px; font-size: .95rem; }
 a.hl { text-decoration: none; }
 .hl-list > li.hl-flash .hl, li.hl-flash > .hl-row > .hl { box-shadow: inset 0 0 0 2px var(--accent); transition: box-shadow .3s; }
 .books-source { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
@@ -3185,11 +3154,11 @@ body:has(.main.flat) { background: var(--surface); }
 .main.flat .inbox-item { gap: 6px; }
 .feed-select-bar .text-btn { min-width: 44px; min-height: 44px; }
 .run-list details > summary { min-height: 44px; }
-/* Anime's sections as plain tabs, like the Inbox's */
-.main.flat .seg.anime-tabs { display: flex; gap: 2px; padding: 0; border-radius: 0; background: none; border-bottom: 1px solid var(--line); }
-.main.flat .seg.anime-tabs button { flex: none; min-height: 44px; padding: 0 10px; border-radius: 0; border-bottom: 2px solid transparent; box-shadow: none; background: none; font-weight: 550; }
-.main.flat .seg.anime-tabs button:first-child { padding-inline-start: 0; }
-.main.flat .seg.anime-tabs button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--ink); box-shadow: none; background: none; }
+/* a shelf's tabs (Books, Writing) as plain tabs, like the Inbox's */
+.main.flat .seg.shelf-tabs { display: flex; gap: 2px; padding: 0; border-radius: 0; background: none; border-bottom: 1px solid var(--line); }
+.main.flat .seg.shelf-tabs button { flex: none; min-height: 44px; padding: 0 10px; border-radius: 0; border-bottom: 2px solid transparent; box-shadow: none; background: none; font-weight: 550; }
+.main.flat .seg.shelf-tabs button:first-child { padding-inline-start: 0; }
+.main.flat .seg.shelf-tabs button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--ink); box-shadow: none; background: none; }
 /* the recipes' search well beside the sort menu */
 .main.flat .recipe-tools .text-input { background: var(--surface-2); }
 /* recipes: the picture rounded, the name under it, no card's frame */

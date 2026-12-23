@@ -1,5 +1,5 @@
 /* A file's body in the editor (notes, journal days, people, topic overviews and a saved link's notes are always in it,
-   PLAN.md §32; recipes, Anime and the shopping list for their Edit as text). Saves as I type; a file that doesn't
+   PLAN.md §32; recipes and the shopping list for their Edit as text). Saves as I type; a file that doesn't
    exist yet (today's journal entry) is created by the first keystroke. Until CodeMirror has loaded, the reading view
    stands in for it. */
 import { registerEditor, registerGoto, registerWhere } from "../lib/insert";

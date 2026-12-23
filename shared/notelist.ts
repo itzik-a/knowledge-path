@@ -1,7 +1,6 @@
 /* The Notes tab, organised like Bear (PLAN.md §31; DOM- and Node-free, tests in tests/notelist.test.ts): which notes
    are listed, the sections (Notes, Today, Todo, Untagged, Locked, Other), tags as a tree (`#a/b` under `#a`), folders,
    the sort, and the date a row shows. */
-import { ANIME_PATH } from "./anime.ts";
 import { byRecentlyUpdated, type Doc } from "./index.ts";
 import { SHOPPING_PATH } from "./shopping.ts";
 import { todayISO, withoutCode } from "./vault.ts";
@@ -21,7 +20,7 @@ export const SECTIONS: { id: FixedSection; label: string }[] = [
 ];
 
 /** The app's own notes at the vault's top: each has a page of its own (the Scratchpad: src/state/scratch.ts). */
-export const APP_NOTES = [SHOPPING_PATH, ANIME_PATH, "Scratchpad.md"];
+export const APP_NOTES = [SHOPPING_PATH, "Scratchpad.md"];
 
 /** What the Notes tab lists: notes and study paths. */
 export const isListed = (d: Doc) => d.kind === "note" || d.kind === "path";

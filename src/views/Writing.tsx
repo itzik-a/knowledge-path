@@ -77,7 +77,7 @@ export function Writing({ sub }: { sub?: string }) {
       </div>
       {!started ? <StartCard /> : (
         <>
-          <Seg<Tab> label="Writing" className="full anime-tabs books-tabs" value={tab} onChange={(id) => location.replace(TABS.find((t) => t.id === id)!.href)}
+          <Seg<Tab> label="Writing" className="full shelf-tabs books-tabs" value={tab} onChange={(id) => location.replace(TABS.find((t) => t.id === id)!.href)}
             options={TABS.map((t) => ({ id: t.id, label: <>{t.label}{t.id === "pieces" && pieces.length ? <span className="seg-count"> {pieces.length}</span> : t.id === "seeds" && open.length ? <span className="seg-count"> {open.length}</span> : null}</> }))} />
           {tab === "week" && <ThisWeek docs={docs} started={started} seeds={seeds} />}
           {tab === "seeds" && <Seeds ix={ix} seeds={seeds} reviewed={prefs.reviewed} />}

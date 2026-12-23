@@ -36,12 +36,6 @@ export type SheetReq =
   | { kind: "period"; path: string }
   /** set, change or remove a page's reminder (PLAN.md §20) */
   | { kind: "remind"; path: string }
-  /** a show on the anime list (by its key); `finish`: just watched the last episode, ask to move it to Watched */
-  | { kind: "anime"; key: string; finish?: boolean }
-  /** add a show to the anime list */
-  | { kind: "animeAdd"; status: "watching" | "want" | "watched" }
-  /** import an AniList or MyAnimeList list into the anime list */
-  | { kind: "animeImport" }
   /** read a PDF (`path`: its saved link), full screen, at `page`; `file`: a locked file instead (`path`: its note) */
   | { kind: "pdf"; path: string; page?: number; file?: string }
   /** read an EPUB (`path`: its book page), full screen, in pages; `chapter` (from 1) to open at, else where I was;

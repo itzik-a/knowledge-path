@@ -15,7 +15,6 @@ const docs = [
   doc("Paths/Philosophy roadmap.md", "---\ncreated: 2026-11-27\n---\n- [ ] [[Plato]] #philosophy"),
   doc("Templates/Meeting.md", "# {{title}}\n#meeting"),
   doc("Shopping list.md", "## Produce\n- [ ] 2 onions"),
-  doc("Anime.md", "## Watching"),
   doc("Scratchpad.md", "scribbles"),
 ];
 
@@ -23,7 +22,7 @@ describe("what the Notes tab lists", () => {
   it("lists notes and study paths, and puts paths, templates and the app's notes under Other", () => {
     expect(isListed(doc("Resources/A link.md", "---\nurl: https://x.y\n---\n"))).toBe(false);
     expect(isListed(doc("Journal/2026/2026-12-12.md", "hi"))).toBe(false);
-    expect(docs.filter(isOther).map((d) => d.path)).toEqual(["Paths/Philosophy roadmap.md", "Templates/Meeting.md", "Shopping list.md", "Anime.md", "Scratchpad.md"]);
+    expect(docs.filter(isOther).map((d) => d.path)).toEqual(["Paths/Philosophy roadmap.md", "Templates/Meeting.md", "Shopping list.md", "Scratchpad.md"]);
   });
   it("finds unticked tasks outside code", () => {
     expect(hasTodo(docs[2])).toBe(true);
@@ -32,7 +31,7 @@ describe("what the Notes tab lists", () => {
     expect(hasTodo(doc("Notes/Numbered.md", "1. [ ] first"))).toBe(true);
   });
   it("counts the sections, leaving Other out of the rest", () => {
-    expect(sectionCounts(docs, TODAY)).toEqual({ notes: 6, today: 2, todo: 1, untagged: 2, locked: 1, other: 5 });
+    expect(sectionCounts(docs, TODAY)).toEqual({ notes: 6, today: 2, todo: 1, untagged: 2, locked: 1, other: 4 });
     // the shopping list has a task, but it's the app's own note
     expect(inSection(docs[8], "todo", TODAY)).toBe(false);
   });
@@ -42,7 +41,7 @@ describe("what the Notes tab lists", () => {
     expect(tagged("philosophy/stoics")).toEqual(["Stoicism"]);
     expect(tagged("philo")).toEqual([]);
     expect(docs.filter((d) => inSection(d, "folder:Notes/Asked")).map((d) => d.title)).toEqual(["Why"]);
-    expect(docs.filter((d) => inSection(d, "folder:")).length).toBe(4);
+    expect(docs.filter((d) => inSection(d, "folder:")).length).toBe(3);
   });
 });
 
@@ -70,7 +69,7 @@ describe("tags as a tree", () => {
 describe("the list", () => {
   it("lists folders with counts", () => {
     expect(foldersOf(docs)).toEqual([
-      { folder: "", count: 4 }, { folder: "Notes", count: 4 }, { folder: "Notes/Asked", count: 1 }, { folder: "Paths", count: 1 }, { folder: "Templates", count: 1 },
+      { folder: "", count: 3 }, { folder: "Notes", count: 4 }, { folder: "Notes/Asked", count: 1 }, { folder: "Paths", count: 1 }, { folder: "Templates", count: 1 },
     ]);
   });
   it("sorts pinned first, then by the sort", () => {

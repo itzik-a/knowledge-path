@@ -2,7 +2,6 @@
    the Mac app's main window for the launcher window, which holds no vault (src/state/mac.ts passes the messages).
    The pure parts (matching, web keywords, recents, text) are shared/launch.ts. */
 import { collectCards, reviewQueue } from "../../shared/cards.ts";
-import { ANIME_PATH, nextEpisode, parseAnime } from "../../shared/anime.ts";
 import { fmtHours, hoursSince, timerAim } from "../../shared/habits.ts";
 import type { Doc, Index } from "../../shared/index.ts";
 import {
@@ -21,7 +20,6 @@ import { search, snippet } from "../lib/search";
 import { openSheet, type SheetReq } from "../lib/sheets";
 import { currentToast, hideToast, showToast } from "../lib/toast";
 import { addToShopping, createNote, createPerson, createResource, endTimer, logHabit, setPinned, unlogHabit } from "./actions";
-import { plusOne } from "./anime";
 import { readCards } from "./cards";
 import { webSearchOf } from "./settings";
 import { langName, lookupWorthy, wordQuery, type WordReq } from "../../shared/words.ts";
@@ -52,7 +50,6 @@ const PAGES: { id: string; title: string; icon: string; href?: string; keys?: st
   { id: "recipes", title: "Recipes", icon: "recipe", href: "#recipes", keys: "cook cooking" },
   { id: "trips", title: "Trips", icon: "trip", href: "#trips", keys: "travel holiday vacation plan" },
   { id: "shopping", title: "Shopping list", icon: "cart", href: "#shopping", keys: "groceries buy" },
-  { id: "anime", title: "Anime", icon: "tv", href: "#anime", keys: "shows watching" },
   { id: "books", title: "Books", icon: "chapter", href: "#books", keys: "reading kindle apple books shelf" },
   { id: "nutrition", title: "Nutrition", icon: "nutrition", href: "#nutrition", keys: "food log protein calories" },
   { id: "review", title: "Flashcards", icon: "cards", href: "#review", keys: "cards review study" },
@@ -83,7 +80,7 @@ function readRecent(): Recent[] {
   try { const j = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]") as unknown; return Array.isArray(j) ? j as Recent[] : []; } catch { return []; }
 }
 function noteUse(id: string) {
-  if (!/^(doc|topic|go|habit|fast|anime):/.test(id)) return; // what's made from text isn't worth repeating
+  if (!/^(doc|topic|go|habit|fast):/.test(id)) return; // what's made from text isn't worth repeating
   try { localStorage.setItem(RECENT_KEY, JSON.stringify(countUse(readRecent(), id, Date.now()))); } catch { /* full or private */ }
 }
 
@@ -148,14 +145,6 @@ function doItems(ix: Index): (LaunchItem & { keys: string; due?: boolean })[] {
       verb: done ? "Remove" : "Log", keys: "habit log tick done today", href: docHref(d.path), due: !done && h.goal.per === "day",
       actions: [{ id: "do", label: done ? "Remove today's" : "Log today" }, { id: "open", label: "Open" }],
     });
-  }
-  const anime = readFile(ANIME_PATH);
-  if (anime != null) {
-    for (const s of parseAnime(splitFrontmatter(anime).body).shows) {
-      if (s.status !== "watching") continue;
-      const n = nextEpisode(s);
-      out.push({ id: "anime:" + s.key, icon: "tv", title: `+1 ${s.title}`, sub: `Episode ${n}${s.total ? ` of ${s.total}` : ""}`, verb: "+1", keys: `${s.title} anime episode watched`, href: "#anime" });
-    }
   }
   return out;
 }
@@ -422,10 +411,6 @@ function run(item: LaunchItem, action: string | undefined, ctx: LaunchCtx, nav: 
       if (d.habit.started) { endTimer(d.path, d.title); return ok(); }
       nav(docHref(d.path));
       sheet({ kind: "timer", path: d.path });
-      return ok();
-    }
-    case "anime": {
-      if (plusOne(rest)) { nav("#anime"); sheet({ kind: "anime", key: rest, finish: true }); }
       return ok();
     }
     case "cap": {

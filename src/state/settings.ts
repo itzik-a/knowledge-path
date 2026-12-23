@@ -86,7 +86,6 @@ export const HOME_CARDS: HomeCardInfo[] = [
   { id: "recipes", name: "Recipes" },
   { id: "trips", name: "Trips" },
   { id: "nutrition", name: "Nutrition" },
-  { id: "anime", name: "Anime: watching" },
   { id: "journal", name: "Today's journal entry" },
   { id: "writing", name: "Writing" },
   { id: "reading", name: "Reading" },

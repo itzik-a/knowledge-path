@@ -19,8 +19,6 @@ import { AskLinkSheet, PasteArticleSheet } from "./components/LinkRead";
 import { PersonSheet } from "./components/PersonSheet";
 import { PeriodSheet } from "./components/PeriodSheet";
 import { RemindSheet } from "./components/NoteRemind";
-import { AnimeAddSheet, AnimeSheet } from "./components/AnimeSheet";
-import { AnimeImportSheet } from "./components/AnimeImport";
 import { IconChevronDown, IconMore, IconPlus, IconSearch, IconSidebar, IconSpark } from "./components/Icons";
 import { DEST, DESTS, destOf } from "./lib/nav";
 import { useTabs } from "./state/tabs";
@@ -81,7 +79,6 @@ import { ShoppingSheet } from "./components/ShoppingSheet";
 import { SHOPPING_PATH } from "../shared/shopping.ts";
 import { Notes, TagPage } from "./views/Notes";
 import { NotesView, setNotesPrefs, SideNotes, useNotesLayout, useNotesPrefs } from "./views/NotesView";
-import { Anime } from "./views/Anime";
 import { Books } from "./views/Books";
 import { Review, useDueCount } from "./views/Review";
 import { Writing } from "./views/Writing";
@@ -312,7 +309,6 @@ function Shell() {
           : route.view === "paths" ? <Paths />
           : route.view === "people" ? <People />
           : route.view === "shopping" ? <Shopping />
-          : route.view === "anime" ? <Anime sub={route.sub} />
           : route.view === "books" ? <Books sub={route.sub} />
           : route.view === "nutrition" ? <Boundary><Suspense fallback={null}><Nutrition sub={route.sub} /></Suspense></Boundary>
           : route.view === "writing" ? <Writing sub={route.sub} />
@@ -354,9 +350,6 @@ function Shell() {
       {sheet?.kind === "person" && <PersonSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "period" && <PeriodSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "remind" && <RemindSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
-      {sheet?.kind === "anime" && <AnimeSheet key={sheet.key + (sheet.finish ? ":finish" : "")} showKey={sheet.key} finish={sheet.finish} onClose={closeSheetReq} />}
-      {sheet?.kind === "animeAdd" && <AnimeAddSheet status={sheet.status} onClose={closeSheetReq} />}
-      {sheet?.kind === "animeImport" && <AnimeImportSheet onClose={closeSheetReq} />}
       {sheet?.kind === "trip" && <TripSheet key={sheet.path ?? "new"} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "place" && <PlaceSheet key={`${sheet.path}:${sheet.line ?? "new"}:${sheet.key ?? ""}`} path={sheet.path} line={sheet.line} keyOf={sheet.key} day={sheet.day} at={sheet.at} onClose={closeSheetReq} />}
       {sheet?.kind === "tripDay" && <TripDaySheet key={`${sheet.path}:${sheet.day}`} path={sheet.path} day={sheet.day} onClose={closeSheetReq} />}

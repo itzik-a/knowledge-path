@@ -12,12 +12,8 @@ import { shoppingLeft } from "./Shopping";
 import { SHOPPING_PATH } from "../../shared/shopping.ts";
 import { RecipeRow } from "../components/recipes";
 import { addDays } from "../lib/dates";
-import { IconBell, IconCards, IconCart, IconChevronDown, IconHabit, IconPin, IconRecipe, IconJournal, IconNutrition, IconQuote, IconTv } from "../components/Icons";
+import { IconBell, IconCards, IconCart, IconChevronDown, IconHabit, IconPin, IconRecipe, IconJournal, IconNutrition, IconQuote } from "../components/Icons";
 import { RemindList, useHomeReminders } from "./NoteReminders";
-import { ANIME_PATH, showsIn } from "../../shared/anime.ts";
-import { behindOf, WatchingCard } from "../components/anime";
-import { useAnime, useAnimeTotals } from "../state/anime";
-import { useAnimeInfo } from "../lib/anilist";
 import { Markdown } from "../components/Markdown";
 import { useLocalState } from "../components/ui";
 import { greeting, longDate } from "../lib/dates";
@@ -109,43 +105,6 @@ function HabitCard({ d, fold }: { d: Doc; fold: Fold }) {
   );
 }
 
-/** The shows I'm watching: new episodes first, then the next to air, then the rest in my order; +1 on each. */
-function AnimeCard({ fold }: { fold: Fold }) {
-  const { list } = useAnime();
-  const info = useAnimeInfo(list.shows.map((s) => s.id));
-  useAnimeTotals(list, info);
-  const watching = showsIn(list, "watching");
-  const want = showsIn(list, "want");
-  if (!list.shows.length) {
-    return (
-      <a className="card journal-card" href="#anime">
-        <span className="journal-icon"><IconTv /></span>
-        <span className="grow"><b>Track anime</b><span className="muted small">What you want to watch, what you're on, what you thought of it.</span></span>
-        <span className="chev">›</span>
-      </a>
-    );
-  }
-  const rank = (i: number) => {
-    const s = watching[i], x = info(s.id);
-    const behind = x?.status === "RELEASING" ? behindOf(s, x) : 0;
-    return behind ? 0 : x?.next ? 1 : 2;
-  };
-  const order = watching.map((_, i) => i).sort((a, b) => rank(a) - rank(b)
-    || (info(watching[a].id)?.next?.at ?? Infinity) - (info(watching[b].id)?.next?.at ?? Infinity) || a - b);
-  const fresh = watching.reduce((n, s) => n + (info(s.id)?.status === "RELEASING" ? behindOf(s, info(s.id)) : 0), 0);
-  return (
-    <HomeCard id="anime" fold={fold} title={<span className="habit-card-title"><IconTv width={18} height={18} /> Watching</span>}
-      count={fresh ? `${fresh} new` : watching.length || undefined} link={<a className="link" href="#anime">All</a>}>
-      {watching.length ? (
-        <ul className="anime-home">{order.slice(0, 5).map((i) => <WatchingCard key={watching[i].key} s={watching[i]} info={info(watching[i].id)} compact />)}</ul>
-      ) : (
-        <p className="muted small">Nothing on the go.{want.length ? <> Next on your list: <a className="link" href="#anime/want" dir="auto">{want[0].title}</a>.</> : null}</p>
-      )}
-      {watching.length > 5 && <a className="link small" href="#anime">and {watching.length - 5} more</a>}
-    </HomeCard>
-  );
-}
-
 /** The trip under way or coming up next (PLAN.md §34): how far off, what's planned, the next booking; during the
     trip, today's stops. No trips at all: a link to plan one. */
 function TripsCard({ fold }: { fold: Fold }) {
@@ -228,9 +187,9 @@ export function Home() {
   const next = resources.filter((d) => d.resource!.status === "next").sort((a, b) => b.mtime - a.mtime);
   const recent = [...resources].filter((d) => d.resource!.status === "saved").sort((a, b) => (b.resource!.added ?? "").localeCompare(a.resource!.added ?? "") || b.mtime - a.mtime).slice(0, 4);
   const pinned = useMemo(() => pinnedDocs(ix), [ix]);
-  // notes and study paths (locked ones too, with their lock), the last changed first as on the Notes page; not the shopping list, the anime list or templates
+  // notes and study paths (locked ones too, with their lock), the last changed first as on the Notes page; not the shopping list or templates
   const recentNotes = useMemo(() => [...ix.docs.values()]
-    .filter((d) => (d.kind === "note" || d.kind === "path") && d.path !== SHOPPING_PATH && d.path !== ANIME_PATH && !isTemplatePath(d.path))
+    .filter((d) => (d.kind === "note" || d.kind === "path") && d.path !== SHOPPING_PATH && !isTemplatePath(d.path))
     .sort(byRecentlyUpdated).slice(0, 5), [ix]);
   const pinnedTags = usePinnedTags();
   const hl = useMemo(() => {
@@ -330,7 +289,7 @@ export function Home() {
     reading: readingCard && (
       <HomeCard id="reading" fold={fold} count={reading.length} title={<span className="habit-card-title"><IconBook width={18} height={18} /> Reading</span>}
         link={<a className="link" href="#books">Books</a>}>
-        <ul className="anime-home">{reading.slice(0, 4).map((d) => <ReadingRow key={d.path} d={d} compact />)}</ul>
+        <ul className="shelf-home">{reading.slice(0, 4).map((d) => <ReadingRow key={d.path} d={d} compact />)}</ul>
         {reading.length > 4 && <a className="link small" href="#books">and {reading.length - 4} more</a>}
       </HomeCard>
     ),
@@ -348,7 +307,6 @@ export function Home() {
       </HomeCard>
     ),
     cards: <CardsCard key="cards" fold={fold} />,
-    anime: <AnimeCard key="anime" fold={fold} />,
     writing: writing.started ? (
       <HomeCard id="writing" fold={fold} title={writingHomeTitle(writing.started)} link={<a className="link" href="#writing">Open</a>}>
         <WritingHomeCard />

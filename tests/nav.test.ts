@@ -27,7 +27,7 @@ describe("destOf", () => {
   });
   it("names only places in the list", () => {
     const ids = new Set<string>(DESTS.map((d) => d.id));
-    for (const v of ["home", "ask", "reminders", "topics", "library", "notes", "inbox", "paths", "people", "habits", "recipes", "trips", "shopping", "anime", "books", "nutrition", "review", "writing", "train", "finance", "tag", "capture"] as View[])
+    for (const v of ["home", "ask", "reminders", "topics", "library", "notes", "inbox", "paths", "people", "habits", "recipes", "trips", "shopping", "books", "nutrition", "review", "writing", "train", "finance", "tag", "capture"] as View[])
       expect(ids.has(destOf(r(v)))).toBe(true);
   });
 });
