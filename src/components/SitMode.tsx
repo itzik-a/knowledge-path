@@ -5,8 +5,8 @@
 import { useEffect, useRef, useState } from "react";
 import { fmtAmount } from "../../shared/habits.ts";
 import { todayISO } from "../../shared/vault.ts";
-import { primeBell, ringBell, type BellVolume } from "../lib/bell";
-import { fmtLeft, unlockAudio } from "../lib/timers";
+import { primeBell, ringBell, unlockAudio, type BellVolume } from "../lib/bell";
+import { fmtLeft } from "../lib/dates";
 import { useWakeLock } from "../lib/wakelock";
 import { dismissSit, endSit, pauseSit, resumeSit, settleLeft, setSitPrefs, sitElapsed, sitLeft, startSit, useSit, useSitPrefs, type Sit } from "../state/sit";
 import { useIndex } from "../state/store";

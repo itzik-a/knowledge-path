@@ -13,6 +13,13 @@ export const shortDate = (d: string) => parseISO(d).toLocaleDateString("en-GB", 
 export const medDate = (d: string) => parseISO(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 export const monthName = (ym: string) => parseISO(ym + "-01").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 
+/** Time on a clock, from ms: "4:05", "1:02:30". */
+export function fmtLeft(ms: number): string {
+  const s = Math.ceil(ms / 1000);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}` : `${m}:${String(r).padStart(2, "0")}`;
+}
+
 export function ago(t: number): string {
   const s = Math.round((Date.now() - t) / 1000);
   if (s < 45) return "just now";

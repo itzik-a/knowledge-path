@@ -5,8 +5,7 @@
    timer screen is open or not; a Home Screen app can't ring while closed, so the screen is kept on there. */
 import { useSyncExternalStore } from "react";
 import { todayISO } from "../../shared/vault.ts";
-import { playThroughSilentSwitch, primeBell, ringBell, type BellVolume } from "../lib/bell";
-import { unlockAudio } from "../lib/timers";
+import { playThroughSilentSwitch, primeBell, ringBell, unlockAudio, type BellVolume } from "../lib/bell";
 import { logSession } from "./actions";
 
 export interface Sit {

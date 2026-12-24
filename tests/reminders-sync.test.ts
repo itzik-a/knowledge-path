@@ -1,5 +1,5 @@
 // Keeping the push Worker's schedule current (src/state/reminders.ts), against an in-memory stand-in for the Worker:
-// what's sent for each device, what an unchanged schedule costs, what a tick removes, and whose timers are whose.
+// what's sent for each device, what an unchanged schedule costs, what a tick removes, and whose session is whose.
 process.env.TZ = "Asia/Jerusalem";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -141,17 +141,17 @@ describe("the schedule on the Worker", () => {
     expect(fast()).toEqual([]);
   });
 
-  it("a cook timer goes only to this device; another device's timers are left alone", async () => {
+  it("a session goes only to this device; another device's is left alone", async () => {
     worker.reminders.set("t.theirs|ipad", { id: "t.theirs", device: "ipad", at: Date.now() + 60_000, hash: "x", payload: "AA" });
-    const timers = await import("../src/lib/timers.ts");
-    timers.startTimer("Recipes/Soup.md", "Simmer · 15 min", 900);
+    const sit = await import("../src/state/sit.ts");
+    sit.startSit({ path: "Habits/Meditate.md", title: "Meditate", minutes: 15, settleSec: 0, intervalMin: 0, volume: "soft" });
     await r.syncReminders();
     const t = held("me").filter((x) => x.id.startsWith("t."));
     expect(t).toHaveLength(1);
     expect(t[0].at).toBe(Date.now() + 900_000);
-    expect(readPayload(new TextDecoder().decode(await openPush(fromB64url(t[0].payload), me)))!.title).toBe("⏲ Simmer · 15 min");
+    expect(readPayload(new TextDecoder().decode(await openPush(fromB64url(t[0].payload), me)))!.title).toBe("🔔 Meditate: 15 min");
     expect(held("ipad").filter((x) => x.id.startsWith("t."))).toEqual([expect.objectContaining({ id: "t.theirs" })]);
-    timers.removeTimer(timers.getTimers()[0].id);
+    sit.dismissSit();
     await r.syncReminders();
     expect(held("me").filter((x) => x.id.startsWith("t."))).toEqual([]);
     expect(worker.reminders.has("t.theirs|ipad")).toBe(true);

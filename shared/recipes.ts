@@ -666,7 +666,7 @@ export function convertText(text: string): string {
 
 // ── Times in steps ────────────────────────────────────────────
 
-export interface FoundTime { index: number; length: number; seconds: number; label: string }
+export interface FoundTime { index: number; length: number; seconds: number }
 
 const TIME_UNIT: [RegExp, number][] = [
   [/^(?:hours?|hrs?|h|שעות|שעה)$/i, 3600],
@@ -682,21 +682,17 @@ const TIME_RE = new RegExp(
   ")(?![\\p{L}])",
   "giu",
 );
-const HEB_TIME: Record<string, [number, string]> = {
-  "שעתיים": [7200, "2 h"], "חצי שעה": [1800, "30 min"], "רבע שעה": [900, "15 min"], "שעה וחצי": [5400, "1 h 30 min"], "כשעה": [3600, "1 h"], "שעה": [3600, "1 h"],
+const HEB_TIME: Record<string, number> = {
+  "שעתיים": 7200, "חצי שעה": 1800, "רבע שעה": 900, "שעה וחצי": 5400, "כשעה": 3600, "שעה": 3600,
 };
 
-const timeLabel = (sec: number) => (sec < 60 ? `${sec} s` : sec % 60 ? `${Math.floor(sec / 60)} min ${sec % 60} s` : fmtMinutes(sec / 60));
-
-/** Durations in a step, for its timers. A range ("6–8 minutes") starts the timer at its low end. */
+/** Durations in a text (a step, "1 h 30 min"). A range ("6–8 minutes") counts as its low end. */
 export function findTimes(text: string): FoundTime[] {
   const out: FoundTime[] = [];
   for (const m of text.matchAll(TIME_RE)) {
     let seconds: number;
-    let label: string;
     if (m[4]) {
-      const [s, l] = HEB_TIME[m[4]];
-      seconds = s; label = l;
+      seconds = HEB_TIME[m[4]];
     } else {
       const unit = unitSeconds(m[3]);
       if (!unit) continue;
@@ -704,10 +700,8 @@ export function findTimes(text: string): FoundTime[] {
       const n = a === "a" || a === "an" || a === "one" ? 1 : a.startsWith("half") ? 0.5 : readNumber(a.replace(/\s+/g, " "))?.n;
       if (!n) continue;
       seconds = Math.round(n * unit);
-      const to = m[2] ? Number(m[2].replace(",", ".")) : undefined;
-      label = to && to > n ? `${timeLabel(seconds)}–${timeLabel(Math.round(to * unit))}`.replace(/ (min|h|s)–/, "–") : timeLabel(seconds);
     }
-    if (seconds > 0 && seconds <= 72 * 3600) out.push({ index: m.index!, length: m[0].length, seconds, label });
+    if (seconds > 0 && seconds <= 72 * 3600) out.push({ index: m.index!, length: m[0].length, seconds });
   }
   return out;
 }

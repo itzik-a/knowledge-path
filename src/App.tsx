@@ -44,7 +44,6 @@ const ShortcutsSheet = lazyPart(() => import("./components/ShortcutsSheet").then
 const SketchSheet = lazyPart(() => import("./components/SketchSheet").then((m) => ({ default: m.SketchSheet })));
 const VersionsSheet = lazyPart(() => import("./components/Versions").then((m) => ({ default: m.VersionsSheet })));
 const CookMode = lazyPart(() => import("./components/CookMode").then((m) => ({ default: m.CookMode })));
-const TimerDock = lazyPart(() => import("./components/CookMode").then((m) => ({ default: m.TimerDock })));
 const SitMode = lazyPart(() => import("./components/SitMode").then((m) => ({ default: m.SitMode })));
 const Training = lazyPart(() => import("./workout/Training"));
 const Finance = lazyPart(() => import("./finance/Finance"));
@@ -58,7 +57,6 @@ import { TopicSheet } from "./components/TopicSheet";
 import { docHref, readHash, tagHref, type Route } from "./lib/route";
 import { PrivateSheet } from "./components/PrivateNotes";
 import { closeSheetReq, currentSheet, openSheet, useSheet } from "./lib/sheets";
-import { useTimers } from "./lib/timers";
 import { useSit } from "./state/sit";
 import { useVault } from "./state/store";
 import { ReadingButton } from "./components/ReadingPanel";
@@ -112,7 +110,6 @@ function Shell() {
   const { ready, index: ix } = useVault();
   const accent = useAccent();
   const sheet = useSheet();
-  const hasTimers = useTimers().length > 0;
   // a session timer (its clock runs from src/state/sit.ts, loaded here, even with its screen closed)
   const hasSit = !!useSit();
 
@@ -371,7 +368,6 @@ function Shell() {
       <Boundary quiet>
         <Suspense fallback={null}>
           {sheet?.kind !== "sit" && hasSit && <SitDock onOpen={(path) => openSheet({ kind: "sit", path })} />}
-          {sheet?.kind !== "cook" && !hasSit && hasTimers && <TimerDock onOpen={(path) => openSheet({ kind: "cook", path })} />}
         </Suspense>
       </Boundary>
 

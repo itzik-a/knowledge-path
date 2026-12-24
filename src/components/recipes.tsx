@@ -164,16 +164,15 @@ export const stripMd = (s: string) => s
   .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
   .replace(/(\*\*|__)(.+?)\1/g, "$2").replace(/(\*|_)(.+?)\1/g, "$2");
 
-/** A step's text with its times marked (cook mode makes them timer buttons). */
-export function StepText({ text, time, metric = false }: { text: string; metric?: boolean; time?: (t: ReturnType<typeof findTimes>[number], label: string) => ReactNode }) {
+/** A step's text with its times in bold. */
+export function StepText({ text, metric = false }: { text: string; metric?: boolean }) {
   const plain = metric ? convertText(stripMd(text)) : stripMd(text);
   const times = findTimes(plain);
   const out: ReactNode[] = [];
   let at = 0;
   times.forEach((t, i) => {
     if (t.index > at) out.push(plain.slice(at, t.index));
-    const label = plain.slice(t.index, t.index + t.length);
-    out.push(time ? <span key={i}>{time(t, label)}</span> : <b key={i} className="step-time">{label}</b>);
+    out.push(<b key={i} className="step-time">{plain.slice(t.index, t.index + t.length)}</b>);
     at = t.index + t.length;
   });
   out.push(plain.slice(at));

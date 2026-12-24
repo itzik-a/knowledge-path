@@ -1779,13 +1779,6 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .cook-body.two .cook-step { align-content: center; padding: 8px 24px; }
 .cook-text { font-family: var(--font-display); font-size: 1.6rem; line-height: 1.4; letter-spacing: -0.015em; text-wrap: pretty; }
 @media (min-width: 768px) { .cook-text { font-size: 2.05rem; } }
-.time-btn {
-  display: inline-flex; align-items: center; gap: 6px; vertical-align: baseline;
-  padding: 2px 12px 2px 10px; margin: 0 2px; min-height: 44px; border: 0; border-radius: 999px;
-  background: var(--accent-soft); color: var(--accent); font: inherit; font-weight: 650; line-height: 1.2;
-}
-.time-btn svg { flex: none; }
-.time-btn.on { background: var(--surface-2); color: var(--muted); }
 .cook-done { display: grid; gap: 14px; justify-items: start; }
 .cook-done-mark { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--good-soft); color: var(--good); }
 .cook-done h3 { font-size: 1.6rem; }
@@ -1802,15 +1795,7 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .cook-dots span.done { background: var(--muted); }
 .cook-dots span.on { background: var(--accent); width: 20px; border-radius: 4px; }
 
-.timer-strip { display: flex; gap: 8px; overflow-x: auto; padding: 8px calc(16px + env(safe-area-inset-right)) 8px calc(16px + env(safe-area-inset-left)); }
-.timer-chip { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 14px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow); }
 .timer-time { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
-.timer-label { margin: 0 4px 0 6px; white-space: nowrap; }
-.timer-chip.ringing, .timer-dock.ringing { background: var(--accent); color: var(--on-accent); animation: ring 1s ease-in-out infinite; }
-.timer-chip.ringing .muted { color: inherit; opacity: .85; }
-.timer-chip.ringing .icon-btn { color: inherit; }
-@keyframes ring { 50% { transform: scale(1.04); } }
-@media (prefers-reduced-motion: reduce) { .timer-chip.ringing, .timer-dock.ringing { animation: none; } }
 .timer-dock {
   position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
   bottom: calc(var(--tabbar-h) + 14px + env(safe-area-inset-bottom));
@@ -1819,8 +1804,6 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 }
 .timer-dock .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 768px) { .timer-dock { bottom: 24px; left: calc(50% + var(--sidebar-w) / 2); } }
-.timer-dock.ringing { animation-name: ring-dock; }
-@keyframes ring-dock { 50% { transform: translateX(-50%) scale(1.05); } }
 
 /* ---------- Unlinked mentions, Related ---------- */
 .mention-list { display: grid; }

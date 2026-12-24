@@ -3,7 +3,7 @@ process.env.TZ = "Asia/Jerusalem";
 
 import { describe, expect, it } from "vitest";
 import { habitOf, type LogEntry } from "../shared/habits.ts";
-import { AHEAD_DAYS, daysFrom, fastReminders, habitReminders, localTime, refPrefix, remindersFor, timerReminders, type HabitIn, type ReminderInput } from "../shared/reminders.ts";
+import { AHEAD_DAYS, daysFrom, fastReminders, habitReminders, localTime, refPrefix, remindersFor, sessionReminders, type HabitIn, type ReminderInput } from "../shared/reminders.ts";
 
 const at = (s: string) => new Date(s).getTime(); // "2026-12-03T10:00" is local
 const href = (p: string) => `#doc/${p}`;
@@ -71,12 +71,14 @@ describe("fast reminders", () => {
   });
 });
 
-describe("timer reminders", () => {
+describe("session reminders", () => {
   const now = at("2026-12-03T10:00");
-  it("cook timers and a session, urgent", () => {
-    const r = timerReminders([{ id: "a1", label: "Simmer · 15 min", path: "Recipes/Soup.md", ends: now + 900_000 }, { id: "old", label: "x", path: "y", ends: now - 1 }],
-      { path: "Habits/Meditate.md", title: "Meditate", started: now - 60_000, ends: now + 1_200_000, minutes: 20 }, now, href);
-    expect(r.map((x) => x.ref)).toEqual(["t|cook|a1", `t|sit|${now - 60_000}`]);
+  it("the session's end, urgent; none once it's over", () => {
+    const sit = { path: "Habits/Meditate.md", title: "Meditate", started: now - 60_000, ends: now + 1_200_000, minutes: 20 };
+    const r = sessionReminders(sit, now, href);
+    expect(r.map((x) => x.ref)).toEqual([`t|sit|${now - 60_000}`]);
+    expect(sessionReminders({ ...sit, ends: now - 1 }, now, href)).toEqual([]);
+    expect(sessionReminders(undefined, now, href)).toEqual([]);
     expect(r.every((x) => x.urgent && x.kind === "timers")).toBe(true);
     expect(refPrefix(r[0].ref)).toBe("t");
   });
@@ -87,11 +89,11 @@ describe("remindersFor", () => {
   const input: ReminderInput = {
     now, href,
     habits: [habit({ remind: "20:30" }), { path: "Habits/Fast.md", title: "Fast", habit: habitOf({ timer: true, unit: "h", target: 16, started: "2026-12-03T08:00" }), log: [] }],
-    timers: [{ id: "a1", label: "Simmer", path: "Recipes/Soup.md", ends: now + 60_000 }],
+    sit: { path: "Habits/Meditate.md", title: "Meditate", started: now, ends: now + 60_000, minutes: 1 },
   };
-  it("gives a device the kinds it chose, timers only to this device, sorted by time", () => {
+  it("gives a device the kinds it chose, its session only to this device, sorted by time", () => {
     const all = remindersFor(input, ["fasts", "halfway", "habits", "cards", "timers", "badge"], true); // retired kinds: nothing
-    expect(all[0].ref).toBe("t|cook|a1");
+    expect(all[0].ref).toBe(`t|sit|${now}`);
     expect(all.map((r) => r.at)).toEqual([...all.map((r) => r.at)].sort((a, b) => a - b));
     const kinds = (rs: { kind: string }[]) => [...new Set(rs.map((r) => r.kind))].sort();
     expect(kinds(all)).toEqual(["fasts", "habits", "halfway", "timers"]);

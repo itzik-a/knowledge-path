@@ -14,7 +14,7 @@ export const KINDS: { id: ReminderKind; label: string; hint: string }[] = [
   { id: "halfway", label: "Halfway through a fast", hint: "Also at half the length." },
   { id: "habits", label: "Habits not done yet", hint: "At the time set on a habit (its Edit sheet), on days it's still due." },
   { id: "notes", label: "Reminders on notes", hint: "The ones you set on a page (Remind me… in its menu) or with New reminder." },
-  { id: "timers", label: "Cook and session timers", hint: "When a timer started on this device ends while the app is closed." },
+  { id: "timers", label: "Session timer", hint: "When a session started on this device ends while the app is closed." },
 ];
 export const DEFAULT_KINDS: ReminderKind[] = ["fasts", "habits", "notes", "timers"];
 /** Every kind there is now. A device saved before a kind existed gets it if it's on by default (`known` says which

@@ -23,7 +23,7 @@ export function RemindersSection() {
   return (
     <section className="dlg-section" aria-labelledby="rem-title">
       <h3 id="rem-title">Reminders</h3>
-      <p className="muted small">Notifications while the app is closed: fasts, habits, note reminders and timers.</p>
+      <p className="muted small">Notifications while the app is closed: fasts, habits, note reminders and the session timer.</p>
       <How>
         <p>Your reminders server (a small Cloudflare Worker) sends each one at its time. Every reminder is encrypted on your device for the device it goes to, so the server knows only when to send it, not what it says.</p>
       </How>

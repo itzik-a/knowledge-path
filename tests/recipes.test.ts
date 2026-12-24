@@ -215,15 +215,15 @@ describe("recipe bodies", () => {
 });
 
 describe("times in steps", () => {
-  const times = (s: string) => findTimes(s).map((t) => [t.seconds, t.label]);
+  const times = (s: string) => findTimes(s).map((t) => t.seconds);
   it("find durations in English and Hebrew", () => {
-    expect(times("Simmer for 15 minutes, then rest 5 min.")).toEqual([[900, "15 min"], [300, "5 min"]]);
-    expect(times("Bake 1 1/2 hours")).toEqual([[5400, "1 h 30 min"]]);
-    expect(times("cover for 6–8 minutes")).toEqual([[360, "6–8 min"]]);
-    expect(times("Rest for an hour, or half an hour if rushed")).toEqual([[3600, "1 h"], [1800, "30 min"]]);
-    expect(times("Boil 30 seconds")).toEqual([[30, "30 s"]]);
-    expect(times("אופים 40 דקות עד להזהבה")).toEqual([[2400, "40 min"]]);
-    expect(times("מתפיחים שעתיים, ואז חצי שעה נוספת")).toEqual([[7200, "2 h"], [1800, "30 min"]]);
+    expect(times("Simmer for 15 minutes, then rest 5 min.")).toEqual([900, 300]);
+    expect(times("Bake 1 1/2 hours")).toEqual([5400]);
+    expect(times("cover for 6–8 minutes")).toEqual([360]);
+    expect(times("Rest for an hour, or half an hour if rushed")).toEqual([3600, 1800]);
+    expect(times("Boil 30 seconds")).toEqual([30]);
+    expect(times("אופים 40 דקות עד להזהבה")).toEqual([2400]);
+    expect(times("מתפיחים שעתיים, ואז חצי שעה נוספת")).toEqual([7200, 1800]);
     expect(times("Add 2 cups of flour")).toEqual([]);
     expect(times("Preheat to 180°C")).toEqual([]);
   });

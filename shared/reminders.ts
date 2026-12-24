@@ -1,10 +1,10 @@
-/* The reminders coming up (PLAN.md §17), worked out on the device from the vault and this device's timers; the
+/* The reminders coming up (PLAN.md §17), worked out on the device from the vault and this device's session; the
    push Worker only sends them. DOM- and Node-free (tests in tests/reminders.test.ts). Times are local: a day and a
    time of day become a moment with the device's own time zone, so 20:30 stays 20:30 across the change to summer time.
 
    Each reminder has a `ref`, a plain identity (kind, what, which day) that src/state/reminders.ts turns into the
    Worker's id with a keyed hash, so the Worker never sees a habit's name. The ref's first part ("h", "f", "fh",
-   "n", "t") stays readable in the id, so a device can tell timer reminders (only ever its own) from the rest.
+   "n", "t") stays readable in the id, so a device can tell a session's end (only ever its own) from the rest.
 
    Reminders on notes (PLAN.md §20): `remind: 2026-12-08T09:00` and an optional `repeat:` on any page but a habit.
    Flashcards have none, and nothing goes on the app's icon (2026-12-12: the count in the app is enough). */
@@ -27,14 +27,13 @@ export interface Reminder {
   body?: string;
   /** the route a tap opens */
   open: string;
-  /** a timer: delivered at once even when the phone saves battery */
+  /** a fast or a session: delivered at once even when the phone saves battery */
   urgent?: boolean;
   /** seconds the push service (and the Worker) may still deliver it late */
   ttl: number;
 }
 
 export interface HabitIn { path: string; title: string; habit: Habit; log: LogEntry[] }
-export interface CookTimerIn { id: string; label: string; path: string; ends: number }
 export interface SitIn { path: string; title: string; started: number; ends: number; minutes: number }
 
 /** A page with a reminder: `title` and `body` as the notification shows them (the same on every device). */
@@ -46,8 +45,7 @@ export interface ReminderInput {
   habits: HabitIn[];
   /** pages with `remind:` (none given: none) */
   notes?: NoteIn[];
-  /** this device's running cook timers and session: only for its own reminders */
-  timers?: CookTimerIn[];
+  /** this device's running session: only for its own reminders */
   sit?: SitIn;
   /** a vault path's route ("#doc/…") */
   href: (path: string) => string;
@@ -185,16 +183,13 @@ export function noteReminders(notes: NoteIn[], now: number, href: ReminderInput[
   })));
 }
 
-/** This device's cook timers and session ending (pushed only to this device). */
-export function timerReminders(timers: CookTimerIn[], sit: SitIn | undefined, now: number, href: ReminderInput["href"]): Reminder[] {
-  const out: Reminder[] = timers.filter((t) => t.ends > now).map((t) => ({
-    ref: `t|cook|${t.id}`, kind: "timers", at: t.ends, title: `⏲ ${t.label}`, body: "Time's up.", open: href(t.path), urgent: true, ttl: 1800,
-  }));
-  if (sit && sit.ends > now) out.push({ ref: `t|sit|${sit.started}`, kind: "timers", at: sit.ends, title: `🔔 ${sit.title}: ${sit.minutes} min`, body: "The session is over; its minutes are logged when you open the app.", open: href(sit.path), urgent: true, ttl: 1800 });
-  return out;
+/** This device's session ending (pushed only to this device). */
+export function sessionReminders(sit: SitIn | undefined, now: number, href: ReminderInput["href"]): Reminder[] {
+  if (!sit || sit.ends <= now) return [];
+  return [{ ref: `t|sit|${sit.started}`, kind: "timers", at: sit.ends, title: `🔔 ${sit.title}: ${sit.minutes} min`, body: "The session is over; its minutes are logged when you open the app.", open: href(sit.path), urgent: true, ttl: 1800 }];
 }
 
-/** Every reminder a device wants: its kinds, and timers only when it's this device. Sorted by time. */
+/** Every reminder a device wants: its kinds, and its session only when it's this device. Sorted by time. */
 export function remindersFor(input: ReminderInput, kinds: Iterable<string>, self: boolean): Reminder[] {
   const k = new Set(kinds);
   const { now } = input;
@@ -202,11 +197,11 @@ export function remindersFor(input: ReminderInput, kinds: Iterable<string>, self
   if (k.has("habits")) out.push(...habitReminders(input.habits, now, input.href));
   if (k.has("fasts") || k.has("halfway")) out.push(...fastReminders(input.habits, now, input.href).filter((r) => k.has(r.kind)));
   if (k.has("notes")) out.push(...noteReminders(input.notes ?? [], now, input.href));
-  if (self && k.has("timers")) out.push(...timerReminders(input.timers ?? [], input.sit, now, input.href));
+  if (self && k.has("timers")) out.push(...sessionReminders(input.sit, now, input.href));
   return out.sort((a, b) => a.at - b.at || a.ref.localeCompare(b.ref));
 }
 
-/** The visible start of an id (before the hash): "t" for timers. */
+/** The visible start of an id (before the hash): "t" for a session. */
 export const refPrefix = (ref: string) => ref.slice(0, ref.indexOf("|"));
 /** What changes a reminder's text, time or behaviour: hashed (with the app's key) so an unchanged one isn't sent again. */
 export const contentOf = (r: Reminder, device: string) => JSON.stringify([device, r.at, r.title, r.body ?? "", r.open, !!r.urgent, r.ttl]);

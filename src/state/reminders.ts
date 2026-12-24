@@ -1,9 +1,9 @@
 /* Keeping the push Worker's schedule current (PLAN.md §17). This device works out every signed-up device's reminders
-   from the vault (shared/reminders.ts: each device's kinds; cook and session timers only for itself), compares them
+   from the vault (shared/reminders.ts: each device's kinds; a session timer only for itself), compares them
    with what the Worker holds (by id and a keyed hash of the plain text, so the Worker learns neither), seals what's
    new or changed for each device (shared/webpush.ts) and sends the difference. It runs once the first sync of the
    session is done (so a stale copy of the vault never overwrites a fresh schedule), after syncs that brought
-   changes, a few seconds after a local change, when a timer starts or stops, and when the app comes back.
+   changes, a few seconds after a local change, when a session starts or stops, and when the app comes back.
    Whichever device ran last wins; after a sync they all hold the same vault, so they agree. */
 import { useSyncExternalStore } from "react";
 import { contentOf, refPrefix, remindersFor, type NoteIn, type Reminder, type ReminderInput } from "../../shared/reminders.ts";
@@ -12,7 +12,6 @@ import { isLockedName } from "../../shared/private.ts";
 import { alertsOf, bookingKind, kindOfIcon, shortDay } from "../../shared/trips.ts";
 import { b64url } from "../../shared/webpush.ts";
 import { docHref } from "../lib/route";
-import { getTimers, subscribeTimers } from "../lib/timers";
 import {
   appUrl, changeReminders, checkSignUp, getPushConfig, listDevices, listenForTaps, listReminders, PushError, sealFor,
   type ReminderOut, type WorkerDevice,
@@ -32,22 +31,21 @@ function hmacKey(secret: string) {
 async function keyed(secret: string, s: string): Promise<string> {
   return b64url(new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKey(secret), enc.encode(s)))).slice(0, 22);
 }
-/** The Worker's id for a reminder: its kind's letter, then a keyed hash ("t." marks a timer). */
+/** The Worker's id for a reminder: its kind's letter, then a keyed hash ("t." marks a session). */
 const idOf = async (secret: string, ref: string) => `${refPrefix(ref)}.${await keyed(secret, `id\0${ref}`)}`;
 
 // ── what goes in ──────────────────────────────────────────────
 
-/** The vault and this device's timers, as the schedule needs them. */
+/** The vault and this device's session, as the schedule needs them. */
 export function reminderInput(now = Date.now()): ReminderInput {
   const ix = getIndex();
   const habits = [...ix.docs.values()].filter((d) => d.kind === "habit" && d.habit).map((d) => ({ path: d.path, title: d.title, habit: d.habit!, log: d.log ?? [] }));
-  const timers = getTimers().filter((t) => t.ends != null && !t.rang).map((t) => ({ id: t.id, label: t.label, path: t.path, ends: t.ends! }));
   const s = getSit();
   const sit = s && s.paused == null && s.doneAt == null && s.total > 0
     ? { path: s.path, title: s.title, started: s.started, ends: s.started + s.pausedMs + s.settle + s.total, minutes: Math.round(s.total / 60_000) }
     : undefined;
   const notes = [...ix.docs.values()].flatMap((d) => [...(noteIn(d) ? [noteIn(d)!] : []), ...bookingAlertsIn(d)]);
-  return { now, habits, notes, timers, sit, href: docHref };
+  return { now, habits, notes, sit, href: docHref };
 }
 
 /** A locked page's name for a notification: its file name when that says something, never the title in its properties
@@ -150,7 +148,7 @@ export function syncReminders(opts: { fresh?: boolean } = {}): Promise<void> {
           payload: await sealFor(w.d, { title: w.r.title, body: w.r.body, navigate: appUrl(w.r.open), tag: w.id }),
         });
       }
-      // not wanted any more; but never another device's timers (only it knows them), nor one already being sent
+      // not wanted any more; but never another device's session (only it knows it), nor one already being sent
       const remove = have
         .filter((h) => !want.has(`${h.id}|${h.device}`) && !(h.id.startsWith("t.") && h.device !== self) && h.at > now)
         .map((h) => ({ id: h.id, device: h.device }));
@@ -211,7 +209,6 @@ export function startReminders() {
   })();
   onSynced(() => soon(1000));
   onLocalChange(() => soon(4000));
-  subscribeTimers(() => soon(800));
   subscribeSit(() => soon(800));
   clearBadge();
   document.addEventListener("visibilitychange", () => {

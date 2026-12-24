@@ -8,7 +8,6 @@ import { CookedLog, hasImperial, IngredientList, RecipeCard, ScaleControl, StepL
 import { IconBack, IconCart, IconEdit, IconExternal, IconMore, IconPlay, IconPlus, IconSearch, IconSpark } from "../components/Icons";
 import { SHOPPING_PATH } from "../../shared/shopping.ts";
 import { shoppingLeft } from "./Shopping";
-import { unlockAudio } from "../lib/timers";
 import { Markdown } from "../components/Markdown";
 import { NoteBody } from "../components/NoteBody";
 import { RecipeSheet } from "../components/RecipeSheet";
@@ -151,7 +150,7 @@ export function RecipePage({ d, ix }: { d: Doc; ix: Index }) {
           ]} />
         </div>
         <div className="btn-row">
-          {(p.steps.length > 0 || p.ingredients.length > 0) && <button type="button" className="btn primary sm" onClick={() => { unlockAudio(); openSheet({ kind: "cook", path: d.path }); }}><IconPlay /> Cook</button>}
+          {(p.steps.length > 0 || p.ingredients.length > 0) && <button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "cook", path: d.path })}><IconPlay /> Cook</button>}
           {p.ingredients.length > 0 && <button type="button" className="btn sm" onClick={() => openSheet({ kind: "shop", path: d.path })}><IconCart /> Add to list</button>}
           {r.source && <a className="btn sm" href={r.source} target="_blank" rel="noopener">Source <IconExternal /></a>}
           <button type="button" className="btn ghost sm" onClick={() => setEditing((x) => !x)}><IconEdit /> {editing ? "Done" : "Edit"}</button>

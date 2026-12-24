@@ -162,7 +162,7 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 - **Import** from a link (the enricher reads the page's recipe), from pasted text, or start from a name; turn a saved link into a recipe with **Make it a recipe**.
 - **Scaling** by servings or ×, with proper fractions.
 - **Units**: metric by default (cups → grams by ingredient, °F → °C, inches → cm), or as written.
-- **Cook mode**: full screen, tick off ingredients, one step at a time in big type (swipe or arrows), tap a time in a step to start a timer, several timers at once that ring and vibrate, the screen kept awake, Done logs the day.
+- **Cook mode**: full screen, tick off ingredients, one step at a time in big type (swipe or arrows), its times in bold, the screen kept awake, Done logs the day.
 - **Shopping list**: add a recipe's ingredients at the chosen scale; items sorted into aisles (English and Hebrew), duplicates added up, tick off, clear with Undo, edit as text.
 - **Ask Claude for a recipe** from what you have or want; save it, ask for another idea, or change the request.
 - **Nutrition per serving** card on each recipe, with Log a serving.
@@ -242,14 +242,14 @@ Always from the device, with its own key, and only when you ask.
 
 ## 20. Reminders
 
-- **Notifications while the app is closed**, on the iPhone and iPad (the Home Screen app) and the Mac: a fast reaching the length chosen when it started (and halfway, if wanted), a habit not done by its reminder time on days it's still due, a cook or session timer ending on the device that started it, and **your own reminders on notes**. Flashcards never notify and nothing goes on the app's icon: the count of cards due is in the app (sidebar, Home).
+- **Notifications while the app is closed**, on the iPhone and iPad (the Home Screen app) and the Mac: a fast reaching the length chosen when it started (and halfway, if wanted), a habit not done by its reminder time on days it's still due, a session timer ending on the device that started it, and **your own reminders on notes**. Flashcards never notify and nothing goes on the app's icon: the count of cards due is in the app (sidebar, Home).
 - **A reminder on any page** (notes, saved links, journal days, people, study paths, recipes, topics, chapters): More → **Remind me…** with quick picks (later today, this evening, tomorrow morning, next Monday), a day and time, and a repeat (once, every day, week, month or year). The page shows 🔔 the next time under its title; a one-time reminder that has rung shows **Rang** with **Clear** until you clear it. It's kept in the note (`remind: 2026-12-08T09:00`, `repeat: weekly`), so Obsidian shows it too.
 - **New reminder** (+ → Reminder): a title, a time and details make a note with the reminder on it, waiting in the Inbox.
 - **Reminders page** (sidebar → More → Reminders, or from the settings): the ones to clear, then everything coming up; a **Reminders** card on Home for the next 7 days.
 - **Set per device**: each device turns reminders on with a tap and chooses which kinds it gets.
 - **Send a test**, now or in a minute (to lock the phone first); **Coming up** lists the next reminders for this device; other devices can be removed from any device.
 - **Private by design**: each reminder is encrypted on the device for the device it goes to, so the reminders server (your own Cloudflare Worker) and Apple's or Google's push services see only sealed bytes and when to send them.
-- The schedule reaches two weeks ahead and updates itself after a sync or a change (a tick, a fast, a review, a timer); a tap on a notification opens the habit, the review or the recipe.
+- The schedule reaches two weeks ahead and updates itself after a sync or a change (a tick, a fast, a session); a tap on a notification opens the habit or the page.
 
 ## 21. The Mac app
 

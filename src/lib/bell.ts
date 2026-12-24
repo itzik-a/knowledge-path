@@ -4,7 +4,6 @@
    quiet with the silent switch on, while media elements play anyway. iOS only lets an element play after a tap
    has played it once, so every tap that starts or resumes a session calls primeBell() (a moment of silence);
    the same element then rings the later bells. If it can't play, the bell falls back to WebAudio. */
-import { audioContext } from "./timers";
 
 export type BellVolume = "soft" | "medium" | "loud";
 export type BellKind = "start" | "interval" | "end";
@@ -98,8 +97,17 @@ export function ringBell(kind: BellKind, volume: BellVolume) {
 
 // ── the fallback: WebAudio (quiet with the iPhone's silent switch on) ──
 
+let ctx: AudioContext | null = null;
+/** iOS only plays sound from an AudioContext started in a tap: every session button calls this. */
+export function unlockAudio() {
+  try {
+    ctx ??= new AudioContext();
+    if (ctx.state === "suspended") void ctx.resume();
+  } catch { /* no audio */ }
+}
+
 function strike(volume: number, at: number) {
-  const c = audioContext();
+  const c = ctx;
   if (!c) return;
   const t0 = c.currentTime + at;
   const out = c.createGain();

@@ -1,16 +1,14 @@
 /* Cook mode (full screen, from a recipe's Cook button): gather the ingredients (tap to tick off, at the servings
-   chosen on the page), then one step at a time in big type (swipe, arrows or the buttons). A time in a step is a
-   button that starts a timer; several can run, and they ring when done. The screen stays on (Screen Wake Lock)
-   while it's open. Progress is kept on this device for 12 hours, never in the recipe's file; Done logs the day. */
+   chosen on the page), then one step at a time in big type (swipe, arrows or the buttons), its times in bold. The
+   screen stays on (Screen Wake Lock) while it's open. Progress is kept on this device for 12 hours, never in the
+   recipe's file; Done logs the day. */
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
-import { parseRecipe, type FoundTime } from "../../shared/recipes.ts";
+import { parseRecipe } from "../../shared/recipes.ts";
 import { todayISO } from "../../shared/vault.ts";
 import { useWakeLock } from "../lib/wakelock";
-import { addMinute, fmtLeft, leftOf, pauseTimer, removeTimer, resumeTimer, startTimer, unlockAudio, useTimers, type KitchenTimer } from "../lib/timers";
 import { logCooked } from "../state/actions";
 import { useIndex } from "../state/store";
-import { useNow } from "./habits";
-import { IconBack, IconCheck, IconClose, IconNext, IconPause, IconPlay, IconPlus } from "./Icons";
+import { IconBack, IconCheck, IconClose, IconNext } from "./Icons";
 import { hasImperial, IngredientList, ScaleControl, StepText, UnitsToggle, useMetric, useScale } from "./recipes";
 import { Seg, useMedia } from "./ui";
 import { textDir } from "../lib/dir";
@@ -144,15 +142,13 @@ export function CookMode({ path, onClose }: { path: string; onClose: () => void 
               <>
                 <span className="eyebrow">Step {step + 1} of {steps.length}{cur.group ? ` · ${cur.group}` : ""}</span>
                 <p className="cook-text" dir={textDir(cur.text) ?? "auto"}>
-                  <StepText text={cur.text} metric={metric} time={(t, label) => <TimeButton path={path} t={t} label={label} step={step + 1} />} />
+                  <StepText text={cur.text} metric={metric} />
                 </p>
               </>
             )}
           </section>
         )}
       </div>
-
-      <TimerStrip />
 
       {showStep && steps.length > 0 && (
         <footer className="cook-nav">
@@ -165,58 +161,5 @@ export function CookMode({ path, onClose }: { path: string; onClose: () => void 
         </footer>
       )}
     </dialog>
-  );
-}
-
-function TimeButton({ path, t, label, step }: { path: string; t: FoundTime; label: string; step: number }) {
-  const timers = useTimers();
-  const running = timers.some((x) => x.path === path && x.label === `Step ${step} · ${t.label}` && !x.rang);
-  return (
-    <button type="button" className={`time-btn${running ? " on" : ""}`} disabled={running}
-      onClick={() => startTimer(path, `Step ${step} · ${t.label}`, t.seconds)} aria-label={running ? `${label}: timer running` : `Start a ${t.label} timer`}>
-      <IconPlay width={14} height={14} /> {label}
-    </button>
-  );
-}
-
-/** Running timers outside cook mode (a recipe's page, anywhere in the app): tap to go back to cooking. */
-export function TimerDock({ onOpen }: { onOpen: (path: string) => void }) {
-  const all = useTimers();
-  const now = useNow(all.length ? 500 : 0);
-  if (!all.length) return null;
-  // the one that rang, else the one ending soonest
-  const t = all.find((x) => x.rang) ?? [...all].sort((a, b) => leftOf(a, now.getTime()) - leftOf(b, now.getTime()))[0];
-  return (
-    <button type="button" className={`timer-dock${t.rang ? " ringing" : ""}`} onClick={() => { unlockAudio(); onOpen(t.path); }} aria-label={`${t.label}: ${t.rang ? "done" : fmtLeft(leftOf(t, now.getTime()))}. Open cook mode`}>
-      <span className="timer-time">{t.rang ? "Done" : fmtLeft(leftOf(t, now.getTime()))}</span>
-      <span className="small">{t.label}{all.length > 1 ? ` · +${all.length - 1}` : ""}</span>
-    </button>
-  );
-}
-
-/** The running timers, newest last. */
-export function TimerStrip({ only }: { only?: string }) {
-  const all = useTimers();
-  const list = only ? all.filter((t) => t.path === only) : all;
-  const now = useNow(list.length ? 500 : 0);
-  if (!list.length) return null;
-  return (
-    <ul className="timer-strip" aria-label="Timers">
-      {list.map((t) => <TimerChip key={t.id} t={t} now={now.getTime()} />)}
-    </ul>
-  );
-}
-
-function TimerChip({ t, now }: { t: KitchenTimer; now: number }) {
-  const left = leftOf(t, now);
-  const paused = t.ends == null && !t.rang;
-  return (
-    <li className={`timer-chip${t.rang ? " ringing" : ""}`}>
-      <span className="timer-time" aria-live={t.rang ? "assertive" : "off"}>{t.rang ? "Done" : fmtLeft(left)}</span>
-      <span className="timer-label muted small">{t.label}</span>
-      {!t.rang && <button type="button" className="icon-btn subtle" onClick={() => (paused ? resumeTimer(t.id) : pauseTimer(t.id))} aria-label={paused ? "Resume" : "Pause"}>{paused ? <IconPlay width={16} height={16} /> : <IconPause width={16} height={16} />}</button>}
-      <button type="button" className="icon-btn subtle" onClick={() => { unlockAudio(); addMinute(t.id); }} aria-label="One more minute"><IconPlus width={16} height={16} /></button>
-      <button type="button" className="icon-btn subtle" onClick={() => removeTimer(t.id)} aria-label={t.rang ? "Dismiss" : "Cancel the timer"}><IconClose width={16} height={16} /></button>
-    </li>
   );
 }
