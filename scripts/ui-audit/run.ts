@@ -26,6 +26,8 @@ const OUT = join(ROOT, ".ui-audit", ...(SITE ? ["site"] : []));
 const APP = join(ROOT, ".ui-audit", "app");
 const SITE_URL = "https://hub.audit/";
 const KEEP_RUNS = 10;
+/** A device's screens are split into parts of at most this many, each in its own Chrome (every screen starts fresh). */
+const PART = 45;
 const PASS = "audit passphrase";
 /** The vault on the sync service, which `mocks.ts` answers for (its key doesn't open, so a sync ends in an error). */
 const SIGNED_IN = { url: "https://hub-sync.knowledge-hub-worker-ia.workers.dev", session: "audit", id: "s1", name: "Mac", active: true };
@@ -95,10 +97,10 @@ async function settle(p: Page) {
   await sleep(250);
 }
 
-async function runVariant(v: Variant, screens: Screen[], runDir: string, prevDir: string | undefined): Promise<VariantResult> {
+async function runVariant(v: Variant, part: number, screens: Screen[], runDir: string, prevDir: string | undefined): Promise<VariantResult> {
   const shotsDir = join(runDir, "shots", v.id);
   mkdirSync(shotsDir, { recursive: true });
-  const profile = join(OUT, "profiles", v.id);
+  const profile = join(OUT, "profiles", `${v.id}-${part}`);
   rmSync(profile, { recursive: true, force: true });
   mkdirSync(profile, { recursive: true });
   const p = await Page.open(v.device, profile);
@@ -202,16 +204,26 @@ async function main() {
   let prevDir: string | undefined;
   try { prevDir = resolve(OUT, readlinkSync(latest)); } catch { /* the first run */ }
 
-  const queue = variants.map((v) => ({ v, screens: SCREENS.filter((s) => (!s.on || s.on.includes(v.kind)) && (!v.core || s.core) && (!pick || pick.includes(s.id))) }));
-  console.log(`${queue.length} variants, ${queue.reduce((n, q) => n + q.screens.length, 0)} screens → ${runDir}`);
+  const queue = variants.flatMap((v) => {
+    const screens = SCREENS.filter((s) => (!s.on || s.on.includes(v.kind)) && (!v.core || s.core) && (!pick || pick.includes(s.id)));
+    return Array.from({ length: Math.ceil(screens.length / PART) }, (_, part) => ({ v, part, screens: screens.slice(part * PART, (part + 1) * PART) }));
+  });
+  const total = queue.reduce((n, q) => n + q.screens.length, 0);
+  console.log(`${variants.length} variants, ${total} screens in ${queue.length} parts → ${runDir}`);
   const results: VariantResult[] = [];
   const t0 = Date.now();
   await Promise.all(Array.from({ length: Math.min(jobs, queue.length) }, async () => {
     for (let q = queue.shift(); q; q = queue.shift()) {
-      try { results.push(await runVariant(q.v, q.screens, runDir, prevDir)); }
+      try {
+        const r = await runVariant(q.v, q.part, q.screens, runDir, prevDir);
+        const have = results.find((x) => x.variant === r.variant);
+        if (have) have.shots.push(...r.shots); else results.push(r);
+      }
       catch (e) { console.error(`${q.v.id}: ${(e as Error).message}`); }
     }
   }));
+  const order = new Map(SCREENS.map((s, i) => [s.id, i]));
+  for (const r of results) r.shots.sort((a, b) => order.get(a.screen)! - order.get(b.screen)!);
   results.sort((a, b) => VARIANTS.findIndex((v) => v.id === a.variant) - VARIANTS.findIndex((v) => v.id === b.variant));
   const run = { at: new Date().toISOString(), seconds: Math.round((Date.now() - t0) / 1000), prev: prevDir, results };
   writeFileSync(join(runDir, "results.json"), JSON.stringify(run, null, 1));
@@ -224,6 +236,10 @@ async function main() {
   const errors = new Map<string, string[]>();
   for (const r of results) for (const s of r.shots) for (const e of s.errors) errors.set(e, [...(errors.get(e) ?? []), s.screen]);
   if (SITE) for (const [e, on] of errors) console.log(`error on ${on.length} (${[...new Set(on)].slice(0, 4).join(", ")}): ${e}`);
+  // the run fails when a screen is missing or didn't open, and with --site when one logged an error
+  const shots = results.flatMap((r) => r.shots), failed = shots.filter((s) => s.failed).length;
+  if (shots.length < total || failed) { console.log(`${total - shots.length} screens missing, ${failed} failed`); process.exitCode = 1; }
+  if (SITE && errors.size) process.exitCode = 1;
   console.log(`\nDone in ${run.seconds}s: ${n} findings.\nReport: ${join(latest, "report.html")}`);
 }
 

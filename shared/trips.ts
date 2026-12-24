@@ -130,7 +130,7 @@ const TIME = /^(\d{1,2}:\d{2}(?:\s*[–-]\s*\d{1,2}:\d{2})?)\s+/;
 const TAG = /^\s*tag:([^\s·]+)/;
 const ITEM = /^([ \t]*)[-*+]\s+(?:\[([ xX])\]\s+)?(.*)$/;
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
-const FENCE = /^\s*(```|~~~)/;
+const FENCE = /^\s*(`{3,}|~{3,})([^]*)/;
 const SEP = " · ";
 const NOTE_SEP = " — ";
 
@@ -323,13 +323,37 @@ export interface Trip {
 
 interface Section { kind: SectionKind; line: number; end: number; heading: string }
 
-/** The `##` sections (a `#` heading ends one; deeper headings stay inside), code fences skipped. */
-function sectionsOf(lines: string[]): Section[] {
+interface Fence { line: number; mark: string; rest: string }
+const opens = (f: Fence) => !(f.mark[0] === "`" && f.rest.includes("`")); // ```x``` on one line is inline code
+const closes = (f: Fence, open: Fence) => f.mark[0] === open.mark[0] && f.mark.length >= open.mark.length && !f.rest.trim();
+
+/** The code blocks (from a fence to the one that closes it) and the fences nothing closes. */
+function fencesOf(lines: string[]): { blocks: { from: number; to: number }[]; stray: Fence[] } {
+  const all = lines.flatMap((l, line) => { const m = FENCE.exec(l); return m ? [{ line, mark: m[1], rest: m[2] }] : []; });
+  const blocks: { from: number; to: number }[] = [], stray: Fence[] = [];
+  for (let i = 0; i < all.length; i++) {
+    if (!opens(all[i])) continue;
+    const end = all.findIndex((f, k) => k > i && closes(f, all[i]));
+    if (end < 0) { stray.push(all[i]); continue; }
+    blocks.push({ from: all[i].line, to: all[end].line });
+    i = end;
+  }
+  return { blocks, stray };
+}
+
+/** Which lines are code. A fence that's never closed hides nothing: taken as code to the end of the note, it would
+    hide the rest of the trip, and whatever is added after it. */
+function codeLines(lines: string[]): boolean[] {
+  const code = lines.map(() => false);
+  for (const b of fencesOf(lines).blocks) code.fill(true, b.from, b.to + 1);
+  return code;
+}
+
+/** The `##` sections (a `#` heading ends one; deeper headings stay inside), code skipped. */
+function sectionsOf(lines: string[], code = codeLines(lines)): Section[] {
   const out: Section[] = [];
-  let fence = false;
   lines.forEach((l, i) => {
-    if (FENCE.test(l)) fence = !fence;
-    if (fence) return;
+    if (code[i]) return;
     const h = HEADING.exec(l);
     if (!h || h[1].length > 2) return;
     if (out.length) out[out.length - 1].end = i;
@@ -348,7 +372,8 @@ export function dayTitle(heading: string): string {
 
 export function parseTrip(body: string): Trip {
   const lines = body.split("\n");
-  const secs = sectionsOf(lines);
+  const code = codeLines(lines);
+  const secs = sectionsOf(lines, code);
   const trip: Trip = { places: [], days: [], bookings: [], packing: [], intro: "", has: { bookings: false, places: false, packing: false } };
   trip.intro = lines.slice(0, secs[0]?.line ?? lines.length).join("\n").trim();
   let dayNo = 0;
@@ -364,11 +389,9 @@ export function parseTrip(body: string): Trip {
     }
     const text: string[] = [];
     let last: Place | undefined;
-    let fence = false;
     for (let i = s.line + 1; i < s.end; i++) {
       const l = lines[i];
-      if (FENCE.test(l)) fence = !fence;
-      const it = fence ? null : ITEM.exec(l);
+      const it = code[i] ? null : ITEM.exec(l);
       if (!it) { if (l.trim()) last = undefined; text.push(l); continue; }
       const indented = it[1].length > 0;
       if (s.kind === "places" || s.kind === "day") {
@@ -439,7 +462,8 @@ function ensureSection(lines: string[], kind: "bookings" | "places" | "packing",
   const pre = at > 0 && lines[at - 1].trim() ? [""] : [];
   // at the end, the blank lines that were there go: the new section ends the note with one newline
   const out = [...lines.slice(0, at), ...pre, `## ${heading}`, "", ...(before ? lines.slice(at) : [])];
-  return ensureSection(out, kind, heading);
+  const line = at + pre.length;
+  return { lines: out, s: { kind, line, end: before ? line + 2 : out.length, heading } };
 }
 
 const daySection = (lines: string[], n: number) => {
@@ -612,6 +636,8 @@ export function removeDay(body: string, n: number, start?: string): string {
   while (inside.length && !inside[inside.length - 1].trim()) inside.pop();
   while (inside.length && !inside[0].trim()) inside.shift();
   lines.splice(s.line, s.end - s.line);
+  // a fence never closed is closed at once: moved up, it could pair with a later block's and hide the days between
+  for (const f of fencesOf(inside).stray.reverse()) inside.splice(f.line + 1, 0, f.mark);
   if (inside.length) {
     const r = ensureSection(lines, "places", "Places");
     lines = appendTo(r.lines, r.s, inside);

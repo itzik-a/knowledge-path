@@ -44,8 +44,11 @@ Options: `--only=iphone-light,mac` (variant ids or prefixes) · `--screens=home,
 
 `--site` serves the build at an https address (answered inside Chrome, so no port) with the headers in
 `public/_headers`, as Cloudflare Pages does. What the Content-Security-Policy blocks then shows as an error, listed at
-the end of the run. Use it after changing the policy, the inline script in `index.html`, or anything that loads
+the end of the run (all but the service worker, which the audit can't answer for). Use it after changing the policy, the inline script in `index.html`, or anything that loads
 from a new kind of address (a frame, a worker, a font). Its runs are kept apart, in `.ui-audit/site/`.
+
+Each device's screens run in parts of 45, each in its own Chrome, `--jobs` of them at a time (4). The command exits
+with 1 when a screen is missing or didn't open, and with `--site` also when one logged an error.
 
 To add a screen, add it to `SCREENS` in `screens.ts`. A new sheet or page should get one. A step can call
 `ctx.fail("…")` when the app doesn't do what it should.

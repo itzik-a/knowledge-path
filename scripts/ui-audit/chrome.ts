@@ -24,6 +24,10 @@ type Msg = { id?: number; method?: string; params?: Record<string, unknown>; res
 let siteFile: ((url: string) => { status: number; headers: { name: string; value: string }[]; body: Buffer } | null) | undefined;
 export const serveSite = (f: typeof siteFile) => { siteFile = f; };
 
+/** `--site`: Chrome asks for the service worker's file outside the page, where the audit can't answer, so registering it
+    always fails with these words. One the Content-Security-Policy blocks says so in others, and shows. */
+const NO_SITE_FOR_WORKER = "An unknown error occurred when fetching the script.";
+
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class Page {
@@ -86,7 +90,7 @@ export class Page {
     } else if (m.method === "Log.entryAdded") {
       const e = (m.params as { entry: { level: string; text: string; url?: string } }).entry;
       // offline fetches to other sites are expected here (no network for the app's images and APIs)
-      if (e.level === "error" && !/net::ERR_|Failed to load resource/.test(e.text)) this.errors.push(e.text.slice(0, 300));
+      if (e.level === "error" && !/net::ERR_|Failed to load resource/.test(e.text) && !(siteFile && e.text === NO_SITE_FOR_WORKER)) this.errors.push(e.text.slice(0, 300));
     }
   }
 

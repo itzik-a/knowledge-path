@@ -206,6 +206,43 @@ describe("bookings and packing", () => {
   });
 });
 
+describe("a code block that was never closed", () => {
+  const F = "```";
+  const STRAY = `Intro\n\n${F}\npacking ideas\n`;
+  it("doesn't stop a section from being added, and what's added shows", () => {
+    const b = addBooking(STRAY, { icon: "✈️", kind: "flight", date: "2026-05-02", what: "TLV → LIS", extra: [] });
+    expect(b).toBe(`Intro\n\n${F}\npacking ideas\n\n## Bookings\n- ✈️ 2026-05-02 · TLV → LIS\n`);
+    expect(parseTrip(b).bookings.map((x) => x.what)).toEqual(["TLV → LIS"]);
+    expect(parseTrip(addPlace(STRAY, { name: "MAAT" })).places.map((p) => p.name)).toEqual(["MAAT"]);
+    expect(parseTrip(addPlace(STRAY, { name: "MAAT" }, 1)).days[0].places.map((p) => p.name)).toEqual(["MAAT"]);
+    expect(parseTrip(addPacking(STRAY, ["Adapter"])).packing.map((p) => p.text)).toEqual(["Adapter"]);
+    expect(parseTrip(fillDays(STRAY, "2026-05-02", "2026-05-04")).days.map((d) => d.n)).toEqual([1, 2, 3]);
+  });
+  it("hides nothing after it", () => {
+    const t = parseTrip(NOTE.replace("## Places\n", `## Places\n${F}\n`)), was = parseTrip(NOTE);
+    expect([t.places.length, t.days.length, t.packing.length]).toEqual([was.places.length, was.days.length, was.packing.length]);
+    expect(t.has).toEqual({ bookings: true, places: true, packing: true });
+  });
+  it("shows a place added to the section it's in", () => {
+    const b = addPlace(`## Places\n${F}\nnotes\n`, { name: "MAAT" });
+    expect(b).toBe(`## Places\n${F}\nnotes\n- [ ] MAAT\n`);
+    expect(parseTrip(b).places.map((p) => p.name)).toEqual(["MAAT"]);
+  });
+  it("is told apart from one closed by its own mark", () => {
+    const inside = (open: string, text: string, close: string) => parseTrip(`## Places\n${open}\n${text}\n${close}\n- Sintra\n`).places.map((p) => p.name);
+    expect(inside("~~~", `${F}\n- not a place`, "~~~")).toEqual(["Sintra"]);
+    expect(inside(F + "`", `${F}\n- not a place\n${F}`, F + "`")).toEqual(["Sintra"]);
+    expect(inside(F + "md", "- not a place", F)).toEqual(["Sintra"]);
+    expect(parseTrip(`## Places\n${F}one line${F}\n- Sintra\n${F}two${F}\n`).places.map((p) => p.name)).toEqual(["Sintra"]);
+  });
+  it("moved to Places with its removed day, doesn't hide the days before it", () => {
+    const b = removeDay(`## Places\n\n## Day 1\n- [ ] A\n${F}\ncode\n${F}\n- [ ] B\n\n## Day 2\n- [ ] C\n${F}\n- [ ] D\n`, 2);
+    const t = parseTrip(b);
+    expect(t.days.map((d) => d.places.map((p) => p.name))).toEqual([["A", "B"]]);
+    expect(t.places.map((p) => p.name)).toEqual(["C", "D"]);
+  });
+});
+
 describe("the trip's facts", () => {
   it("reads the frontmatter", () => {
     expect(tripOf({ start: "2026-05-02", end: "2026-05-01", cities: ["Lisbon", "[[Sintra]]"], with: "Ana, Ben", status: "Planned" }))

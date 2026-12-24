@@ -25,6 +25,7 @@ import { Launcher } from "./components/Launcher";
 import { Scratchpad } from "./components/Scratchpad";
 import { getSecret } from "./lib/secrets";
 import { reloadOnStaleParts } from "./lib/lazy";
+import { openOffline } from "./lib/offline";
 
 // a part of the app that's gone since a deploy (an app left open): reload onto the new version
 reloadOnStaleParts();
@@ -69,9 +70,7 @@ function startApp() {
   }, 4000);
 
   // Offline launch from the Home Screen. Production only, so dev reloads stay fresh.
-  if (import.meta.env.PROD && "serviceWorker" in navigator) {
-    window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js").catch(() => {}); });
-  }
+  if (import.meta.env.PROD) openOffline();
 
   createRoot(document.getElementById("root")!).render(
     <StrictMode>

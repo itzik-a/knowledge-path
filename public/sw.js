@@ -17,8 +17,13 @@ const MAP_CACHE = "knowledge-path-map";
 const MAP_MAX = 6000;
 const PAGE = new URL("./", self.registration.scope).href;
 
-/* On install, cache the current page and the files it references, so the
-   app opens offline even if it was only ever loaded once. */
+/* What a built file needs to start: the files it imports at its top (`from"./x.js"`, `import"./x.js"`; not `import("./x.js")`,
+   the parts loaded on first use), and the app itself (boot-*.js and .css), which the entry loads once the secrets are open
+   (src/main.tsx). */
+const NEEDS = /\b(?:from|import)\s*["'`]\.\/([\w.-]+\.js)["'`]|["'`]\.\/(boot-[\w-]+\.(?:js|css))["'`]/g;
+
+/* On install, cache the current page and every file the app needs to start, so it opens offline even if it was only
+   ever loaded once: the page's own files, then what those need, and so on. One that can't be had doesn't stop the rest. */
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
     try {
@@ -27,22 +32,19 @@ self.addEventListener("install", (e) => {
       if (res.ok) {
         const html = await res.clone().text();
         await cache.put(PAGE, res);
-        const files = [...html.matchAll(/(?:src|href)="(\.\/[^"]+)"/g)].map((m) => new URL(m[1], PAGE).href);
-        await cache.addAll([...new Set(files)]);
-        // the app itself (assets/boot-*.js and .css) is loaded by the entry once the secrets are open (src/main.tsx):
-        // keep it too, following boot files that name other boot files
-        const todo = files.filter((u) => u.endsWith(".js"));
-        const seen = new Set(todo);
-        while (todo.length) {
-          const f = todo.shift();
-          const js = await (await cache.match(f))?.text();
-          for (const m of js ? js.matchAll(/["'`]\.\/(boot-[\w-]+\.(?:js|css))["'`]/g) : []) {
-            const u = new URL(m[1], f).href;
-            if (seen.has(u)) continue;
-            seen.add(u);
-            await cache.add(u);
-            if (u.endsWith(".js")) todo.push(u);
-          }
+        let next = [...new Set([...html.matchAll(/(?:src|href)="(\.\/[^"]+)"/g)].map((m) => new URL(m[1], PAGE).href))];
+        const seen = new Set(next);
+        const keep = async (u) => {
+          const file = await fetch(u).catch(() => null);
+          if (!file || !file.ok || isPage(file)) return [];
+          const js = u.endsWith(".js") ? await file.clone().text() : "";
+          await cache.put(u, file);
+          return [...js.matchAll(NEEDS)].map((m) => new URL(m[1] || m[2], u).href);
+        };
+        while (next.length) {
+          const needed = (await Promise.all(next.map(keep))).flat();
+          next = [...new Set(needed)].filter((u) => !seen.has(u));
+          next.forEach((u) => seen.add(u));
         }
       }
     } catch { /* offline during install: runtime caching fills in later */ }
