@@ -1554,3 +1554,19 @@ Asked by the user: the launcher should open independently of the app and always 
 209. `src-tauri/src/stay.rs`; `leave`, `settle_dock`, `give_back`, `tuck`, `keep_loading` in lib.rs; `set_always`; the setting; `catchUp` in mac.ts. The autostart plugin is gone.
 
 **As built**: checked with a test copy of the app (its own identity, a local page in its windows) driven by a script, reading from macOS which app is in front, whose menus are showing and which windows are on the screen: starting before the network, ⌘Q, the Dock's Quit, a log out, full screen, another desktop, ⌘H, the Scratchpad, the switch off. Not yet tried by hand: the installed app with the real vault, a restart of the Mac, and the start after a crash.
+
+## 53. Opening apps from the launcher (2026-12-25)
+
+Asked by the user, who put the launcher on ⌘Space in Raycast's place. Agreed first:
+
+- **Which**: everything in the Applications folders and macOS's own, with its icon, read again each time the launcher opens. ↩ opens an app or brings it forward.
+- **Order**: first when its name starts with what's typed, the vault's results below; the apps opened most move up. A page of the hub with exactly the name typed ("notes") stays first, the app right under it.
+- **⌘K**: Show in Finder, Quit.
+- **Safety**: only apps from that list can be opened, not any file or command, and only by the launcher window. The list and what I open stay on this Mac.
+- **Not in it**: finding files, a clipboard history, arranging windows.
+
+### Milestones (210–211)
+210. **Recording a shortcut in the Mac app**: WebKit doesn't focus a clicked button, so the recorder never heard the keys. Heard on the window now.
+211. **Apps**: `src-tauri/src/apps.rs`, `capabilities/apps.json`, `shared/apps.ts`, `src/lib/apps.ts`, the rows in `Launcher.tsx`; `tests/apps.test.ts`. Added to the plan while building: a name typed in the other keyboard layout. Found while testing: the launcher and scratch windows made a device key they don't use, and could stand still on a Keychain question after a new build; they skip it.
+
+**As built**: tried in a test copy of the app with the real page: 112 apps listed in about 70 ms; opening Chess (cold), switching to it with the app's window open behind, and quitting it from ⌘K. Not tried live: Show in Finder. Not yet tried by hand in the installed app.

@@ -144,6 +144,7 @@ export function ShortcutsSheet({ onClose, section }: { onClose: () => void; sect
         </dl>
         <h4>Answers</h4>
         <ExampleTable rows={ANSWERS} />
+        {inMacApp() && <ExampleTable rows={[["saf", "in the launcher: any app on this Mac by its name; ↩ opens it or brings it forward, ⌘K shows it in Finder or quits it"]]} />}
         <h4>Words</h4>
         <TypedTable rows={WORDS} />
         <p className="muted small">One or two words typed alone also offer Look up. In the word view ↩ keeps a meaning as a flashcard in that language's note (Words/Polish words…).</p>

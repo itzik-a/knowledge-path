@@ -1,8 +1,23 @@
 /* One row of ⌘K and the Mac app's launcher (PLAN.md §26). No store here: the launcher window has none. */
+import { useEffect, useState } from "react";
+import { appIcon, iconNow } from "../lib/apps";
 import { Glyph } from "./LineIcons";
 import type { LaunchIcon, LaunchItem } from "../../shared/launch.ts";
 
+/** A Mac app's own icon (PLAN.md §53); its place stays empty until it comes. */
+function AppIcon({ path }: { path: string }) {
+  const [src, setSrc] = useState(() => iconNow(path));
+  useEffect(() => {
+    if (src !== undefined) return;
+    let on = true;
+    void appIcon(path).then((s) => { if (on) setSrc(s); });
+    return () => { on = false; };
+  }, [path, src]);
+  return src ? <img className="app-icon" src={src} alt="" draggable={false} /> : <span className="app-icon" aria-hidden="true" />;
+}
+
 export function LaunchIconView({ icon }: { icon: LaunchIcon }) {
+  if (typeof icon === "object" && "app" in icon) return <AppIcon key={icon.app} path={icon.app} />;
   return typeof icon === "string" ? <span aria-hidden="true"><Glyph value={icon} size={19} /></span> : <span className="swatch" style={{ background: icon.color }} />;
 }
 

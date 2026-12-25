@@ -24,7 +24,7 @@ Vite + React 19 + TypeScript. Node 22 (`.nvmrc`). On this Mac `npm start` runs `
 | [docs/cards-words-writing.md](docs/cards-words-writing.md) | Flashcards, words, Writing: `shared/{cards,cardmaker,words,writing,reflect,seeds,essay,drills,coach}.ts`, `views/{Review,Writing}.tsx` |
 | [docs/training.md](docs/training.md) | Training and the watch: `src/workout/`, `watch/` |
 | [docs/finance.md](docs/finance.md) | Finance: `src/finance/` |
-| [docs/launcher-and-mac.md](docs/launcher-and-mac.md) | Search, the launcher, the Mac app: `src/state/launch.ts`, `src/lib/search.ts`, `shared/{launch,calc,timezones,layout,expense,clip}.ts`, `src-tauri/` |
+| [docs/launcher-and-mac.md](docs/launcher-and-mac.md) | Search, the launcher, the Mac app: `src/state/launch.ts`, `src/lib/search.ts`, `shared/{launch,apps,calc,timezones,layout,expense,clip}.ts`, `src-tauri/` |
 | [docs/look-and-shell.md](docs/look-and-shell.md) | Look, views, settings, loading: `src/styles.css`, `src/App.tsx`, `src/views/`, themes, icons, `lazyPart`, the PWA files |
 
 ## Rules for changes

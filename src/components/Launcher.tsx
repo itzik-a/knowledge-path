@@ -1,10 +1,11 @@
 /* The Mac app's launcher (PLAN.md §26): the global shortcut (⌃⌥Space unless changed) opens it over whatever app is
    in front. A search field and rows, which the main window builds (src/state/launch.ts) and runs: what's found,
    pages and things to do by name, things to make from what's typed, Ask Claude and a web search; with nothing typed,
-   the link on the clipboard or in the front browser tab, what's going on and what I use most. ↑ ↓ choose, ↩ runs,
+   the link on the clipboard or in the front browser tab, what's going on and what I use most. The Mac's apps are found
+   and opened here, without the main window (PLAN.md §53). ↑ ↓ choose, ↩ runs,
    ⌘↩ asks Claude, ⌘K lists a row's other actions, Tab opens the capture form (components/QuickCapture.tsx), Esc
    closes; after a change, ⌘Z undoes it. It holds no vault: only the main window writes. */
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { LaunchCtx, LaunchItem } from "../../shared/launch.ts";
 import { isHttpUrl } from "../../shared/vault.ts";
 import { clipAsk, finRequest, isPanel, scratchShow, launchPreview, launchQuery, launchRun, launchUndo, mac, wordAsk, writeClipboard, type CaptureOpen } from "../lib/native";
@@ -21,6 +22,8 @@ import { LaunchRow } from "./LaunchRow";
 import { QuickCapture, type CaptureStart } from "./QuickCapture";
 import { newVersionOut } from "../lib/update";
 import { isAnswer, useAnswer } from "../lib/answers";
+import { appPath, appRows, withApps, type MacApp } from "../../shared/apps.ts";
+import { appDo, macApps, recentApps } from "../lib/apps";
 import { WordView, type WordHost, type WordStart } from "./WordView";
 
 interface Msg { text: string; undo?: boolean; error?: boolean }
@@ -46,7 +49,11 @@ export function Launcher() {
   const panel = isPanel();
   // a sum, a unit, a currency: worked out here, the first row (PLAN.md §28)
   const answer = useAnswer(q);
-  const rows = answer ? [answer, ...(items ?? [])] : items;
+  // the Mac's apps, listed again at each opening (PLAN.md §53): here before the main window answers
+  const [apps, setApps] = useState<MacApp[]>([]);
+  const found = useMemo(() => appRows(q, apps, recentApps(), Date.now()), [q, apps]);
+  const named = withApps(items, found);
+  const rows = answer ? [answer, ...(named ?? [])] : named;
   // the preview pane (PLAN.md §28): only in a window wide enough for it (an app build since §28)
   const [previewOn, togglePreview] = usePreviewPref();
   const wide = useMedia("(min-width: 800px)");
@@ -64,6 +71,7 @@ export function Launcher() {
   // each time the window opens: start again, with the clipboard and the front tab
   const fill = useCallback(async () => {
     const { invoke } = await mac();
+    void macApps().then(setApps);
     const o = await invoke<CaptureOpen | null>("capture_take");
     if (!o || o.seq === applied.current) { focus(); return; }
     applied.current = o.seq;
@@ -142,6 +150,18 @@ export function Launcher() {
     if (act?.copy != null) {
       // here, inside the key press: the clipboard wants it so
       try { await writeClipboard(act.copy); say({ text: "Copied" }, 900); } catch { say({ text: "Couldn't copy", error: true }); }
+      return;
+    }
+    const app = appPath(it);
+    if (app) {
+      const how = action ?? "open";
+      setBusy(true);
+      setMsg({ text: how === "quit" ? `Asking ${it.title} to quit…` : `Opening ${it.title}…` });
+      const err = await appDo(app, how);
+      setBusy(false);
+      // opened or shown in Finder: the Mac's side has put this window away
+      if (err) say({ text: err, error: true });
+      else if (how === "quit") say({ text: `Asked ${it.title} to quit` }, 900);
       return;
     }
     if (it.id === "cap:link" && action === "form") { setForm(formFor(it)); return; }
@@ -259,9 +279,9 @@ export function Launcher() {
             <label className="launcher-search">
               <IconSearch />
               <input ref={input} type="text" dir="auto" autoCapitalize="off" autoCorrect="off" spellCheck={false}
-                placeholder="Search, go to, or type to add…" aria-label="Search" value={q}
+                placeholder={apps.length ? "Search, open an app, or type to add…" : "Search, go to, or type to add…"} aria-label="Search" value={q}
                 aria-controls="launcher-results" aria-activedescendant={cur ? `lr-${sel}` : undefined}
-                onChange={(e) => { setQ(e.target.value); if (msg) { clearTimeout(closer.current); setMsg(null); } }} onKeyDown={onKey} />
+                onChange={(e) => { setQ(e.target.value); setSel(0); setMenu(null); if (msg) { clearTimeout(closer.current); setMsg(null); } }} onKeyDown={onKey} />
             </label>
             <div className={`launcher-split${pane ? " on" : ""}`}>
               <ul ref={list} id="launcher-results" className="search-results launcher-results" role="listbox">

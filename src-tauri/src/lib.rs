@@ -11,6 +11,7 @@
 //! no window, and closing or quitting the window leaves it running, without a Dock icon. The main window is then only
 //! hidden: its page answers the launcher.
 
+mod apps;
 mod stay;
 
 use std::{collections::{BTreeMap, BTreeSet}, fs, path::PathBuf, process::Command, sync::Mutex, thread, time::Duration};
@@ -528,6 +529,14 @@ fn close_capture(app: &AppHandle) {
   }
 }
 
+/// The launcher opened another app, which takes the focus by itself: only put away. While that app is still starting,
+/// this one has the focus and gives it back as usual.
+fn hand_over(app: &AppHandle) {
+  if !is_out(app, "capture") { return; }
+  if let Some(w) = app.get_webview_window("capture") { let _ = w.hide(); }
+  if stay::is_active() { give_back(app); } else { untuck(app, true); }
+}
+
 /// `scratch`: the scratch note's shortcut, else the launcher's.
 fn register_shortcut(app: &AppHandle, s: &str, scratch: bool) -> Result<(), String> {
   let sc: Shortcut = s.parse().map_err(|e| format!("{e}"))?;
@@ -1002,15 +1011,17 @@ fn window_state(background: bool) -> tauri_plugin_window_state::StateFlags {
   if background { f - F::FULLSCREEN } else { f }
 }
 
-/// capabilities/default.json again, for the page `base_url()` loads when that isn't the live site.
+/// capabilities/default.json and apps.json again, for the page `base_url()` loads when that isn't the live site.
 fn dev_capability(app: &AppHandle) {
   let base = base_url();
   if base.as_str() == LIVE { return; }
-  let Ok(v) = serde_json::from_str::<serde_json::Value>(include_str!("../capabilities/default.json")) else { return };
-  let mut c = tauri::ipc::CapabilityBuilder::new("dev").remote(format!("{}*", base.as_str()));
-  for w in v["windows"].as_array().into_iter().flatten().filter_map(|w| w.as_str()) { c = c.window(w); }
-  for p in v["permissions"].as_array().into_iter().flatten().filter_map(|p| p.as_str()) { c = c.permission(p); }
-  if let Err(e) = app.add_capability(c) { eprintln!("Couldn't allow {base}: {e}"); }
+  for (id, file) in [("dev", include_str!("../capabilities/default.json")), ("dev-apps", include_str!("../capabilities/apps.json"))] {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(file) else { continue };
+    let mut c = tauri::ipc::CapabilityBuilder::new(id).remote(format!("{}*", base.as_str()));
+    for w in v["windows"].as_array().into_iter().flatten().filter_map(|w| w.as_str()) { c = c.window(w); }
+    for p in v["permissions"].as_array().into_iter().flatten().filter_map(|p| p.as_str()) { c = c.permission(p); }
+    if let Err(e) = app.add_capability(c) { eprintln!("Couldn't allow {base}: {e}"); }
+  }
 }
 
 // ── the app ─────────────────────────────────────────────────────────────────
@@ -1034,7 +1045,7 @@ pub fn run() {
     .invoke_handler(tauri::generate_handler![
       mac_info, set_shortcut, set_browser_link, set_always, try_browser_link, tray_status, capture_take, capture_done, capture_open_app, quit_now, mac_log,
       scratch_show, scratch_hide, open_take, follow_map_link, apple_books, kindle_open, kindle_run, kindle_close, kindle_data,
-      keychain_get, keychain_set
+      keychain_get, keychain_set, apps::apps_list, apps::app_icon, apps::app_do
     ])
     .setup(move |app| {
       let h = app.handle().clone();
@@ -1069,6 +1080,7 @@ pub fn run() {
         .show_menu_on_left_click(true)
         .build(&h)?;
 
+      app.manage(apps::Known::default());
       app.manage(Shell {
         prefs: Mutex::new(prefs.clone()),
         tray_menu, capture_item, scratch_item, cards_item, fast_item,

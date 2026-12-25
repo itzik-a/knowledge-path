@@ -2704,6 +2704,9 @@ html.scratch-page, html.scratch-page body, html.scratch-page #root { height: 100
 .launch-preview.cmd { display: grid; align-content: start; justify-items: start; gap: 6px; padding-top: 28px; }
 .launch-preview.cmd .lp-icon { font-size: 28px; line-height: 1; }
 .launch-preview.cmd .lp-icon .swatch { width: 22px; height: 22px; }
+.app-icon { display: block; width: 24px; height: 24px; object-fit: contain; }
+.launcher-results .sr-icon:has(.app-icon) { padding-top: 0; }
+.launch-preview.cmd .lp-icon .app-icon { width: 64px; height: 64px; }
 .launch-preview.cmd p { margin: 0; overflow-wrap: anywhere; }
 .search-dlg.has-preview { max-width: 980px; }
 .search-dlg.has-preview .launcher-split.on { height: min(62dvh, 560px); }

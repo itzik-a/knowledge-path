@@ -28,10 +28,11 @@ tauri-plugin-deep-link = "2"
 # the device's secrets and passphrase in the macOS Keychain (keychain_get / keychain_set in lib.rs)
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework = "3"
-# the launcher without the app's window (stay.rs): the app in front, the Dock's Quit; the versions Tauri uses
+base64 = "0.23"
+# the launcher without the app's window (stay.rs), the Mac's apps in it (apps.rs): the app in front, the Dock's Quit; the versions Tauri uses
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSApplication", "NSResponder", "NSRunningApplication", "NSWindow", "NSWorkspace"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAppleEventDescriptor", "NSAppleEventManager"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "objc2-core-foundation", "NSApplication", "NSBitmapImageRep", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSResponder", "NSRunningApplication", "NSWindow", "NSWorkspace"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSAppleEventDescriptor", "NSAppleEventManager", "NSArray", "NSData", "NSDictionary", "NSFileManager", "NSGeometry", "NSString", "NSURL"] }
 
 [profile.release]
 codegen-units = 1

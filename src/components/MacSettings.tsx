@@ -69,7 +69,7 @@ export function MacSection() {
         <button type="button" className={`btn ghost shortcut-btn${recording === "launcher" ? " on" : ""}`} onClick={() => record("launcher")}>
           {recording === "launcher" ? "Press the new shortcut… (Esc cancels)" : info?.shortcutLabel ?? "…"}
         </button>
-        <span className="muted small">Opens the launcher over any app: search, save a link or a note, sums, time zones, an expense, Claude on the clipboard. It needs at least one of ⌃ ⌥ ⇧ ⌘. To take keys another app uses (⌘Space: Raycast or Spotlight), change them there first.</span>
+        <span className="muted small">Opens the launcher over any app: search, open an app, save a link or a note, sums, time zones, an expense, Claude on the clipboard. It needs at least one of ⌃ ⌥ ⇧ ⌘. To take keys another app uses (⌘Space: Raycast or Spotlight), change them there first.</span>
       </div>
       {info?.scratchShortcutLabel && (
         <div className="field">

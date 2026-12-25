@@ -98,12 +98,12 @@ export const byFrecency = (list: Recent[], now: number) => [...list].sort((a, b)
 
 // ── rows ─────────────────────────────────────────────────────────────────────
 
-/** An emoji, or a topic's colour (a CSS colour) drawn as a swatch. */
-export type LaunchIcon = string | { color: string };
+/** An emoji, a topic's colour (a CSS colour) drawn as a swatch, or the icon of the Mac's app at a path (PLAN.md §53). */
+export type LaunchIcon = string | { color: string } | { app: string };
 
 /** One row of the launcher or ⌘K. Plain data: the Mac app sends rows between its two windows. */
 export interface LaunchItem {
-  /** what it is: "doc:<path>", "topic:<id>", "go:<page>", "habit:<path>", "fast:<path>", "new:<what>", "cap:link", "ask", "web:<engine>", "word:look" (opens the word view), "word:save" */
+  /** what it is: "doc:<path>", "topic:<id>", "go:<page>", "habit:<path>", "fast:<path>", "new:<what>", "cap:link", "ask", "web:<engine>", "word:look" (opens the word view), "word:save", "app:<path>" (the Mac's app; shared/apps.ts) */
   id: string;
   icon: LaunchIcon;
   title: string;

@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "apps",
+  "description": "The launcher window (the live site) may list this Mac's apps, show their icons, and open, reveal or quit one of them (PLAN.md §53; src/apps.rs, which takes only an app from its own list). The main and scratch windows can't.",
+  "windows": ["capture"],
+  "remote": { "urls": ["https://minervault-hub.pages.dev/*"] },
+  "permissions": ["allow-apps-list", "allow-app-icon", "allow-app-do"]
+}
