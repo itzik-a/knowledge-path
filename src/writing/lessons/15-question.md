@@ -29,7 +29,7 @@ An insight note says *what you think*. An essay asks *what follows, or why, or w
 
 ## In the app
 
-A new mini essay starts at the **question** stage. Put the question in the title for now; it becomes a claim once you know your answer. Link the insight note it grows from.
+On an insight note's page, **Start a mini essay** offers the lines of its "Still unclear" as questions, and the essay links back to the note. It starts at the **question** stage, with the question for a title; that becomes a claim once you know your answer.
 
 ## Your exercise
 

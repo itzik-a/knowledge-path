@@ -78,6 +78,7 @@ ${[
     ["Writing is good, thinking is better. Cleverness is good, patience is better.", "Kamala"],
     ["When someone is seeking, it happens quite easily that he only sees the thing that he is seeking.", "Govinda"],
     ["Gentleness is stronger than severity, water is stronger than rock, love is stronger than force.", "Govinda"],
+    ["He had learnt that a man can listen for years and hear only himself, and that the day he stops wanting an answer the water begins to speak, and then the stones, and at last the people he had walked past.", "The Ferryman"],
     ["Time is not real; the river taught him that.", "Om"],
   ].map(([q, c]) => `> ${q}\n${c}`).join("\n\n")}`);
   put("Resources/The Stranger.md", { type: "book", author: "Albert Camus", status: "done", progress: 100, applebooks: "AUDIT-APPLE-2", finished: "2025-08-14", added: dayISO(-200) }, "");
@@ -178,6 +179,8 @@ ${[
     "A walk fixes my mood faster than a nap. A nap leaves me groggy; a walk leaves me awake and calm.\n");
   put(`Writing/Drills/${dayISO(0)} Cut it.md`, { writing: "drill", drill: "cut", inbox: false, created: dayISO(0) },
     "## Before\n\nI think that it is probably the case that most people, if they are honest with themselves, are not actually very good at resting at all.\n\n## After\n\nMost people are bad at resting.\n");
+  put(`Writing/Drills/${dayISO(0)} Franklin's imitation.md`, { writing: "drill", drill: "franklin", inbox: false, created: dayISO(0) },
+    "## Notes on the passage\n\n- river, everywhere\n\n## From my notes\n\nThe river is in every place at the same time.\n\n## The original\n\nIt comes here when you compare.\n\n## Two things I learned\n\n1. \n2. \n");
   f[".hub/writing/drafts/e5f6a7b8/" + dayISO(-5) + "T09-30-00.md"] = "## Outline\n\n1. Rest is hard.\n\n## Draft\n\nMost of us are bad at resting. We take an afternoon off and wonder why we feel worse.\n";
   f[".hub/writing/feedback/e5f6a7b8.json"] = JSON.stringify({ kind: "essay", title: "Why rest is hard", rounds: [{ at: dayISO(-1) + "T20:15", model: "claude-sonnet-5-5", self: { claim: 4, support: 3, order: 3, plain: 3 },
     result: { mode: "feedback", out: { scores: [{ id: "claim", score: 3, why: "The claim is clear by the second paragraph." }, { id: "support", score: 2, why: "One example; a sceptic needs more." }, { id: "order", score: 3, why: "Each paragraph moves on." }, { id: "plain", score: 3, why: "Mostly short sentences." }],

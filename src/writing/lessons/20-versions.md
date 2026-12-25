@@ -38,7 +38,7 @@ Don't do every sentence of everything. Use it on:
 
 ## In the app
 
-On an essay, select a sentence and choose **Three versions** (the sentence workbench): write your versions under the original, pick one, and it replaces the sentence. The drill of the same name gives you one of your own sentences to practise on.
+On an essay's page, mini or long, open the **Sentence workbench** and pick a paragraph: write your versions under each sentence that matters, pick the best, and **Put it in the draft**. The drill **Three versions** is the same exercise on one sentence you bring.
 
 ## Your exercise
 

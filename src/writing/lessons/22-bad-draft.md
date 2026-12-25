@@ -24,11 +24,11 @@ There's also a practical reason. Until the whole draft exists, you don't know wh
 
 ## In the app
 
-The article's stage moves from **question** to **draft** when you start the draft. The word count shows your progress against the target plus 25%. Take a **snapshot** when the draft is done: in a week you'll want to compare it with the finished version, to see how much revising changed.
+Move the article's stage from **Question** to **Draft** when you start. The word count shows your progress against the target plus 25%. Take a **snapshot** when the draft is done: in a week you'll want to compare it with the finished version, to see how much revising changed.
 
 ## Your exercise
 
-Write the whole draft this week, in daily sessions, following your outline. Ignore quality. When it's done, mark the date (the page does it when you choose "Draft done"): the next lesson starts with leaving it alone.
+Write the whole draft this week, in daily sessions, following your outline. Ignore quality. When it's done, mark the date (the page does it when you choose **The draft is done**): the next lesson starts with leaving it alone.
 
 ## Cards
 How much should a first draft be, compared with the final length?::About 25% longer, because cutting is easier than adding.

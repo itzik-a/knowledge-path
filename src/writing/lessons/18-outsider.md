@@ -24,7 +24,7 @@ Pinker recommends what he calls **classic style**: writing as if you're showing 
 
 ## A reader on demand
 
-When there's no friend at hand, the app's coach has a **Naive reader** mode: Claude reads your piece as an intelligent outsider and tells you **what it understood and where it got lost**, without rewriting anything. It's only a stand-in for a human reader, but it catches the obvious gaps.
+When there's no friend at hand, the app's coach has **A new reader**: Claude reads your piece as an intelligent outsider and tells you **what it understood and where it got lost**, without rewriting anything. It's only a stand-in for a human reader, but it catches the obvious gaps.
 
 ## An example
 

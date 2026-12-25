@@ -2,8 +2,8 @@
    vault when first opened, and new writing pieces. The course itself is shared/writing.ts. */
 import { useMemo } from "react";
 import { isPrivate, isSealed } from "../../shared/private.ts";
-import { ESSAY_STAGES, essayId, rebuildBody, replaceParagraph, snapDir, snapPath, snapStamp, stagePatch, type EssayStage } from "../../shared/essay.ts";
-import { KERNEL_SETS, drillBody, kernelBlock, kernelSet, withSection } from "../../shared/drills.ts";
+import { ESSAY_STAGES, essayId, rebuildBody, reorderDraft, replaceParagraph, snapDir, snapPath, snapStamp, stagePatch, type EssayStage } from "../../shared/essay.ts";
+import { KERNEL_SETS, drillBody, hasOriginal, kernelBlock, kernelSet, passagePath, withSection } from "../../shared/drills.ts";
 import { droppedLine, findSeedLine, grownLine, seedTitle, type Seed } from "../../shared/seeds.ts";
 import { journalPath, setBody, setFrontmatter, splitFrontmatter, todayISO } from "../../shared/vault.ts";
 import { coursePosition, type Position } from "../../shared/course.ts";
@@ -163,6 +163,8 @@ export function removeSource(path: string, link: string) {
 export const checkAgainstSources = (path: string) => patchUndo(path, { checked: todayISO() });
 export const closeTheBook = (path: string) => patchUndo(path, { checked: undefined });
 
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, "0")).join("");
+
 // ── essays ──────────────────────────────────────────────────
 export function setEssayStage(path: string, stage: EssayStage) {
   const c = readFile(path);
@@ -196,7 +198,7 @@ export function saveSnapshot(path: string): boolean {
   if (isPrivate(c)) { showToast("Locked pieces have no snapshots"); return false; }
   let id = essayId(fm);
   if (!id) {
-    id = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, "0")).join("");
+    id = newId();
     writeFile(path, setFrontmatter(c, { id }));
   }
   const at = snapPath(id, localStamp());
@@ -220,15 +222,15 @@ export function deleteSnapshot(snap: string) {
   showToast("Snapshot deleted", { label: "Undo", run: () => writeFile(snap, text) });
 }
 
-/** Rebuild an article from memory: a snapshot first (unless locked), then a new empty outline and draft with the old
-    ones kept under `## Old draft`; `rebuilt:` today. */
-export function rebuildArticle(path: string) {
+/** Rebuild an article from memory: a snapshot first (unless locked), then the outline just written without looking, a
+    draft with a heading for each of its sentences, and the old ones under `## Old draft`; `rebuilt:` today. */
+export function rebuildArticle(path: string, outline: string[]) {
   const c = readFile(path);
   if (c == null) return;
   if (!isPrivate(c)) saveSnapshot(path);
   const now = readFile(path)!;
-  writeFile(path, setFrontmatter(setBody(now, rebuildBody(splitFrontmatter(now).body)), { rebuilt: todayISO(), stage: "revise" }));
-  showToast("Write the new outline from memory, then rebuild the draft from the old one's best parts", { label: "Undo", run: () => writeFile(path, now) });
+  writeFile(path, setFrontmatter(setBody(now, rebuildBody(splitFrontmatter(now).body, outline)), { rebuilt: todayISO(), stage: "revise" }));
+  showToast("Now fill each heading from the old draft's best parts, and cut the rest", { label: "Undo", run: () => writeFile(path, now) });
 }
 
 /** The sentence workbench's choice: one paragraph of the draft rewritten. */
@@ -237,8 +239,19 @@ export function replaceDraftParagraph(path: string, old: string, next: string): 
   if (c == null) return false;
   const body = replaceParagraph(splitFrontmatter(c).body, old, next);
   if (body == null) { showToast("That paragraph has changed since; open the workbench again"); return false; }
-  writeFile(path, setBody(c, body));
+  writeFile(path, setFrontmatter(setBody(c, body), { versions: todayISO() }));
   showToast("Paragraph rewritten", { label: "Undo", run: () => writeFile(path, c) });
+  return true;
+}
+
+/** The reverse outline's new order, put into the draft. */
+export function reorderParagraphs(path: string, order: number[]): boolean {
+  const c = readFile(path);
+  if (c == null) return false;
+  const body = reorderDraft(splitFrontmatter(c).body, order);
+  if (body == null) { showToast("The draft has changed since; check the order again"); return false; }
+  writeFile(path, setBody(c, body));
+  showToast("The draft is in the new order", { label: "Undo", run: () => writeFile(path, c) });
   return true;
 }
 
@@ -252,6 +265,28 @@ export function createDrill(kind: DrillKind): string {
     fm: { writing: "drill", drill: kind, kernel: kind === "combine" ? n % KERNEL_SETS.length : undefined, inbox: false },
     body: drillBody(kind, n),
   });
+}
+
+/** Franklin's imitation: the passage to imitate, kept beside the note so it can be hidden; `from` the page it's in. */
+export function setPassage(path: string, text: string, from?: string) {
+  const c = readFile(path);
+  if (c == null || !text.trim()) return;
+  const id = essayId(splitFrontmatter(c).fm) ?? newId();
+  writeFile(passagePath(id), text.trim() + "\n");
+  writeFile(path, setFrontmatter(c, { id, sources: from ? [`[[${from}]]`] : undefined, hidden: undefined }));
+}
+export const passageOf = (fm: Record<string, unknown>): string | undefined => { const id = essayId(fm); return id ? readFile(passagePath(id))?.trim() || undefined : undefined; };
+/** Put the passage away (or take it out again). */
+export const hidePassage = (path: string, hide: boolean) => patchUndo(path, { hidden: hide ? todayISO() : undefined }, hide ? "Hidden. Write it from your notes, tomorrow if you can" : undefined);
+/** Compare: the passage goes into the note under `## The original`. */
+export function comparePassage(path: string) {
+  const c = readFile(path);
+  if (c == null) return;
+  const { fm, body } = splitFrontmatter(c);
+  const text = passageOf(fm);
+  if (!text || hasOriginal(body)) return;
+  const has = /^##\s+The original\s*$/im.test(body);
+  writeFile(path, setBody(c, has ? withSection(body, "The original", text) : `${body.trimEnd()}\n\n## The original\n\n${text}\n`));
 }
 
 /** Combining: the next set of short sentences in place of these. */
@@ -308,16 +343,32 @@ export function seedToToday(s: Seed): string | undefined {
 /** The weekly review of seeds is done for today. */
 export const seedsReviewed = () => setWritingPrefs({ reviewed: todayISO() });
 
-/** A new essay (`Writing/Essays/`): a mini essay (one claim, ~300 words) or an article (Peterson's process). */
-export function createEssay(form: EssayForm, o: { title?: string; from?: string } = {}): string {
+/** A new essay (`Writing/Essays/`): a mini essay (one claim, ~300 words) or an article (Peterson's process). `from`: the
+    piece it grows from (an insight note, a mini essay), linked in `from:`; `sources` its reading list to start with. */
+export function createEssay(form: EssayForm, o: { title?: string; from?: string; sources?: string[]; private?: boolean } = {}): string {
   const mini = form === "mini";
   return createNote({
     title: o.title?.trim() || (mini ? "New mini essay" : "New article"),
     folder: ESSAYS_DIR,
+    private: o.private,
     fm: {
       writing: "essay", form, stage: "question", target: mini ? 300 : 800,
-      from: o.from ? [`[[${o.from}]]`] : undefined, inbox: false,
+      from: o.from ? [`[[${o.from}]]`] : undefined, sources: o.sources?.length ? o.sources : undefined, inbox: false,
     },
     body: mini ? "" : "\n\n## Outline\n\n1. \n\n## Draft\n\n",
   });
+}
+
+/** An essay grown from another piece: a mini essay from an insight note (`question` its title), an article from a mini
+    essay (which joins its reading list, with what the mini essay read and grew from). From a locked piece it's locked. */
+export function essayFrom(path: string, form: EssayForm, question?: string): string | undefined {
+  const c = readFile(path);
+  if (c == null || isSealed(c)) return undefined;
+  const { fm } = splitFrontmatter(c);
+  const name = linkName(path), locked = isPrivate(c);
+  const title = question ?? (form === "article" && !locked ? `${name}, the article` : undefined);
+  const next = createEssay(form, { title, from: name, private: locked || undefined,
+    sources: form === "article" ? [...new Set([`[[${name}]]`, ...strs(fm.from), ...strs(fm.sources)])] : undefined });
+  showToast(form === "article" ? "An article from the mini essay" : "A mini essay from the insight", { label: "Undo", run: () => removeFile(next) });
+  return next;
 }

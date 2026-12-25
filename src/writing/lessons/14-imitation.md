@@ -29,11 +29,11 @@ Pick passages of 100–250 words from writers you'd like to sound more like: ess
 ## How to do it in the app
 
 The drill **Franklin's imitation**:
-1. Pick a passage (from your highlights, or paste one).
-2. Write a hint per sentence, a few words each.
-3. The app **hides the passage**. Come back later, or the next day if you can.
+1. **Pick a passage** (from your highlights, or paste one).
+2. Write a hint per sentence, a few words each, under *Notes on the passage*.
+3. **Hide the passage**. Come back later, or the next day if you can.
 4. Rewrite it from your hints.
-5. The app shows **both side by side**. Write down two things you learned.
+5. **Compare with the original**: it comes back under your version, with the differences marked. Write down two things you learned.
 
 ## Your exercise
 

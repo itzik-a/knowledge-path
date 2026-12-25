@@ -3263,6 +3263,20 @@ button.write-tick { border: 1px solid var(--line); background: none; padding: 0;
 .write-fold-btn { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .write-fold-btn .chev { transition: transform .15s; }
 .write-fold-btn[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.reflect-timer [role="timer"] { font-variant-numeric: tabular-nums; }
+.rebuilding .note-card-main { visibility: hidden; }
+.write-passage { margin: 0; padding: 10px 12px; border-inline-start: 3px solid var(--accent); background: var(--surface); border-radius: 10px; white-space: pre-wrap; line-height: 1.6; }
+.write-passages .item-link { width: 100%; text-align: start; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.write-passage-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.write-from { margin: 0; }
+.write-from a, .write-from > span + span { margin-inline-end: 8px; }
+.write-from a { display: inline-block; padding: 12px 0; margin-block: -12px; }
+.write-rev li > .grow { display: grid; gap: 4px; }
+.write-rev li { display: flex; align-items: center; gap: 6px; }
+.write-rev { list-style: none; }
+.write-outline ol.write-rev { padding: 0; gap: 10px; }
+.write-rev-move { display: flex; flex: none; }
+.write-panel .text-input, .write-rev .text-input { background: var(--surface); }
 .write-missed { margin: 10px 0 0; }
 .write-next { align-items: center; }
 .coach-self { display: grid; gap: 8px; }

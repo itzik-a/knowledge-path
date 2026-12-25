@@ -4,18 +4,18 @@ import { useMemo, useState, type ReactNode } from "react";
 import { resolve, type Doc, type Index } from "../../../shared/index.ts";
 import { extractLinks } from "../../../shared/vault.ts";
 import {
-  ESSAY_STAGES, REST_DAYS, diffCounts, draftOf, draftParagraphs, draftWords, essayStageOf, outlineItems, outlineRange, restedDays, reverseOutline,
-  snapStamp, splitSentences, wordDiff,
+  ESSAY_STAGES, REST_DAYS, diffCounts, draftOf, draftParagraphs, draftWords, essayStageOf, outlineItems, outlineRange, readingRange, restedDays, reverseOutline,
+  snapStamp, splitSentences, unclearQuestions, wordDiff,
 } from "../../../shared/essay.ts";
 import { todayISO } from "../../../shared/vault.ts";
 import { DRILLS, LESSONS, STAGES, essayFormOf, insightChecks, pieceOf, sectionText, stageOf, targetOf } from "../../../shared/writing.ts";
-import { drillMeasure, longWords, type DrillMeasure } from "../../../shared/drills.ts";
+import { drillMeasure, hasOriginal, longWords, type DrillMeasure } from "../../../shared/drills.ts";
 import { shortDate } from "../../lib/dates";
 import { useNarrow } from "../../lib/narrow";
-import { docHref } from "../../lib/route";
+import { docHref, go } from "../../lib/route";
 import { readFile, useVault } from "../../state/store";
 import {
-  addSource, checkAgainstSources, closeTheBook, deleteSnapshot, nextKernelSet, openLesson, rebuildArticle, removeSource, replaceDraftParagraph, restoreSnapshot, saveSnapshot, setEssayGoal, setEssayStage,
+  addSource, checkAgainstSources, closeTheBook, comparePassage, deleteSnapshot, essayFrom, hidePassage, nextKernelSet, openLesson, passageOf, removeSource, reorderParagraphs, replaceDraftParagraph, restoreSnapshot, saveSnapshot, setEssayGoal, setEssayStage,
   setEssayTarget, setLessonDone, setStage, snapshotsOf, toggleCheck,
 } from "../../state/writing";
 import { IconCheck, IconClose, IconMore, IconSpark } from "../Icons";
@@ -26,7 +26,7 @@ export function WritingPanel({ d, ix }: { d: Doc; ix: Index }) {
   const kind = pieceOf(d.fm);
   if (kind === "lesson") return <LessonBar d={d} />;
   if (kind === "insight") return <InsightPanel d={d} ix={ix} />;
-  if (kind === "essay") return <EssayPanel d={d} />;
+  if (kind === "essay") return <EssayPanel d={d} ix={ix} />;
   if (kind === "drill") return <DrillPanel d={d} ix={ix} />;
   return null;
 }
@@ -55,6 +55,7 @@ function PanelHead({ name, sum, open, toggle, d }: { name: string; sum: ReactNod
 
 // ── a drill ─────────────────────────────────────────────────
 function DrillPanel({ d, ix }: { d: Doc; ix: Index }) {
+  useVault(); // a passage is a .hub file
   const kind = DRILLS.find((x) => x.id === d.fm.drill);
   const [diff, setDiff] = useState(false);
   const [open, toggle] = useFold();
@@ -78,11 +79,42 @@ function DrillTools({ d, ix, kind, m, hard, diff, setDiff }: { d: Doc; ix: Index
         <span className="small">{m.text}</span>
         <span className="grow" />
         {kind.id === "combine" && <button type="button" className="btn ghost sm" onClick={() => nextKernelSet(d.path)}>Another set</button>}
-        {kind.id === "franklin" && sectionText(d.body, "The original") && <button type="button" className="btn ghost sm" aria-pressed={diff} onClick={() => setDiff((x) => !x)}>Compare with the original</button>}
+        {kind.id === "franklin" && hasOriginal(d.body) && <button type="button" className="btn ghost sm" aria-pressed={diff} onClick={() => setDiff((x) => !x)}>Mark the differences</button>}
       </div>
+      {kind.id === "franklin" && !hasOriginal(d.body) && <Passage d={d} onCompare={() => { comparePassage(d.path); setDiff(() => true); }} />}
       {hard.length > 0 && <p className="small muted">Words an outsider may stumble on: {hard.join(", ")}</p>}
       {kind.id === "summary" && <Sources d={d} ix={ix} sources={Array.isArray(d.fm.sources) ? d.fm.sources.map(String) : []} checked={typeof d.fm.checked === "string" ? d.fm.checked : undefined} />}
       {diff && <FranklinDiff body={d.body} />}
+    </>
+  );
+}
+
+/** Franklin's passage: read it and take notes, put it away, write it, then compare. */
+function Passage({ d, onCompare }: { d: Doc; onCompare: () => void }) {
+  const text = passageOf(d.fm);
+  const pick = () => openSheet({ kind: "passage", path: d.path });
+  if (!text) return <div className="btn-row"><button type="button" className="btn sm primary" onClick={pick}>Pick a passage</button><span className="muted small">from your highlights, or paste one</span></div>;
+  const hidden = typeof d.fm.hidden === "string" ? d.fm.hidden : undefined;
+  if (!hidden) {
+    return (
+      <>
+        <blockquote className="write-passage" dir="auto">{text}</blockquote>
+        <p className="muted small">Under Notes on the passage, a hint for each sentence, a few words each. Then put it away.</p>
+        <div className="btn-row">
+          <button type="button" className="btn sm primary" onClick={() => hidePassage(d.path, true)}>Hide the passage</button>
+          <button type="button" className="btn ghost sm" onClick={pick}>Another one</button>
+        </div>
+      </>
+    );
+  }
+  const mine = drillMeasure("franklin", d.body).text.includes("from memory");
+  return (
+    <>
+      <p className="muted small">Put away {hidden === todayISO() ? "today" : shortDate(hidden)}. Write it again from your notes, tomorrow if you can, then compare.</p>
+      <div className="btn-row">
+        <button type="button" className="btn sm primary" disabled={!mine} onClick={onCompare}>Compare with the original</button>
+        <button type="button" className="btn ghost sm" onClick={() => hidePassage(d.path, false)}>Show it again</button>
+      </div>
     </>
   );
 }
@@ -102,7 +134,7 @@ function FranklinDiff({ body }: { body: string }) {
 // ── an essay ────────────────────────────────────────────────
 const TARGETS = [300, 500, 800, 1200, 1500, 2000, 3000];
 
-function EssayPanel({ d }: { d: Doc }) {
+function EssayPanel({ d, ix }: { d: Doc; ix: Index }) {
   useVault(); // snapshots are .hub files: follow every change
   const form = essayFormOf(d.fm);
   const stage = essayStageOf(d.fm);
@@ -112,6 +144,7 @@ function EssayPanel({ d }: { d: Doc }) {
   const [editGoal, setEditGoal] = useState(false);
   const [goalText, setGoalText] = useState(goal);
   const [outline, setOutline] = useState(false);
+  const [bench, setBench] = useState(false);
   const [compare, setCompare] = useState<string | null>(null);
   const snaps = snapshotsOf(d.fm);
   const info = ESSAY_STAGES.find((s) => s.id === stage)!;
@@ -119,9 +152,12 @@ function EssayPanel({ d }: { d: Doc }) {
   const head = <PanelHead name={form === "mini" ? "Mini essay" : "Article"} open={open} toggle={toggle} d={d}
     sum={goal || stage !== "question" || words > 0 ? `${info.name} · ${words.toLocaleString("en-GB")} of ${target.toLocaleString("en-GB")} words` : "Write your goal first"} />;
   if (!open) return <div className="write-panel">{head}</div>;
+  const from = links(d.fm.from), sources = links(d.fm.sources);
+  const [least, most] = readingRange(target);
   return (
     <div className="write-panel">
       {head}
+      {from.length > 0 && <p className="small write-from"><span className="muted">Grew from</span> {from.map((l) => <SourceLink key={l} ix={ix} path={d.path} link={l} />)}</p>}
       <div className="write-panel-row">
         <Seg label="Stage" className="write-stage" value={stage} onChange={(id) => setEssayStage(d.path, id)}
           options={ESSAY_STAGES.map((s) => ({ id: s.id, label: s.name }))} />
@@ -136,7 +172,7 @@ function EssayPanel({ d }: { d: Doc }) {
       ) : goal ? (
         <button type="button" className="write-goal-line" onClick={() => { setGoalText(goal); setEditGoal(true); }}><b className="small">Goal</b> <span dir="auto">{goal}</span></button>
       ) : (
-        <button type="button" className="btn ghost sm write-goal-set" onClick={() => { setGoalText(""); setEditGoal(true); }}>Write your goal for this piece first</button>
+        <button type="button" className="btn ghost sm write-goal-set" onClick={() => { setGoalText(""); setEditGoal(true); }}>{stage === "done" ? "Add a goal" : "Write your goal for this piece first"}</button>
       )}
       <div className="write-panel-row">
         <span className="progress write-words-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, (words / target) * 100)}%` }} /></span>
@@ -145,37 +181,40 @@ function EssayPanel({ d }: { d: Doc }) {
       </div>
       <div className="btn-row write-essay-tools">
         <button type="button" className="btn ghost sm" aria-pressed={outline} onClick={() => setOutline((o) => !o)}>Reverse outline</button>
+        {words > 0 && <button type="button" className="btn ghost sm" aria-pressed={bench} onClick={() => setBench((b) => !b)}>Sentence workbench</button>}
         {!d.private && <button type="button" className="btn ghost sm" onClick={() => saveSnapshot(d.path)}>Keep a snapshot</button>}
         {snaps.length > 0 && (
           <Menu label="Compare with a snapshot" text={`Compare · ${snaps.length}`} items={snaps.map((x) => ({ label: snapLabel(x.stamp), checked: compare === x.path, run: () => setCompare(x.path) }))} />
         )}
+        {form === "mini" && words > 0 && (stage === "revise" || stage === "done") && <button type="button" className="btn ghost sm" onClick={() => { const p = essayFrom(d.path, "article"); if (p) go(docHref(p)); }}>Grow into an article</button>}
       </div>
-      {form === "article" && <ArticleSteps d={d} target={target} words={words} />}
-      {outline && <ReverseOutline body={d.body} />}
+      {outline && <ReverseOutline d={d} />}
+      {bench && <Workbench d={d} onClose={() => setBench(false)} />}
       {compare && <Compare d={d} snap={compare} onClose={() => setCompare(null)} />}
+      {form === "article" && <ArticleSteps d={d} target={target} words={words} sources={sources.length} />}
+      <Sources d={d} ix={ix} sources={sources} list={form === "article" ? `${sources.length} of ${least}–${most}` : sources.length ? String(sources.length) : ""} />
     </div>
   );
 }
 
 // ── an article, Peterson's way ──────────────────────────────
-function ArticleSteps({ d, target, words }: { d: Doc; target: number; words: number }) {
-  const [bench, setBench] = useState(false);
+function ArticleSteps({ d, target, words, sources }: { d: Doc; target: number; words: number; sources: number }) {
   const outline = outlineItems(d.body).length;
-  const [min, max] = outlineRange(target);
+  const [min, max] = outlineRange(target), [least, most] = readingRange(target);
   const rested = restedDays(d.fm, todayISO());
   const rebuilt = typeof d.fm.rebuilt === "string";
   const drafted = rested != null;
   const steps: { name: string; what: string; ok: boolean; act?: ReactNode }[] = [
     { name: "A question that grips you", what: "the title, as a question you want answered", ok: d.title.trim().length > 0 && !/^new article$/i.test(d.title.trim()) },
+    { name: `A reading list: ${sources} of ${least}–${most} sources`, what: "about 5–10 per 1,000 words; your insight notes count", ok: sources >= least },
     { name: `Outline: ${outline} of ${min}–${max} sentences`, what: "one sentence per paragraph to come, in order", ok: outline >= min },
     { name: `A bad draft: ${words.toLocaleString("en-GB")} of ~${Math.round(target * 1.25).toLocaleString("en-GB")} words`, what: "a paragraph per outline sentence, fast, a quarter too long; you'll cut", ok: words >= target,
       act: !drafted && words > 0 ? <button type="button" className="btn ghost sm" onClick={() => setEssayStage(d.path, "revise")}>The draft is done</button> : undefined },
-    { name: "Three versions of each sentence", what: "rewrite each sentence three different ways, keep the best", ok: false,
-      act: words > 0 ? <button type="button" className="btn ghost sm" aria-pressed={bench} onClick={() => setBench((b) => !b)}>Sentence workbench</button> : undefined },
+    { name: "Three versions of the sentences that matter", what: "the claim, each paragraph's first and last, any that sound flat", ok: typeof d.fm.versions === "string" },
     { name: rested == null ? `Rest ${REST_DAYS} days` : rested >= REST_DAYS ? `Rested ${rested} days` : `Resting: ${REST_DAYS - rested} more day${REST_DAYS - rested === 1 ? "" : "s"}`,
       what: "come back to it as a reader, not the writer", ok: rested != null && rested >= REST_DAYS },
     { name: "Rebuild from memory", what: "a new outline without looking, then the draft rebuilt from the old one's best parts", ok: rebuilt,
-      act: drafted ? <button type="button" className="btn ghost sm" onClick={() => rebuildArticle(d.path)}>{rebuilt ? "Rebuild again" : "Rebuild"}</button> : undefined },
+      act: drafted ? <button type="button" className="btn ghost sm" onClick={() => openSheet({ kind: "rebuild", path: d.path })}>{rebuilt ? "Rebuild again" : rested! < REST_DAYS ? "Rebuild anyway" : "Rebuild"}</button> : undefined },
   ];
   return (
     <div className="write-article">
@@ -189,7 +228,6 @@ function ArticleSteps({ d, target, words }: { d: Doc; target: number; words: num
           </li>
         ))}
       </ol>
-      {bench && <Workbench d={d} onClose={() => setBench(false)} />}
     </div>
   );
 }
@@ -243,13 +281,50 @@ function Workbench({ d, onClose }: { d: Doc; onClose: () => void }) {
 
 const snapLabel = (stamp: string) => `${shortDate(stamp.slice(0, 10))} ${stamp.slice(11, 16)}`;
 
-function ReverseOutline({ body }: { body: string }) {
-  const lines = reverseOutline(draftOf(body));
-  if (!lines.length) return <p className="muted small">The reverse outline lists each paragraph's first sentence once there's a draft.</p>;
+/** My lines for a draft's paragraphs, until the app is closed (never written down: the essay may be locked). */
+const myLines = new Map<string, { paras: string[]; lines: string[] }>();
+
+/** The reverse outline (lesson 17): each paragraph's first sentence, my own line on what it does, and a new order to put
+    the draft in. */
+function ReverseOutline({ d }: { d: Doc }) {
+  const paras = useMemo(() => draftParagraphs(d.body), [d.body]);
+  const firsts = useMemo(() => reverseOutline(draftOf(d.body)), [d.body]);
+  const [, bump] = useState(0);
+  const [only, setOnly] = useState(false);
+  const same = paras.join("\n\n");
+  const [moved, setMoved] = useState<{ of: string; order: number[] }>({ of: same, order: paras.map((_, i) => i) });
+  const order = moved.of === same ? moved.order : paras.map((_, i) => i);
+  // a line stays with its paragraph when that moves, and with its place when only its text changed
+  const kept = myLines.get(d.path);
+  const lines = paras.map((p, i) => { const at = kept?.paras.indexOf(p) ?? -1; return kept ? (at >= 0 ? kept.lines[at] : kept.paras.length === paras.length ? kept.lines[i] : "") ?? "" : ""; });
+  const write = (i: number, text: string) => { myLines.set(d.path, { paras, lines: lines.map((l, k) => (k === i ? text : l)) }); bump((n) => n + 1); };
+  const move = (at: number, by: number) => { const o = [...order]; [o[at], o[at + by]] = [o[at + by], o[at]]; setMoved({ of: same, order: o }); };
+  if (!paras.length) return <p className="muted small">The reverse outline lists each paragraph's first sentence once there's a draft.</p>;
+  const changed = order.some((x, i) => x !== i);
   return (
     <div className="write-outline">
-      <p className="muted small">Each paragraph's first sentence. Read them alone: do they make the argument, in order? A paragraph with two ideas wants splitting; one that says nothing new can go.</p>
-      <ol>{lines.map((l, i) => <li key={i}><span dir="auto">{l.first}</span> <span className={`muted small${l.words > 180 ? " write-long" : ""}`}>· {l.words}</span></li>)}</ol>
+      <p className="muted small">Say in one line what each paragraph does. If you can't, it does two things or none. Then read only your lines: is the claim near the top, does each lead to the next, is the objection there?</p>
+      {lines.some((l) => l.trim()) && <button type="button" className="btn ghost sm" aria-pressed={only} onClick={() => setOnly((x) => !x)}>Only my lines</button>}
+      <ol className="write-rev">
+        {order.map((i, at) => (
+          <li key={i}>
+            <div className="grow">
+              {!only && <span className="small"><span dir="auto">{firsts[i]?.first}</span> <span className={`muted${(firsts[i]?.words ?? 0) > 180 ? " write-long" : ""}`}>· {firsts[i]?.words}</span></span>}
+              <input className="text-input" dir="auto" value={lines[i]} aria-label={`What paragraph ${i + 1} does`} placeholder="What it does, in one line" onChange={(e) => write(i, e.target.value)} />
+            </div>
+            <span className="write-rev-move">
+              <button type="button" className="icon-btn subtle" aria-label="Move up" disabled={at === 0} onClick={() => move(at, -1)}>↑</button>
+              <button type="button" className="icon-btn subtle" aria-label="Move down" disabled={at === order.length - 1} onClick={() => move(at, 1)}>↓</button>
+            </span>
+          </li>
+        ))}
+      </ol>
+      {changed && (
+        <div className="btn-row">
+          <button type="button" className="btn sm primary" onClick={() => { myLines.set(d.path, { paras, lines }); reorderParagraphs(d.path, order); }}>Put the draft in this order</button>
+          <button type="button" className="btn ghost sm" onClick={() => setMoved({ of: same, order: paras.map((_, i) => i) })}>Back as it was</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -328,26 +403,40 @@ function InsightPanel({ d, ix }: { d: Doc; ix: Index }) {
         </ul>
       )}
       <Sources d={d} ix={ix} sources={sources} checked={checked} />
+      <div className="write-panel-row">
+        <Menu label="Start an essay from this note" text="Start a mini essay" start items={[
+          ...unclearQuestions(d.body).map((q) => ({ label: q, note: "still unclear", run: () => { const p = essayFrom(d.path, "mini", q); if (p) go(docHref(p)); } })),
+          { label: "A question of my own", run: () => { const p = essayFrom(d.path, "mini"); if (p) go(docHref(p)); } },
+        ]} />
+      </div>
     </div>
   );
 }
 
-/** Closed book first: the sources' names only, until Check against sources opens them. */
-function Sources({ d, ix, sources, checked }: { d: Doc; ix: Index; sources: string[]; checked?: string }) {
+const links = (v: unknown) => (Array.isArray(v) ? v.map(String) : typeof v === "string" && v ? [v] : []);
+const linkName = (l: string) => l.replace(/^\[\[|\]\]$/g, "").split("|")[0];
+function SourceLink({ ix, path, link }: { ix: Index; path: string; link: string }) {
+  const to = resolve(ix, linkName(link), path);
+  return to ? <a href={docHref(to)} dir="auto">{ix.docs.get(to)?.title ?? linkName(link)}</a> : <span dir="auto">{linkName(link)}</span>;
+}
+
+/** Closed book first: the sources' names only, until Check against sources opens them. `list`: an essay's reading list
+    instead, always open (its count). */
+function Sources({ d, ix, sources, checked, list }: { d: Doc; ix: Index; sources: string[]; checked?: string; list?: string }) {
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState("");
   const names = useMemo(() => [...ix.docs.values()].filter((x) => x.kind === "resource" || x.kind === "note" || x.kind === "person" || x.kind === "chapter")
     .filter((x) => x.path !== d.path && !x.sealed).map((x) => x.title).slice(0, 2000), [ix, d.path]);
   const add = () => { addSource(d.path, text); setText(""); setAdding(false); };
-  const name = (l: string) => l.replace(/^\[\[|\]\]$/g, "").split("|")[0];
+  const name = linkName;
   return (
     <div className="write-sources">
       <div className="write-panel-row">
-        <b className="small">Sources{sources.length ? ` · ${sources.length}` : ""}</b>
-        {checked ? <span className="muted small">open since {checked}</span> : sources.length ? <span className="muted small">closed book: write from memory first</span> : null}
+        <b className="small">{list != null ? `Reading list${list ? ` · ${list}` : ""}` : `Sources${sources.length ? ` · ${sources.length}` : ""}`}</b>
+        {list != null ? null : checked ? <span className="muted small">open since {checked}</span> : sources.length ? <span className="muted small">closed book: write from memory first</span> : null}
         <span className="grow" />
         {!adding && <button type="button" className="btn ghost sm" onClick={() => setAdding(true)}>Add</button>}
-        {sources.length > 0 && (checked
+        {sources.length > 0 && list == null && (checked
           ? <button type="button" className="btn ghost sm" onClick={() => closeTheBook(d.path)}>Close the book</button>
           : <button type="button" className="btn sm" onClick={() => checkAgainstSources(d.path)}>Check against sources</button>)}
       </div>
@@ -362,10 +451,9 @@ function Sources({ d, ix, sources, checked }: { d: Doc; ix: Index; sources: stri
       {sources.length > 0 && (
         <ul className="chips write-source-list">
           {sources.map((l) => {
-            const to = resolve(ix, name(l), d.path);
             return (
               <li key={l} className="chip">
-                {checked && to ? <a href={docHref(to)} dir="auto">{name(l)}</a> : <span dir="auto">{name(l)}</span>}
+                {checked || list != null ? <SourceLink ix={ix} path={d.path} link={l} /> : <span dir="auto">{name(l)}</span>}
                 <button type="button" className="chip-x" aria-label={`Remove ${name(l)}`} onClick={() => removeSource(d.path, l)}><IconClose width={12} height={12} /></button>
               </li>
             );

@@ -3,11 +3,12 @@
    src/state/writing.ts. */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { resolve, type Doc, type Index } from "../../shared/index.ts";
-import { journalPath } from "../../shared/vault.ts";
+import { journalPath, safeName } from "../../shared/vault.ts";
 import {
   COURSE_DAYS, COURSE_WEEKS, DRILLS, LESSONS, WEEKS, courseDay, daysBetween, essayFormOf, journalDays, missTwice, pieceOf, plusDays,
   STAGES, courseWindow, stageOf, weekInfo, wordsByDay, wordsByWeek, type Lesson, type Product,
 } from "../../shared/writing.ts";
+import { unclearQuestions } from "../../shared/essay.ts";
 import { weekProgress, type Goal, type WeekProgress } from "../../shared/course.ts";
 import { TRIGGERS, type Trigger } from "../../shared/reflect.ts";
 import { allSeeds, isOpenSeed, type Seed } from "../../shared/seeds.ts";
@@ -18,7 +19,7 @@ import { longDate, shortDate, todayISO } from "../lib/dates";
 import { docHref, go } from "../lib/route";
 import { allRecords, useIndex, useVault } from "../state/store";
 import { FEEDBACK_DIR, RUBRICS, calibration, readFeedback } from "../../shared/coach.ts";
-import { createDrill, createEssay, createInsight, dropSeed, goToWeek, growSeed, openLesson, refreshLessons, seedToToday, seedsReviewed, setWritingPrefs, startCourse, useCoursePosition, useWritingPrefs } from "../state/writing";
+import { createDrill, createEssay, createInsight, dropSeed, essayFrom, goToWeek, growSeed, openLesson, refreshLessons, seedToToday, seedsReviewed, setWritingPrefs, startCourse, useCoursePosition, useWritingPrefs } from "../state/writing";
 
 type Tab = "week" | "seeds" | "course" | "pieces" | "progress";
 const TABS: { id: Tab; label: string; href: string }[] = [
@@ -150,7 +151,7 @@ function TodayCard({ docs, started, week }: { docs: Doc[]; started: string; week
 
 const PRODUCT_ACT: Partial<Record<Product["kind"], () => ReactNode>> = {
   insight: () => <button type="button" className="btn sm" onClick={() => go(docHref(createInsight({})))}>New insight note</button>,
-  mini: () => <button type="button" className="btn sm" onClick={() => go(docHref(createEssay("mini")))}>New mini essay</button>,
+  mini: () => <MiniButton />,
   outline: () => <ArticleButton />, draft: () => <ArticleButton />, rebuild: () => <ArticleButton />, article: () => <ArticleButton />,
 };
 function GoalRow({ g }: { g: Goal }) {
@@ -218,11 +219,33 @@ function WeekCard({ p }: { p: WeekProgress }) {
   );
 }
 
+const open = (p?: string) => { if (p) go(docHref(p)); };
+/** A mini essay starts from a question: the latest insight notes' open ones are offered. */
+function MiniButton() {
+  const ix = useIndex();
+  const asked = new Set([...ix.docs.values()].filter((d) => pieceOf(d.fm) === "essay").map((d) => safeName(d.title).toLowerCase()));
+  const from = [...ix.docs.values()].filter((d) => pieceOf(d.fm) === "insight" && !d.sealed).sort((a, b) => (b.created ?? "").localeCompare(a.created ?? ""))
+    .flatMap((d) => unclearQuestions(d.body).map((q) => ({ q, d }))).filter(({ q }) => !asked.has(safeName(q).toLowerCase())).slice(0, 8);
+  if (!from.length) return <button type="button" className="btn sm" onClick={() => open(createEssay("mini"))}>New mini essay</button>;
+  return <Menu label="New mini essay" text="New mini essay" items={[
+    ...from.map(({ q, d }) => ({ label: q, note: `still unclear in ${d.title}`, run: () => open(essayFrom(d.path, "mini", q)) })),
+    "-",
+    { label: "A blank one", run: () => open(createEssay("mini")) },
+  ]} />;
+}
+
 function ArticleButton() {
   const ix = useIndex();
-  const open = [...ix.docs.values()].find((d) => pieceOf(d.fm) === "essay" && essayFormOf(d.fm) === "article" && d.fm.stage !== "done");
-  return open ? <a className="btn sm" href={docHref(open.path)}>Open the article</a>
-    : <button type="button" className="btn sm" onClick={() => go(docHref(createEssay("article")))}>Start an article</button>;
+  const now = [...ix.docs.values()].find((d) => pieceOf(d.fm) === "essay" && essayFormOf(d.fm) === "article" && d.fm.stage !== "done");
+  if (now) return <a className="btn sm" href={docHref(now.path)}>Open the article</a>;
+  const minis = [...ix.docs.values()].filter((d) => pieceOf(d.fm) === "essay" && essayFormOf(d.fm) === "mini" && !d.sealed && (d.fm.stage === "done" || d.fm.stage === "revise"))
+    .sort((a, b) => (b.created ?? "").localeCompare(a.created ?? "")).slice(0, 8);
+  if (!minis.length) return <button type="button" className="btn sm" onClick={() => open(createEssay("article"))}>Start an article</button>;
+  return <Menu label="Start an article" text="Start an article" items={[
+    ...minis.map((d) => ({ label: d.title, note: "grow this mini essay", run: () => open(essayFrom(d.path, "article")) })),
+    "-",
+    { label: "A blank one", run: () => open(createEssay("article")) },
+  ]} />;
 }
 
 function LessonRow({ lesson, done }: { lesson: Lesson; done: boolean }) {

@@ -35,7 +35,7 @@ The outline is where most of the thinking happens. If the 15 sentences, read alo
 
 ## In the app
 
-A new article has an `## Outline` section to fill and a `## Draft` section below it. The page counts your outline's sentences against the target (one per 100 words) and keeps a **reading list** in its sources.
+A new article has an `## Outline` section to fill and a `## Draft` section below it. The page counts your outline's sentences against the target (one per 100 words) and keeps a **reading list**, with how many sources it wants. An article started from a mini essay (**Grow into an article**) has that essay and its sources on the list already.
 
 ## Your exercise
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { KERNEL_SETS, drillBody, drillMeasure, kernelSet, longWords, withSection } from "../shared/drills.ts";
+import { KERNEL_SETS, drillBody, drillMeasure, hasOriginal, kernelSet, passageFit, longWords, withSection } from "../shared/drills.ts";
 import { DRILLS } from "../shared/writing.ts";
 import { extractLinks } from "../shared/vault.ts";
 
@@ -30,6 +30,18 @@ describe("drills", () => {
     expect(drillMeasure("franklin", drillBody("franklin")).text).toBe("Notes first, then write from them");
     expect(longWords("A characteristically misunderstood word, characteristically.")).toEqual(["characteristically", "misunderstood"]);
   });
+});
+
+it("Franklin: the original counts once it's back in the note", () => {
+  const b = drillBody("franklin");
+  expect(hasOriginal(b)).toBe(false);
+  expect(hasOriginal(b.replace("It comes here when you compare.", "Paste it here only after."))).toBe(false);
+  const mine = withSection(b, "From my notes", "My own words here.");
+  expect(drillMeasure("franklin", mine)).toEqual({ text: "4 words from memory; now compare it with the original", ok: false });
+  const both = withSection(mine, "The original", "Their words.");
+  expect(hasOriginal(both)).toBe(true);
+  expect(drillMeasure("franklin", both).ok).toBe(true);
+  expect([passageFit(150), passageFit(60), passageFit(400)]).toEqual([0, 40, 150]);
 });
 
 it("replaces a section", () => {

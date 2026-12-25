@@ -327,7 +327,7 @@ export const SCREENS: Screen[] = [
     await unfold(p); await p.eval(`document.querySelector(".write-check-sum")?.click()`); await sleep(300);
   } },
   { id: "writing-article", name: "An article: stage, goal, Peterson's steps, workbench", hash: doc("Writing/Essays/Why rest is hard.md"), steps: async ({ p }) => {
-    await unfold(p); await p.eval(`[...document.querySelectorAll(".write-article button")].find((b) => b.textContent === "Sentence workbench")?.click()`); await sleep(300);
+    await unfold(p); await p.eval(`[...document.querySelectorAll(".write-essay-tools button")].find((b) => b.textContent === "Sentence workbench")?.click()`); await sleep(300);
   } },
   { id: "writing-compare", name: "An article compared with its snapshot", hash: doc("Writing/Essays/Why rest is hard.md"), steps: async ({ p, fail }) => {
     await unfold(p); await p.eval(`[...document.querySelectorAll(".write-essay-tools .menu-pick")].find((b) => b.textContent.startsWith("Compare"))?.click()`); await sleep(300);
@@ -335,6 +335,48 @@ export const SCREENS: Screen[] = [
     if (!(await p.eval(`!!document.querySelector(".write-diff ins, .write-diff del")`))) fail("The comparison shows no changes");
   } },
   { id: "writing-drill", name: "A drill (Cut it) with its measure", hash: ({ today }) => doc(`Writing/Drills/${today} Cut it.md`), steps: async ({ p }) => { await unfold(p); } },
+  { id: "writing-mini", name: "A mini essay's tools", hash: doc("Writing/Essays/Walks beat naps.md"), steps: async ({ p }) => { await unfold(p); } },
+  { id: "writing-reverse", name: "An article's reverse outline, reordered", hash: doc("Writing/Essays/Why rest is hard.md"), steps: async ({ p, fail }) => {
+    await unfold(p); await p.eval(`[...document.querySelectorAll(".write-essay-tools button")].find((b) => b.textContent === "Reverse outline")?.click()`); await sleep(300);
+    const file = () => p.eval<string>(`__audit.read("Writing/Essays/Why rest is hard.md")`);
+    const before = await file();
+    await p.eval(`document.querySelector(".write-rev [aria-label='Move down']")?.click()`); await sleep(200);
+    await p.eval(`document.querySelector(".write-rev")?.scrollIntoView({ block: "center" })`);
+    if (!(await p.tapText("Put the draft in this order"))) return fail("No button for the new order");
+    await sleep(500);
+    const after = await file();
+    // (the stamp of when it changed makes the file longer: compare the paragraphs)
+    const at = (t: string, x: string) => t.lastIndexOf(x);
+    if (before === after || at(after, "Rest is an activity. It asks") > at(after, "Most of us are bad at resting. We")) fail(`The draft isn't in the new order: ${after.slice(-300)}`);
+  } },
+  { id: "sh-rebuild", name: "Rebuild from memory (the draft hidden behind)", hash: doc("Writing/Essays/Why rest is hard.md"), steps: async (c) => {
+    await sheet({ kind: "rebuild", path: "Writing/Essays/Why rest is hard.md" })(c);
+    if (!(await c.p.eval(`getComputedStyle(document.querySelector(".note-card-main")).visibility === "hidden"`))) c.fail("The draft shows behind the sheet");
+  } },
+  { id: "sh-passage", name: "A Franklin drill's passage to pick", hash: ({ today }) => doc(`Writing/Drills/${today} Franklin's imitation.md`), steps: async (c) => {
+    await sheet({ kind: "passage", path: `Writing/Drills/${c.today} Franklin's imitation.md` })(c);
+  } },
+  { id: "writing-franklin", name: "A Franklin drill: pick, hide, write, compare", hash: ({ today }) => doc(`Writing/Drills/${today} Franklin's imitation.md`), steps: async (c) => {
+    const { p, fail, today } = c;
+    await unfold(p);
+    await sheet({ kind: "passage", path: `Writing/Drills/${today} Franklin's imitation.md` })(c);
+    if (!(await p.eval(`(() => { const b = document.querySelector(".write-passages button"); b?.click(); return !!b; })()`))) return fail("No highlight to pick");
+    await sleep(600);
+    if (!(await p.eval(`!!document.querySelector(".write-passage")`))) return fail("The passage doesn't show");
+    if (!(await p.tapText("Hide the passage"))) return fail("No Hide the passage");
+    await sleep(500);
+    if (await p.eval(`!!document.querySelector(".write-passage")`)) fail("The passage still shows after hiding it");
+    if (!(await p.tapText("Compare with the original"))) return fail("No Compare");
+    await sleep(500);
+    if (!(await p.eval(`!!document.querySelector(".write-diff ins, .write-diff del")`))) fail("The comparison shows nothing");
+  } },
+  { id: "writing-freewrite", name: "A journal day, ten minutes of freewriting running", hash: ({ today }) => doc(`Journal/${today.slice(0, 4)}/${today}.md`), steps: async ({ p, fail }) => {
+    if (!(await p.tapText("Freewrite"))) return fail("No Freewrite button");
+    await sleep(1300);
+    const left = await p.eval<string>(`document.querySelector("[role=timer]")?.textContent ?? ""`);
+    if (!/^(10:00|9:5\d)$/.test(left)) fail(`The timer says “${left}”`);
+    await p.eval(`document.activeElement?.blur()`); await sleep(400);
+  } },
   { id: "writing-folded", name: "An article with its tools folded, as a phone opens it", hash: doc("Writing/Essays/Why rest is hard.md"), steps: async ({ p, fail }) => {
     const [open, top, high] = await p.eval<[boolean, number, number]>(`[document.querySelector(".write-fold-btn")?.getAttribute("aria-expanded") === "true", document.querySelector(".note-card-main .cm-editor, .note-card-main .body-wrap")?.getBoundingClientRect().top ?? 9999, innerHeight]`);
     if (!open && top > high / 2) fail(`The text starts at ${Math.round(top)} px of ${high}`);

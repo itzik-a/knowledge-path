@@ -38,10 +38,13 @@ export function draftOf(body: string): string {
 /** The draft's words, its headings left out (a rebuilt draft has one per outline sentence). */
 export const draftWords = (body: string) => countWords(draftOf(body).replace(/^#{1,6}\s.*$/gm, ""));
 
+/** A heading or a rule: not a paragraph; it goes with the one after it. */
+const notPara = (p: string) => /^#{1,6}\s/.test(p) || /^(---|\*\*\*)$/.test(p);
+
 export interface OutlineLine { first: string; words: number }
 /** The reverse outline: each paragraph's first sentence and length, headings and blank lines left out. */
 export function reverseOutline(text: string): OutlineLine[] {
-  return text.split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p && !/^#{1,6}\s/.test(p) && !/^(---|\*\*\*)$/.test(p)).map((p) => {
+  return text.split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p && !notPara(p)).map((p) => {
     const flat = p.replace(/^\s*(?:[-*+]|\d+[.)]|>)\s+/gm, "").replace(/\s+/g, " ");
     const m = /^.+?[.!?](?=\s|$)/.exec(flat);
     let first = m ? m[0] : flat;
@@ -106,7 +109,7 @@ export function splitSentences(p: string): string[] {
 }
 
 /** The draft's paragraphs (not headings), as written. */
-export const draftParagraphs = (body: string) => draftOf(body).split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p && !/^#{1,6}\s/.test(p));
+export const draftParagraphs = (body: string) => draftOf(body).split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p && !notPara(p));
 
 /** The body with one paragraph replaced (its first occurrence); null when it isn't there any more. */
 export function replaceParagraph(body: string, old: string, next: string): string | null {
@@ -120,9 +123,10 @@ export function restedDays(fm: Record<string, unknown>, today: string): number |
   return d ? Math.round((Date.parse(today) - Date.parse(d)) / 86400000) : undefined;
 }
 
-/** Rebuild from memory: a new, empty outline and draft; the old ones under `## Old draft` at the end (an older
-    old draft is replaced: the snapshot taken first keeps it). Text before the outline stays at the top. */
-export function rebuildBody(body: string): string {
+/** Rebuild from memory: the new outline (written without looking), a new draft with a heading for each of its
+    sentences, and the old outline and draft under `## Old draft` at the end (an older old draft is replaced: the
+    snapshot taken first keeps it). Text before the outline stays at the top. */
+export function rebuildBody(body: string, outlined: string[] = []): string {
   const lines = body.split("\n");
   const at = (name: string) => lines.findIndex((l) => new RegExp(`^##\\s+${name}\\s*$`, "i").test(l));
   const first = [at("Outline"), at("Draft"), at("Old draft")].filter((i) => i >= 0);
@@ -130,5 +134,33 @@ export function rebuildBody(body: string): string {
   const outline = sectionText(body, "Outline");
   const draft = at("Draft") >= 0 || at("Outline") >= 0 ? sectionText(body, "Draft") : body.trim();
   const old = [outline && `### Old outline\n\n${outline}`, draft].filter(Boolean).join("\n\n");
-  return `${intro ? intro + "\n\n" : ""}## Outline\n\n1. \n\n## Draft\n\n\n\n## Old draft\n\n${old}\n`;
+  const now = outlined.map((l) => l.trim()).filter(Boolean);
+  const list = now.length ? now.map((l, i) => `${i + 1}. ${l}`).join("\n") : "1. ";
+  return `${intro ? intro + "\n\n" : ""}## Outline\n\n${list}\n\n## Draft\n\n${now.map((l) => `### ${l}\n\n`).join("\n")}\n\n## Old draft\n\n${old}\n`;
+}
+
+/** An outline typed one sentence a line (list markers allowed) → its sentences. */
+export const outlineLines = (text: string) => text.split("\n").map((l) => l.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "").trim()).filter(Boolean);
+
+/** The draft's paragraphs in a new order (`order`: their numbers in `draftParagraphs`), each taking the headings over it
+    along; null when the draft isn't one piece in the body or the order doesn't fit it. */
+export function reorderDraft(body: string, order: number[]): string | null {
+  const text = draftOf(body);
+  const groups: string[] = [];
+  let over: string[] = [];
+  for (const b of text.split(/\n\s*\n/).map((x) => x.replace(/^\n+|\s+$/g, "")).filter((x) => x.trim())) {
+    if (notPara(b.trim())) { over.push(b); continue; }
+    groups.push([...over, b].join("\n\n"));
+    over = [];
+  }
+  if (order.length !== groups.length || new Set(order).size !== order.length || order.some((i) => !groups[i])) return null;
+  return replaceParagraph(body, text, [...order.map((i) => groups[i]), ...over].join("\n\n"));
+}
+
+/** An insight note's open questions, to start an essay from: the lines of `## Still unclear`, else its sentences. */
+export function unclearQuestions(body: string, max = 8): string[] {
+  const text = sectionText(body, "Still unclear");
+  const lines = outlineLines(text);
+  return (lines.length > 1 ? lines : splitSentences(text.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")))
+    .map((l) => l.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1").replace(/[*_`]/g, "").trim()).filter((l) => l.length > 3).slice(0, max);
 }

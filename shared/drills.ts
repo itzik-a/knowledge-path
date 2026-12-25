@@ -27,7 +27,7 @@ export function drillBody(kind: DrillKind, n = 0): string {
   switch (kind) {
     case "cut": return "## Before\n\nPaste a paragraph you wrote.\n\n## After\n\n";
     case "summary": return "## Summary\n\n";
-    case "franklin": return "## Notes on the passage\n\nThe passage's points, a few words each.\n\n## From my notes\n\nPut the passage away and write it from the notes.\n\n## The original\n\nPaste it here only after.\n";
+    case "franklin": return "## Notes on the passage\n\nThe passage's points, a few words each.\n\n## From my notes\n\nPut the passage away and write it from the notes.\n\n## The original\n\nIt comes here when you compare.\n\n## Two things I learned\n\n1. \n2. \n";
     case "combine": return `## Short sentences\n\n${kernelBlock(kernelSet(n))}\n\n## Combined\n\n1. \n2. \n3. \n`;
     case "versions": return "## The sentence\n\n\n\n## Versions\n\n1. \n2. \n3. \n\n## Kept\n\n";
     case "outsider": return "## The idea\n\nLink the insight note you will explain.\n\n## For someone new to it\n\n";
@@ -36,7 +36,17 @@ export function drillBody(kind: DrillKind, n = 0): string {
 
 const filled = (s: string) => s.split("\n").map((l) => l.replace(/^\s*(?:[-*+]|\d+[.)])\s*/, "").trim()).filter(Boolean).length;
 /** A placeholder line the template wrote counts as empty. */
-const own = (s: string) => (/^(Paste a paragraph you wrote\.|The passage's points, a few words each\.|Put the passage away and write it from the notes\.|Paste it here only after\.|Link the insight note you will explain\.)$/.test(s.trim()) ? "" : s);
+const own = (s: string) => (/^(Paste a paragraph you wrote\.|The passage's points, a few words each\.|Put the passage away and write it from the notes\.|Paste it here only after\.|It comes here when you compare\.|Link the insight note you will explain\.)$/.test(s.trim()) ? "" : s);
+
+// ── Franklin's passage (PLAN.md §57) ─────────────────────────
+/** The passage a Franklin drill imitates, kept out of the note so it can be hidden: `.hub/writing/passages/<id>.md`
+    (`id:` in the drill). The drill's `hidden:` is the day it was put away; comparing puts it under `## The original`. */
+export const passagePath = (id: string) => `.hub/writing/passages/${id}.md`;
+/** Passages to offer from highlights: long enough to have a shape; the 100–250 word ones the lesson asks for first. */
+export const PASSAGE_MIN = 25;
+export const passageFit = (words: number) => (words < 100 ? 100 - words : words > 250 ? words - 250 : 0);
+/** Has the original been put back in the note (or pasted by hand)? */
+export const hasOriginal = (body: string) => !!own(sectionText(body, "The original"));
 
 export interface DrillMeasure { text: string; ok: boolean }
 /** How far the drill is: what it measures, and whether it's met. */
@@ -56,7 +66,7 @@ export function drillMeasure(kind: DrillKind, body: string): DrillMeasure {
     }
     case "franklin": {
       const mine = words("From my notes"), orig = words("The original");
-      return { text: orig ? `${mine} words from memory, ${orig} in the original` : mine ? `${mine} words from memory; now paste the original` : "Notes first, then write from them", ok: mine > 0 && orig > 0 };
+      return { text: orig ? `${mine} words from memory, ${orig} in the original` : mine ? `${mine} words from memory; now compare it with the original` : "Notes first, then write from them", ok: mine > 0 && orig > 0 };
     }
     case "combine": {
       const n = filled(sectionText(body, "Combined"));

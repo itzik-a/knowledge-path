@@ -31,7 +31,7 @@ Revised order: 4 (claim) → 3 (reason) → 1–2 (example, shortened) → *new*
 
 ## In the app
 
-On an essay's page, **Reverse outline** shows the first sentence of each paragraph as a numbered list, a quick start for your own one-line summaries. Write your lines in the essay's revise stage, reorder the paragraphs, then take a **snapshot** before big changes so you can compare later.
+On an essay's page, **Reverse outline** lists the paragraphs, each with its first sentence and a line for you to say what it does. **Only my lines** hides the rest, so you can read your list alone. Move the lines with the arrows, then **Put the draft in this order**. Take a **snapshot** before big changes so you can compare later.
 
 ## Your exercise
 

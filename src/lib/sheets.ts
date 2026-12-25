@@ -67,6 +67,9 @@ export type SheetReq =
   | { kind: "makeCards"; path: string; stage?: number }
   /** the writing coach (components/writing/CoachSheet.tsx) */
   | { kind: "coach"; path: string }
+  /** the writing course: an article's new outline from memory; the passage a Franklin drill imitates (WritingSheets.tsx) */
+  | { kind: "rebuild"; path: string }
+  | { kind: "passage"; path: string }
   /** Make a roadmap for a topic: the questions (components/Roadmap.tsx) */
   | { kind: "roadmap"; topic: string }
   /** a trip's details, or a new trip (components/TripSheets.tsx, PLAN.md §34) */

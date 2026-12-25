@@ -19,9 +19,9 @@ Resting matters because of the curse of knowledge (lesson 18). Right after writi
 ## In the app
 
 On an article's page:
-- **Draft done** records the date. **Rebuild** stays locked for two days so the draft can rest (you can override it).
-- **Rebuild from memory** hides the draft and asks for the new outline. When you're done, the article gets the new `## Outline`, a fresh `## Draft` built from it with a heading per outline sentence, and the old draft folded below as `## Old draft` to copy from.
-- Take a **snapshot** first, so you can always compare.
+- **The draft is done** records the date. Until it has rested two days the button says **Rebuild anyway**: you can, but better not.
+- **Rebuild** hides the draft and asks for the new outline. When you're done, the article gets the new `## Outline`, a fresh `## Draft` with a heading per outline sentence, and the old draft below as `## Old draft` to copy from. Delete a heading once its paragraph says it.
+- It keeps a **snapshot** first, so you can always compare.
 
 ## An example
 

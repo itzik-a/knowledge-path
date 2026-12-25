@@ -16,7 +16,7 @@ export type Trigger = (typeof TRIGGERS)[number]["id"];
 export const isTrigger = (s: string): s is Trigger => TRIGGERS.some((t) => t.id === s);
 
 export const REFLECT: { id: ReflectKind; name: string; what: string }[] = [
-  { id: "freewrite", name: "Freewrite", what: "What happened, so what, now what. Don't stop to fix anything." },
+  { id: "freewrite", name: "Freewrite", what: "Ten minutes without stopping, then What? So what? Now what?" },
   { id: "dig", name: "Dig", what: "A moment that bothered you, from a step back." },
   { id: "savour", name: "Savour", what: "A good moment, replayed, not explained." },
 ];

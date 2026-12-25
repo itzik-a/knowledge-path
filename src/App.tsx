@@ -33,6 +33,7 @@ import { ExplainSheet } from "./components/Explain";
 import { RecipeAskSheet } from "./components/RecipeAskSheet";
 import { CardDraftSheet } from "./components/CardDraft";
 import { CoachSheet } from "./components/writing/CoachSheet";
+import { PassageSheet, RebuildSheet } from "./components/writing/WritingSheets";
 import { RoadmapSheet } from "./components/Roadmap";
 import { BookingSheet, PlaceSheet, TripDaySheet, TripSheet } from "./components/TripSheets";
 import { LegsSheet } from "./components/LegsSheet";
@@ -340,6 +341,8 @@ function Shell() {
       {sheet?.kind === "explain" && <ExplainSheet key={sheet.target.quote} target={sheet.target} onClose={closeSheetReq} />}
       {sheet?.kind === "recipeAsk" && <RecipeAskSheet text={sheet.text} topics={sheet.topics} onClose={closeSheetReq} />}
       {sheet?.kind === "coach" && <CoachSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
+      {sheet?.kind === "rebuild" && <RebuildSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
+      {sheet?.kind === "passage" && <PassageSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "makeCards" && <CardDraftSheet key={sheet.path} path={sheet.path} stage={sheet.stage} onClose={closeSheetReq} />}
       {sheet?.kind === "roadmap" && <RoadmapSheet key={sheet.topic} topic={sheet.topic} onClose={closeSheetReq} />}
       {sheet?.kind === "timer" && <TimerStartSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}

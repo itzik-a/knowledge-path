@@ -34,7 +34,7 @@ Most diary entries stop at *What?* The value is in the second and third question
 3. When it rings, finish the sentence.
 4. Under it write three short headings, **What? So what? Now what?**, and answer each in a few lines.
 
-You can type `/reflect` in a journal day to put the three questions in.
+On a journal day, **Freewrite** starts the ten minutes; a bell rings at the end, and the button beside the clock puts the three questions under what you wrote. (`/reflect` puts them in without the timer.)
 
 ## Your exercise
 
