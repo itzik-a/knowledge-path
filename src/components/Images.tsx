@@ -1,9 +1,9 @@
 /* Images in a note (PLAN.md §44; src/state/images.ts): the picture an embed becomes in the reading view and in the
    editor (drawn by blocks.ts through Markdown), with its ⋯ (Small / Medium / Full width, Alt text, Replace, Open,
-   Remove) when it's in a note, and the full-screen viewer (sheet { kind: "image" }): pinch, double-tap or ⌘+ to
+   Remove) and a corner handle dragged to any width (PLAN.md §56) when it's in a note, and the full-screen viewer (sheet { kind: "image" }): pinch, double-tap or ⌘+ to
    zoom, Share or save, Copy, Delete, and the alt text under it. */
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
-import { baseName, IMAGE_SIZES, imageEmbeds } from "../../shared/images.ts";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type RefObject } from "react";
+import { baseName, draggedWidth, IMAGE_MIN, IMAGE_SIZES, imageEmbeds } from "../../shared/images.ts";
 import { splitFrontmatter } from "../../shared/vault.ts";
 import { readFile, useVault } from "../state/store";
 import { confirmAsk } from "../lib/confirm";
@@ -23,7 +23,8 @@ function boxStyle(path: string | undefined, width?: number): CSSProperties {
   return { maxWidth: Number.isFinite(max) ? `min(100%, ${max}px)` : "100%", aspectRatio: d ? `${d[0]} / ${d[1]}` : undefined };
 }
 
-const sizeOf = (w?: number) => (!w ? "full" : w <= IMAGE_SIZES.small ? "small" : w <= IMAGE_SIZES.medium ? "medium" : "full");
+/** The menu's tick: only on a size it offers (a dragged width is none of them). */
+const sizeOf = (w?: number) => (!w ? "full" : w === IMAGE_SIZES.small ? "small" : w === IMAGE_SIZES.medium ? "medium" : "other");
 
 export function imageMenu(r: ImageRef, open: () => void) {
   const { target, note } = r;
@@ -48,6 +49,9 @@ export function ImageEmbed(r: ImageRef) {
   const s = useImage(r.target);
   const path = s.kind === "ready" || s.kind === "error" ? s.path : imagePath(r.target);
   const open = () => openSheet({ kind: "image", target: r.target, note: r.note });
+  const box = useRef<HTMLSpanElement>(null);
+  // the width while the handle is dragged; kept until the note says it, so it doesn't jump back in between
+  const [drag, setDrag] = useState<{ width?: number } | null>(null);
   if (s.kind === "missing") {
     return <span className="img-missing"><IconImage /> <span dir="auto">{r.target}</span> <span className="muted">isn't on this device or in the vault</span></span>;
   }
@@ -55,14 +59,53 @@ export function ImageEmbed(r: ImageRef) {
     return <span className="img-missing"><IconImage /> <span className="muted" dir="auto">{s.message}</span></span>;
   }
   return (
-    <span className={`img-embed${s.kind === "loading" ? " loading" : ""}`} style={boxStyle(path, r.width)}>
+    <span ref={box} className={`img-embed${s.kind === "loading" ? " loading" : ""}${drag ? " sizing" : ""}`} style={boxStyle(path, drag ? drag.width : r.width)}>
       {s.kind === "ready" && (
         <button type="button" className="img-open" onClick={open} aria-label={r.alt ? `${r.alt}: open` : "Picture: open"}>
           <img src={s.url} alt={r.alt ?? ""} decoding="async" />
         </button>
       )}
       {r.note && s.kind === "ready" && <span className="img-more"><Menu label="Picture" icon={<IconMore />} items={imageMenu(r, open)} /></span>}
+      {r.note && s.kind === "ready" && <SizeHandle box={box} natural={path ? imageDims(path)?.[0] : undefined} onDrag={setDrag} onDone={(w) => { if (w !== r.width) setImageOpts(r.note!, r.target, { width: w }); setTimeout(() => setDrag(null), 400); }} />}
     </span>
+  );
+}
+
+/** The corner handle: drag it with the mouse, a finger or the Pencil; ← → with the keyboard (⇧ for bigger steps). */
+function SizeHandle({ box, natural, onDrag, onDone }: { box: RefObject<HTMLSpanElement | null>; natural?: number; onDrag: (d: { width?: number } | null) => void; onDone: (w: number | undefined) => void }) {
+  const at = useRef<{ id: number; x: number; from: number; room: number; dir: number; width?: number; moved: boolean } | null>(null);
+  const measure = () => {
+    const el = box.current!;
+    const room = Math.min(el.parentElement!.getBoundingClientRect().width, natural ?? Infinity);
+    return { from: el.getBoundingClientRect().width, room, dir: getComputedStyle(el).direction === "rtl" ? -1 : 1 };
+  };
+  return (
+    <span className="img-size" role="slider" tabIndex={0} aria-label="Picture width" aria-valuemin={IMAGE_MIN} aria-valuenow={Math.round(box.current?.getBoundingClientRect().width ?? 0)}
+      title="Drag to resize"
+      onPointerDown={(e) => {
+        if (e.button !== 0 || at.current) return;
+        e.preventDefault(); e.stopPropagation();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        at.current = { id: e.pointerId, x: e.clientX, ...measure(), moved: false };
+      }}
+      onPointerMove={(e) => {
+        const a = at.current;
+        if (!a || a.id !== e.pointerId) return;
+        const dx = (e.clientX - a.x) * a.dir;
+        if (!a.moved && Math.abs(dx) < 3) return;
+        a.moved = true;
+        a.width = draggedWidth(a.from, dx, a.room);
+        onDrag({ width: a.width });
+      }}
+      onPointerUp={(e) => { const a = at.current; if (!a || a.id !== e.pointerId) return; at.current = null; if (a.moved) onDone(a.width); }}
+      onPointerCancel={() => { at.current = null; onDrag(null); }}
+      onKeyDown={(e) => {
+        const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!step) return;
+        e.preventDefault(); e.stopPropagation();
+        const m = measure();
+        onDone(draggedWidth(m.from, step * m.dir * (e.shiftKey ? 80 : 20), m.room));
+      }} />
   );
 }
 

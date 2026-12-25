@@ -1209,6 +1209,30 @@ export const SCREENS: Screen[] = [
     const text = await c.p.eval<string>(`__audit.read(decodeURIComponent(location.hash.slice(5)) + ".md") ?? __audit.read(decodeURIComponent(location.hash.slice(5))) ?? ""`);
     if (!/\|480\]\]/.test(text)) c.fail("The embed didn't get |480");
   } },
+  { id: "note-image-drag", name: "A picture dragged narrower by its corner", hash: "#home", steps: async (c) => {
+    await c.p.eval(`__audit.images().then((x) => { location.hash = "#doc/" + x.note.split("/").map(encodeURIComponent).join("/"); })`);
+    await sleep(1200);
+    const drag = (dx: number, type: string) => c.p.eval<number>(`(async () => {
+      const h = document.querySelector(".img-embed .img-size"); const r = h.getBoundingClientRect();
+      const x = r.left + 22, y = r.top + 22;
+      const o = (cx) => ({ bubbles: true, cancelable: true, pointerId: 1, pointerType: "${type}", button: 0, clientX: cx, clientY: y });
+      h.setPointerCapture = () => {};
+      h.dispatchEvent(new PointerEvent("pointerdown", o(x)));
+      for (let i = 1; i <= 5; i++) h.dispatchEvent(new PointerEvent("pointermove", o(x + ${dx} * i / 5)));
+      h.dispatchEvent(new PointerEvent("pointerup", o(x + ${dx})));
+      await new Promise((r) => setTimeout(r, 900));
+      return document.querySelector(".img-embed").getBoundingClientRect().width;
+    })()`);
+    const full = await c.p.eval<number>(`document.querySelector(".img-embed").getBoundingClientRect().width`);
+    const w = await drag(-120, "touch");
+    if (Math.abs(w - (full - 120)) > 2) c.fail(`Dragged 120px narrower it should be ${Math.round(full - 120)}px, it's ${Math.round(w)}`);
+    const text = () => c.p.eval<string>(`__audit.read(decodeURIComponent(location.hash.slice(5)) + ".md") ?? __audit.read(decodeURIComponent(location.hash.slice(5))) ?? ""`);
+    if (!(await text()).includes(`|${Math.round(full - 120)}]]`)) c.fail("The dragged width isn't in the embed");
+    const back = await drag(400, "pen");
+    if (Math.abs(back - full) > 2) c.fail(`Dragged past the edge it should be full (${Math.round(full)}px), it's ${Math.round(back)}`);
+    if (/\.jpg\|\d+\]\]/.test(await text())) c.fail("Full width shouldn't keep a number");
+    await drag(-120, "mouse");
+  } },
   { id: "sh-image", name: "A picture full screen", hash: "#home", steps: async (c) => {
     await c.p.eval(`__audit.images().then((x) => { location.hash = "#doc/" + x.note.split("/").map(encodeURIComponent).join("/"); })`);
     await sleep(1200);
@@ -1250,8 +1274,9 @@ export const SCREENS: Screen[] = [
       h.dispatchEvent(new DragEvent("dragover", opts)); h.dispatchEvent(new DragEvent("drop", opts));
     })()`);
     await sleep(1500);
-    n = await c.p.eval<number>(`document.querySelectorAll(".img-embed img").length`);
-    if (n !== 5) c.fail(`After a drop on the title, expected 5 pictures, found ${n}`);
+    // counted in the note's text: the editor draws only the ones near the screen
+    n = await c.p.eval<number>(`((__audit.read(decodeURIComponent(location.hash.slice(5)) + ".md") ?? __audit.read(decodeURIComponent(location.hash.slice(5))) ?? "").match(/!\\[\\[Image /g) ?? []).length`);
+    if (n !== 5) c.fail(`After a drop on the title, expected 5 pictures in the note, found ${n}`);
     if (await c.p.eval<boolean>(`[...document.querySelectorAll(".cm-line")].some((l) => /!\\[\\[Image /.test(l.textContent))`)) c.fail("A picture's line shows its Markdown, not the picture");
   } },
   { id: "sh-settings-pictures", name: "Settings → Vault & sync, a picture no note shows", hash: "#home", steps: async (c) => {

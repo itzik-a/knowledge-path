@@ -143,6 +143,15 @@ export function fitWithin(width: number, height: number, max = IMAGE_MAX): { wid
 
 export type ImageType = "image/jpeg" | "image/png" | "image/gif";
 
+/** The narrowest a picture can be dragged to. */
+export const IMAGE_MIN = 80;
+/** The width a drag of the corner handle asks for: never under IMAGE_MIN, and no width at all (full) once it's as wide
+    as there's room for, so it stays full on a wider screen. */
+export function draggedWidth(from: number, dx: number, room: number): number | undefined {
+  const w = Math.round(Math.max(IMAGE_MIN, from + dx));
+  return w >= room - 6 ? undefined : w;
+}
+
 /** What a picture is saved as: a GIF stays one (it may move), a picture with transparency or a PNG is a PNG (see
     PNG_KEEP), everything else (photos, HEIC, WebP without transparency) a JPEG. */
 export function outputType(inputType: string, hasAlpha: boolean): ImageType {

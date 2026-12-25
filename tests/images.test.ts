@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  appendImages, changeImage, fitWithin, imageEmbed, imageEmbeds, imageOpts, imagePathOf, isImageName, isImagePath,
+  appendImages, changeImage, draggedWidth, fitWithin, imageEmbed, imageEmbeds, imageOpts, imagePathOf, isImageName, isImagePath,
   newImagePath, outputType, removeImage, swapImage,
 } from "../shared/images.ts";
 
@@ -19,6 +19,15 @@ describe("image names", () => {
     expect(newImagePath(at, "jpg", () => false)).toBe("Images/Image 2026-12-17 21.04.03.jpg");
     const taken = new Set(["Images/Image 2026-12-17 21.04.03.jpg", "Images/Image 2026-12-17 21.04.03 2.jpg"]);
     expect(newImagePath(at, "jpg", (p) => taken.has(p))).toBe("Images/Image 2026-12-17 21.04.03 3.jpg");
+  });
+});
+
+describe("the corner handle", () => {
+  it("asks for a width, never too small, and for none once it fills the room", () => {
+    expect(draggedWidth(480, -120, 700)).toBe(360);
+    expect(draggedWidth(480, -900, 700)).toBe(80);
+    expect(draggedWidth(480, 215, 700)).toBeUndefined();
+    expect(draggedWidth(480, 900, 700)).toBeUndefined();
   });
 });
 

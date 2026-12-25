@@ -1585,3 +1585,13 @@ Asked by the user: no notes from the scraper any more, only an EPUB; it should g
 212. hub-sync `src/epubs.ts`, `src/rsarchive/`; here `src/state/epubjobs.ts`, `components/Epub.tsx`; `enricher/book.ts`, `enricher/rsarchive/`, `src/jobs/epub*.ts` and their tests removed.
 
 **As built**: GA 233 made from the real site by the service's own code in its test runtime (9 chapters, 25 pictures, 23 footnotes, 37 s; the file passes the structural check). Tested with made-up books: 73 pages over several runs with none fetched twice, a crash in the middle of a page, a page missing or busy, cancelling, a week unsaved.
+
+## 56. A picture's size by dragging (2026-12-25)
+
+Asked by the user, who no longer found how to size a picture: its ⋯ showed only while the mouse was over it.
+
+- **⋯ always shown** on a picture in a note, on the Mac too.
+- **A corner handle**: drag it with the mouse, a finger or the Pencil; the picture follows, and the width is written once, on release, as the `|480` Obsidian reads. 80 px at least; past the edge it's full width, with no number, so it stays full on a wider screen. ← → with the keyboard.
+
+### Milestone (221)
+221. `draggedWidth` in `shared/images.ts`, `SizeHandle` in `components/Images.tsx`, the audit's `note-image-drag` (touch, Pencil and mouse events). Pictures in a locked note are locked files and have no sizes, as before.
