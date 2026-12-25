@@ -23,7 +23,9 @@ import { addImages } from "../../src/state/images";
 import { addEpub } from "../../src/state/epubs";
 import { auditEpub, auditEpubFolderZip } from "./epub";
 import { createNote } from "../../src/state/actions";
-import { enterPassphrase, lockDevice, setPrivate } from "../../src/state/privacy";
+import { enterPassphrase, lockDevice, lockNotes, setPrivate, turnOffNoteLock, turnOnNoteLock, unlockByPassphrase } from "../../src/state/privacy";
+import { noteLock } from "../../src/lib/notelock";
+import { loadAll } from "../../src/state/db";
 import { picturesDone } from "../../src/state/lockparts";
 import { restoreVersion } from "../../src/state/history";
 import { getPassphrase } from "../../src/lib/passphrase";
@@ -77,6 +79,12 @@ type Audit = {
   lockedPictures: (before?: boolean) => Promise<string>;
   /** Forget the passphrase on this device (locked notes and files show locked). */
   lockDevice: () => Promise<void>;
+  /** The PIN lock on (PIN 482915), and the notes locked or left open. */
+  pinLock: (pass: string, locked: boolean) => Promise<void>;
+  /** Does the disk (IndexedDB) have this text readable? */
+  onDisk: (text: string) => Promise<boolean>;
+  /** Gone for this many minutes, and back. */
+  away: (minutes: number) => Promise<void>;
   /** a secret on this device (src/lib/secrets.ts): they're sealed, so localStorage no longer reaches them */
   secret: (name: SecretName, value: string | null) => Promise<void>;
   /** Between screens (run.ts): no key or sign-in left by the last one, and the passphrase back if it was forgotten
@@ -267,10 +275,31 @@ const audit: Audit = {
     return at;
   },
   lockDevice: () => lockDevice(),
+  async pinLock(pass, locked) {
+    if (!(await turnOnNoteLock(pass, "482915"))) throw new Error("the audit's passphrase isn't this device's");
+    if (locked) await lockNotes();
+  },
+  onDisk: async (text) => { await flush(); return JSON.stringify(await loadAll()).includes(text); },
+  async away(minutes) {
+    const now = Date.now;
+    const seen = (s: string) => { Object.defineProperty(document, "visibilityState", { value: s, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); };
+    seen("hidden");
+    Date.now = () => now() + minutes * 60_000;
+    seen("visible");
+    Date.now = now;
+    delete (document as unknown as { visibilityState?: string }).visibilityState;
+    await new Promise((r) => setTimeout(r, 400));
+  },
   secret: (name, value) => setSecret(name, value),
   async fresh(pass) {
+    const pin = noteLock();
+    if (pin !== "off") { // whatever a screen did with the PIN: the passphrase opens them, and with a new PIN the lock goes
+      if (pin === "locked" && !(await unlockByPassphrase(pass))) throw new Error("the audit's passphrase didn't open the locked notes again");
+      await turnOnNoteLock(pass, "482915");
+      await turnOffNoteLock("482915");
+    }
     for (const n of SECRET_NAMES) await setSecret(n, null);
-    if (getPassphrase()) return false;
+    if (getPassphrase()) return pin !== "off";
     if (!(await enterPassphrase(pass))) throw new Error("the audit's passphrase didn't open the vault again");
     return true;
   },

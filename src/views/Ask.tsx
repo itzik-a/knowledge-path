@@ -260,7 +260,7 @@ function TurnView({ t, onChange }: { t: AskTurn; onChange: (t: AskTurn) => void 
         <span className="grow" />
         {saved
           ? <a className="btn ghost sm" href={docHref(saved)}>Saved as a note</a>
-          : <button type="button" className="btn ghost sm" onClick={() => { const p = saveAskNote(t); onChange({ ...t, saved: p }); showToast("Saved in Notes/Asked", { label: "Open", run: () => { location.hash = docHref(p); } }); }}>Save as note</button>}
+          : <button type="button" className="btn ghost sm" onClick={() => { const p = saveAskNote(t); if (!p) return; onChange({ ...t, saved: p }); showToast("Saved in Notes/Asked", { label: "Open", run: () => { location.hash = docHref(p); } }); }}>Save as note</button>}
         <button type="button" className="btn ghost sm" aria-expanded={adding} onClick={() => setAdding((x) => !x)}>Add to note…</button>
         <button type="button" className="icon-btn subtle" aria-label="Copy the answer" onClick={copy}><IconCopy /></button>
       </div>

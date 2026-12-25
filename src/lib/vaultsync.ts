@@ -67,6 +67,8 @@ export interface LocalStore {
 export interface Codec {
   open(path: string, text: string): Promise<string>;
   seal(path: string, text: string): Promise<string | null>;
+  /** Both sides changed a file that can't be read here for now (the PIN lock): left as it is, still dirty, for a later sync. */
+  waits?(path: string, mine: string, theirs: string): boolean;
 }
 
 export interface SyncState { head?: string; tree?: string; files?: Record<string, string> }
@@ -174,6 +176,7 @@ async function run(remote: Remote, local: LocalStore, prev: SyncState, opts: Opt
   // decide, using this device's records as they are now (edits may have happened while downloading)
   const apply: Parameters<LocalStore["applyRemote"]>[0] = [];
   const conflicts: string[] = [];
+  const waiting = new Set<string>();
   let pulled = 0;
   for (const [path, sha] of remoteFiles) {
     const r = local.get(path);
@@ -182,6 +185,7 @@ async function run(remote: Remote, local: LocalStore, prev: SyncState, opts: Opt
     if (!r || !r.dirty) { apply.push({ path, content: theirs, sha }); if (!r || r.content !== theirs) pulled++; continue; }
     // the vault has exactly what this device last sent: that push landed, nothing changed elsewhere
     const mine = r.sent != null && r.sent === theirs;
+    if (!r.deleted && codec?.waits?.(path, r.content, theirs)) { waiting.add(path); continue; }
     if (r.deleted) { if (!mine) { apply.push({ path, content: theirs, sha }); pulled++; } continue; } // mine: the removal goes out
     if (r.content === theirs) { apply.push({ path, content: theirs, sha }); continue; }
     if (mine) { apply.push({ path, content: r.content, sha, base: theirs, dirty: true }); continue; } // my edits since go out
@@ -225,17 +229,17 @@ async function run(remote: Remote, local: LocalStore, prev: SyncState, opts: Opt
   // push
   const push = local.records()
     .filter((r) => isSynced(r.path) && (r.dirty || (vaultEmpty && !r.baseSha && !r.deleted)))
-    .filter((r) => !(r.deleted && !remoteFiles.has(r.path)))
+    .filter((r) => !(r.deleted && !remoteFiles.has(r.path)) && !waiting.has(r.path))
     .map((r) => ({ path: r.path, rev: r.rev, content: r.deleted ? null : r.content }));
   // what the vault gets (encrypted where it must be); the device keeps what it has
   const out = new Map<string, string | null>();
-  const held: string[] = [];
+  const held: string[] = [...waiting];
   for (const p of push) {
     const sealed = p.content == null || !codec ? p.content : await codec.seal(p.path, p.content);
     if (sealed == null && p.content != null) held.push(p.path);
     else out.set(p.path, sealed);
   }
-  if (held.length) push.splice(0, push.length, ...push.filter((p) => out.has(p.path)));
+  if (held.length > waiting.size) push.splice(0, push.length, ...push.filter((p) => out.has(p.path)));
   let state: SyncState = { head: head.commit, tree: head.tree, files: Object.fromEntries(remoteFiles) };
   if (push.length) {
     local.sending(push.flatMap((p) => (p.content == null ? [] : [{ path: p.path, content: p.content }])));

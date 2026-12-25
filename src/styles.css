@@ -582,6 +582,20 @@ code { font: .85em ui-monospace, "SF Mono", Menlo, monospace; background: var(--
 .locked-body > svg { width: 28px; height: 28px; color: var(--accent); }
 .locked-body p { max-width: 34ch; }
 .locked-body .btn { justify-self: center; }
+.locked-body .note-pin { justify-items: center; }
+/* the PIN lock (components/NoteLock.tsx) */
+.note-pin { display: grid; gap: 10px; justify-items: start; margin: 0; }
+.note-pin > .text-input:not(.note-pin-input) { width: 100%; }
+.note-pin-input { width: min(100%, 220px); min-height: 52px; text-align: center; font-size: 1.4rem; letter-spacing: .35em; font-variant-numeric: tabular-nums; -webkit-text-security: disc; }
+.note-pin-input::placeholder { color: var(--muted); font-size: 1rem; letter-spacing: 0; }
+.note-lock { display: grid; gap: 10px; }
+.note-gate { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); background: var(--bg); color: var(--ink); }
+.note-gate[open] { display: grid; align-content: center; justify-items: center; gap: 14px; }
+.note-gate .note-pin { max-width: 340px; justify-items: center; text-align: center; }
+.note-gate .note-pin > svg { color: var(--accent); }
+.note-gate > .text-btn { justify-self: center; }
+/* while the notes are being locked: nothing of them left to read */
+.locking body > * { visibility: hidden; }
 .icon-btn.subtle.on { color: var(--accent); }
 .private-pick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .private-pick .chip[aria-pressed="true"] .inline-icon { color: inherit; }

@@ -3,11 +3,14 @@
    used but not read out, in IndexedDB meta "passKeys". A passphrase still in localStorage from before is moved in, and
    removed there once the key is read back and works.
    The Mac app's window can't keep a CryptoKey in IndexedDB: there the passphrase is kept in the macOS Keychain (item
-   "passphrase") and made into keys at each start; before that build it sat in localStorage, and is moved over. */
+   "passphrase") and made into keys at each start; before that build it sat in localStorage, and is moved over.
+   With the PIN lock on (src/lib/notelock.ts, PLAN.md §58) none of these is kept: the keys are made from the passphrase the
+   PIN opens, live in memory only, and go when the notes lock. */
 import { useSyncExternalStore } from "react";
 import { passKeysOf, type PassKeys } from "../../shared/private.ts";
 import { getMeta, setMeta } from "../state/db";
 import { keychainRead, keychainWrite } from "./native";
+import { keepNewPass, loadNoteLock, noteLock } from "./notelock";
 
 const LS = "knowledgePath.passphrase";
 const ls = new Set<() => void>();
@@ -27,6 +30,8 @@ async function works(k: PassKeys): Promise<boolean> {
 
 /** At start (src/main.tsx): the kept keys, or the old plain passphrase moved into keys. */
 export async function loadPassphrase(): Promise<void> {
+  try { await loadNoteLock(); } catch { /* no IndexedDB: no lock either */ }
+  if (noteLock() !== "off") { await dropKept(); emit(); return; } // (left behind if turning the lock on was cut short)
   let plain: string | null = null;
   try { plain = localStorage.getItem(LS); } catch { /* none */ }
   try {
@@ -55,7 +60,22 @@ export async function loadPassphrase(): Promise<void> {
   emit();
 }
 
-/** This device's passphrase keys, or null when it has none. */
+/** Take away what opens the notes without a PIN. */
+async function dropKept(): Promise<void> {
+  try { if (await getMeta("passKeys")) await setMeta("passKeys", null); } catch { /* none kept */ }
+  if ((await keychainRead("passphrase"))?.value) await keychainWrite("passphrase", null);
+  try { localStorage.removeItem(LS); } catch { /* none */ }
+}
+/** The PIN lock is on now: the keys in use stay in memory only. */
+export const keepInMemoryOnly = dropKept;
+
+/** Use this passphrase until the notes lock, or with null no more (the PIN lock's own: nothing is written). */
+export async function usePassphraseNow(pass: string | null): Promise<void> {
+  current = pass ? await passKeysOf(pass) : null;
+  emit();
+}
+
+/** This device's passphrase keys, or null when it has none, or the PIN lock is locked. */
 export function getPassphrase(): PassKeys | null {
   return current;
 }
@@ -63,6 +83,7 @@ export function getPassphrase(): PassKeys | null {
 /** Use this passphrase on this device (kept only as keys), or with null forget it. */
 export async function savePassphrase(pass: string | null): Promise<void> {
   current = pass ? await passKeysOf(pass) : null;
+  if (noteLock() !== "off") { if (pass) await keepNewPass(pass); emit(); return; } // the lock keeps it
   if (!pass) await keychainWrite("passphrase", null);
   try {
     await setMeta("passKeys", current);

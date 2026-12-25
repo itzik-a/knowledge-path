@@ -9,6 +9,7 @@
    moment. IndexedDB meta "sync" holds the last state seen. */
 import { useSyncExternalStore } from "react";
 import { makeCodec } from "../../shared/private.ts";
+import { lockingNow, notesLocked } from "../lib/notelock";
 import { getPassphrase } from "../lib/passphrase";
 import { lockedSketches } from "./sketches";
 import { showToast } from "../lib/toast";
@@ -92,13 +93,15 @@ export function onSynced(l: () => void) { syncListeners.add(l); return () => { s
 
 export function syncNow(force = false): Promise<void> {
   if (!hubActive()) return Promise.resolve();
+  const locking = lockingNow(); // the notes are being locked (src/state/privacy.ts): after that
+  if (locking && !running) return locking.then(() => syncNow(force));
   if (running) { again = true; return running; }
   running = (async () => {
     setStatus({ kind: "busy" });
     try {
       const prev = ((await getMeta<SyncState>("sync")) ?? {}) as SyncState;
       let locked: Set<string> | undefined; // worked out once per sync, if a sketch goes out
-      const codec = makeCodec(getPassphrase, (p) => (locked ??= lockedSketches()).has(p));
+      const codec = makeCodec(getPassphrase, (p) => (locked ??= lockedSketches()).has(p), notesLocked);
       const remote = await hubRemote();
       if (!remote) {
         await loadVaultKeys();
@@ -110,7 +113,7 @@ export function syncNow(force = false): Promise<void> {
       status.last = Date.now();
       syncedOnce = true;
       pulledCount += r.pulled;
-      if (r.held.length) setStatus({ kind: "pending", text: "Needs passphrase", detail: `${r.held.length === 1 ? "A locked note waits" : `${r.held.length} locked notes wait`} for your passphrase on this device before they go to the vault (Locked notes, below).` });
+      if (r.held.length) setStatus({ kind: "pending", text: notesLocked() ? "Needs your PIN" : "Needs passphrase", detail: `${r.held.length === 1 ? "A locked note waits" : `${r.held.length} locked notes wait`} for your ${notesLocked() ? "PIN" : "passphrase"} on this device before they go to the vault (Locked notes, below).` });
       else setStatus({ kind: allRecords().some((x) => x.dirty) ? "pending" : "ok" });
       if (r.conflicts.length) showToast(r.conflicts.length === 1 ? "Edited in two places: kept both copies" : `${r.conflicts.length} files edited in two places: kept both copies`);
       if (r.pulled) syncListeners.forEach((l) => l());

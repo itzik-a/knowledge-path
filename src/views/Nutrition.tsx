@@ -1,12 +1,14 @@
 /* #nutrition[/<date>] (PLAN.md §15): a day's meals and what they add up to, or the 7 days to it on average. Loaded on
    first use (App.tsx); the food list loads the first time too. Sheets: components/nutrition/sheets.tsx. */
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { DEFAULT_MEALS, type MealResult } from "../../shared/nutrition.ts";
 import { todayISO } from "../../shared/vault.ts";
 import { addDays, longDate, parseISO } from "../lib/dates";
 import { docHref, go } from "../lib/route";
 import { openSheet } from "../lib/sheets";
+import { useNoteLock } from "../lib/notelock";
 import { useHasPassphrase } from "../lib/passphrase";
+import { foodOpen, sweepFoodLog } from "../state/foodlog";
 import { lineSub, MicroList, sourcesOf, Summary, fmtAmount } from "../components/nutrition/parts";
 import { IconBack, IconNext, IconPlus } from "../components/Icons";
 import { Seg, useLocalState } from "../components/ui";
@@ -20,8 +22,11 @@ export default function Nutrition({ sub }: { sub?: string }) {
   const [mode, setMode] = useLocalState<"day" | "week">("knowledgePath.nutritionMode", "day");
   const { me, sealed: meSealed } = useMe();
   const targets = targetsOf(me, date);
-  const hasPass = useHasPassphrase();
   const { day, loading, error } = useDay(date);
+  const hasPass = useHasPassphrase();
+  const pinLocked = useNoteLock() === "locked";
+  const part = day.sealed || meSealed;
+  useEffect(() => { sweepFoodLog(); }, [hasPass]); // a day an older version made locked since the log was left open
   const title = date === today ? "Today" : date === addDays(today, -1) ? "Yesterday" : parseISO(date).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
   return (
@@ -42,15 +47,15 @@ export default function Nutrition({ sub }: { sub?: string }) {
         </div>
       </header>
 
-      {!hasPass && (
+      {!hasPass && !pinLocked && !(foodOpen() && !part) && (
         <section className="card nut-note">
           <p><b>Your food log is locked</b> with your passphrase for locked notes. This device doesn't have it yet, so what you add here stays on this device until you enter it.</p>
           <div className="btn-row"><button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "private" })}>Enter passphrase</button></div>
         </section>
       )}
-      {hasPass && (day.sealed || meSealed) && (
-        <section className="card nut-note"><p>Part of your food log is still locked on this device. Enter your passphrase to open it.</p>
-          <div className="btn-row"><button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "private" })}>Enter passphrase</button></div></section>
+      {(hasPass || pinLocked) && part && (
+        <section className="card nut-note"><p>{pinLocked ? "Your food log is locked with your locked notes." : "Part of your food log is still locked on this device. Enter your passphrase to open it."}</p>
+          <div className="btn-row"><button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "private" })}>{pinLocked ? "Open them" : "Enter passphrase"}</button></div></section>
       )}
       {!targets && !meSealed && (
         <section className="card nut-note">

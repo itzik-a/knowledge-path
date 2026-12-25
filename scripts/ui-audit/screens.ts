@@ -67,6 +67,27 @@ async function openEpub(c: Ctx, hebrew = false) {
 const market = async ({ p }: Ctx) => { await p.eval(`__audit.financeMarket()`); await sleep(700); };
 /** Finance's made-up RSUs (an investment "audit-rsu"). */
 const rsu = async ({ p }: Ctx) => { await p.eval(`__audit.financeRsu()`); await sleep(700); };
+/** run.ts's PASS */
+const AUDIT_PASS = "audit passphrase";
+/** The PIN lock on, PIN 482915 (PLAN.md §58). */
+const pinLock = async ({ p }: Ctx, locked: boolean) => { await p.eval(`__audit.pinLock(${JSON.stringify(AUDIT_PASS)}, ${locked})`); await sleep(400); };
+async function typePin(c: Ctx, pin: string, within = "body") {
+  const ok = await c.p.eval<boolean>(`(() => { const i = document.querySelector(${JSON.stringify(within + " .note-pin-input")}); i?.focus(); return !!i; })()`);
+  if (!ok) { c.fail("No field for the PIN"); return false; }
+  await c.p.type(pin); await sleep(150);
+  return true;
+}
+/** Turning it on, up to choosing the PIN; the food log left as it is. */
+async function notelockTo(c: Ctx) {
+  await sheet({ kind: "noteLock" })(c);
+  await c.p.eval(`document.querySelector("dialog[open] [role=switch]")?.click()`); await sleep(150);
+  if (!(await c.p.tapText("Go on", "dialog[open]"))) return c.fail("No Go on");
+  await sleep(250);
+  await c.p.eval(`document.querySelector("dialog[open] input[type=password]").focus()`);
+  await c.p.type(AUDIT_PASS); await sleep(150);
+  if (!(await c.p.tapText("Go on", "dialog[open]"))) return c.fail("No Go on after the passphrase");
+  await sleep(250);
+}
 const isOpen = (p: Page) => p.eval<boolean>(`!!document.querySelector("dialog[open]")`);
 /** The + sheet with a note typed in it. */
 const typedNote = (text: string) => async (c: Ctx) => {
@@ -1461,6 +1482,123 @@ export const SCREENS: Screen[] = [
     if (!(await c.p.waitFor(`/Save the backup/.test(document.querySelector("dialog[open]").innerText)`, 8000))) return c.fail("No file to save");
     await c.p.eval(`[...document.querySelectorAll("dialog[open] button")].find((b) => /Save the backup/.test(b.innerText)).scrollIntoView({ block: "center" })`); await sleep(300);
     if (!/\d+ files, \d+ of them locked/.test(await c.p.eval<string>(`document.querySelector("dialog[open]").innerText`))) c.fail("It doesn't say how many are locked in it");
+  } },
+  // ── the PIN lock (PLAN.md §58) ──
+  { id: "note-pin", name: "A locked note, locked with the PIN", hash: doc("Notes/Locked thoughts.md"), core: true, steps: async (c) => {
+    await pinLock(c, true);
+    if (await c.p.eval<boolean>(`/Private things/.test(document.body.innerText)`)) c.fail("The locked note's text shows");
+    if (await c.p.eval<boolean>(`__audit.onDisk("Private things, locked")`)) c.fail("Its text is on the disk, readable");
+    if (!(await typePin(c, "111112"))) return;
+    if (!(await c.p.waitFor(`/Wrong PIN · 9 tries left/.test(document.body.innerText)`, 8000))) c.fail("A wrong PIN isn't said");
+  } },
+  { id: "note-pin-open", name: "The same after the PIN", hash: doc("Notes/Locked thoughts.md"), steps: async (c) => {
+    await pinLock(c, true);
+    if (!(await typePin(c, "482915"))) return;
+    if (!(await c.p.waitFor(`/Private things/.test(document.body.innerText)`, 8000))) return c.fail("The PIN doesn't open it");
+    await sleep(500);
+    if (await c.p.eval<boolean>(`__audit.onDisk("Private things, locked")`)) c.fail("Opening it wrote its text on the disk");
+  } },
+  { id: "note-pin-forgot", name: "Forgot the PIN: the passphrase, then a new PIN", hash: "#home", steps: async (c) => {
+    await pinLock(c, true);
+    await sheet({ kind: "private" })(c);
+    if (!(await c.p.tapText("Forgot the PIN?", "dialog[open]"))) return c.fail("No Forgot the PIN");
+    await sleep(200);
+    await c.p.eval(`document.querySelector("dialog[open] input[type=password]").focus()`);
+    await c.p.type(AUDIT_PASS);
+    if (!(await c.p.tapText("Open locked notes", "dialog[open]"))) return c.fail("No Open locked notes");
+    if (!(await c.p.waitFor(`/Choose a new PIN/.test(document.querySelector("dialog[open]")?.innerText ?? "")`, 8000))) return c.fail("It doesn't ask for a new PIN");
+    await typePin(c, "730164", "dialog[open]");
+    await c.p.eval(`document.querySelectorAll("dialog[open] .note-pin-input")[1].focus()`);
+    await c.p.type("730164"); await sleep(200);
+    if (!(await c.p.tapText("Set the new PIN", "dialog[open]"))) return c.fail("No Set the new PIN");
+    if (!(await c.p.waitFor(`/The new PIN is set/.test(document.querySelector("dialog[open]")?.innerText ?? "")`, 10000))) c.fail("The new PIN isn't set");
+  } },
+  { id: "note-pin-away", name: "Back after 6 minutes with a locked note open", hash: doc("Notes/Locked thoughts.md"), steps: async (c) => {
+    await pinLock(c, false);
+    await c.p.eval(`__audit.away(4)`);
+    if (!(await c.p.eval<boolean>(`/Private things/.test(document.body.innerText)`))) c.fail("Locked after 4 minutes");
+    await c.p.eval(`__audit.away(6)`);
+    if (!(await c.p.waitFor(`!/Private things/.test(document.body.innerText) && !!document.querySelector(".locked-body .note-pin")`, 8000))) c.fail("Still open after 6 minutes");
+  } },
+  { id: "note-pin-gate", name: "Back to a drawing in a locked note that isn't saved", hash: doc("Notes/Locked thoughts.md"), steps: async (c) => {
+    await pinLock(c, false);
+    await sheet({ kind: "sketch", note: "Notes/Locked thoughts.md" })(c);
+    await c.p.eval(`__audit.away(6)`);
+    if (!(await c.p.waitFor(`!!document.querySelector(".note-gate[open]")`, 5000))) return c.fail("No PIN over the drawing");
+    await c.p.key("Escape"); await sleep(200);
+    if (!(await c.p.eval<boolean>(`!!document.querySelector(".note-gate[open]")`))) c.fail("Esc takes the cover off");
+  } },
+  { id: "note-pin-gate-open", name: "The same after the PIN: the drawing is still there", hash: doc("Notes/Locked thoughts.md"), steps: async (c) => {
+    await pinLock(c, false);
+    await sheet({ kind: "sketch", note: "Notes/Locked thoughts.md" })(c);
+    await c.p.eval(`__audit.away(6)`); await sleep(300);
+    if (!(await typePin(c, "482915", ".note-gate"))) return;
+    if (!(await c.p.waitFor(`!document.querySelector(".note-gate") && !!document.querySelector("dialog[open]")`, 8000))) c.fail("The drawing isn't back");
+  } },
+  { id: "notes-pin", name: "Notes, locked with the PIN", hash: "#notes", steps: async (c) => {
+    await pinLock(c, true); await sleep(300);
+    if (await c.p.eval<boolean>(`/Private things/.test(document.body.innerText)`)) c.fail("A locked note's text shows in the list");
+  } },
+  { id: "nutrition-pin", name: "Nutrition, the food log locked with the notes", hash: "#nutrition", steps: async (c) => { await pinLock(c, true); await sleep(500); } },
+  { id: "sh-capture-pin", name: "A new locked note while they're locked", hash: "#home", steps: async (c) => {
+    await pinLock(c, true);
+    await sheet({ kind: "capture", init: { text: "A thought to lock" } })(c);
+    if (!(await c.p.tapText("Note", "dialog[open]"))) c.fail("No Note");
+    await sleep(200);
+    if (!(await c.p.tapText("Lock", "dialog[open]"))) return c.fail("No Lock");
+    await sleep(200);
+    if (!(await c.p.eval<boolean>(`!!document.querySelector("dialog[open] .note-pin-input")`))) c.fail("It doesn't ask for the PIN");
+  } },
+  { id: "sh-private-pin", name: "Locked notes, locked with the PIN", hash: "#home", steps: async (c) => { await pinLock(c, true); await sheet({ kind: "private" })(c); } },
+  { id: "sh-private-pin-open", name: "Locked notes, with the PIN lock on and open", hash: "#home", steps: async (c) => {
+    await pinLock(c, false);
+    await sheet({ kind: "private" })(c);
+    if (!(await c.p.tapText("Change PIN", "dialog[open]"))) return c.fail("No Change PIN");
+    await sleep(200);
+    if (!(await typePin(c, "482915", "dialog[open]"))) return;
+    await sleep(300);
+  } },
+  { id: "sh-face", name: "Touch ID for locked notes, with a made-up passkey device (only with --site)", hash: "#home", steps: async (c) => {
+    if (!(await c.p.eval<boolean>(`location.protocol === "https:"`))) return; // passkeys need an https address
+    await c.p.send("WebAuthn.enable", {});
+    const { authenticatorId } = (await c.p.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", ctap2Version: "ctap2_1", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true, automaticPresenceSimulation: true } })) as { authenticatorId: string };
+    await pinLock(c, false);
+    await sheet({ kind: "private" })(c);
+    const press = async (re: string) => {
+      const ok = await c.p.waitFor(`[...document.querySelectorAll("dialog[open] button")].some((b) => ${re}.test(b.innerText) && !b.disabled)`, 4000);
+      const name = ok && await c.p.eval<string>(`[...document.querySelectorAll("dialog[open] button")].find((b) => ${re}.test(b.innerText)).innerText`);
+      if (!name || !(await c.p.tapText(name, "dialog[open]"))) { c.fail(`No button ${re}`); return false; }
+      await sleep(500);
+      return true;
+    };
+    if (!(await press("/^Use .* too$/")) || !(await press("/^Set up/"))) return;
+    if (!(await typePin(c, "482915", "dialog[open]")) || !(await press("/^Finish/"))) return;
+    if (!(await c.p.waitFor(`[...document.querySelectorAll("dialog[open] button")].some((b) => /^Stop using/.test(b.innerText))`, 8000))) return c.fail(`Not set up: ${await c.p.eval<string>(`document.querySelector("dialog[open]").innerText.slice(0, 500)`)}`);
+    if (!(await press("/^Lock now$/")) || !(await press("/^Use /"))) return;
+    if (!(await c.p.waitFor(`/open now/.test(document.querySelector("dialog[open]").innerText)`, 8000))) c.fail(`It doesn't open them: ${await c.p.eval<string>(`document.querySelector("dialog[open]").innerText.slice(0, 300)`)}`);
+    await c.p.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
+    await c.p.send("WebAuthn.disable", {});
+  } },
+  { id: "sh-export-pin", name: "Export while the notes are locked", hash: "#home", steps: async (c) => {
+    await pinLock(c, true);
+    await sheet({ kind: "data", section: "more" })(c); await sleep(300);
+    await c.p.eval(`document.querySelector("dialog[open] .note-pin")?.scrollIntoView({ block: "center" })`); await sleep(200);
+    if (!(await c.p.eval<boolean>(`!!document.querySelector("dialog[open] .note-pin-input")`))) c.fail("It doesn't ask for the PIN first");
+  } },
+  { id: "sh-notelock", name: "PIN lock: before it's on", hash: "#home", steps: sheet({ kind: "noteLock" }) },
+  { id: "sh-notelock-pin", name: "PIN lock: choosing the PIN", hash: "#home", steps: async (c) => {
+    await notelockTo(c);
+    await typePin(c, "123456", "dialog[open]"); await sleep(200);
+    if (!(await c.p.eval<boolean>(`/guessed first/.test(document.querySelector("dialog[open]").innerText)`))) c.fail("123456 is taken without a word");
+  } },
+  { id: "sh-notelock-done", name: "PIN lock: turned on", hash: "#home", steps: async (c) => {
+    await notelockTo(c);
+    await typePin(c, "482915", "dialog[open]");
+    await c.p.eval(`document.querySelectorAll("dialog[open] .note-pin-input")[1].focus()`);
+    await c.p.type("482915"); await sleep(200);
+    if (!(await c.p.tapText("Turn it on", "dialog[open]"))) return c.fail("No Turn it on");
+    if (!(await c.p.waitFor(`/The PIN lock is on/.test(document.querySelector("dialog[open]")?.innerText ?? "")`, 10000))) return c.fail("It didn't turn on");
+    if (await c.p.eval<boolean>(`__audit.onDisk("Private things, locked")`)) c.fail("A locked note is still readable on the disk");
   } },
   { id: "sh-private", name: "Passphrase for locked notes", hash: "#home", steps: sheet({ kind: "private" }) },
   { id: "note-files", name: "A note with locked files", hash: "#home", core: true, steps: async (c) => {

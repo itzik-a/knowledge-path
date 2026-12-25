@@ -11,7 +11,9 @@ import {
 import { linkNameOf } from "../../shared/mentions.ts";
 import { setBody, splitFrontmatter, todayISO } from "../../shared/vault.ts";
 import { HAIKU, claudeClient, claudeError, modelFor, recordSpend } from "../lib/claude";
+import { notesLocked } from "../lib/notelock";
 import { search } from "../lib/search";
+import { openSheet } from "../lib/sheets";
 import { showToast } from "../lib/toast";
 import { createNote } from "./actions";
 import { getMeta, setMeta } from "./db";
@@ -160,7 +162,8 @@ const linkName = (path: string) => linkNameOf(getIndex(), path);
 const citesLocked = (a: AskAnswer) => a.sources.some((s) => !s.web && getIndex().docs.get(s.ref)?.private);
 
 /** Save as a note in Notes/Asked/, with the topics its sources share; returns its path. */
-export function saveAskNote(t: AskTurn): string {
+export function saveAskNote(t: AskTurn): string | undefined {
+  if (citesLocked(t.answer) && notesLocked()) { showToast("This answer cites a locked note: open your locked notes first", { label: "Open", run: () => openSheet({ kind: "private" }) }); return undefined; }
   const path = createNote({
     // the tag in the text, as Bear has tags
     title: askNoteTitle(t.q), body: "#asked\n\n" + askNoteBody(t.q, t.answer, linkName), topics: sharedTopics(getIndex(), t.answer),

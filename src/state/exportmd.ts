@@ -3,23 +3,31 @@
    in Obsidian). Export backup (Backup and more): the same files as one .json, which Import backup puts back. Locked
    notes and their sketches go in locked, as GitHub kept them (Meld Encrypt's format: Obsidian with that plugin opens
    them with the passphrase); a locked note this device can't seal (no passphrase here, and it isn't sealed already) is
-   left out and counted. Everything else is plain text: the file is as private as where it's kept. PDFs and other files
+   left out and counted. The food log goes in locked too, also when it isn't locked here (PLAN.md §58). Everything else is plain text: the file is as private as where it's kept. PDFs and other files
    only in the .zip, when asked; attached files (Attachments/*.enc) are encrypted already. */
-import { isSealed, makeCodec } from "../../shared/private.ts";
-import { isSynced } from "../../shared/vault.ts";
+import { isPrivate, isSealed, makeCodec } from "../../shared/private.ts";
+import { isSynced, kindOf, setFrontmatter } from "../../shared/vault.ts";
 import { makeZip, type ZipEntry } from "../../shared/zip.ts";
+import { notesLocked } from "../lib/notelock";
 import { getPassphrase } from "../lib/passphrase";
 import { getBlob } from "./db";
+import { foodOpen } from "./foodlog";
 import { lockedSketches } from "./sketches";
 import { allRecords, readFile, writeFiles } from "./store";
 import { fetchVaultFile, otherFiles } from "./sync";
 
 export const EXPORT_TOP = "Knowledge Hub";
 
+/** The food log leaves the vault's encryption here, so it goes out locked like a note. */
+const toLock = (path: string, text: string) => (kindOf(path) === "food" && !isPrivate(text) ? setFrontmatter(text, { private: true }) : text);
+/** Such a day coming back: as the food log is kept here. */
+const asKept = (path: string, text: string) => (kindOf(path) === "food" && foodOpen() && isPrivate(text) && !isSealed(text) ? setFrontmatter(text, { private: undefined }) : text);
+
 export interface Exported { file: File; files: number; locked: number; left: string[] }
 
 /** Every file as it may leave this device: the locked ones sealed, and without those that can't be. */
 async function outgoing(): Promise<{ texts: { path: string; text: string }[]; locked: number; left: string[] }> {
+  if (notesLocked()) throw new Error("Open your locked notes first: they go in encrypted, and so does the food log.");
   const sketches = lockedSketches();
   const codec = makeCodec(getPassphrase, (p) => sketches.has(p));
   const texts: { path: string; text: string }[] = [];
@@ -27,7 +35,7 @@ async function outgoing(): Promise<{ texts: { path: string; text: string }[]; lo
   let locked = 0;
   const records = allRecords().filter((r) => !r.deleted && isSynced(r.path)).sort((a, b) => a.path.localeCompare(b.path));
   for (const r of records) {
-    const text = await codec.seal(r.path, r.content);
+    const text = await codec.seal(r.path, toLock(r.path, r.content));
     if (text == null) { left.push(r.path); continue; }
     if (text !== r.content || isSealed(text)) locked++;
     texts.push({ path: r.path, text });
@@ -48,12 +56,13 @@ export async function exportJson(): Promise<Exported> {
 export async function openJson(text: string): Promise<{ missing: number; differ: number; add: () => void }> {
   const j = JSON.parse(text) as { files?: Record<string, unknown> } | null;
   if (!j?.files || typeof j.files !== "object") throw new Error("That isn't a Knowledge Hub backup.");
+  if (notesLocked()) throw new Error("Open your locked notes first: the backup has them too.");
   const codec = makeCodec(getPassphrase);
   const add: { path: string; content: string }[] = [];
   let differ = 0;
   for (const [path, c] of Object.entries(j.files)) {
     if (typeof c !== "string") continue;
-    const here = readFile(path), content = await codec.open(path, c);
+    const here = readFile(path), content = asKept(path, await codec.open(path, c));
     if (here == null) add.push({ path, content }); else if (here !== content) differ++;
   }
   return { missing: add.length, differ, add: () => writeFiles(add) };

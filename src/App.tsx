@@ -56,6 +56,7 @@ const NutritionSheets = lazyPart(() => import("./components/nutrition/sheets").t
 const NUTRITION_SHEETS = new Set(["foodAdd", "foodLine", "foodPick", "foodMe", "myFood"]);
 import { TopicSheet } from "./components/TopicSheet";
 import { docHref, readHash, tagHref, type Route } from "./lib/route";
+import { NoteLockSheet, NotesGate } from "./components/NoteLock";
 import { PrivateSheet } from "./components/PrivateNotes";
 import { closeSheetReq, currentSheet, openSheet, useSheet } from "./lib/sheets";
 import { readDraft, sharedKey } from "./lib/draft";
@@ -332,6 +333,7 @@ function Shell() {
 
       <Toast />
       <ConfirmDialog />
+      <NotesGate />
       {sheet?.kind === "capture" && <CaptureSheet key={sharedKey(sheet.init)} init={sheet.init} onClose={onCaptureClose} />}
       {sheet?.kind === "topic" && <TopicSheet id={sheet.id} parent={sheet.parent} onClose={closeSheetReq} />}
       {sheet?.kind === "habit" && <HabitSheet key={sheet.path ?? "new"} path={sheet.path} topics={sheet.topics} title={sheet.title} onClose={closeSheetReq} />}
@@ -339,6 +341,7 @@ function Shell() {
       {sheet?.kind === "search" && <SearchDialog key={sheet.word ? JSON.stringify(sheet.word) : "search"} word={sheet.word as WordStart | undefined} onClose={() => { if (currentSheet()?.kind === "search") closeSheetReq(); }} />}
       {sheet?.kind === "data" && <DataSheet onClose={closeSheetReq} section={sheet.section} />}
       {sheet?.kind === "private" && <PrivateSheet then={sheet.then} onClose={closeSheetReq} />}
+      {sheet?.kind === "noteLock" && <NoteLockSheet pass={sheet.pass} then={sheet.then} onClose={closeSheetReq} />}
       {sheet?.kind === "shortcuts" && <Boundary quiet onClose={closeSheetReq}><Suspense fallback={null}><ShortcutsSheet onClose={closeSheetReq} section={sheet.section} /></Suspense></Boundary>}
       {sheet?.kind === "ask" && <AskSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "askLink" && <AskLinkSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}

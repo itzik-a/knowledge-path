@@ -1,7 +1,7 @@
 /* The food log in the app (PLAN.md §15; the format is shared/nutrition.ts): the food list (loaded on first use from
    public/foods/foods-v1.json, kept by the service worker for offline), food search, `.hub/nutrition/foods.json` (which
    food a name means, my own foods), a day and a week worked out, Me.md, and the changes (each with Undo). Day notes and
-   Me.md are locked from creation (`private: true`): the sync never sends them in the clear. */
+   Me.md are locked from creation (`private: true`) until `openFoodLog` (src/state/foodlog.ts). */
 import { useEffect, useMemo, useState } from "react";
 import MiniSearch from "minisearch";
 import { resolve, type Doc, type Index } from "../../shared/index.ts";
@@ -14,9 +14,10 @@ import {
 import { targetsFor, type Targets } from "../../shared/dri.ts";
 import { allIngredients, parseRecipe, recipeOf } from "../../shared/recipes.ts";
 import { sealedPayload } from "../../shared/private.ts";
-import { setBody, setFrontmatter, splitFrontmatter, todayISO } from "../../shared/vault.ts";
+import { setBody, splitFrontmatter, todayISO } from "../../shared/vault.ts";
 import { addDays } from "../lib/dates";
 import { showToast } from "../lib/toast";
+import { blankFood } from "./foodlog";
 import { readFile, removeFile, useIndex, useVault, writeFile } from "./store";
 
 // ── The food list ─────────────────────────────────────────────
@@ -215,18 +216,16 @@ export function useWeek(date: string): { days: DayView[]; avg: Nutrients; logged
 
 // ── Changes ───────────────────────────────────────────────────
 
-const LOCKED = setFrontmatter("", { private: true });
-
 /** Put back a file as it was (or remove it, if it didn't exist). */
 const restore = (path: string, before: string | undefined) => () => { if (before == null) removeFile(path); else writeFile(path, before); };
 
-/** Add lines to a day's meal; the day's note is made, locked, when it's the first. */
+/** Add lines to a day's meal; the day's note is made when it's the first. */
 export function addFoodLines(date: string, meal: string, lines: string[], opts: { quiet?: boolean } = {}) {
   if (!lines.length) return;
   const path = foodDayPath(date);
   const before = readFile(path);
-  if (before != null && sealedPayload(splitFrontmatter(before).body) != null) { showToast("This day is still locked here: enter your passphrase first"); return; }
-  const text = before ?? LOCKED;
+  if (before != null && sealedPayload(splitFrontmatter(before).body) != null) { showToast("This day is still locked here: open your locked notes first"); return; }
+  const text = before ?? blankFood();
   writeFile(path, setBody(text, addItems(splitFrontmatter(text).body, meal, lines)));
   if (!opts.quiet) showToast(lines.length === 1 ? `Added to ${meal}` : `Added ${lines.length} to ${meal}`, { label: "Undo", run: restore(path, before) });
 }
@@ -240,8 +239,8 @@ export function setFoodLine(date: string, line: number, text: string | null) {
   if (text == null) showToast("Removed", { label: "Undo", run: restore(path, before) });
 }
 
-/** Save Me.md (locked). */
+/** Save Me.md. */
 export function saveMe(me: Parameters<typeof meBody>[0]) {
   const before = readFile(ME_PATH);
-  writeFile(ME_PATH, setBody(before ?? LOCKED, meBody(me)));
+  writeFile(ME_PATH, setBody(before ?? blankFood(), meBody(me)));
 }

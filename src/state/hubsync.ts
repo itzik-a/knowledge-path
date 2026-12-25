@@ -261,6 +261,8 @@ export function loadVaultKeys(): Promise<void> {
         const k = await getMeta<VaultKeys>("vaultKeys");
         if (k?.enc && k.ids) { keys = k; return; }
       } catch { /* none */ }
+      const copy = getSecret(KEY_COPY);
+      if (copy) { keys = await keysFrom(unb64u(copy)); return; }
       const pass = getPassphrase();
       if (!pass) return;
       const kept = await getMeta<string>("vaultWrapped").catch(() => null);
@@ -278,12 +280,24 @@ export function loadVaultKeys(): Promise<void> {
   })());
 }
 export const vaultKeys = () => keys;
-async function keepKeys(k: VaultKeys, wrapped: string) {
+/** With the PIN lock on, where the browser can't keep the keys themselves (the Mac app's window): the vault key in the
+    Keychain, so the vault syncs while the locked notes are locked (PLAN.md §58). It opens no locked note. */
+const KEY_COPY = "knowledgePath.vaultKey";
+const keysStay = async () => !!(await getMeta<VaultKeys>("vaultKeys").catch(() => null))?.enc;
+export async function keepVaultKeyCopy(pass: Pass): Promise<void> {
+  if (await keysStay()) return;
+  const wrapped = await getMeta<string>("vaultWrapped").catch(() => null);
+  const master = wrapped ? await unwrapMaster(wrapped, pass) : null;
+  if (master) { await setSecret(KEY_COPY, b64u(master)); master.fill(0); }
+}
+export const dropVaultKeyCopy = () => setSecret(KEY_COPY, null);
+async function keepKeys(k: VaultKeys, wrapped: string, master?: Uint8Array) {
   keys = k;
   await setMeta("vaultWrapped", wrapped);
+  if (getSecret(KEY_COPY) && master) await setSecret(KEY_COPY, b64u(master)); // another vault's now
   try { await setMeta("vaultKeys", k); } catch { await setMeta("vaultKeys", null).catch(() => {}); /* in memory only (above) */ }
 }
-export async function forgetVaultKeys() { keys = null; await setMeta("vaultKeys", null); await setMeta("vaultWrapped", null); await setMeta("hubMirror", null); mirror = null; }
+export async function forgetVaultKeys() { keys = null; await dropVaultKeyCopy(); await setMeta("vaultKeys", null); await setMeta("vaultWrapped", null); await setMeta("hubMirror", null); mirror = null; }
 
 /** Where the service's vault is: none yet, "started" (a move made its key and sent nothing yet), or ready. */
 export async function serviceVault(): Promise<"none" | "started" | "ready"> {
@@ -300,7 +314,7 @@ export async function openVaultKey(pass: Pass | null = getPassphrase()): Promise
   if (!wrapped) throw new HubError("The vault isn't on the sync service yet", 404);
   const master = await unwrapMaster(wrapped, pass);
   if (!master) return false;
-  await keepKeys(await keysFrom(master), wrapped);
+  await keepKeys(await keysFrom(master), wrapped, master);
   master.fill(0);
   return true;
 }
@@ -312,7 +326,7 @@ export async function createVaultKey(): Promise<void> {
   const master = newMaster();
   const wrapped = await wrapMaster(master, pass);
   await hubApi()("PUT", "/v/keys", { wrapped, base: null });
-  await keepKeys(await keysFrom(master), wrapped);
+  await keepKeys(await keysFrom(master), wrapped, master);
   master.fill(0);
 }
 

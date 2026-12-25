@@ -259,9 +259,11 @@ export async function sealAny(path: string, text: string, pass: Pass): Promise<s
 }
 
 /** The sync's codec (src/lib/vaultsync.ts `Codec`), with this device's passphrase ("" when it has none) and
-    which sketches are in a locked note. */
-export function makeCodec(passphrase: () => Pass | null, lockedSketch: (path: string) => boolean = () => false) {
+    which sketches are in a locked note. `closed`: the PIN lock has them closed for now. */
+export function makeCodec(passphrase: () => Pass | null, lockedSketch: (path: string) => boolean = () => false, closed: () => boolean = () => false) {
   return {
+    /** Changed here and in the vault while neither can be read: merged once the notes are open. */
+    waits: (path: string, mine: string, theirs: string) => closed() && isSealedFile(path, mine) && isSealedFile(path, theirs),
     async open(path: string, text: string): Promise<string> {
       const pass = passphrase();
       if (!pass || !isSealedFile(path, text)) return text;

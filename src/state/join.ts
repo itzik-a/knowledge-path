@@ -2,6 +2,7 @@
    a fresh sync: files the same on both sides just take the service's version number, and an edit made here and never
    sent merges with the service's copy. */
 import { setMeta } from "./db";
+import { notesLocked } from "../lib/notelock";
 import { getPassphrase, savePassphrase } from "../lib/passphrase";
 import { hubConfig, loadVaultKeys, openVaultKey, resetMirror, setHubConfig, startLive } from "./hubsync";
 import { refreshSyncStatus, syncNow, whenIdle } from "./sync";
@@ -10,7 +11,7 @@ import { refreshSyncStatus, syncNow, whenIdle } from "./sync";
 export async function joinVault(pass?: string): Promise<boolean> {
   await loadVaultKeys();
   if (!(await openVaultKey(pass ?? getPassphrase()))) return false;
-  if (pass && !getPassphrase()) await savePassphrase(pass); // the same passphrase opens locked notes
+  if (pass && !getPassphrase() && !notesLocked()) await savePassphrase(pass); // the same passphrase opens locked notes
   await whenIdle();
   await resetMirror({ seq: 0, files: {} });
   await setMeta("sync", {});

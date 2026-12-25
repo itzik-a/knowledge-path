@@ -3,6 +3,7 @@
    and text (sheet { kind: "file", path, note }). PDFs open in the PDF reader. Nothing here is kept readable:
    the decrypted bytes live in memory while the app is open. */
 import { useEffect, useRef, useState } from "react";
+import { notesLocked } from "../lib/notelock";
 import { openSheet } from "../lib/sheets";
 import { confirmAsk } from "../lib/confirm";
 import { fileKind, mb, removeAttachment, saveCopy, useAttachment, type Opened } from "../state/attachments";
@@ -55,7 +56,7 @@ export function FileEmbed({ path, note, alt, width }: { path: string; note?: str
           <span className="file-name">Locked file</span>
           <span className="file-sub muted">{s.message}</span>
         </span>
-        {(s.reason === "nopass" || s.reason === "wrong") && <button type="button" className="btn sm" onClick={() => openSheet({ kind: "private" })}>Passphrase</button>}
+        {(s.reason === "nopass" || s.reason === "wrong") && <button type="button" className="btn sm" onClick={() => openSheet({ kind: "private" })}>{notesLocked() ? "Open" : "Passphrase"}</button>}
         {note && (s.reason === "missing" || s.reason === "damaged") && <Menu label="File" icon={<IconMore />} items={[{ label: "Remove", danger: true, run: remove }]} />}
       </span>
     );

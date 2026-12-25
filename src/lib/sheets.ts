@@ -15,6 +15,9 @@ export type SheetReq =
   | { kind: "sketch"; path?: string; note?: string }
   /** the passphrase for private notes; `then`: a note to make private once it's set */
   | { kind: "private"; then?: string }
+  /** turn the PIN lock for locked notes on (components/NoteLock.tsx, PLAN.md §58). `pass`: the passphrase, just typed for a
+      forgotten PIN, so only a new PIN is due; `then`: a note to lock */
+  | { kind: "noteLock"; pass?: string; then?: string }
   /** cook a recipe, full screen */
   | { kind: "cook"; path: string }
   /** add a recipe's ingredients to the shopping list */
