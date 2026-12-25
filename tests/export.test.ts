@@ -30,6 +30,18 @@ beforeEach(() => {
 });
 const SECRETS = /diagnosis|doctor|private day|secretline/;
 
+describe("the files' names", () => {
+  it("have this device's day, also just after midnight", async () => {
+    const tz = process.env.TZ;
+    process.env.TZ = "Asia/Tokyo"; // nine hours ahead of UTC
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 26, 0, 30) });
+    try {
+      expect((await exportJson()).file.name).toBe("knowledge-path-2026-12-26.json");
+      expect((await exportMarkdown(false)).file.name).toBe("Knowledge Hub 2026-12-26.zip");
+    } finally { vi.useRealTimers(); if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
+  });
+});
+
 describe("Export backup", () => {
   it("keeps locked notes, their titles and their sketches locked", async () => {
     const out = await exportJson();

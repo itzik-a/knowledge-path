@@ -296,7 +296,7 @@ function Workbench({ d, onClose }: { d: Doc; onClose: () => void }) {
         ))}
       </ol>
       <div className="btn-row">
-        <button type="button" className="btn sm primary" disabled={result === sentences.join(" ")} onClick={() => { if (replaceDraftParagraph(d.path, para, result)) reset(Math.min(pick + 1, paras.length - 1)); }}>Put it in the draft</button>
+        <button type="button" className="btn sm primary" disabled={result === sentences.join(" ")} onClick={() => { if (replaceDraftParagraph(d.path, Math.min(pick, paras.length - 1), para, result)) reset(Math.min(pick + 1, paras.length - 1)); }}>Put it in the draft</button>
         {pick + 1 < paras.length && <button type="button" className="btn ghost sm" onClick={() => reset(pick + 1)}>Next paragraph</button>}
       </div>
     </div>

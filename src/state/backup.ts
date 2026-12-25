@@ -4,6 +4,7 @@
    alone, without the service. PDFs and other files go in too when asked (`withFiles`). Restore adds what's missing
    here and puts back what differs, after saying how many, with Undo. */
 import { keysFrom, openFileBody, sealFileBody, unwrapMaster, type VaultKeys } from "../../shared/sealed.ts";
+import { stampOf } from "../../shared/habits.ts";
 import { isSynced } from "../../shared/vault.ts";
 import { makeCodec, type Pass } from "../../shared/private.ts";
 import { notesLocked } from "../lib/notelock";
@@ -54,7 +55,7 @@ export async function makeBackup(withFiles: boolean, progress: (s: string) => vo
   const body = await sealFileBody(keys, ID, "backup.json", JSON.stringify(inside));
   const at = new Date();
   const head: Head = { app: BACKUP_APP, v: 1, at: at.toISOString(), wrapped, files: Object.keys(inside.files).length, big: Object.keys(inside.big).length, body: b64(body) };
-  const stamp = at.toISOString().slice(0, 16).replace("T", " ").replace(":", ".");
+  const stamp = stampOf(at).replace("T", " ").replace(":", ".");
   return new File([JSON.stringify(head)], `Knowledge Hub backup ${stamp}.khbackup`, { type: "application/octet-stream" });
 }
 

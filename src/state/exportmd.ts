@@ -6,7 +6,7 @@
    left out and counted. What's left of the food log goes in locked too, also when it isn't locked here (PLAN.md §59). Everything else is plain text: the file is as private as where it's kept. PDFs and other files
    only in the .zip, when asked; attached files (Attachments/*.enc) are encrypted already. */
 import { isPrivate, isSealed, makeCodec } from "../../shared/private.ts";
-import { isSynced, kindOf, setFrontmatter } from "../../shared/vault.ts";
+import { isSynced, kindOf, setFrontmatter, todayISO } from "../../shared/vault.ts";
 import { makeZip, type ZipEntry } from "../../shared/zip.ts";
 import { notesLocked } from "../lib/notelock";
 import { getPassphrase } from "../lib/passphrase";
@@ -42,13 +42,12 @@ async function outgoing(): Promise<{ texts: { path: string; text: string }[]; lo
   }
   return { texts, locked, left };
 }
-const today = () => new Date().toISOString().slice(0, 10);
 
 /** One .json with every note, to put back with `openJson`. */
 export async function exportJson(): Promise<Exported> {
   const { texts, locked, left } = await outgoing();
   const json = JSON.stringify({ app: "knowledge-path", exportedAt: new Date().toISOString(), files: Object.fromEntries(texts.map((x) => [x.path, x.text])) }, null, 1);
-  return { file: new File([json], `knowledge-path-${today()}.json`, { type: "application/json" }), files: texts.length, locked, left };
+  return { file: new File([json], `knowledge-path-${todayISO()}.json`, { type: "application/json" }), files: texts.length, locked, left };
 }
 
 /** Such a file: what isn't here (`add` puts it back), and how many are here with another text. Its locked notes are
@@ -84,5 +83,5 @@ export async function exportMarkdown(withFiles: boolean, progress: (s: string) =
     }
   }
   const zip = await makeZip(entries, (d, of) => { if (d % 50 === 0 || d === of) progress(`Packing: ${d} of ${of}`); });
-  return { file: new File([zip], `${EXPORT_TOP} ${today()}.zip`, { type: "application/zip" }), files, locked, left };
+  return { file: new File([zip], `${EXPORT_TOP} ${todayISO()}.zip`, { type: "application/zip" }), files, locked, left };
 }

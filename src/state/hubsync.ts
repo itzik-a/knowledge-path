@@ -15,6 +15,7 @@
 import { useSyncExternalStore } from "react";
 import { getSecret, setSecret } from "../lib/secrets";
 import { getPassphrase } from "../lib/passphrase";
+import { patientFetch } from "../lib/patient";
 import { getMeta, setMeta } from "./db";
 import { isSynced } from "../../shared/vault.ts";
 import type { Pass } from "../../shared/private.ts";
@@ -84,14 +85,15 @@ export function hubApi(cfg: Pick<HubCfg, "url"> & { session?: string } = hubConf
     let payload: BodyInit | undefined;
     if (body instanceof Uint8Array) payload = body as unknown as BodyInit;
     else if (body !== undefined) { headers["Content-Type"] = "application/json"; payload = JSON.stringify(body); }
-    let res: Response;
+    let got: Awaited<ReturnType<typeof patientFetch>>;
     try {
-      res = await fetch(cfg.url + path, { method, headers, body: payload, cache: "no-store", keepalive: opts.keepalive });
+      got = await patientFetch(cfg.url + path, { method, headers, body: payload, cache: "no-store", keepalive: opts.keepalive });
     } catch {
       throw new HubError("Can't reach the sync service", 0);
     }
-    if (opts.raw && res.ok) return new Uint8Array(await res.arrayBuffer()) as never;
-    const text = await res.text();
+    const { res, bytes } = got;
+    if (opts.raw && res.ok) return bytes as never;
+    const text = new TextDecoder().decode(bytes);
     let data: any = null;
     try { data = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
     if (!res.ok) {
@@ -382,8 +384,6 @@ async function theMirror(): Promise<Mirror> {
   return mirror;
 }
 const saveMirror = () => setMeta("hubMirror", mirror);
-/** The mirror as it is (for Storage and tests). */
-export const currentMirror = () => mirror;
 /** Start the mirror afresh (moving the vault, or switching a device over). */
 export async function resetMirror(m: Mirror) { mirror = m; await saveMirror(); }
 
@@ -639,8 +639,11 @@ export async function startLive() {
     if (run === liveRun) opening = false;
   }
   ws = socket;
+  let waiting = false;
   socket.onopen = () => { retry = 0; };
   socket.onmessage = (e) => {
+    if (ws !== socket) return;
+    waiting = false;
     try {
       const msg = JSON.parse(String(e.data)) as { type: string; seq?: number; by?: string; epoch?: string; name?: string };
       if (msg.type === "changed" && msg.by !== hubConfig()?.id) onRemote();
@@ -657,7 +660,18 @@ export async function startLive() {
     if (e.code !== 4001) scheduleRetry();
   };
   clearInterval(pingTimer);
-  pingTimer = window.setInterval(() => { if (socket.readyState === WebSocket.OPEN) socket.send("ping"); }, 50_000);
+  pingTimer = window.setInterval(() => {
+    // no answer to the last ping: the connection died without closing
+    if (waiting || socket.readyState !== WebSocket.OPEN) { restartLive(); return; }
+    waiting = true;
+    socket.send("ping");
+  }, 50_000);
+}
+
+/** Connect again (the network changed, or the connection died quietly). */
+export function restartLive() {
+  stopLive();
+  void startLive();
 }
 
 function scheduleRetry() {

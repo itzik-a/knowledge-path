@@ -9,10 +9,13 @@ vi.mock("../src/lib/passphrase", () => ({ getPassphrase: () => null }));
 vi.mock("../src/lib/secrets", () => ({ getSecret: () => JSON.stringify(h.cfg), setSecret: async () => {} }));
 
 class FakeSocket {
+  static OPEN = 1;
+  readyState = 1;
   closed = false;
-  onopen?: () => void; onclose?: (e: { code: number }) => void; onmessage?: () => void;
+  sent: string[] = [];
+  onopen?: () => void; onclose?: (e: { code: number }) => void; onmessage?: (e: { data: string }) => void;
   constructor() { h.sockets.push(this); }
-  send() {}
+  send(t: string) { this.sent.push(t); }
   close() { this.closed = true; setTimeout(() => this.onclose?.({ code: 1000 }), 0); }
 }
 const doc = { visibilityState: "visible", addEventListener: () => {}, removeEventListener: () => {} };
@@ -85,5 +88,20 @@ describe("the live connection", () => {
     expect([h.sockets.length, open()]).toEqual([2, 1]);
     hub.stopLive();
     expect(open()).toBe(0);
+  });
+  it("is opened again when it died without closing: no answer to a ping by the next one", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("window", { setTimeout, clearTimeout, setInterval, clearInterval });
+      await hub.startLive();
+      const [first] = h.sockets;
+      await vi.advanceTimersByTimeAsync(50_000);
+      first.onmessage!({ data: '{"type":"pong"}' });
+      await vi.advanceTimersByTimeAsync(50_000);
+      expect([first.sent, h.sockets.length]).toEqual([["ping", "ping"], 1]);
+      await vi.advanceTimersByTimeAsync(50_000); // no answer to the second
+      expect([h.sockets.length, open(), first.closed]).toEqual([2, 1, true]);
+      hub.stopLive();
+    } finally { vi.useRealTimers(); }
   });
 });

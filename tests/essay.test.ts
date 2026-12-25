@@ -48,6 +48,17 @@ describe("articles", async () => {
     expect(restedDays({ drafted: "2026-12-10" }, "2026-12-16")).toBe(6);
     expect(restedDays({}, "2026-12-16")).toBeUndefined();
   });
+  it("changes only the draft's own paragraph, not the same words elsewhere (PLAN.md §62)", () => {
+    // in the outline, inside an earlier paragraph, and in the old draft
+    const b = "Intro.\n\n## Outline\n\n1. Rest is work.\n\n## Draft\n\nThey say it: Rest is work. I doubt it.\n\nRest is work.\n\n## Old draft\n\nRest is work.\n";
+    expect(replaceParagraph(b, "Rest is work.", "Rest takes work.", 1)).toBe(b.replace("I doubt it.\n\nRest is work.", "I doubt it.\n\nRest takes work."));
+    expect(replaceParagraph("## Outline\n\nOnly here.\n\n## Draft\n\nOther.\n", "Only here.", "x")).toBeNull();
+    // a mini essay has no Draft heading; its outline doesn't count either
+    expect(replaceParagraph("## Outline\n\n1. Yes.\n\nYes.\n\n## Body\n\nYes.\n", "Yes.", "No.")).toBe("## Outline\n\n1. Yes.\n\nYes.\n\n## Body\n\nNo.\n");
+    // the same paragraph twice: the one I picked, or the nearest to where it was
+    expect(replaceParagraph("Same.\n\n## H\n\nB.\n\nSame.\n", "Same.", "New $& one.", 2)).toBe("Same.\n\n## H\n\nB.\n\nNew $& one.\n");
+    expect(replaceParagraph("Same.\n\nB.\n\nC.\n\nD.\n\nSame.\n", "Same.", "New.", 3)).toBe("Same.\n\nB.\n\nC.\n\nD.\n\nNew.\n");
+  });
   it("rebuilds from memory", () => {
     const r = rebuildBody(body);
     expect(r.startsWith("Why rest?\n\n## Outline\n\n1. \n\n## Draft\n\n")).toBe(true);
@@ -68,6 +79,15 @@ describe("articles", async () => {
     expect(draftParagraphs(reorderDraft("A.\n\nB.\n", [1, 0])!)).toEqual(["B.", "A."]);
     expect(reorderDraft(b, [0, 1])).toBeNull();
     expect(reorderDraft(b, [0, 0, 1])).toBeNull();
+  });
+  it("puts a draft around its outline in a new order with nothing lost (PLAN.md §62)", () => {
+    const middle = "A.\n\n## Outline\n\n1. x\n\n## Body\n\nB.\n\nC.\n\n## Old draft\n\nZ.\n";
+    expect(reorderDraft(middle, [2, 1, 0])).toBe("C.\n\n## Body\n\nB.\n\nA.\n\n## Outline\n\n1. x\n\n## Old draft\n\nZ.\n");
+    // the first paragraph without a heading of its own would become part of the outline above it
+    const above = "## Outline\n\n1. x\n\n## Body\n\nB.\n\nC.\n";
+    expect(reorderDraft(above, [1, 0])).toBe("C.\n\n## Body\n\nB.\n\n## Outline\n\n1. x\n");
+    expect(draftParagraphs(reorderDraft(above, [1, 0])!)).toEqual(["C.", "B."]);
+    expect(reorderDraft(above, [0, 1])).toBe(above);
   });
   it("finds an insight's open questions", () => {
     expect(unclearQuestions("x\n\n## Still unclear\n\n- Is it true of [[Naps|naps]]?\n- What about *children*?\n")).toEqual(["Is it true of naps?", "What about children?"]);

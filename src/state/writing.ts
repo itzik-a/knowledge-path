@@ -5,7 +5,7 @@ import { isPrivate, isSealed } from "../../shared/private.ts";
 import { ESSAY_STAGES, essayId, rebuildBody, reorderDraft, replaceParagraph, snapDir, snapPath, snapStamp, snapText, stagePatch, type EssayStage } from "../../shared/essay.ts";
 import { KERNEL_SETS, drillBody, hasOriginal, kernelBlock, kernelSet, passagePath, withSection } from "../../shared/drills.ts";
 import { droppedLine, findSeedLine, grownLine, seedTitle, type Seed } from "../../shared/seeds.ts";
-import { journalPath, setBody, setFrontmatter, splitFrontmatter, todayISO } from "../../shared/vault.ts";
+import { journalPath, localStamp, setBody, setFrontmatter, splitFrontmatter, todayISO } from "../../shared/vault.ts";
 import { coursePosition, type Position } from "../../shared/course.ts";
 import { cardKey } from "../../shared/cards.ts";
 import { COURSE_WEEKS, DRILLS_DIR, ESSAYS_DIR, INSIGHTS_DIR, drillName, lessonById, lessonPath, pieceOf, writingPrefsOf, type DrillKind, type EssayForm, type WritingPrefs } from "../../shared/writing.ts";
@@ -178,11 +178,6 @@ export function setEssayStage(path: string, stage: EssayStage) {
 export const setEssayGoal = (path: string, goal: string) => patchUndo(path, { goal: goal.trim() || undefined });
 export const setEssayTarget = (path: string, target: number) => patchUndo(path, { target });
 
-const localStamp = (d = new Date()) => {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-};
-
 /** The snapshots of an essay, newest first (not those of a locked one this device can't read). */
 export function snapshotsOf(fm: Record<string, unknown>): { path: string; stamp: string }[] {
   const id = essayId(fm);
@@ -235,11 +230,11 @@ export function rebuildArticle(path: string, outline: string[]) {
   showToast("Now fill each heading from the old draft's best parts, and cut the rest", { label: "Undo", run: () => writeFile(path, now) });
 }
 
-/** The sentence workbench's choice: one paragraph of the draft rewritten. */
-export function replaceDraftParagraph(path: string, old: string, next: string): boolean {
+/** The sentence workbench's choice: one paragraph of the draft (`at`: which one) rewritten. */
+export function replaceDraftParagraph(path: string, at: number, old: string, next: string): boolean {
   const c = readFile(path);
   if (c == null) return false;
-  const body = replaceParagraph(splitFrontmatter(c).body, old, next);
+  const body = replaceParagraph(splitFrontmatter(c).body, old, next, at);
   if (body == null) { showToast("That paragraph has changed since; open the workbench again"); return false; }
   writeFile(path, setFrontmatter(setBody(c, body), { versions: todayISO() }));
   showToast("Paragraph rewritten", { label: "Undo", run: () => writeFile(path, c) });

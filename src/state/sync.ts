@@ -19,7 +19,7 @@ import { allRecords, applyRemote, flush, getRecord, markSent, onLocalChange, set
 import { isPrivate } from "../../shared/private.ts";
 import { isSketchPath } from "../../shared/sketch.ts";
 import { isSynced } from "../../shared/vault.ts";
-import { HubError, hubActive, hubDeleteFile, hubFetchFile, hubPutFile, hubQuickPush, hubRemote, knownVersion, loadVaultKeys, startLive, stopLive, vaultKeys, whenRemoteChanges, whenSignedOut } from "./hubsync";
+import { HubError, hubActive, hubDeleteFile, hubFetchFile, hubPutFile, hubQuickPush, hubRemote, knownVersion, loadVaultKeys, restartLive, startLive, stopLive, vaultKeys, whenRemoteChanges, whenSignedOut } from "./hubsync";
 
 /** The vault syncs: this device uses the sync service. */
 export const vaultConnected = hubActive;
@@ -250,5 +250,5 @@ export function startSync() {
     const shift = e.shiftKey;
     window.setTimeout(() => void (shift ? pullNow() : saveNow()), 0);
   }, true);
-  window.addEventListener("online", () => { if (vaultConnected()) { void syncNow(); void startLive(); } });
+  window.addEventListener("online", () => { if (vaultConnected()) { void syncNow(); restartLive(); } });
 }

@@ -1701,3 +1701,16 @@ Asked by the user, who asked what locking a note adds when the whole vault is en
 
 ### Milestone (233)
 233. `useQuickActs` (`components/quickacts.tsx`, the Notes list's too), `acts` on `NoteRow`, `ResourceRow` and `DocRow`; the More menu stops above the tab bar; audit screens `swipe-journal`, `swipe-library`, `swipe-library-status`, `swipe-inbox`, `swipe-inbox-topic`.
+
+## 62. Dead code and a few bugs (2026-12-25)
+
+**Asked by the user**: look for dead code and bugs in this app, Piano Path and Language Path. Read here: what had changed since §55, and Writing, the coach and sync; not the whole app. All fixed after the user's yes.
+
+- **The sentence workbench could rewrite the wrong text**: it changed the first place in the note with the paragraph's words, so also the outline or part of an earlier paragraph. It now changes the paragraph picked, only in the draft. Found beside it: putting a mini essay in a new order failed when its outline was in the middle, and could leave the first paragraph under the outline's heading.
+- **Two rounds with the coach in the same minute** were mixed up: Accept, Decline and the ticks did nothing. Rounds now go by the second.
+- **Names of exports and backups** had the day and time in UTC: just after midnight, yesterday's.
+- **Sync**: a request on a dead connection could hold up every later one; it's given up after 30 seconds of silence. A live connection that died without closing is noticed and opened again. (Found by reading; not seen happening.)
+- **Dead code**: `currentMirror`, `seedsBetween`.
+
+### Milestone (234)
+234. **The fixes**: `replaceParagraph`, `reorderDraft`, `roundStamp`, `feedbackAt`, `localStamp`, `restartLive`, `src/lib/patient.ts`; `tests/{essay,coach,export,hub-client,patient}.test.ts`.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RUBRICS, calibration, checkEarlier, cleanFeedback, clipPiece, coachPrompt, modesFor, nextDrill, pickOf, readFeedback, toFix, writeFeedback, type FeedbackFile } from "../shared/coach.ts";
+import { RUBRICS, calibration, checkEarlier, cleanFeedback, clipPiece, coachPrompt, feedbackAt, modesFor, nextDrill, pickOf, readFeedback, roundStamp, toFix, writeFeedback, type FeedbackFile } from "../shared/coach.ts";
 
 describe("the coach", () => {
   it("offers the modes that fit a kind", () => {
@@ -66,6 +66,16 @@ describe("the coach", () => {
       expect(toFix(file)).toHaveLength(2); // the file it was given isn't changed
       expect(readFeedback(writeFeedback(next))).toEqual(JSON.parse(JSON.stringify(next)));
       expect(toFix(undefined)).toEqual([]);
+    });
+    it("tells two rounds in the same minute apart (PLAN.md §62)", () => {
+      const now = new Date(2026, 11, 16, 10, 0, 7);
+      expect(roundStamp(undefined, now)).toBe("2026-12-16T10:00:07");
+      expect(roundStamp({ ...file, rounds: [{ at: "2026-12-16T10:00:07" }, { at: "2026-12-16T10:00:08" }] }, now)).toBe("2026-12-16T10:00:09");
+      // rounds from before, to the minute: the feedback is found past the reader's round
+      const old: FeedbackFile = { ...file, rounds: [{ at: "2026-12-16T10:00", result: { mode: "reader", out: { understood: "", lost: [], expected: "" } } }, file.rounds[0]] };
+      expect(feedbackAt(old, "2026-12-16T10:00")?.priorities[0].what).toBe("Thin example");
+      expect(checkEarlier(old, toFix(old), [{ n: 1, fixed: true, why: "Yes." }], "2026-12-20T10:00:00").earlier).toHaveLength(1);
+      expect(feedbackAt(old, "2026-12-16T10:01")).toBeUndefined();
     });
     it("tells the next round what I took on", () => {
       const ask = (earlier?: ReturnType<typeof pr>[]) => coachPrompt({ kind: "essay", mode: "feedback", title: "", text: "t", earlier });

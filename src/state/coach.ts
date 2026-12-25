@@ -3,7 +3,7 @@
    prompts and the file are shared/coach.ts. Rounds (my scores, Claude's answer, my accept / decline) are kept in
    `.hub/writing/feedback/<key>.json`. */
 import {
-  COACH_SYSTEM, FEEDBACK_DIR, MAX_EARLIER, RUBRICS, checkEarlier, cleanFeedback, coachPrompt, feedbackPath, readFeedback, toFix, writeFeedback,
+  COACH_SYSTEM, FEEDBACK_DIR, MAX_EARLIER, RUBRICS, checkEarlier, cleanFeedback, coachPrompt, feedbackAt, feedbackPath, readFeedback, roundStamp, toFix, writeFeedback,
   type CoachInput, type CoachKind, type CoachOut, type FeedbackFile, type Round,
 } from "../../shared/coach.ts";
 import { essayId } from "../../shared/essay.ts";
@@ -11,11 +11,6 @@ import { isPrivate, isSealed } from "../../shared/private.ts";
 import { journalDate, setFrontmatter, splitFrontmatter, todayISO } from "../../shared/vault.ts";
 import { claudeClient, claudeError, modelFor, recordSpend } from "../lib/claude";
 import { allRecords, readFile, writeFile } from "./store";
-
-const localStamp = (d = new Date()) => {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-};
 
 /** The key a piece's feedback goes by, or undefined for a locked or missing page (`make`: give it an `id:` if it has none). */
 export function coachKey(path: string, make = false): string | undefined {
@@ -42,10 +37,8 @@ function addRound(key: string, kind: CoachKind, title: string, r: Round) {
 /** Accept or decline one of a round's priorities (again to undo). */
 export function answerPriority(key: string, at: string, i: number, answer: "accept" | "decline") {
   const f = feedbackOf(key);
-  const r = f?.rounds.find((x) => x.at === at);
-  if (!f || r?.result?.mode !== "feedback") return;
-  const p = r.result.out.priorities[i];
-  if (!p) return;
+  const p = feedbackAt(f, at)?.priorities[i];
+  if (!f || !p) return;
   p.answer = p.answer === answer ? undefined : answer;
   writeFile(feedbackPath(key), writeFeedback(f));
 }
@@ -53,8 +46,7 @@ export function answerPriority(key: string, at: string, i: number, answer: "acce
 /** Tick an accepted priority as rewritten (again to undo); the next round of feedback checks it. */
 export function tickPriority(key: string, at: string, i: number) {
   const f = feedbackOf(key);
-  const r = f?.rounds.find((x) => x.at === at);
-  const p = r?.result?.mode === "feedback" ? r.result.out.priorities[i] : undefined;
+  const p = feedbackAt(f, at)?.priorities[i];
   if (!f || !p) return;
   p.fixed = p.fixed ? undefined : todayISO();
   writeFile(feedbackPath(key), writeFeedback(f));
@@ -100,8 +92,8 @@ export async function askCoach(path: string, input: Omit<CoachInput, "title" | "
     const result = (input.mode === "feedback"
       ? { mode: "feedback", out: cleanFeedback(input.kind, out as never) }
       : { mode: input.mode, out }) as CoachOut;
-    const at = localStamp();
     const now = feedbackOf(key);
+    const at = roundStamp(now);
     if (sent.length && now && result.mode === "feedback") {
       const { file, earlier } = checkEarlier(now, sent, (out as { earlier?: { n: number; fixed: boolean; why: string }[] }).earlier ?? [], at);
       writeFile(feedbackPath(key), writeFeedback(file));

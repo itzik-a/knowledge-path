@@ -586,6 +586,8 @@ function topicsLines(text: string): [number, number] {
 export const isHttpUrl = (u: unknown): u is string => typeof u === "string" && /^https?:\/\/\S+$/i.test(u.trim());
 
 export const todayISO = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** The local time to the second: 2026-12-16T14:30:05. */
+export const localStamp = (d = new Date()) => `${todayISO(d)}T${[d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":")}`;
 
 /** Where the enricher writes a topic's Explore answer. */
 export const explorePath = (topicId: string) => `${HUB}/explore/${topicId.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "")}.json`;

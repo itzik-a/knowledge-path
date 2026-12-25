@@ -113,8 +113,8 @@ export function CoachSheet({ path, onClose }: { path: string; onClose: () => voi
               {st.kind === "running" && <p className="muted small" role="status"><IconSpark className="spin-slow" /> The coach is reading…</p>}
               {st.kind === "error" && <p className="form-error" role="alert">{st.message}</p>}
               {rounds.map((r, i) => (
-                <details key={r.at} className="coach-round" open={i === 0}>
-                  <summary className="small muted">{r.at.replace("T", " ")}{r.model ? ` · ${modelName(r.model)}` : ""}</summary>
+                <details key={`${r.at} ${r.result?.mode}`} className="coach-round" open={i === 0}>
+                  <summary className="small muted">{r.at.slice(0, 16).replace("T", " ")}{r.model ? ` · ${modelName(r.model)}` : ""}</summary>
                   <RoundView r={r} kind={kind} fkey={fkey!} latest={i === 0} title={title} onClose={close} />
                 </details>
               ))}

@@ -61,9 +61,6 @@ export function allSeeds(docs: Iterable<WritingDoc>): Seed[] {
 
 export const isOpenSeed = (s: Seed) => !s.dropped && !s.grown;
 
-/** Seeds planted between two days (inclusive), grown and dropped ones too; an empty line isn't a seed yet. */
-export const seedsBetween = (seeds: Seed[], from: string, to: string) => seeds.filter((s) => !!s.text && !!s.date && s.date >= from && s.date <= to).length;
-
 // ── changing a seed's line ──────────────────────────────────
 
 /** The line dropped: its tag becomes `#seed/dropped`. */

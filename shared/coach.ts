@@ -4,6 +4,7 @@
    for it, rewrites one passage as an example. Never a locked page. What I and Claude said is kept per piece in
    `.hub/writing/feedback/<key>.json`. DOM- and Node-free; tests in tests/coach.test.ts. */
 
+import { localStamp } from "./vault.ts";
 import type { DrillKind } from "./writing.ts";
 
 export type CoachKind = "journal" | "insight" | "essay" | "drill";
@@ -152,6 +153,18 @@ export interface Round { at: string; model?: string; self?: Record<string, numbe
 export interface FeedbackFile { kind: CoachKind; title: string; rounds: Round[]; private?: boolean }
 export const MAX_ROUNDS = 30;
 
+/** The time a new round goes by, which is also how it's found again: to the second, and never one the piece has. */
+export function roundStamp(f: FeedbackFile | undefined, now = new Date()): string {
+  const d = new Date(now);
+  while (f?.rounds.some((r) => r.at === localStamp(d))) d.setSeconds(d.getSeconds() + 1);
+  return localStamp(d);
+}
+/** The feedback given at that time. Rounds from before 2026-12-25 have no seconds, so another kind may share it. */
+export const feedbackAt = (f: FeedbackFile | undefined, at: string): FeedbackOut | undefined => {
+  for (const r of f?.rounds ?? []) if (r.at === at && r.result?.mode === "feedback") return r.result.out;
+  return undefined;
+};
+
 /** The key a piece's feedback file goes by: a journal day's date, else the piece's `id:`. */
 export const feedbackPath = (key: string) => `${FEEDBACK_DIR}/${key}.json`;
 
@@ -186,8 +199,7 @@ export function checkEarlier(f: FeedbackFile, sent: ToFix[], said: { n: number; 
   const earlier: NonNullable<FeedbackOut["earlier"]> = [];
   for (const [k, t] of sent.entries()) {
     const s = said.find((x) => x.n === k + 1);
-    const r = rounds.find((x) => x.at === t.at);
-    const p = r?.result?.mode === "feedback" ? r.result.out.priorities[t.i] : undefined;
+    const p = feedbackAt({ ...f, rounds }, t.at)?.priorities[t.i];
     if (!s || !p) continue;
     p.check = { at, fixed: s.fixed, why: s.why.trim() };
     if (!s.fixed) delete p.fixed;

@@ -24,18 +24,26 @@ export function stagePatch(fm: Record<string, unknown>, stage: EssayStage, today
 }
 
 const SECTION = /^##\s+(.+?)\s*$/;
-/** The draft: an article's `## Draft` section, else the body without `## Outline` and `## Old draft`. */
-export function draftOf(body: string): string {
-  if (/^##\s+Draft\s*$/im.test(body)) return sectionText(body, "Draft");
-  const out: string[] = [];
+/** The body in runs of whole lines, in order, each the draft's or not: the draft is an article's `## Draft` section,
+    else all but `## Outline` and `## Old draft`. */
+function runsOf(body: string): { text: string; draft: boolean }[] {
+  const lines = body.split("\n");
+  const from = lines.findIndex((l) => /^##\s+Draft\s*$/i.test(l));
+  const to = from < 0 ? -1 : lines.findIndex((l, i) => i > from && /^#{1,2}\s/.test(l));
   let skip = false;
-  for (const l of body.split("\n")) {
+  const runs: { lines: string[]; draft: boolean }[] = [];
+  for (const [i, l] of lines.entries()) {
     const m = SECTION.exec(l);
     if (m) skip = /^(outline|old draft)$/i.test(m[1]);
-    if (!skip) out.push(l);
+    const draft = from < 0 ? !skip : i > from && (to < 0 || i < to);
+    const last = runs[runs.length - 1];
+    if (last?.draft === draft) last.lines.push(l); else runs.push({ lines: [l], draft });
   }
-  return out.join("\n").trim();
+  return runs.map((r) => ({ text: r.lines.join("\n"), draft: r.draft }));
 }
+const joinRuns = (runs: { text: string }[]) => runs.map((r) => r.text).join("\n");
+/** The draft's text. */
+export const draftOf = (body: string): string => joinRuns(runsOf(body).filter((r) => r.draft)).trim();
 
 /** The draft's words, its headings left out (a rebuilt draft has one per outline sentence). */
 export const draftWords = (body: string) => countWords(draftOf(body).replace(/^#{1,6}\s.*$/gm, ""));
@@ -117,10 +125,24 @@ export function splitSentences(p: string): string[] {
 /** The draft's paragraphs (not headings), as written. */
 export const draftParagraphs = (body: string) => draftOf(body).split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p && !notPara(p));
 
-/** The body with one paragraph replaced (its first occurrence); null when it isn't there any more. */
-export function replaceParagraph(body: string, old: string, next: string): string | null {
-  const i = body.indexOf(old);
-  return i < 0 ? null : body.slice(0, i) + next + body.slice(i + old.length);
+/** The body with one paragraph of the draft replaced: number `at` in `draftParagraphs`, or, when the draft has changed
+    since, the nearest one that still says `old`; null when none does. Only a whole paragraph of the draft counts, so the
+    same words in the outline, the old draft or inside another paragraph stay as they are. */
+export function replaceParagraph(body: string, old: string, next: string, at = 0): string | null {
+  const runs = runsOf(body).map((r) => ({ draft: r.draft, parts: r.draft ? r.text.split(/(\n\s*\n)/) : [r.text] }));
+  let n = 0, best: { parts: string[]; i: number; far: number } | undefined;
+  for (const { draft, parts } of runs) {
+    if (!draft) continue;
+    for (let i = 0; i < parts.length; i += 2) {
+      const p = parts[i].trim();
+      if (!p || notPara(p)) continue;
+      const far = Math.abs(n++ - at);
+      if (p === old && (!best || far < best.far)) best = { parts, i, far };
+    }
+  }
+  if (!best) return null;
+  best.parts[best.i] = best.parts[best.i].replace(old, () => next);
+  return joinRuns(runs.map((r) => ({ text: r.parts.join("") })));
 }
 
 /** How long the draft has rested: days since `drafted:`. */
@@ -149,7 +171,8 @@ export function rebuildBody(body: string, outlined: string[] = []): string {
 export const outlineLines = (text: string) => text.split("\n").map((l) => l.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "").trim()).filter(Boolean);
 
 /** The draft's paragraphs in a new order (`order`: their numbers in `draftParagraphs`), each taking the headings over it
-    along; null when the draft isn't one piece in the body or the order doesn't fit it. */
+    along; null when the order doesn't fit it. A draft with the outline in the middle, or whose first paragraph would
+    fall under the outline's heading, goes to the top whole, with the outline and the old draft after it. */
 export function reorderDraft(body: string, order: number[]): string | null {
   const text = draftOf(body);
   const groups: string[] = [];
@@ -160,7 +183,15 @@ export function reorderDraft(body: string, order: number[]): string | null {
     over = [];
   }
   if (order.length !== groups.length || new Set(order).size !== order.length || order.some((i) => !groups[i])) return null;
-  return replaceParagraph(body, text, [...order.map((i) => groups[i]), ...over].join("\n\n"));
+  const next = [...order.map((i) => groups[i]), ...over].join("\n\n").trim();
+  const runs = runsOf(body), mine = runs.filter((r) => r.draft && r.text.trim());
+  if (!mine.length) return body;
+  if (mine.length === 1) {
+    mine[0].text = mine[0].text.replace(/^(\s*)[\s\S]*?(\s*)$/, (_, a: string, b: string) => a + next + b);
+    const out = joinRuns(runs);
+    if (draftOf(out) === next) return out;
+  }
+  return `${next}\n\n${joinRuns(runs.filter((r) => !r.draft)).trim()}\n`;
 }
 
 /** An insight note's open questions, to start an essay from: the lines of `## Still unclear`, else its sentences. */

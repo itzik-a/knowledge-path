@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allSeeds, droppedLine, findSeedLine, grownLine, isOpenSeed, seedOfLine, seedTitle, seedsBetween, seedsIn } from "../shared/seeds.ts";
+import { allSeeds, droppedLine, findSeedLine, grownLine, isOpenSeed, seedOfLine, seedTitle, seedsIn } from "../shared/seeds.ts";
 
 const doc = (path: string, body: string, extra: Record<string, unknown> = {}) => ({ path, kind: "journal", fm: {}, body, ...extra });
 
@@ -18,11 +18,10 @@ describe("seeds", () => {
     expect(s.map((x) => [x.line, x.trigger, x.date])).toEqual([[2, "curiosity", "2026-12-14"], [7, undefined, "2026-12-14"]]);
     expect(seedsIn({ path: "Writing/Course/07 Seeds.md", kind: "note", fm: { writing: "lesson" }, body: "- #seed x" })).toEqual([]);
   });
-  it("sorts newest first and counts a week's", () => {
+  it("sorts newest first and tells the open ones", () => {
     const seeds = allSeeds([doc("a.md", "- #seed a", { date: "2026-12-01" }), doc("b.md", "- #seed b\n- #seed/dropped c", { date: "2026-12-10" })]);
     expect(seeds.map((s) => s.text)).toEqual(["b", "c", "a"]);
     expect(seeds.filter(isOpenSeed).map((s) => s.text)).toEqual(["b", "a"]);
-    expect(seedsBetween(seeds, "2026-12-08", "2026-12-14")).toBe(2);
   });
   it("changes a seed's line", () => {
     expect(droppedLine("- #seed/curiosity x #seed")).toBe("- #seed/dropped x #seed");
