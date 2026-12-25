@@ -1,6 +1,6 @@
 // A swiped row's rules (src/lib/swipe.ts, PLAN.md §60).
 import { describe, expect, it } from "vitest";
-import { atEdge, axisOf, clampX, runAt, settle, sideOf, TILE } from "../src/lib/swipe.ts";
+import { atEdge, axisOf, clampX, runAt, settle, settleWheel, sideOf, TILE } from "../src/lib/swipe.ts";
 
 describe("which way a gesture goes", () => {
   it("waits until it has moved", () => { expect(axisOf(6, 3)).toBeNull(); });
@@ -47,5 +47,14 @@ describe("letting go", () => {
   });
   it("can be reached on the narrowest row", () => {
     expect(runAt(216, 288)).toBeLessThan(288);
+  });
+});
+
+describe("a trackpad", () => {
+  it("opens or closes, and never runs, however far", () => {
+    expect(settleWheel(-20, 216)).toBe("close");
+    expect(settleWheel(-70, 216)).toBe("open");
+    expect(settleWheel(40, 72)).toBe("open");
+    expect(settleWheel(-9999, 216)).toBe("open");
   });
 });

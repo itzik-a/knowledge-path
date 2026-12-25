@@ -1,11 +1,12 @@
 /* A list row with quick actions behind it (PLAN.md §60): swiped right it shows the `lead` button, swiped left the
    `trail` ones. A finger or the Pencil: a short swipe leaves them open, a long one runs the side's main action (the
-   outermost button). The rules are src/lib/swipe.ts. One row is open at a time; a press elsewhere, a scroll or Esc
+   outermost button). A trackpad's two-finger sideways scroll (or Shift and the wheel) opens and closes them, and never
+   runs anything; the browser's own Back swipe is held off while it's over a row. The rules are src/lib/swipe.ts. One row is open at a time; a press elsewhere, a scroll or Esc
    closes it, and that press opens nothing. The row itself (`.item-row`, the child) moves by its style, not through
    React, so it keeps up with the finger. */
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { swallowClick } from "../lib/backdrop";
-import { atEdge, axisOf, clampX, runAt, settle, sideOf, SLOP, TILE, type Side } from "../lib/swipe";
+import { atEdge, axisOf, clampX, QUIET, runAt, settle, settleWheel, sideOf, SLOP, TILE, type Side } from "../lib/swipe";
 import { Menu, type MenuItem } from "./ui";
 
 export interface SwipeAct {
@@ -32,9 +33,11 @@ export function SwipeRow({ acts, children }: { acts: () => SwipeActs; children: 
   const [open, setOpen] = useState(false);
   const at = useRef<{ x: number; side: Side | null }>({ x: 0, side: null });
   const finger = useRef<{ id: number; x0: number; y0: number; base: number; locked: boolean; v: number; x: number; t: number } | null>(null);
+  // the trackpad: one gesture is its scroll events until they stop for a moment, momentum included
+  const pad = useRef<{ dx: number; dy: number; base: number; axis: "x" | "y" | "done" | null; timer: number } | null>(null);
   const swiped = useRef(0); // when the last swipe ended: a click right after it isn't a tap
   const gone = useRef(0);
-  const me = useRef({ close: () => {} });
+  const me = useRef({ close: () => {}, wheel: (_e: WheelEvent) => {} });
 
   const place = (x: number, slide: boolean) => {
     const el = li.current, row = el?.querySelector<HTMLElement>(":scope > .item-row");
@@ -57,6 +60,7 @@ export function SwipeRow({ acts, children }: { acts: () => SwipeActs; children: 
     const had = li.current?.querySelector(".swipe-acts")?.contains(document.activeElement);
     if (openRow === me.current) openRow = null;
     finger.current = null;
+    if (pad.current?.axis === "x") pad.current.axis = "done"; // the rest of its momentum doesn't open the row again
     setOpen(false);
     full(false);
     place(0, true);
@@ -67,6 +71,44 @@ export function SwipeRow({ acts, children }: { acts: () => SwipeActs; children: 
   me.current.close = close;
   const rest = (s: Side) => { full(false); place((s === "lead" ? 1 : -1) * buttonsOf(s), true); setOpen(true); };
   const run = (a: SwipeAct) => { close(); a.run?.(); };
+
+  // the menu's list is a portal: its events come here through React, and aren't the row's
+  const mine = (e: { target: EventTarget }) => !!li.current?.contains(e.target as Node);
+
+  me.current.wheel = (e: WheelEvent) => {
+    if (e.ctrlKey || !mine({ target: e.target! })) return; // a pinch
+    const unit = e.deltaMode === 1 ? 16 : 1, dx = -e.deltaX * unit, dy = -e.deltaY * unit;
+    const g = (pad.current ??= { dx: 0, dy: 0, base: at.current.x, axis: null, timer: 0 });
+    clearTimeout(g.timer);
+    g.timer = window.setTimeout(() => {
+      pad.current = null;
+      const s = at.current.side;
+      if (g.axis !== "x" || !s || finger.current) return;
+      if (settleWheel(at.current.x, buttonsOf(s)) === "open") rest(s); else close();
+    }, QUIET);
+    const hold = () => { if (e.cancelable) e.preventDefault(); };
+    if (g.axis === "done") { if (Math.abs(dx) > Math.abs(dy)) hold(); return; }
+    if (g.axis === "y") return;
+    g.dx += dx; g.dy += dy;
+    if (!g.axis) {
+      g.axis = axisOf(g.dx, g.dy, 6);
+      // the browser takes a sideways scroll as Back from its first event, so that one is stopped too
+      if (!g.axis) { if (Math.abs(dx) > Math.abs(dy)) hold(); return; }
+      if (g.axis === "y") return;
+      show(g.base ? at.current.side! : sideOf(g.dx));
+    }
+    hold();
+    const s = at.current.side!, max = buttonsOf(s);
+    // held to where the row can be, so turning back moves it at once
+    g.dx = clampX(g.base + g.dx, s, max) - g.base;
+    place(g.base + g.dx, false);
+  };
+  useEffect(() => {
+    const el = li.current!;
+    const wheel = (e: WheelEvent) => me.current.wheel(e);
+    el.addEventListener("wheel", wheel, { passive: false }); // React's own is passive
+    return () => { el.removeEventListener("wheel", wheel); if (pad.current) clearTimeout(pad.current.timer); };
+  }, []);
 
   useEffect(() => () => { clearTimeout(gone.current); if (openRow === me.current) openRow = null; }, []);
 
@@ -91,9 +133,6 @@ export function SwipeRow({ acts, children }: { acts: () => SwipeActs; children: 
     document.addEventListener("keydown", key, true);
     return () => { document.removeEventListener("pointerdown", press, true); window.removeEventListener("scroll", scroll, true); document.removeEventListener("keydown", key, true); };
   }, [open]);
-
-  // the menu's list is a portal: its events come here through React, and aren't the row's
-  const mine = (e: { target: EventTarget }) => !!li.current?.contains(e.target as Node);
 
   const down = (e: PointerEvent) => {
     if (e.pointerType === "mouse" || !e.isPrimary || !mine(e) || atEdge(e.clientX, window.innerWidth)) return;

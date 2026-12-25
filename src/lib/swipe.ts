@@ -37,3 +37,8 @@ export function settle({ x, v, side, buttons, row }: { x: number; v: number; sid
   if (out > 0.3 && far > SLOP) return "open";
   return far > buttons / 2 ? "open" : "close";
 }
+
+/** How long a trackpad is quiet before its gesture (its momentum too) is over, in ms. */
+export const QUIET = 140;
+/** What the end of a trackpad's scroll does: opens or closes, never runs anything (its momentum would). */
+export const settleWheel = (x: number, buttons: number): "close" | "open" => (Math.abs(x) > Math.min(buttons / 2, 60) ? "open" : "close");

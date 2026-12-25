@@ -236,6 +236,12 @@ export class Page {
     }
   }
 
+  /** A trackpad's two fingers over (x, y): scroll events of (dx, dy) each, as the page gets them. */
+  async wheel(x: number, y: number, moves: [number, number][]) {
+    await this.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    for (const [deltaX, deltaY] of moves) { await this.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX, deltaY }); await sleep(16); }
+  }
+
   /** A key: "Escape", "Enter", "k" with modifiers (4 = ⌘ / Meta, 8 = Shift, 2 = Ctrl, 1 = Alt). */
   async key(key: string, modifiers = 0) {
     const code = key.length === 1 ? `Key${key.toUpperCase()}` : key;

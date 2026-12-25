@@ -173,8 +173,17 @@ async function swipeRow({ p, fail }: Ctx, title: string, dx: number, dy = 0) {
   await p.drag(Array.from({ length: n + 1 }, (_, i): [number, number] => [x0 + (dx * i) / n, r.y + (dy * i) / n]));
   await sleep(500);
 }
-/** The row's three buttons showing, by a finger. */
-const openSwipe = (c: Ctx, title: string) => swipeRow(c, title, -170);
+/** Two fingers on a trackpad over a note's row; `stay`: don't wait for the gesture to end. */
+async function wheelRow({ p, fail }: Ctx, title: string, moves: [number, number][], stay = false) {
+  const at = await p.eval<[number, number] | null>(`(() => { const e = ${rowOf(title)}; if (!e) return null; e.scrollIntoView({ block: "center" }); const b = e.parentElement.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()`);
+  if (!at) { fail(`No row for ${title}`); return; }
+  await sleep(250);
+  await p.wheel(at[0], at[1], moves);
+  if (!stay) await sleep(600);
+}
+const times = (n: number, m: [number, number]) => Array.from({ length: n }, () => m);
+/** The row's three buttons showing: by a finger, or a trackpad. */
+const openSwipe = (c: Ctx, title: string) => (c.p.device.touch ? swipeRow(c, title, -170) : wheelRow(c, title, times(12, [16, 1])));
 const swipeOpen = (p: Ctx["p"]) => p.eval<string>(`[...document.querySelectorAll(".swipe-acts")].map((a) => [...a.querySelectorAll(".swipe-btn")].map((b) => b.textContent).join(" ")).join(" | ")`);
 
 const PICKABLE = ".main .item-row.picking, .main [role=checkbox], .main .entry .entry-toggle";
@@ -281,7 +290,7 @@ export const SCREENS: Screen[] = [
     await swipeRow(c, "App ideas", -330);
     if (!(await c.p.eval<boolean>(`!!document.querySelector("dialog[open]")?.textContent.includes("Delete “App ideas”?")`))) c.fail("Deleting didn't ask first");
   } },
-  { id: "swipe-more", name: "A swiped note's More menu", hash: "#notes", on: ["phone", "tablet"], steps: async (c) => {
+  { id: "swipe-more", name: "A swiped note's More menu", hash: "#notes", steps: async (c) => {
     await openSwipe(c, "App ideas");
     if (!(await c.p.tapText("More", ".swipe-acts"))) return c.fail("No More button");
     await sleep(400);
@@ -291,20 +300,20 @@ export const SCREENS: Screen[] = [
     const covered = await c.p.eval<boolean>(`[...document.querySelectorAll(".menu-list button")].some((b) => { const r = b.getBoundingClientRect(); return !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })`);
     if (covered) c.fail("The More menu is covered or cut");
   } },
-  { id: "swipe-folder", name: "More → Move to folder", hash: "#notes", on: ["phone", "tablet"], steps: async (c) => {
+  { id: "swipe-folder", name: "More → Move to folder", hash: "#notes", steps: async (c) => {
     await openSwipe(c, "App ideas");
     await c.p.tapText("More", ".swipe-acts"); await sleep(300);
     if (!(await c.p.tapText("Move to folder…", ".menu-list"))) return c.fail("No Move to folder");
     await sleep(600);
     if (!(await c.p.eval<boolean>(`!!document.querySelector("dialog[open]")?.textContent.includes("Move to a folder")`))) c.fail("The folder sheet didn't open");
   } },
-  { id: "swipe-select", name: "More → Select picks the note", hash: "#notes", on: ["phone", "tablet"], steps: async (c) => {
+  { id: "swipe-select", name: "More → Select picks the note", hash: "#notes", steps: async (c) => {
     await openSwipe(c, "App ideas");
     await c.p.tapText("More", ".swipe-acts"); await sleep(300);
     await c.p.tapText("Select", ".menu-list"); await sleep(400);
     if (!(await c.p.eval<string>(`document.querySelector(".select-bar")?.textContent || ""`)).includes("1 selected")) c.fail("Select didn't start with the note picked");
   } },
-  { id: "swipe-tap-out", name: "A tap elsewhere closes a swiped note and opens nothing", hash: "#notes", on: ["phone", "tablet"], steps: async (c) => {
+  { id: "swipe-tap-out", name: "A tap elsewhere closes a swiped note and opens nothing", hash: "#notes", steps: async (c) => {
     const other = async (title: string) => { const at = await c.p.eval<[number, number]>(`(() => { const r = ${rowOf(title)}.getBoundingClientRect(); return [r.left + 60, r.top + 20]; })()`); await c.p.tapAt(at[0], at[1]); await sleep(500); };
     await openSwipe(c, "App ideas");
     await other("Remind me");
@@ -318,6 +327,44 @@ export const SCREENS: Screen[] = [
     if ((await c.p.eval<string>("location.hash")) !== "#notes") c.fail("Closing the row opened a note");
     await other("App ideas");
     if (!(await c.p.eval<string>("location.hash")).startsWith("#doc/")) c.fail("The next tap didn't open the note");
+  } },
+  { id: "swipe-pad", name: "A trackpad's sideways scroll shows the buttons, and runs nothing", hash: "#notes", on: ["mac"], core: true, steps: async (c) => {
+    const { p, fail } = c, bad = async (want: string, what: string) => { const got = await swipeOpen(p); if (got !== want) fail(`${what}: “${got}”, not “${want}”`); };
+    await p.eval(`addEventListener("wheel", (e) => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) (window.__held ??= []).push(e.defaultPrevented); })`);
+    await wheelRow(c, "App ideas", times(20, [1, 14]));
+    await bad("", "Scrolling down");
+    await wheelRow(c, "App ideas", times(60, [-40, 0])); // far to the right, momentum and all
+    await bad("Pin", "Scrolling right");
+    if (/^pinned:/m.test(await p.eval<string>(`__audit.read("Notes/App ideas.md")`))) fail("A trackpad pinned the note by itself");
+    await wheelRow(c, "App ideas", times(40, [30, 0])); // back, with momentum to spare
+    await bad("", "Scrolling back crossed to the other side");
+    await wheelRow(c, "App ideas", times(12, [16, 1]), true);
+    await p.key("Escape");
+    await wheelRow(c, "App ideas", times(10, [12, 0]));
+    await wheelRow(c, "Remind me", times(3, [6, 0]));
+    await bad("", "A small scroll");
+    await wheelRow(c, "App ideas", times(60, [40, 0]));
+    await bad("Remind More Delete", "Scrolling left");
+    const top = () => p.eval<number>(`Math.round(document.querySelector(".notes-list-col").scrollTop + scrollY)`);
+    const from = await top();
+    await wheelRow(c, "App ideas", times(20, [0, 10]));
+    await bad("", "Scrolling down over an open row");
+    if ((await top()) < from + 150) fail(`The list stuck: it scrolled ${(await top()) - from}px of 200`);
+    await wheelRow(c, "App ideas", times(12, [16, 1])); // open for the picture
+    if (await p.eval<boolean>(`!!document.querySelector("dialog[open]")`)) fail("A trackpad asked to delete the note");
+    const held = await p.eval<boolean[]>(`window.__held ?? []`);
+    if (!held.length || held.includes(false)) fail(`The browser got ${held.filter((h) => !h).length} of ${held.length} sideways scrolls (it would go Back)`);
+    if ((await p.eval<string>("location.hash")) !== "#notes") fail("The page changed");
+  } },
+  { id: "swipe-delete-open", name: "The open note deleted from the list: back to the list", hash: doc("Notes/App ideas.md"), on: ["mac", "tablet"], steps: async (c) => {
+    if (!(await c.p.waitFor(`document.querySelector(".notes-list-col")`, 1500))) return; // an iPad upright: the note alone
+    await sleep(500);
+    await openSwipe(c, "App ideas");
+    await c.p.tapText("Delete", ".swipe-acts"); await sleep(500);
+    if (!(await c.p.tapText("Delete", "dialog[open]"))) return c.fail("Deleting didn't ask first");
+    await sleep(700);
+    if ((await c.p.eval<string>("location.hash")) !== "#notes") c.fail("The deleted note's page stayed open");
+    if (await c.p.eval<boolean>(`!!(${rowOf("App ideas")})`)) c.fail("The deleted note is still in the list");
   } },
   { id: "swipe-scroll", name: "A slanted scroll opens nothing", hash: "#notes", on: ["phone"], steps: async (c) => {
     await swipeRow(c, "App ideas", -90, -160);
