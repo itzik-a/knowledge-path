@@ -1673,3 +1673,20 @@ Asked by the user, who asked what locking a note adds when the whole vault is en
 
 ### Milestone (229)
 229. **The removal**, `deleteFoodLog` (`src/state/foodlog.ts`), `lastJson` moved to `shared/last-json.ts` (roadmaps and trips use it); audit screen `settings-old-food`.
+
+## 60. Quick actions on a note in the list (2026-12-25)
+
+**Asked by the user**: quick actions when swiping or scrolling sideways on a note in the list.
+
+- **Swiped right**: Pin / Unpin. **Swiped left**: Remind, More (Lock / Unlock, Move to folder, Add a topic, Select) and Delete. All of them were in the app already; nothing new in the files.
+- **A finger or the Pencil**: a short swipe leaves the buttons open, a long one runs the outermost (Pin at once, Delete still asks). **A trackpad** (two fingers sideways, or Shift and the wheel) opens and closes them and never runs one, since its momentum would.
+- **It gets out of the way**: a slanted scroll stays a scroll; a touch that starts within 20 px of the screen's edge is the system's (back); over a row the browser's own Back swipe is held off. A press elsewhere, a scroll or Esc closes the row, and that press opens nothing. Off in select mode.
+- **The sides are the screen's**, for Hebrew notes too, so Delete is always in the same place.
+- **Only the Notes list** (every section, tag and folder, and beside an open note). The Journal, the Library and the Inbox can have it later: `SwipeRow` takes any row and its buttons.
+
+### Milestones (230–232)
+230. **By touch**: `src/lib/swipe.ts` (the rules, `tests/swipe.test.ts`), `components/SwipeRow.tsx`, `quickActs` in `views/NotesView.tsx`; `Menu` can open on the page itself (`lift`) from a button of any look (`button`).
+231. **By trackpad**: one gesture lasts until its scroll events stop for 140 ms, momentum included.
+232. **Checks and docs**: audit screens `swipe-*`.
+
+**Not tried yet**: a real iPhone, iPad or trackpad (tested with Chrome's made-up touches and scroll events), so the distances may want tuning (`src/lib/swipe.ts`).
