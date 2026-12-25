@@ -4,13 +4,14 @@ import { useMemo, useState, type ReactNode } from "react";
 import { resolve, type Doc, type Index } from "../../../shared/index.ts";
 import { extractLinks } from "../../../shared/vault.ts";
 import {
-  ESSAY_STAGES, OUTLINE_MAX, OUTLINE_MIN, REST_DAYS, diffCounts, draftOf, draftParagraphs, draftWords, essayStageOf, outlineItems, restedDays, reverseOutline,
+  ESSAY_STAGES, REST_DAYS, diffCounts, draftOf, draftParagraphs, draftWords, essayStageOf, outlineItems, outlineRange, restedDays, reverseOutline,
   snapStamp, splitSentences, wordDiff,
 } from "../../../shared/essay.ts";
 import { todayISO } from "../../../shared/vault.ts";
-import { DRILLS, LESSONS, STAGES, essayFormOf, insightChecks, pieceOf, sectionText, stageOf } from "../../../shared/writing.ts";
-import { drillMeasure, longWords } from "../../../shared/drills.ts";
+import { DRILLS, LESSONS, STAGES, essayFormOf, insightChecks, pieceOf, sectionText, stageOf, targetOf } from "../../../shared/writing.ts";
+import { drillMeasure, longWords, type DrillMeasure } from "../../../shared/drills.ts";
 import { shortDate } from "../../lib/dates";
+import { useNarrow } from "../../lib/narrow";
 import { docHref } from "../../lib/route";
 import { readFile, useVault } from "../../state/store";
 import {
@@ -30,20 +31,47 @@ export function WritingPanel({ d, ix }: { d: Doc; ix: Index }) {
   return null;
 }
 
+/** A piece's tools fold to one line: on a phone they start folded, so the text is on the first screen. What I last chose
+    is kept on this device. */
+const FOLD_KEY = "knowledgePath.writePanel";
+function useFold(): [boolean, () => void] {
+  const narrow = useNarrow();
+  const [chosen, setChosen] = useState<string | null>(() => { try { return localStorage.getItem(FOLD_KEY); } catch { return null; } });
+  const open = chosen ? chosen === "open" : !narrow;
+  return [open, () => { const next = open ? "shut" : "open"; setChosen(next); try { localStorage.setItem(FOLD_KEY, next); } catch { /* this visit only */ } }];
+}
+function PanelHead({ name, sum, open, toggle, d }: { name: string; sum: ReactNode; open: boolean; toggle: () => void; d: Doc }) {
+  return (
+    <div className="write-panel-row write-panel-head">
+      <button type="button" className="write-fold-btn" aria-expanded={open} onClick={toggle}>
+        <span className="chev" aria-hidden="true">›</span>
+        <span className="eyebrow">{name}</span>
+        {!open && <span className="small muted">{sum}</span>}
+      </button>
+      <CoachButton path={d.path} locked={!!d.private} />
+    </div>
+  );
+}
+
 // ── a drill ─────────────────────────────────────────────────
 function DrillPanel({ d, ix }: { d: Doc; ix: Index }) {
   const kind = DRILLS.find((x) => x.id === d.fm.drill);
   const [diff, setDiff] = useState(false);
+  const [open, toggle] = useFold();
   if (!kind) return null;
   const m = drillMeasure(kind.id, d.body);
   const hard = kind.id === "outsider" ? longWords(sectionText(d.body, "For someone new to it")) : [];
   return (
     <div className="write-panel">
-      <div className="write-panel-row">
-        <span className="eyebrow">Drill · {kind.name}</span>
-        <span className="grow" />
-        <CoachButton path={d.path} locked={!!d.private} />
-      </div>
+      <PanelHead name={`Drill · ${kind.name}`} sum={m.text} open={open} toggle={toggle} d={d} />
+      {open && <DrillTools d={d} ix={ix} kind={kind} m={m} hard={hard} diff={diff} setDiff={setDiff} />}
+    </div>
+  );
+}
+
+function DrillTools({ d, ix, kind, m, hard, diff, setDiff }: { d: Doc; ix: Index; kind: (typeof DRILLS)[number]; m: DrillMeasure; hard: string[]; diff: boolean; setDiff: (f: (x: boolean) => boolean) => void }) {
+  return (
+    <>
       <p className="small write-stage-what">{kind.what}</p>
       <div className="write-panel-row">
         <span className={`write-tick${m.ok ? " on" : ""}`} aria-hidden="true">{m.ok ? <IconCheck width={12} height={12} /> : null}</span>
@@ -55,7 +83,7 @@ function DrillPanel({ d, ix }: { d: Doc; ix: Index }) {
       {hard.length > 0 && <p className="small muted">Words an outsider may stumble on: {hard.join(", ")}</p>}
       {kind.id === "summary" && <Sources d={d} ix={ix} sources={Array.isArray(d.fm.sources) ? d.fm.sources.map(String) : []} checked={typeof d.fm.checked === "string" ? d.fm.checked : undefined} />}
       {diff && <FranklinDiff body={d.body} />}
-    </div>
+    </>
   );
 }
 
@@ -78,7 +106,7 @@ function EssayPanel({ d }: { d: Doc }) {
   useVault(); // snapshots are .hub files: follow every change
   const form = essayFormOf(d.fm);
   const stage = essayStageOf(d.fm);
-  const target = typeof d.fm.target === "number" && d.fm.target > 0 ? d.fm.target : form === "mini" ? 300 : 1500;
+  const target = targetOf(d.fm);
   const words = draftWords(d.body);
   const goal = typeof d.fm.goal === "string" ? d.fm.goal : "";
   const [editGoal, setEditGoal] = useState(false);
@@ -87,11 +115,14 @@ function EssayPanel({ d }: { d: Doc }) {
   const [compare, setCompare] = useState<string | null>(null);
   const snaps = snapshotsOf(d.fm);
   const info = ESSAY_STAGES.find((s) => s.id === stage)!;
+  const [open, toggle] = useFold();
+  const head = <PanelHead name={form === "mini" ? "Mini essay" : "Article"} open={open} toggle={toggle} d={d}
+    sum={goal || stage !== "question" || words > 0 ? `${info.name} · ${words.toLocaleString("en-GB")} of ${target.toLocaleString("en-GB")} words` : "Write your goal first"} />;
+  if (!open) return <div className="write-panel">{head}</div>;
   return (
     <div className="write-panel">
+      {head}
       <div className="write-panel-row">
-        <span className="eyebrow">{form === "mini" ? "Mini essay" : "Article"}</span>
-        <CoachButton path={d.path} locked={!!d.private} />
         <Seg label="Stage" className="write-stage" value={stage} onChange={(id) => setEssayStage(d.path, id)}
           options={ESSAY_STAGES.map((s) => ({ id: s.id, label: s.name }))} />
       </div>
@@ -105,7 +136,7 @@ function EssayPanel({ d }: { d: Doc }) {
       ) : goal ? (
         <button type="button" className="write-goal-line" onClick={() => { setGoalText(goal); setEditGoal(true); }}><b className="small">Goal</b> <span dir="auto">{goal}</span></button>
       ) : (
-        <button type="button" className="btn ghost sm write-goal-set" onClick={() => { setGoalText(""); setEditGoal(true); }}>Set a goal for this piece</button>
+        <button type="button" className="btn ghost sm write-goal-set" onClick={() => { setGoalText(""); setEditGoal(true); }}>Write your goal for this piece first</button>
       )}
       <div className="write-panel-row">
         <span className="progress write-words-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, (words / target) * 100)}%` }} /></span>
@@ -130,12 +161,13 @@ function EssayPanel({ d }: { d: Doc }) {
 function ArticleSteps({ d, target, words }: { d: Doc; target: number; words: number }) {
   const [bench, setBench] = useState(false);
   const outline = outlineItems(d.body).length;
+  const [min, max] = outlineRange(target);
   const rested = restedDays(d.fm, todayISO());
   const rebuilt = typeof d.fm.rebuilt === "string";
   const drafted = rested != null;
   const steps: { name: string; what: string; ok: boolean; act?: ReactNode }[] = [
     { name: "A question that grips you", what: "the title, as a question you want answered", ok: d.title.trim().length > 0 && !/^new article$/i.test(d.title.trim()) },
-    { name: `Outline: ${outline} of ${OUTLINE_MIN}–${OUTLINE_MAX} sentences`, what: "one sentence per paragraph to come, in order", ok: outline >= OUTLINE_MIN },
+    { name: `Outline: ${outline} of ${min}–${max} sentences`, what: "one sentence per paragraph to come, in order", ok: outline >= min },
     { name: `A bad draft: ${words.toLocaleString("en-GB")} of ~${Math.round(target * 1.25).toLocaleString("en-GB")} words`, what: "a paragraph per outline sentence, fast, a quarter too long; you'll cut", ok: words >= target,
       act: !drafted && words > 0 ? <button type="button" className="btn ghost sm" onClick={() => setEssayStage(d.path, "revise")}>The draft is done</button> : undefined },
     { name: "Three versions of each sentence", what: "rewrite each sentence three different ways, keep the best", ok: false,
@@ -255,17 +287,19 @@ export function CoachButton({ path, locked }: { path: string; locked: boolean })
 // ── an insight note ─────────────────────────────────────────
 function InsightPanel({ d, ix }: { d: Doc; ix: Index }) {
   const [open, setOpen] = useState(false);
+  const [unfolded, toggle] = useFold();
   const stage = stageOf(d.fm);
   const links = useMemo(() => new Set(extractLinks(d.body).map((l) => l.target.toLowerCase())).size, [d.body]);
   const checks = insightChecks(d.title, d.fm, d.body, links);
   const done = checks.filter((c) => c.ok).length;
   const sources = Array.isArray(d.fm.sources) ? d.fm.sources.map(String) : [];
   const checked = typeof d.fm.checked === "string" ? d.fm.checked : undefined;
+  const head = <PanelHead name="Insight note" sum={`${STAGES.find((s) => s.id === stage)!.name} · ${done} of ${checks.length} checks`} open={unfolded} toggle={toggle} d={d} />;
+  if (!unfolded) return <div className="write-panel">{head}</div>;
   return (
     <div className="write-panel">
+      {head}
       <div className="write-panel-row">
-        <span className="eyebrow">Insight note</span>
-        <CoachButton path={d.path} locked={!!d.private} />
         <Seg label="Stage" className="write-stage" value={stage} onChange={(id) => setStage(d.path, id, STAGES.find((s) => s.id === id)!.name)}
           options={STAGES.map((s) => ({ id: s.id, label: s.name }))} />
       </div>

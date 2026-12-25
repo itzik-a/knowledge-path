@@ -22,7 +22,7 @@ Writing skill grows over years, not weeks. Ronald Kellogg's research describes t
 - **One drill a week**, the one you most need.
 - **Your flashcards**, so the moves stay in your head.
 
-The Writing page keeps showing this rhythm after week 12. Missing a day doesn't matter. Missing two in a row does: never miss twice.
+The Writing page keeps showing this rhythm after week 14. Missing a day doesn't matter. Missing two in a row does: never miss twice.
 
 ## Getting feedback
 

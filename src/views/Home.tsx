@@ -41,7 +41,7 @@ import { useBookPrefs } from "../state/books";
 import { BackupNudge } from "../components/BackupNudge";
 import { EpubOffers } from "../components/Epub";
 import { WritingHomeCard, writingHomeTitle } from "./Writing";
-import { useWritingPrefs } from "../state/writing";
+import { useCoursePosition, useWritingPrefs } from "../state/writing";
 
 // Training's card is loaded with Training's code (src/workout/HomeCard.tsx)
 const TrainHomeCard = lazyPart(() => import("../workout/HomeCard"));
@@ -174,6 +174,7 @@ export function Home() {
   const layout = useHomeLayout(useMemo(() => homeCards(ix), [ix]));
   const bookPrefs = useBookPrefs();
   const writing = useWritingPrefs();
+  const writingWeek = useCoursePosition().week;
   const fold: Fold = { closed, toggle: (id) => setClosed((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id])) };
 
   const resources = useMemo(() => [...ix.docs.values()].filter((d) => d.kind === "resource"), [ix]);
@@ -310,7 +311,7 @@ export function Home() {
     ),
     cards: <CardsCard key="cards" fold={fold} />,
     writing: writing.started ? (
-      <HomeCard id="writing" fold={fold} title={writingHomeTitle(writing.started)} link={<a className="link" href="#writing">Open</a>}>
+      <HomeCard id="writing" fold={fold} title={writingHomeTitle(writingWeek)} link={<a className="link" href="#writing">Open</a>}>
         <WritingHomeCard />
       </HomeCard>
     ) : <WritingHomeCard />,

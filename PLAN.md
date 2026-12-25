@@ -1595,3 +1595,15 @@ Asked by the user, who no longer found how to size a picture: its ⋯ showed onl
 
 ### Milestone (221)
 221. `draggedWidth` in `shared/images.ts`, `SizeHandle` in `components/Images.tsx`, the audit's `note-image-drag` (touch, Pencil and mouse events). Pictures in a locked note are locked files and have no sizes, as before.
+
+## 57. A better writing course (2026-12-25)
+
+Asked by the user after a check of the course (§41) against its own lessons; items 1–4 and the small fixes approved, "baseline pieces" and "sample pieces" not yet.
+
+- **The course waits for me.** A week lasts until I go on to the next one, offered when its lessons are read and its writing done; a lesson passed over stays on This week. Until now weeks followed the calendar and an unread lesson vanished with its week. A course started before this follows the calendar until I choose a week, but waits at a lesson not read.
+- **14 weeks, not 12**: the first article gets four (question and outline, a bad draft, rest and rebuild, finish), one lesson each, and is about 800 words, not 1,500. No drill comes before the lesson that teaches it.
+- **Only real work counts**: an empty insight note, seed, drill or article no longer does; after the course a week asks for an insight note *and* a mini essay.
+- **The app does what the lessons say**, each step leads to the next, and the coach's feedback leads to a rewrite (milestones 223–225).
+
+### Milestones (222–225)
+222. **Pace and fixes**: `shared/course.ts`, `WEEKS`, `DRILL_LESSON`; a piece's tools fold to a line (an article's text began below the first screen of a phone); no ready-made goal on a mini essay; word counts in lessons 3 and 8, Klein's triggers (5: connections were the commonest in his cases, not contradictions) and Graham's "edge" (15) corrected, also in lessons already in the vault that I haven't changed (`hashes.json`); Hebrew sentences split in the workbench.

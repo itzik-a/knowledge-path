@@ -1,15 +1,16 @@
 /* #writing: learning to write (PLAN.md §41). This week (today's journal, the week's lessons, what to make, the drill),
    the whole course, and the pieces written so far. The course is shared/writing.ts; settings and lessons
    src/state/writing.ts. */
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { resolve, type Doc, type Index } from "../../shared/index.ts";
 import { journalPath } from "../../shared/vault.ts";
 import {
-  COURSE_WEEKS, DRILLS, LESSONS, WEEKS, courseDay, courseWeek, daysBetween, essayFormOf, journalDays, missTwice, pieceOf, plusDays,
-  STAGES, courseWindow, stageOf, weekInfo, weekProgress, weekRange, wordsByDay, wordsByWeek, type Lesson, type WeekProgress,
+  COURSE_DAYS, COURSE_WEEKS, DRILLS, LESSONS, WEEKS, courseDay, daysBetween, essayFormOf, journalDays, missTwice, pieceOf, plusDays,
+  STAGES, courseWindow, stageOf, weekInfo, wordsByDay, wordsByWeek, type Lesson, type Product,
 } from "../../shared/writing.ts";
+import { weekProgress, type Goal, type WeekProgress } from "../../shared/course.ts";
 import { TRIGGERS, type Trigger } from "../../shared/reflect.ts";
-import { allSeeds, isOpenSeed, seedsBetween, type Seed } from "../../shared/seeds.ts";
+import { allSeeds, isOpenSeed, type Seed } from "../../shared/seeds.ts";
 import { DocRow } from "../components/bits";
 import { IconCheck, IconJournal } from "../components/Icons";
 import { Menu, Seg } from "../components/ui";
@@ -17,7 +18,7 @@ import { longDate, shortDate, todayISO } from "../lib/dates";
 import { docHref, go } from "../lib/route";
 import { allRecords, useIndex, useVault } from "../state/store";
 import { FEEDBACK_DIR, RUBRICS, calibration, readFeedback } from "../../shared/coach.ts";
-import { createDrill, createEssay, createInsight, dropSeed, growSeed, openLesson, seedToToday, seedsReviewed, setWritingPrefs, startCourse, useWritingPrefs } from "../state/writing";
+import { createDrill, createEssay, createInsight, dropSeed, goToWeek, growSeed, openLesson, refreshLessons, seedToToday, seedsReviewed, setWritingPrefs, startCourse, useCoursePosition, useWritingPrefs } from "../state/writing";
 
 type Tab = "week" | "seeds" | "course" | "pieces" | "progress";
 const TABS: { id: Tab; label: string; href: string }[] = [
@@ -41,9 +42,10 @@ export function Writing({ sub }: { sub?: string }) {
   const docs = useMemo(() => writingDocs(ix), [ix]);
   const seeds = useMemo(() => seedsOf(ix), [ix]);
   const open = seeds.filter(isOpenSeed);
-  const today = todayISO();
   const started = prefs.started;
-  const week = started ? courseWeek(started, today) : 0;
+  const pos = useCoursePosition();
+  const week = pos.week;
+  useEffect(() => { void refreshLessons(); }, []);
   const pieces = docs.filter((d) => { const k = pieceOf(d.fm); return k === "insight" || k === "essay" || k === "drill"; });
 
   return (
@@ -69,8 +71,8 @@ export function Writing({ sub }: { sub?: string }) {
               { label: "Dig in the third person", checked: !!prefs.thirdPerson, run: () => setWritingPrefs({ thirdPerson: prefs.thirdPerson ? undefined : true }, prefs.thirdPerson ? "Dig asks about “you”" : prefs.name ? `Dig asks about ${prefs.name}` : "Dig asks by name: set it from a journal day's Reflect ⋯") },
               "-",
               { label: "Start the course again today", run: () => startCourse() },
-              { label: "Go back a week", run: () => setWritingPrefs({ started: plusDays(started, 7) }, "Moved the course back a week") },
-              ...(week > 1 ? [{ label: "Skip ahead a week", run: () => setWritingPrefs({ started: plusDays(started, -7) }, "Moved the course ahead a week") }] : []),
+              ...(week > 1 ? [{ label: `Go back to week ${week - 1}`, run: () => goToWeek(week - 1) }] : []),
+              ...(week >= 1 && week <= COURSE_WEEKS ? [{ label: week === COURSE_WEEKS ? "End the course here" : `Skip to week ${week + 1}`, run: () => goToWeek(week + 1) }] : []),
             ]} />
           </div>
         )}
@@ -93,12 +95,12 @@ export function Writing({ sub }: { sub?: string }) {
 function StartCard() {
   return (
     <section className="card write-start">
-      <p>Twelve weeks, about 25 minutes a day, from a daily journal to your first article. Each week has two short lessons, a drill and something to write; the lessons' main points become flashcards.</p>
+      <p>Fourteen weeks, about 25 minutes a day, from a daily journal to your first article. Most weeks have two short lessons, a drill and something to write; the lessons' main points become flashcards. A week lasts until you go on to the next one, so nothing is missed.</p>
       <ol className="write-steps">
         <li><b>Weeks 1–4: the journal.</b> Write every day, dig into the moments that matter, and plant <i>seeds</i>: what might be true beyond today.</li>
         <li><b>Weeks 5–7: insight notes.</b> Grow seeds and reading into notes of one idea each, written from memory first.</li>
         <li><b>Weeks 8–10: mini essays.</b> One claim in about 300 words, revised sentence by sentence.</li>
-        <li><b>Weeks 11–12: an article,</b> outlined, drafted badly, rested and rebuilt.</li>
+        <li><b>Weeks 11–14: an article</b> of about 800 words, outlined, drafted badly, rested and rebuilt.</li>
       </ol>
       <p className="muted small">Claude can coach (only when you ask), but never writes for you: the point is that you do the thinking.</p>
       <div className="btn-row"><button type="button" className="btn primary" onClick={() => startCourse()}>Start the course today</button></div>
@@ -109,12 +111,12 @@ function StartCard() {
 // ── this week ────────────────────────────────────────────────
 function ThisWeek({ docs, started, seeds }: { docs: Doc[]; started: string; seeds: Seed[] }) {
   const today = todayISO();
+  const pos = useCoursePosition();
   if (courseDay(started, today) < 0) return <section className="card empty"><p className="muted">The course starts {longDate(started)}.</p></section>;
-  const range = weekRange(started, today);
-  const p = weekProgress(docs, started, today, seedsBetween(seeds, range.from, range.to));
+  const p = weekProgress(docs, pos, today, seeds, started);
   return (
     <>
-      <TodayCard docs={docs} started={started} />
+      <TodayCard docs={docs} started={started} week={pos.week} />
       <WeekCard p={p} />
       <DaysCard docs={docs} started={started} />
     </>
@@ -128,11 +130,11 @@ const MISS: Record<string, string> = {
   twice: "Two days missed. Start again today with just a few lines; never miss twice.",
 };
 
-function TodayCard({ docs, started }: { docs: Doc[]; started: string }) {
+function TodayCard({ docs, started, week }: { docs: Doc[]; started: string; week: number }) {
   const today = todayISO();
   const words = wordsByDay(docs).get(today) ?? 0;
   const m = missTwice(journalDays(docs), today, started);
-  const info = weekInfo(Math.max(1, courseWeek(started, today)));
+  const info = weekInfo(Math.max(1, week));
   return (
     <a className="card journal-card write-today" href={docHref(journalPath(today))}>
       <span className="journal-icon"><IconJournal /></span>
@@ -146,39 +148,70 @@ function TodayCard({ docs, started }: { docs: Doc[]; started: string }) {
   );
 }
 
+const PRODUCT_ACT: Partial<Record<Product["kind"], () => ReactNode>> = {
+  insight: () => <button type="button" className="btn sm" onClick={() => go(docHref(createInsight({})))}>New insight note</button>,
+  mini: () => <button type="button" className="btn sm" onClick={() => go(docHref(createEssay("mini")))}>New mini essay</button>,
+  outline: () => <ArticleButton />, draft: () => <ArticleButton />, rebuild: () => <ArticleButton />, article: () => <ArticleButton />,
+};
+function GoalRow({ g }: { g: Goal }) {
+  const { count, text, kind } = g.product;
+  return (
+    <div className="write-goal">
+      <div className="grow">
+        <b>{text}</b>
+        {count > 1 && <span className="progress" aria-hidden="true"><span style={{ width: `${Math.min(100, (g.made / count) * 100)}%` }} /></span>}
+        <span className="muted small">{count === 1 ? (g.made ? "Done" : "Not yet") : `${Math.min(g.made, count)} of ${count}${g.made > count ? ` (+${g.made - count})` : ""}`}</span>
+      </div>
+      {PRODUCT_ACT[kind]?.()}
+    </div>
+  );
+}
+
+/** At most this many passed-over lessons on This week (the Course tab has them all). */
+const MISSED_SHOWN = 2;
+
 function WeekCard({ p }: { p: WeekProgress }) {
   const { info } = p;
-  const count = info.product.count;
-  const act: ReactNode =
-    info.product.kind === "insight" ? <button type="button" className="btn sm" onClick={() => go(docHref(createInsight({})))}>New insight note</button>
-    : info.product.kind === "mini" ? <button type="button" className="btn sm" onClick={() => go(docHref(createEssay("mini")))}>New mini essay</button>
-    : info.product.kind === "article" ? <ArticleButton />
-    : null;
+  const today = todayISO();
+  const inCourse = p.week <= COURSE_WEEKS;
+  const over = inCourse && today > p.to;
+  const next = p.week + 1;
   return (
     <section className="card">
-      <div className="card-head"><h2>{p.week > COURSE_WEEKS ? "This week" : `Week ${p.week}: ${info.title}`}</h2><span className="muted small">{shortDate(p.from)} – {shortDate(p.to)}</span></div>
+      <div className="card-head"><h2>{inCourse ? `Week ${p.week}: ${info.title}` : "This week"}</h2><span className="muted small">{over ? `since ${shortDate(p.from)}` : `${shortDate(p.from)} – ${shortDate(p.to)}`}</span></div>
       {p.lessons.length > 0 && (
         <ul className="item-list write-lessons">
           {p.lessons.map(({ lesson, done }) => <LessonRow key={lesson.id} lesson={lesson} done={done} />)}
         </ul>
       )}
-      <div className="write-goal">
-        <div className="grow">
-          <b>{info.product.text}</b>
-          <span className="progress" aria-hidden="true"><span style={{ width: `${Math.min(100, (p.made / count) * 100)}%` }} /></span>
-          <span className="muted small">{Math.min(p.made, count)} of {count}{p.made > count ? ` (+${p.made - count})` : ""}</span>
-        </div>
-        {act}
-      </div>
-      {info.drills.length > 0 && (
+      {p.missed.length > 0 && (
+        <>
+          <p className="muted small write-missed">Still to read from earlier weeks</p>
+          <ul className="item-list write-lessons">
+            {p.missed.slice(0, MISSED_SHOWN).map((l) => <LessonRow key={l.id} lesson={l} done={false} />)}
+          </ul>
+          {p.missed.length > MISSED_SHOWN && <a className="link-row small" href="#writing/course">{p.missed.length - MISSED_SHOWN} more in Course</a>}
+        </>
+      )}
+      {p.goals.map((g) => <GoalRow key={g.product.kind} g={g} />)}
+      {p.drills.length > 0 && (
         <div className="write-drill">
-          {info.drills.map((id) => DRILLS.find((d) => d.id === id)!).map((d) => (
-            <div key={d.id} className="write-panel-row">
+          {p.drills.map(({ id, done }) => { const d = DRILLS.find((x) => x.id === id)!; return (
+            <div key={id} className="write-panel-row">
+              {done && <span className="write-tick on" role="img" aria-label="Done this week"><IconCheck width={14} height={14} /></span>}
               <span className="grow small"><b>Drill: {d.name}.</b> <span className="muted">{d.what}</span></span>
-              <button type="button" className="btn ghost sm" onClick={() => go(docHref(createDrill(d.id)))}>Start</button>
+              <button type="button" className="btn ghost sm" onClick={() => go(docHref(createDrill(id)))}>{done ? "Another" : "Start"}</button>
             </div>
-          ))}
-          {p.drillsDone > 0 && <p className="muted small">{p.drillsDone} done this week</p>}
+          ); })}
+        </div>
+      )}
+      {inCourse && (p.ready || over) && (
+        <div className="write-goal write-next">
+          <div className="grow">
+            <b>{p.ready ? "That's the week done" : "This week can take as long as it needs"}</b>
+            <span className="muted small">{p.ready ? (next > COURSE_WEEKS ? "And the course with it." : `Next: ${weekInfo(next).title}`) : "Go on when you're ready; lessons you haven't read stay on the list."}</span>
+          </div>
+          <button type="button" className={`btn sm${p.ready ? " primary" : " ghost"}`} onClick={() => goToWeek(next)}>{next > COURSE_WEEKS ? "Finish the course" : `Go on to week ${next}`}</button>
         </div>
       )}
     </section>
@@ -201,7 +234,7 @@ function LessonRow({ lesson, done }: { lesson: Lesson; done: boolean }) {
           <span className="item-title">{lesson.title}</span>
           <span className="item-meta clamp1">{lesson.summary}</span>
         </span>
-        <span className="sr-only">{done ? "done" : "not done yet"}</span>
+        <span className="visually-hidden">{done ? "done" : "not done yet"}</span>
       </button>
     </li>
   );
@@ -324,13 +357,13 @@ function Course({ docs, week }: { docs: Doc[]; week: number }) {
       {WEEKS.map((w) => (
         <section key={w.n} className={`card write-week${w.n === week ? " now" : ""}`}>
           <div className="card-head"><h2>Week {w.n}: {w.title}</h2>{w.n === week && <span className="eyebrow">Now</span>}</div>
-          <p className="small muted">{w.daily}. {w.product.text}.{w.drills.length ? ` Drill: ${w.drills.map((id) => DRILLS.find((d) => d.id === id)!.name).join(", ")}.` : ""}</p>
+          <p className="small muted">{w.daily}. {w.products.map((x) => x.text).join(". ")}.{w.drills.length ? ` Drill: ${w.drills.map((id) => DRILLS.find((d) => d.id === id)!.name).join(", ")}.` : ""}</p>
           <ul className="item-list write-lessons">
             {LESSONS.filter((l) => l.week === w.n).map((l) => <LessonRow key={l.id} lesson={l} done={done.has(l.id)} />)}
           </ul>
         </section>
       ))}
-      <p className="muted small write-note">After week 12: journal every day, an insight and a mini essay each week, an article a month.</p>
+      <p className="muted small write-note">After week 14: journal every day, an insight and a mini essay each week, an article a month.</p>
     </>
   );
 }
@@ -379,7 +412,7 @@ function Progress({ ix, docs, started }: { ix: Index; docs: Doc[]; started: stri
   return (
     <>
       <section className="card">
-        <div className="card-head"><h2>Words a week</h2><span className="muted small">{total.toLocaleString("en-GB")} in 12 weeks · {Math.round(total / 12).toLocaleString("en-GB")} a week</span></div>
+        <div className="card-head"><h2>Words a week</h2><span className="muted small">{total.toLocaleString("en-GB")} in {weeks.length} weeks · {Math.round(total / weeks.length).toLocaleString("en-GB")} a week</span></div>
         <div className="write-bars" role="list" aria-label="Words written each week">
           {weeks.map((w, i) => (
             <div key={w.from} role="listitem" className={`write-bar-col${i === weeks.length - 1 ? " now" : ""}`} title={`${shortDate(w.from)} – ${shortDate(w.to)}: ${w.words} words`} aria-label={`${shortDate(w.from)} – ${shortDate(w.to)}: ${w.words} words`}>
@@ -390,7 +423,7 @@ function Progress({ ix, docs, started }: { ix: Index; docs: Doc[]; started: stri
         <p className="muted small">Each bar is a week of the course, this week last: the journal and every writing piece.</p>
       </section>
       <section className="card">
-        <div className="card-head"><h2>The 84 days</h2><span className="muted small">{win.wrote} of {elapsed} days written</span></div>
+        <div className="card-head"><h2>The {COURSE_DAYS} days</h2><span className="muted small">{win.wrote} of {elapsed} days written</span></div>
         <div className="write-window" role="list" aria-label="The course's days">
           {win.days.map((d) => <span key={d.day} role="listitem" className={`write-win-day${d.wrote ? " on" : ""}${d.future ? " future" : ""}${d.day === today ? " today" : ""}`} title={`${shortDate(d.day)}${d.future ? "" : d.wrote ? ": written" : ": not written"}`} />)}
         </div>
@@ -425,34 +458,31 @@ export function WritingHomeCard() {
   const ix = useIndex();
   const prefs = useWritingPrefs();
   const docs = useMemo(() => writingDocs(ix), [ix]);
+  const pos = useCoursePosition();
   const today = todayISO();
   if (!prefs.started || courseDay(prefs.started, today) < 0) {
     return (
       <a className="card journal-card" href="#writing">
         <span className="journal-icon"><IconJournal /></span>
-        <span className="grow"><b>Learn to write</b><span className="muted small">A 12-week course: the journal, insight notes, essays.</span></span>
+        <span className="grow"><b>Learn to write</b><span className="muted small">A 14-week course: the journal, insight notes, essays.</span></span>
         <span className="chev">›</span>
       </a>
     );
   }
-  const range = weekRange(prefs.started, today);
-  const p = weekProgress(docs, prefs.started, today, seedsBetween(seedsOf(ix), range.from, range.to));
-  const next = p.lessons.find((l) => !l.done);
+  const p = weekProgress(docs, pos, today, seedsOf(ix), prefs.started);
+  const next = p.lessons.find((l) => !l.done)?.lesson ?? p.missed[0];
+  const goal = p.goals.find((g) => g.made < g.product.count) ?? p.goals[0];
   const m = missTwice(journalDays(docs), today, prefs.started);
   return (
     <div className="write-home">
-      {next && <ul className="item-list write-lessons"><LessonRow lesson={next.lesson} done={false} /></ul>}
+      {next && <ul className="item-list write-lessons"><LessonRow lesson={next} done={false} /></ul>}
       <a className="write-home-goal" href="#writing">
-        <span className="grow"><b>{p.info.product.text}</b> <span className="muted small">· {Math.min(p.made, p.info.product.count)} of {p.info.product.count}</span></span>
+        <span className="grow">{p.ready && p.week <= COURSE_WEEKS ? <><b>Week {p.week} is done</b> <span className="muted small">· go on to the next</span></> : <><b>{goal.product.text}</b> <span className="muted small">· {Math.min(goal.made, goal.product.count)} of {goal.product.count}</span></>}</span>
         {m.state !== "wrote" && <span className={`small write-miss m-${m.state}`}>{m.state === "once" || m.state === "twice" ? "Write today" : "Not written today"}</span>}
       </a>
     </div>
   );
 }
 
-/** For Home's heading: "Week 3 · Digging". */
-export function writingHomeTitle(started?: string): string {
-  if (!started) return "Writing";
-  const w = courseWeek(started, todayISO());
-  return w === 0 ? "Writing" : w > COURSE_WEEKS ? "Writing" : `Writing · week ${w}`;
-}
+/** For Home's heading: "Writing · week 3". */
+export const writingHomeTitle = (week: number) => (week >= 1 && week <= COURSE_WEEKS ? `Writing · week ${week}` : "Writing");

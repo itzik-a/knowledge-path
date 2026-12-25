@@ -25,7 +25,7 @@ It's also the base of everything later in the course. An insight note is partly 
 
 *Summary:* "Sleep isn't downtime for memory; it's when memory is built. During deep sleep the brain replays the day's experiences and moves them from short-term to long-term storage, which is why people tested after sleep remember more than those tested after the same hours awake. Dreaming (REM) sleep seems to help with connecting memories rather than storing them. The practical claim: cutting sleep to study more is self-defeating, because the studying doesn't set without it."
 
-That's 81 words, and someone who reads only that knows what the article argues.
+That's 74 words, and someone who reads only that knows what the article argues.
 
 ## How to do it
 

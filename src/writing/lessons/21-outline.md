@@ -7,7 +7,7 @@ For longer pieces this course follows the process in Jordan Peterson's essay gui
 
 1. **Choose a question that grips you.** If you can't get interested, Peterson says, "it's possible that you need to read more." His view of writer's block is the same: when nothing comes, the usual cause is that you haven't read enough yet, so read something.
 2. **Make a reading list.** About **5–10 sources per 1,000 words**. Start broad (an encyclopedia, a good overview), then follow their references. Your insight notes on the subject count: they're sources you've already digested.
-3. **Write an outline of 10–15 sentences**, no more, even for a long piece. Roughly **one sentence per 100 words** of the finished article. Each sentence is a claim that will become a paragraph or a section.
+3. **Write an outline of 10–15 sentences**, no more, even for a long piece. Roughly **one sentence per 100 words** of the finished article. Each sentence is a claim that will become a paragraph or a section. For this first article, **about 800 words**, that's 8–10 sentences and 4–8 sources.
 
 The outline is where most of the thinking happens. If the 15 sentences, read alone, don't make an argument, no amount of drafting will fix it.
 
@@ -39,7 +39,7 @@ A new article has an `## Outline` section to fill and a `## Draft` section below
 
 ## Your exercise
 
-Choose your article's question this week. Gather 5–10 sources (insight notes count). Write the outline: 10–15 sentences that, read alone, make the argument.
+Choose your article's question this week. Gather 4–8 sources (insight notes count). Write the outline: 8–10 sentences that, read alone, make the argument. That's the whole week: the draft comes next week.
 
 ## Cards
 Peterson's cure for writer's block?::Read more: when nothing comes, you usually haven't read enough yet.

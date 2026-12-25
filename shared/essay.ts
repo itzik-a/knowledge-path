@@ -35,7 +35,8 @@ export function draftOf(body: string): string {
   return out.join("\n").trim();
 }
 
-export const draftWords = (body: string) => countWords(draftOf(body));
+/** The draft's words, its headings left out (a rebuilt draft has one per outline sentence). */
+export const draftWords = (body: string) => countWords(draftOf(body).replace(/^#{1,6}\s.*$/gm, ""));
 
 export interface OutlineLine { first: string; words: number }
 /** The reverse outline: each paragraph's first sentence and length, headings and blank lines left out. */
@@ -84,18 +85,24 @@ export function snapStamp(path: string): string | undefined {
 export const essayId = (fm: Record<string, unknown>) => (typeof fm.id === "string" && /^[a-z0-9-]{4,40}$/i.test(fm.id) ? fm.id : undefined);
 
 // ── articles, Peterson's way (milestone 163) ────────────────
-export const OUTLINE_MIN = 10, OUTLINE_MAX = 15;
+/** How many sentences an outline wants: about one per 100 words, at most 15 (8–10 for 800 words, 10–15 from 1,200). */
+export function outlineRange(target: number): [number, number] {
+  const min = Math.min(10, Math.max(5, Math.round(target / 100)));
+  return [min, Math.min(15, Math.max(min + 2, Math.ceil(target / 80)))];
+}
+/** How many sources an article's reading list wants: 5–10 per 1,000 words. */
+export const readingRange = (target: number): [number, number] => [Math.max(2, Math.ceil(target / 200)), Math.max(4, Math.ceil(target / 100))];
 /** Days to leave a draft before rebuilding it. */
-export const REST_DAYS = 3;
+export const REST_DAYS = 2;
 
 /** The outline's sentences: the list items with text in `## Outline`. */
 export function outlineItems(body: string): string[] {
   return sectionText(body, "Outline").split("\n").map((l) => /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/.exec(l)?.[1].trim() ?? "").filter(Boolean);
 }
 
-/** A paragraph's sentences (a full stop, ! or ? and a space before a capital, a quote or a digit ends one). */
+/** A paragraph's sentences (a full stop, ! or ? and a space before a capital, a quote or a digit ends one; Hebrew and other scripts have no capitals, so any of their letters does). */
 export function splitSentences(p: string): string[] {
-  return p.replace(/\s+/g, " ").trim().split(/(?<=[.!?…]["”’)]?)\s+(?=["“‘(]?[\p{Lu}\p{N}])/u).filter(Boolean);
+  return p.replace(/\s+/g, " ").trim().split(/(?<=[.!?…]["”’)]?)\s+(?=["“‘(]?[\p{Lu}\p{Lo}\p{N}])/u).filter(Boolean);
 }
 
 /** The draft's paragraphs (not headings), as written. */

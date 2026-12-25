@@ -165,7 +165,7 @@ ${[
   put(jPath(-3), {}, "Rest day.");
 
   // ── writing (PLAN.md §41): the course started 24 days ago (week 4) ──
-  f[".hub/settings.json"] = JSON.stringify({ writing: { started: dayISO(-24) } }, null, 1);
+  f[".hub/settings.json"] = JSON.stringify({ writing: { started: dayISO(-24), week: 4, weekFrom: dayISO(-3) } }, null, 1);
   put(jPath(-2), {}, "Took the afternoon off and felt worse, not better. Kept checking my phone.\n\n**What?** An afternoon off.\n\n**So what?** Rest didn't rest me.\n\n- #seed/contradiction Rest made me more tired, not less: maybe rest is a skill.\n- #seed Walks fix my mood faster than sleep does.");
   put("Writing/Course/01 Writing is thinking.md", { writing: "lesson", lesson: "why-write", week: 1, inbox: false, done: dayISO(-22), created: dayISO(-24) },
     "> [!tip] The idea\n> Writing is how you find out what you think.\n\n## Try it\n\nWrite for ten minutes without stopping.\n\n## Cards\n\nWhat is writing for?::Finding out what you think\n");

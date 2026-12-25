@@ -6,7 +6,7 @@
 Once the outline is done:
 
 1. **Write 10–15 sentences for each outline sentence**, roughly a paragraph each. Peterson's heading for this step: "Don't worry too much about how well you are writing at this point."
-2. **Aim for about 25% more than the final length.** You'll cut a quarter later, and cutting is easier than adding. For a 1,200-word article, draft about 1,500.
+2. **Aim for about 25% more than the final length.** You'll cut a quarter later, and cutting is easier than adding. For an 800-word article, draft about 1,000.
 3. **Don't polish.** Not the spelling, not the grammar, not the sentence structure. If you get stuck on one outline sentence, skip to the next one.
 
 ## Why separate drafting from editing

@@ -11,7 +11,7 @@ Gary Klein collected 120 stories of people whose thinking changed suddenly: dete
 4. **Contradiction.** Something clashes with what you believed. *"I thought I hated meetings, but today's was the best part of my week."*
 5. **Creative desperation.** You're stuck, and dropping an assumption gets you out. *"Nothing works because I'm assuming I need two free hours to write. What if I need ten minutes?"*
 
-**Contradiction is the richest.** Klein found the most powerful move was to take a weak belief seriously, the thing that doesn't fit, instead of explaining it away.
+Connections were by far the commonest in his collection. **In a journal, look for contradictions first**: they're the easiest to miss, because the usual reaction to something that doesn't fit is to explain it away. The move is to take it seriously instead, and ask what would have to be true for it to make sense.
 
 ## Noticing the charge
 
@@ -42,5 +42,5 @@ Each day this week, after the freewrite, find and mark the moment with the most 
 
 ## Cards
 Klein's five ways insights start?::Connection, coincidence, curiosity, contradiction, creative desperation.
-Which trigger does Klein find the richest, and how do you use it?::Contradiction: take the thing that doesn't fit seriously instead of explaining it away.
+Which trigger is easiest to miss in a journal, and what do you do with it?::Contradiction: take the thing that doesn't fit seriously instead of explaining it away.
 Four signs a journal moment has a charge?::You keep thinking about it, the reaction was bigger than the event, it made you go "huh", or there's a "but" in your writing.

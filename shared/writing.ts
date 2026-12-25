@@ -33,7 +33,7 @@ export const drillName = (id: string) => DRILLS.find((d) => d.id === id)?.name ?
 
 export interface Lesson { id: string; n: number; week: number; title: string; summary: string }
 
-/** Two lessons a week. Never change an `id` once used: a lesson's file in the vault is found by it. */
+/** Two lessons a week, then one a week for the article. Never change an `id` once used: a lesson's file in the vault is found by it. */
 export const LESSONS: Lesson[] = [
   { id: "why-write", n: 1, week: 1, title: "Writing is thinking", summary: "Why write at all, and the difference between telling what you know and changing it." },
   { id: "freewrite", n: 2, week: 1, title: "Ten minutes without stopping", summary: "Freewriting, and What? So what? Now what? to finish a day's entry." },
@@ -56,46 +56,56 @@ export const LESSONS: Lesson[] = [
   { id: "combining", n: 19, week: 10, title: "Combining sentences", summary: "Short choppy sentences into clear, connected ones." },
   { id: "versions", n: 20, week: 10, title: "Three versions of every sentence", summary: "Peterson's sentence-level editing, and why it trains your ear." },
   { id: "outline", n: 21, week: 11, title: "Read, then outline in 15 sentences", summary: "Peterson's process for an article begins: a question, a reading list, an outline." },
-  { id: "bad-draft", n: 22, week: 11, title: "The bad first draft", summary: "Write it fast and long, and keep writing separate from editing." },
-  { id: "rebuild", n: 23, week: 12, title: "Rest, then rebuild from memory", summary: "Let it rest, outline it again without looking, and rebuild from the good parts." },
-  { id: "finish", n: 24, week: 12, title: "Finishing, and what comes next", summary: "Read it aloud, cut, stop when nothing improves it; the rhythm after the course." },
+  { id: "bad-draft", n: 22, week: 12, title: "The bad first draft", summary: "Write it fast and long, and keep writing separate from editing." },
+  { id: "rebuild", n: 23, week: 13, title: "Rest, then rebuild from memory", summary: "Let it rest, outline it again without looking, and rebuild from the good parts." },
+  { id: "finish", n: 24, week: 14, title: "Finishing, and what comes next", summary: "Read it aloud, cut, stop when nothing improves it; the rhythm after the course." },
 ];
 export const lessonById = (id: string) => LESSONS.find((l) => l.id === id);
 /** `Writing/Course/01 Writing is thinking.md` */
 export const lessonPath = (l: Lesson) => `${COURSE_DIR}/${String(l.n).padStart(2, "0")} ${l.title}.md`;
 
-export type ProductKind = "journal" | "seed" | "insight" | "mini" | "article";
+export type ProductKind = "journal" | "seed" | "insight" | "mini" | "outline" | "draft" | "rebuild" | "article";
+/** Something a week makes, and how many */
+export interface Product { kind: ProductKind; count: number; text: string }
 export interface Week {
   n: number;
   title: string;
   /** what each day asks */
   daily: string;
-  /** what the week makes, and how many */
-  product: { kind: ProductKind; count: number; text: string };
+  products: Product[];
+  /** never one before the lesson that teaches it (`DRILL_LESSON`) */
   drills: DrillKind[];
 }
 
+/** The lesson each drill practises. */
+export const DRILL_LESSON: Record<DrillKind, string> = { cut: "plain-words", summary: "summary", franklin: "imitation", combine: "combining", versions: "versions", outsider: "outsider" };
+
 export const WEEKS: Week[] = [
-  { n: 1, title: "Writing every day", daily: "10 minutes of writing without stopping, then What? So what? Now what?", product: { kind: "journal", count: 6, text: "Write in the journal on 6 days" }, drills: [] },
-  { n: 2, title: "Plain words", daily: "10 minutes of freewriting; end with What? So what? Now what?", product: { kind: "journal", count: 6, text: "Write in the journal on 6 days" }, drills: ["cut"] },
-  { n: 3, title: "Digging", daily: "Pick the moment with the most charge: dig into a hard one, savour a good one", product: { kind: "journal", count: 6, text: "Dig into a moment on 6 days" }, drills: ["summary"] },
-  { n: 4, title: "Seeds", daily: "Dig into one moment and end with a seed: what might be true beyond today", product: { kind: "seed", count: 4, text: "Plant 4 seeds, and re-read the week's seeds" }, drills: ["summary"] },
-  { n: 5, title: "Insight notes", daily: "Journal, then 20 minutes on an insight note, closed book first", product: { kind: "insight", count: 3, text: "Write 3 insight notes" }, drills: ["summary"] },
-  { n: 6, title: "Gathering", daily: "Journal; read around a question; write from memory, then check", product: { kind: "insight", count: 3, text: "Write 3 insight notes" }, drills: ["franklin"] },
-  { n: 7, title: "Linking", daily: "Journal; link each new insight to two others", product: { kind: "insight", count: 3, text: "Write 3 insight notes" }, drills: ["franklin"] },
-  { n: 8, title: "Mini essays", daily: "Journal; draft or revise a mini essay from one insight", product: { kind: "mini", count: 2, text: "Finish 2 mini essays" }, drills: ["versions"] },
-  { n: 9, title: "Revising", daily: "Journal; reverse-outline yesterday's draft and revise it", product: { kind: "mini", count: 3, text: "Finish 3 mini essays" }, drills: ["outsider"] },
-  { n: 10, title: "Sentences", daily: "Journal; revise one paragraph sentence by sentence", product: { kind: "mini", count: 3, text: "Finish 3 mini essays" }, drills: ["combine", "versions"] },
-  { n: 11, title: "The article", daily: "Journal; read, outline, then the bad draft", product: { kind: "article", count: 1, text: "Outline and draft your first article" }, drills: ["outsider"] },
-  { n: 12, title: "Rebuild", daily: "Journal; rest the draft, rebuild it from memory, finish it", product: { kind: "article", count: 1, text: "Finish your first article" }, drills: ["versions"] },
+  { n: 1, title: "Writing every day", daily: "10 minutes of writing without stopping, then What? So what? Now what?", products: [{ kind: "journal", count: 6, text: "Write in the journal on 6 days" }], drills: [] },
+  { n: 2, title: "Plain words", daily: "10 minutes of freewriting; end with What? So what? Now what?", products: [{ kind: "journal", count: 6, text: "Write in the journal on 6 days" }], drills: ["cut"] },
+  { n: 3, title: "Digging", daily: "Pick the moment with the most charge: dig into a hard one, savour a good one", products: [{ kind: "journal", count: 6, text: "Dig into a moment on 6 days" }], drills: ["cut"] },
+  { n: 4, title: "Seeds", daily: "Dig into one moment and end with a seed: what might be true beyond today", products: [{ kind: "seed", count: 4, text: "Plant 4 seeds, and re-read the week's seeds" }], drills: ["summary"] },
+  { n: 5, title: "Insight notes", daily: "Journal, then 20 minutes on an insight note, closed book first", products: [{ kind: "insight", count: 3, text: "Write 3 insight notes" }], drills: ["summary"] },
+  { n: 6, title: "Gathering", daily: "Journal; read around a question; write from memory, then check", products: [{ kind: "insight", count: 3, text: "Write 3 insight notes" }], drills: ["summary"] },
+  { n: 7, title: "Linking", daily: "Journal; link each new insight to two others", products: [{ kind: "insight", count: 3, text: "Write 3 insight notes" }], drills: ["franklin"] },
+  { n: 8, title: "Mini essays", daily: "Journal; draft or revise a mini essay from one insight", products: [{ kind: "mini", count: 2, text: "Finish 2 mini essays" }], drills: ["franklin"] },
+  { n: 9, title: "Revising", daily: "Journal; reverse-outline yesterday's draft and revise it", products: [{ kind: "mini", count: 3, text: "Finish 3 mini essays" }], drills: ["outsider"] },
+  { n: 10, title: "Sentences", daily: "Journal; revise one paragraph sentence by sentence", products: [{ kind: "mini", count: 3, text: "Finish 3 mini essays" }], drills: ["combine", "versions"] },
+  { n: 11, title: "The article: question and outline", daily: "Journal; read around your question, then outline it in sentences", products: [{ kind: "outline", count: 1, text: "Outline your first article, about 800 words" }], drills: ["outsider"] },
+  { n: 12, title: "The article: a bad draft", daily: "Journal; a paragraph or two of the draft each day, without fixing", products: [{ kind: "draft", count: 1, text: "Draft the article, start to end" }], drills: ["cut"] },
+  { n: 13, title: "The article: rest and rebuild", daily: "Journal; leave the draft alone for two days, then rebuild it from memory", products: [{ kind: "rebuild", count: 1, text: "Rebuild the article from memory" }], drills: ["versions"] },
+  { n: 14, title: "The article: finish", daily: "Journal; read it aloud, cut, and make the sentences that matter better", products: [{ kind: "article", count: 1, text: "Finish your first article" }], drills: ["cut"] },
 ];
 /** After the course: the rhythm to keep. */
 export const AFTER: Week = {
-  n: 13, title: "The rhythm", daily: "Journal every day; an insight and a mini essay each week; an article a month",
-  product: { kind: "insight", count: 1, text: "An insight note and a mini essay this week" }, drills: ["versions"],
+  n: WEEKS.length + 1, title: "The rhythm", daily: "Journal every day; an insight and a mini essay each week; an article a month",
+  products: [{ kind: "insight", count: 1, text: "Write an insight note" }, { kind: "mini", count: 1, text: "Finish a mini essay" }], drills: ["versions"],
 };
 export const COURSE_WEEKS = WEEKS.length;
 export const COURSE_DAYS = COURSE_WEEKS * 7;
+
+/** The words a piece aims for: its own `target:`, else 300 for a mini essay and 800 for an article. */
+export const targetOf = (fm: Record<string, unknown>): number => (typeof fm.target === "number" && fm.target > 0 ? fm.target : essayFormOf(fm) === "mini" ? 300 : 800);
 
 // ── dates ───────────────────────────────────────────────────
 const parse = (d: string) => { const [y, m, dd] = d.split("-").map(Number); return Date.UTC(y, (m || 1) - 1, dd || 1); };
@@ -106,7 +116,8 @@ export const daysBetween = (a: string, b: string) => Math.round((parse(b) - pars
 
 /** The course's day for `today` (0 = the day it started); negative before it starts. */
 export const courseDay = (started: string, today: string) => daysBetween(started, today);
-/** The week (1–12, then 13 for after the course), or 0 before it starts. */
+/** The calendar's week (1–14, then 15 for after the course), or 0 before it starts; the week I'm on is
+    `coursePosition` in shared/course.ts. */
 export function courseWeek(started: string, today: string): number {
   const d = courseDay(started, today);
   return d < 0 ? 0 : Math.min(COURSE_WEEKS + 1, Math.floor(d / 7) + 1);
@@ -173,48 +184,13 @@ export function missTwice(days: Set<string>, today: string, since?: string): { s
   return { state, run };
 }
 
-// ── this week ───────────────────────────────────────────────
-export interface WeekProgress {
-  week: number;
-  info: Week;
-  from: string;
-  to: string;
-  lessons: { lesson: Lesson; done: boolean; path?: string }[];
-  /** how many of the week's product are done */
-  made: number;
-  /** journal days written this week */
-  journal: number;
-  drillsDone: number;
-}
-
-/** What the week asks and how far along it is. `seeds`: seeds planted this week (counted by shared/seeds.ts). */
-export function weekProgress(docs: WritingDoc[], started: string, today: string, seeds = 0): WeekProgress {
-  const week = Math.max(1, courseWeek(started, today));
-  const info = weekInfo(week);
-  const { from, to } = weekRange(started, today);
-  const inWeek = (d?: string) => !!d && d >= from && d <= to;
-  const byLesson = new Map<string, WritingDoc>();
-  for (const d of docs) if (pieceOf(d.fm) === "lesson" && typeof d.fm.lesson === "string") byLesson.set(d.fm.lesson, d);
-  const lessons = LESSONS.filter((l) => l.week === Math.min(week, COURSE_WEEKS)).map((lesson) => {
-    const d = byLesson.get(lesson.id);
-    return { lesson, done: !!d?.fm.done, path: d?.path };
-  });
-  const journal = [...journalDays(docs)].filter(inWeek).length;
-  const pieces = docs.filter((d) => inWeek(d.created));
-  const essays = (form: EssayForm) => docs.filter((d) => pieceOf(d.fm) === "essay" && essayFormOf(d.fm) === form
-    && (form === "article" ? inWeek(d.created) || inWeek(String(d.fm.finished ?? "")) : d.fm.stage === "done" && inWeek(String(d.fm.finished ?? d.created ?? "")))).length;
-  const made = info.product.kind === "journal" ? journal
-    : info.product.kind === "seed" ? seeds
-    : info.product.kind === "insight" ? pieces.filter((d) => pieceOf(d.fm) === "insight").length
-    : essays(info.product.kind);
-  const drillsDone = pieces.filter((d) => pieceOf(d.fm) === "drill").length;
-  return { week, info, from, to, lessons, made, journal, drillsDone };
-}
-
 /** `writing` in `.hub/settings.json`. */
 export interface WritingPrefs {
   /** the day the course started, YYYY-MM-DD */
   started?: string;
+  /** the week I'm on and the day I went on to it (none: a course that follows the calendar, from before §57) */
+  week?: number;
+  weekFrom?: string;
   /** Dig in the third person (Kross) */
   thirdPerson?: boolean;
   /** the name to dig with in the third person */
@@ -229,6 +205,8 @@ export function writingPrefsOf(s: Record<string, unknown>): WritingPrefs {
   const day = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
   return {
     started: day(w.started),
+    week: typeof w.week === "number" && w.week >= 1 && day(w.weekFrom) ? Math.floor(w.week) : undefined,
+    weekFrom: typeof w.week === "number" && w.week >= 1 ? day(w.weekFrom) : undefined,
     thirdPerson: w.thirdPerson === true ? true : undefined,
     name: typeof w.name === "string" && w.name.trim() ? w.name.trim() : undefined,
     reflect: w.reflect === false ? false : undefined,
@@ -280,7 +258,7 @@ export function insightChecks(title: string, fm: Record<string, unknown>, body: 
 // ── progress (milestone 166) ────────────────────────────────
 export interface WeekWords { from: string; to: string; words: number }
 /** Words written in each of the last `n` course weeks (weeks run from the start day), oldest first. */
-export function wordsByWeek(words: Map<string, number>, started: string, today: string, n = 12): WeekWords[] {
+export function wordsByWeek(words: Map<string, number>, started: string, today: string, n = COURSE_WEEKS): WeekWords[] {
   const { from } = weekRange(started, today);
   return Array.from({ length: n }, (_, i) => {
     const f = plusDays(from, (i - n + 1) * 7), t = plusDays(f, 6);
@@ -291,7 +269,7 @@ export function wordsByWeek(words: Map<string, number>, started: string, today: 
 }
 
 export interface Window { days: { day: string; wrote: boolean; future: boolean }[]; wrote: number; longest: number; twice: number }
-/** The course's 84 days from the start: which were written, the longest run, and how often two in a row were missed. */
+/** The course's days (14 weeks) from the start: which were written, the longest run, and how often two in a row were missed. */
 export function courseWindow(written: Set<string>, started: string, today: string): Window {
   const days = Array.from({ length: COURSE_DAYS }, (_, i) => { const day = plusDays(started, i); return { day, wrote: written.has(day), future: day > today }; });
   let run = 0, longest = 0, miss = 0, twice = 0;

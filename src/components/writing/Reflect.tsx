@@ -3,23 +3,24 @@
    on), on today and the two days before, unless switched off. */
 import { useState } from "react";
 import { FRESH_PAIN, REFLECT, REFLECT_DAYS, TRIGGERS, reflectBlock, seedLine, type ReflectKind, type Trigger } from "../../../shared/reflect.ts";
-import { courseWeek, daysBetween, weekInfo } from "../../../shared/writing.ts";
+import { daysBetween, weekInfo } from "../../../shared/writing.ts";
 import { todayISO } from "../../../shared/vault.ts";
 import { insertInEditor } from "../../lib/insert";
-import { setWritingPrefs, useWritingPrefs } from "../../state/writing";
+import { setWritingPrefs, useCoursePosition, useWritingPrefs } from "../../state/writing";
 import { IconMore } from "../Icons";
 import { Menu } from "../ui";
 import { openSheet } from "../../lib/sheets";
 
 export function ReflectCard({ path, date }: { path: string; date: string }) {
   const p = useWritingPrefs();
+  const pos = useCoursePosition();
   const [hint, setHint] = useState<string | null>(null);
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState(p.name ?? "");
   const today = todayISO();
   const back = daysBetween(date, today);
   if (p.reflect === false || !p.started || back < 0 || back > REFLECT_DAYS) return null;
-  const week = weekInfo(Math.max(1, courseWeek(p.started, today)));
+  const week = weekInfo(Math.max(1, pos.week));
 
   const put = (text: string, what: string) => {
     insertInEditor(path, text, { end: true, focus: true });

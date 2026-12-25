@@ -9,11 +9,11 @@ Paul Graham makes the same point about modern essays ("The Age of the Essay", "T
 
 ## Good questions
 
-Graham's test: the best questions have an **edge**, some tension or surprise. Compare:
+Graham's test is about you as much as the question: you need an **edge**, some way in that's yours. A new insight about it, however small, or a gap in what people say that you could explore. Compare:
 
-- "Is exercise good for you?" No edge: everyone knows.
-- "Why do I keep skipping workouts I enjoy?" Edge: there's a puzzle in it.
-- "Is reading more books the best way to learn?" Edge, if you suspect the answer is no.
+- "Is exercise good for you?" No edge: you'd repeat what everyone says.
+- "Why do I keep skipping workouts I enjoy?" An edge: you've noticed something, and you can watch it happen.
+- "Is reading more books the best way to learn?" An edge, if your own notes make you doubt it.
 
 Good questions for this course come from:
 - **your insight notes**, especially their "Still unclear" sections,
@@ -33,10 +33,10 @@ A new mini essay starts at the **question** stage. Put the question in the title
 
 ## Your exercise
 
-List five essay questions from your insight notes. Mark the two with the most edge. Write the first mini essay this week on one of them (the next lesson shows its shape).
+List five essay questions from your insight notes. Mark the two where you have the best way in. Write the first mini essay this week on one of them (the next lesson shows its shape).
 
 ## Cards
 What does "essay" originally mean?::A try (French essai): an attempt to answer a question, not a defence of a known conclusion.
-Paul Graham's test for a good essay question?::It has an edge: some tension, puzzle or surprise.
+Paul Graham's test for a good essay question?::You have an edge: a way in of your own, such as a new insight or a gap you can explore.
 Where do good essay questions come from in this course?::"Still unclear" sections, contradictions between notes, and seeds that keep coming back.
 Insight vs essay?::An insight says what you think; an essay asks what follows, why, or when it fails.

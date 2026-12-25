@@ -3219,7 +3219,7 @@ body:has(.main.flat) { background: var(--surface); }
 .write-panel { display: grid; gap: 8px; margin: 6px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
 .write-panel-row { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
 .write-panel-row .grow { flex: 1; }
-.write-stage { margin-left: auto; }
+.write-stage { margin-left: 0; }
 .write-check-sum { display: flex; align-items: center; gap: 10px; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; min-height: 32px; }
 .write-check-sum .progress { flex: 1; max-width: 220px; }
 .write-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -3259,6 +3259,12 @@ button.write-tick { border: 1px solid var(--line); background: none; padding: 0;
 .write-drill .grow { flex: 1 1 14em; }
 .write-coach { margin-left: auto; }
 .write-coach + .write-stage { margin-left: 0; }
+.write-panel-head { flex-wrap: nowrap; }
+.write-fold-btn { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.write-fold-btn .chev { transition: transform .15s; }
+.write-fold-btn[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.write-missed { margin: 10px 0 0; }
+.write-next { align-items: center; }
 .coach-self { display: grid; gap: 8px; }
 .coach-crit { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .coach-crit .grow { flex: 1 1 14em; }

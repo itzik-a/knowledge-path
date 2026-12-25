@@ -1,16 +1,20 @@
 /* Learning to write (PLAN.md §41): the course's settings (`writing` in .hub/settings.json), lessons written into the
    vault when first opened, and new writing pieces. The course itself is shared/writing.ts. */
+import { useMemo } from "react";
 import { isPrivate, isSealed } from "../../shared/private.ts";
 import { ESSAY_STAGES, essayId, rebuildBody, replaceParagraph, snapDir, snapPath, snapStamp, stagePatch, type EssayStage } from "../../shared/essay.ts";
 import { KERNEL_SETS, drillBody, kernelBlock, kernelSet, withSection } from "../../shared/drills.ts";
 import { droppedLine, findSeedLine, grownLine, seedTitle, type Seed } from "../../shared/seeds.ts";
 import { journalPath, setBody, setFrontmatter, splitFrontmatter, todayISO } from "../../shared/vault.ts";
-import { DRILLS_DIR, ESSAYS_DIR, INSIGHTS_DIR, drillName, lessonById, lessonPath, writingPrefsOf, type DrillKind, type EssayForm, type WritingPrefs } from "../../shared/writing.ts";
+import { coursePosition, type Position } from "../../shared/course.ts";
+import { cardKey } from "../../shared/cards.ts";
+import { COURSE_WEEKS, DRILLS_DIR, ESSAYS_DIR, INSIGHTS_DIR, drillName, lessonById, lessonPath, pieceOf, writingPrefsOf, type DrillKind, type EssayForm, type WritingPrefs } from "../../shared/writing.ts";
+import LESSON_HASHES from "../writing/lessons/hashes.json";
 import { createNote } from "./actions";
 import { docHref, go } from "../lib/route";
 import { showToast } from "../lib/toast";
 import { readSettings, useSettings, writeSetting } from "./settings";
-import { allRecords, getIndex, readFile, removeFile, writeFile } from "./store";
+import { allRecords, getIndex, readFile, useIndex, removeFile, writeFile } from "./store";
 
 export const useWritingPrefs = () => writingPrefsOf(useSettings());
 export const writingPrefs = () => writingPrefsOf(readSettings());
@@ -25,7 +29,20 @@ export function setWritingPrefs(p: Partial<WritingPrefs>, toast?: string) {
 }
 
 export function startCourse(day = todayISO()) {
-  setWritingPrefs({ started: day }, "The writing course starts today");
+  setWritingPrefs({ started: day, week: 1, weekFrom: day }, "The writing course starts today");
+}
+
+/** The week I'm on (0 before the course starts, or without one). */
+export function useCoursePosition(): Position {
+  const ix = useIndex();
+  const p = useWritingPrefs();
+  return useMemo(() => (p.started ? coursePosition(p, [...ix.docs.values()].filter((d) => pieceOf(d.fm) === "lesson"), todayISO()) : { week: 0, from: todayISO() }),
+    [ix, p.started, p.week, p.weekFrom]);
+}
+/** Go on (or back) to a week: it starts today and lasts until the next one is chosen. */
+export function goToWeek(week: number) {
+  const w = Math.min(COURSE_WEEKS + 1, Math.max(1, week));
+  setWritingPrefs({ week: w, weekFrom: todayISO() }, w > COURSE_WEEKS ? "The course is done. Now the rhythm" : `Now week ${w}`);
 }
 
 // ── lessons ─────────────────────────────────────────────────
@@ -49,7 +66,7 @@ export function lessonFile(id: string): string | undefined {
 /** Open a lesson: its file, written into the vault from the app's copy the first time. Returns its path. */
 export async function ensureLesson(id: string): Promise<string | undefined> {
   const had = lessonFile(id);
-  if (had) return had;
+  if (had) { await refreshLesson(id, had); return had; }
   const l = lessonById(id);
   const text = await lessonText(id);
   if (!l || text == null) return undefined;
@@ -57,6 +74,26 @@ export async function ensureLesson(id: string): Promise<string | undefined> {
   if (readFile(path) != null) return path;
   writeFile(path, setFrontmatter("", { writing: "lesson", lesson: id, week: l.week, inbox: false, created: todayISO() }) + text.trim() + "\n");
   return path;
+}
+
+/** A lesson copied into the vault before its text was corrected gets the new text, if I never changed it: its body is
+    still one the app shipped (`hashes.json`: every version of each lesson, the last the current one). */
+async function refreshLesson(id: string, path: string) {
+  const c = readFile(path);
+  if (c == null || isPrivate(c) || isSealed(c)) return;
+  const known = (LESSON_HASHES as Record<string, string[]>)[id] ?? [];
+  const at = known.indexOf(cardKey(splitFrontmatter(c).body));
+  if (at < 0 || at === known.length - 1) return;
+  const text = await lessonText(id);
+  const now = readFile(path);
+  if (text != null && now === c) writeFile(path, setBody(c, text.trim() + "\n"));
+}
+let refreshed = false;
+/** All of them, once each time the app runs (from the Writing page), so their flashcards are right too. */
+export async function refreshLessons() {
+  if (refreshed) return;
+  refreshed = true;
+  for (const d of [...getIndex().docs.values()]) if (pieceOf(d.fm) === "lesson" && typeof d.fm.lesson === "string") await refreshLesson(d.fm.lesson, d.path);
 }
 
 /** Open a lesson (writing it into the vault the first time). */
@@ -278,8 +315,7 @@ export function createEssay(form: EssayForm, o: { title?: string; from?: string 
     title: o.title?.trim() || (mini ? "New mini essay" : "New article"),
     folder: ESSAYS_DIR,
     fm: {
-      writing: "essay", form, stage: "question", target: mini ? 300 : 1500,
-      goal: mini ? "One claim, argued in about 300 words, with one objection answered" : undefined,
+      writing: "essay", form, stage: "question", target: mini ? 300 : 800,
       from: o.from ? [`[[${o.from}]]`] : undefined, inbox: false,
     },
     body: mini ? "" : "\n\n## Outline\n\n1. \n\n## Draft\n\n",

@@ -166,6 +166,9 @@ async function rsarchive(c: Ctx, ga: number, says?: string): Promise<boolean> {
   return false;
 }
 
+/** A writing piece's tools start folded on a phone (WritingPanel). */
+const unfold = async (p: Ctx["p"]) => { await p.eval(`document.querySelector('.write-fold-btn[aria-expanded="false"]')?.click()`); await sleep(300); };
+
 export const SCREENS: Screen[] = [
   // ── the main pages ──────────────────────────────────────────
   { id: "home", name: "Home", hash: "#home", bottom: true, core: true },
@@ -321,17 +324,21 @@ export const SCREENS: Screen[] = [
   { id: "writing-progress", name: "Writing: progress", hash: "#writing/progress" },
   { id: "writing-lesson", name: "A lesson with its bar", hash: doc("Writing/Course/01 Writing is thinking.md") },
   { id: "writing-insight", name: "An insight note's panel (checks open)", hash: doc("Writing/Insights/Rest is a skill you practise.md"), steps: async ({ p }) => {
-    await p.eval(`document.querySelector(".write-check-sum")?.click()`); await sleep(300);
+    await unfold(p); await p.eval(`document.querySelector(".write-check-sum")?.click()`); await sleep(300);
   } },
   { id: "writing-article", name: "An article: stage, goal, Peterson's steps, workbench", hash: doc("Writing/Essays/Why rest is hard.md"), steps: async ({ p }) => {
-    await p.eval(`[...document.querySelectorAll(".write-article button")].find((b) => b.textContent === "Sentence workbench")?.click()`); await sleep(300);
+    await unfold(p); await p.eval(`[...document.querySelectorAll(".write-article button")].find((b) => b.textContent === "Sentence workbench")?.click()`); await sleep(300);
   } },
   { id: "writing-compare", name: "An article compared with its snapshot", hash: doc("Writing/Essays/Why rest is hard.md"), steps: async ({ p, fail }) => {
-    await p.eval(`[...document.querySelectorAll(".write-essay-tools .menu-pick")].find((b) => b.textContent.startsWith("Compare"))?.click()`); await sleep(300);
+    await unfold(p); await p.eval(`[...document.querySelectorAll(".write-essay-tools .menu-pick")].find((b) => b.textContent.startsWith("Compare"))?.click()`); await sleep(300);
     await p.eval(`document.querySelector(".write-essay-tools .menu [role=menuitem], .write-essay-tools .menu button:not(.menu-pick)")?.click()`); await sleep(400);
     if (!(await p.eval(`!!document.querySelector(".write-diff ins, .write-diff del")`))) fail("The comparison shows no changes");
   } },
-  { id: "writing-drill", name: "A drill (Cut it) with its measure", hash: ({ today }) => doc(`Writing/Drills/${today} Cut it.md`) },
+  { id: "writing-drill", name: "A drill (Cut it) with its measure", hash: ({ today }) => doc(`Writing/Drills/${today} Cut it.md`), steps: async ({ p }) => { await unfold(p); } },
+  { id: "writing-folded", name: "An article with its tools folded, as a phone opens it", hash: doc("Writing/Essays/Why rest is hard.md"), steps: async ({ p, fail }) => {
+    const [open, top, high] = await p.eval<[boolean, number, number]>(`[document.querySelector(".write-fold-btn")?.getAttribute("aria-expanded") === "true", document.querySelector(".note-card-main .cm-editor, .note-card-main .body-wrap")?.getBoundingClientRect().top ?? 9999, innerHeight]`);
+    if (!open && top > high / 2) fail(`The text starts at ${Math.round(top)} px of ${high}`);
+  } },
   { id: "writing-reflect", name: "A journal day with the Reflect card", hash: ({ today }) => doc(`Journal/${today.slice(0, 4)}/${today}.md`) },
   { id: "sh-coach", name: "The writing coach: last feedback, self-scores", hash: doc("Writing/Essays/Why rest is hard.md"), steps: async (c) => {
     await c.p.eval(`window.__audit.secret("knowledgePath.claudeKey", "sk-ant-audit")`);

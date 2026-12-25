@@ -19,7 +19,7 @@ Plain doesn't mean simple-minded. It means the difficulty is in the ideas, not i
 
 *After:* "I've learned that exercising often matters more than exercising hard."
 
-The meaning didn't change. Twenty-nine words became eleven, and the reader can see it.
+The meaning didn't change. Twenty-eight words became ten, and the reader can see it.
 
 ## How to cut
 
