@@ -163,8 +163,8 @@ async function editNote({ p, fail }: Ctx) {
   }
 }
 
-/** A finger along a note's row in the Notes list, `dx` px sideways (PLAN.md §60); the row's box before it. */
-const rowOf = (title: string) => `[...document.querySelectorAll(".nlist-row")].find((r) => r.querySelector(".nl-title").textContent === ${JSON.stringify(title)})`;
+/** A finger along a page's row in a list, `dx` px sideways (PLAN.md §60); the row's box before it. */
+const rowOf = (title: string) => `[...document.querySelectorAll(".item-list .item-row")].find((r) => r.querySelector(".nl-title, .item-title")?.textContent === ${JSON.stringify(title)})`;
 async function swipeRow({ p, fail }: Ctx, title: string, dx: number, dy = 0) {
   const r = await p.eval<{ l: number; r: number; y: number } | null>(`(() => { const e = ${rowOf(title)}; if (!e) return null; e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, y: b.top + b.height / 2 }; })()`);
   if (!r) { fail(`No row for ${title}`); return; }
@@ -185,6 +185,15 @@ const times = (n: number, m: [number, number]) => Array.from({ length: n }, () =
 /** The row's three buttons showing: by a finger, or a trackpad. */
 const openSwipe = (c: Ctx, title: string) => (c.p.device.touch ? swipeRow(c, title, -170) : wheelRow(c, title, times(12, [16, 1])));
 const swipeOpen = (p: Ctx["p"]) => p.eval<string>(`[...document.querySelectorAll(".swipe-acts")].map((a) => [...a.querySelectorAll(".swipe-btn")].map((b) => b.textContent).join(" ")).join(" | ")`);
+
+/** A row opened in another list, its More menu read and left open for the picture. */
+async function moreOf(c: Ctx, title: string, want: string) {
+  await openSwipe(c, title);
+  if ((await swipeOpen(c.p)) !== "Remind More Delete") return c.fail("The buttons didn't show: " + (await swipeOpen(c.p)));
+  await c.p.tapText("More", ".swipe-acts"); await sleep(400);
+  const items = await c.p.eval<string>(`[...document.querySelectorAll(".menu-list button")].map((b) => b.textContent).join(", ")`);
+  if (items !== want) c.fail("The More menu has: " + items);
+}
 
 const PICKABLE = ".main .item-row.picking, .main [role=checkbox], .main .entry .entry-toggle";
 async function selectTwo({ p, fail }: Ctx) {
@@ -365,6 +374,36 @@ export const SCREENS: Screen[] = [
     await sleep(700);
     if ((await c.p.eval<string>("location.hash")) !== "#notes") c.fail("The deleted note's page stayed open");
     if (await c.p.eval<boolean>(`!!(${rowOf("App ideas")})`)) c.fail("The deleted note is still in the list");
+  } },
+  { id: "swipe-journal", name: "A journal day swiped", hash: "#notes/journal", steps: async (c) => {
+    const day = await c.p.eval<string>(`document.querySelector(".item-list .item-title").textContent`);
+    await moreOf(c, day, "Lock, Add a topic…, Select");
+    await c.p.key("Escape"); await sleep(300); await c.p.key("Escape"); await sleep(400);
+    await openSwipe(c, day);
+    await c.p.tapText("Delete", ".swipe-acts"); await sleep(500);
+    if (!(await c.p.eval<boolean>(`!!document.querySelector("dialog[open]")?.textContent.includes("Delete the entry for")`))) c.fail("Deleting a day didn't ask by its date");
+  } },
+  { id: "swipe-library", name: "A saved link swiped: More", hash: "#library", steps: (c) => moreOf(c, "Why We Sleep", "Set status…, Add a topic…, Select") },
+  { id: "swipe-library-status", name: "A saved link swiped: its status set, then pinned", hash: "#library", steps: async (c) => {
+    await moreOf(c, "Why We Sleep", "Set status…, Add a topic…, Select");
+    await c.p.tapText("Set status…", ".menu-list"); await sleep(600);
+    if (!(await c.p.tapText("Done", "dialog[open] .bulk-list"))) return c.fail("No choice of status");
+    await sleep(600);
+    const file = () => c.p.eval<string>(`__audit.read("Resources/Why We Sleep.md")`);
+    if (!/^status: done/m.test(await file())) c.fail("The status wasn't set");
+    if (c.p.device.touch) await swipeRow(c, "Why We Sleep", 75); else await wheelRow(c, "Why We Sleep", times(8, [-16, 0]));
+    if ((await swipeOpen(c.p)) !== "Pin") return c.fail("Swiping right didn't show Pin");
+    await c.p.tapText("Pin", ".swipe-acts"); await sleep(500);
+    if (!/^pinned:/m.test(await file())) c.fail("Pin didn't pin it");
+    if ((await c.p.eval<string>("location.hash")) !== "#library") c.fail("The link's page opened");
+  } },
+  { id: "swipe-inbox", name: "An Inbox item swiped: More", hash: "#inbox", steps: (c) => moreOf(c, "Unsorted podcast episode", "Set status…, Add a topic…, Keep without a topic, Select") },
+  { id: "swipe-inbox-topic", name: "An Inbox item swiped: filed under a topic", hash: "#inbox", steps: async (c) => {
+    await moreOf(c, "Unsorted podcast episode", "Set status…, Add a topic…, Keep without a topic, Select");
+    await c.p.tapText("Add a topic…", ".menu-list"); await sleep(600);
+    if (!(await c.p.tapText("Sleep", "dialog[open] .bulk-list"))) return c.fail("No choice of topic");
+    await sleep(700);
+    if (await c.p.eval<boolean>(`!!(${rowOf("Unsorted podcast episode")}) || !!document.querySelector("dialog[open]")`)) c.fail("It didn't leave the Inbox, or the sheet stayed");
   } },
   { id: "swipe-scroll", name: "A slanted scroll opens nothing", hash: "#notes", on: ["phone"], steps: async (c) => {
     await swipeRow(c, "App ideas", -90, -160);

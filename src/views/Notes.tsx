@@ -7,6 +7,7 @@ import { journalPath, todayISO } from "../../shared/vault.ts";
 import { DocRow, NoteRow } from "../components/bits";
 import { IconBack, IconNext, IconPin, IconPlus } from "../components/Icons";
 import { SelectBar, SelectButton, useSelection, type Selection } from "../components/Select";
+import { useQuickActs } from "../components/quickacts";
 import { Seg } from "../components/ui";
 import { iso, monthName, parseISO, shortDate } from "../lib/dates";
 import { docHref, go } from "../lib/route";
@@ -64,6 +65,7 @@ function Journal() {
   let streak = 0;
   for (const d = new Date(byDate.has(today) ? Date.now() : Date.now() - 86_400_000); byDate.has(iso(d)); d.setDate(d.getDate() - 1)) streak++;
   const sel = useSelection(inMonth.map((d) => d.path));
+  const quick = useQuickActs(sel);
 
   return (
     <>
@@ -90,10 +92,11 @@ function Journal() {
         <p className="muted small">{entries.length} entries{streak > 1 ? ` · ${streak} days in a row` : ""}</p>
       </section>
       {inMonth.length ? (
-        <ul className="card item-list">{inMonth.map((d) => <NoteRow key={d.path} d={d} ix={ix} sel={sel} />)}</ul>
+        <ul className="card item-list">{inMonth.map((d) => <NoteRow key={d.path} d={d} ix={ix} sel={sel} acts={quick.acts(d)} />)}</ul>
       ) : (
         <div className="card empty"><p className="muted">No entries this month.</p></div>
       )}
+      {quick.sheet}
       <SelectBar sel={sel} />
     </>
   );

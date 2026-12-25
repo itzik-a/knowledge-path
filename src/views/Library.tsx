@@ -4,6 +4,7 @@ import { byRecentlyUpdated, subtree, type Doc } from "../../shared/index.ts";
 import { RESOURCE_TYPES, STATUSES, type ResourceType, type Status } from "../../shared/vault.ts";
 import { ResourceRow, STATUS_LABEL, TYPE_LABEL } from "../components/bits";
 import { IconBook, IconClose, IconInbox, IconPlus, IconSearch } from "../components/Icons";
+import { useQuickActs } from "../components/quickacts";
 import { SelectBar, SelectButton, useSelection } from "../components/Select";
 import { Menu, useSessionState } from "../components/ui";
 import { openSheet } from "../lib/sheets";
@@ -76,6 +77,7 @@ export function Library() {
   const waiting = inbox(ix).length;
   const feed = useWaiting().length;
   const sel = useSelection(list.map((d) => d.path));
+  const quick = useQuickActs(sel);
 
   return (
     <>
@@ -118,10 +120,11 @@ export function Library() {
         <Menu label="Sort" text={SORTS.find((x) => x.id === sort)?.label} items={SORTS.map((x) => ({ label: x.label, checked: sort === x.id, run: () => setSort(x.id) }))} />
       </div>
       {list.length ? (
-        <ul className="card item-list">{list.map((d) => <ResourceRow key={d.path} d={d} ix={ix} sel={sel} />)}</ul>
+        <ul className="card item-list">{list.map((d) => <ResourceRow key={d.path} d={d} ix={ix} sel={sel} acts={quick.acts(d)} />)}</ul>
       ) : (
         <div className="card empty"><p className="muted">{all.length ? "Nothing matches these filters." : "Nothing saved yet. Add a link, a book, a video…"}</p></div>
       )}
+      {quick.sheet}
       <SelectBar sel={sel} />
     </>
   );

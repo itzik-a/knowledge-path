@@ -13,25 +13,21 @@ import {
 } from "../../shared/notelist.ts";
 import { todayISO } from "../../shared/vault.ts";
 import {
-  IconCheck, IconCheckbox, IconChevronDown, IconClose, IconFolder, IconHash, IconLock, IconMore, IconNotes, IconPin, IconPlus, IconSearch, IconSun, IconJournal, IconGraph, IconCompose, IconBell, IconTrash, IconUnlock,
+  IconCheck, IconCheckbox, IconChevronDown, IconClose, IconFolder, IconHash, IconLock, IconMore, IconNotes, IconPin, IconPlus, IconSearch, IconSun, IconJournal, IconGraph, IconCompose,
 } from "../components/Icons";
-import { BulkSheet, type BulkMode } from "../components/BulkSheet";
-import { remindItem } from "../components/NoteRemind";
+import { useQuickActs } from "../components/quickacts";
 import { SwipeRow, type SwipeActs } from "../components/SwipeRow";
 import { SelectBar, SelectButton, useSelection, type Selection } from "../components/Select";
 import { Menu, Sheet, useMedia } from "../components/ui";
 import { docHref, go } from "../lib/route";
 import { PanesContext, usePanes } from "../lib/panes";
-import { noteLock } from "../lib/notelock";
-import { deleteDocs, setPinned } from "../state/actions";
-import { bulkKinds } from "../state/bulk";
 import { usePinnedTags } from "../state/tagpins";
 import { readFile, useIndex } from "../state/store";
 import { findSketch } from "../state/sketches";
 import { useLocalImage } from "../state/images";
 import { imageEmbeds } from "../../shared/images.ts";
 import { parseSketch, sketchEmbeds, sketchMarkup } from "../../shared/sketch.ts";
-import { DocPage, togglePrivate } from "./DocPage";
+import { DocPage } from "./DocPage";
 import { newNoteIn } from "./Notes";
 
 const onResize = (f: () => void) => { window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); };
@@ -109,8 +105,7 @@ export function NotesView({ nav, pane = false, open, sectionsFirst = false }: { 
   const hidden = pane && !!open && prefs.hideList;
   const showNav = nav && !inSide && !hidden;
   const [finding, setFinding] = useState(false);
-  // a quick action's choices (a folder, a topic), for one note
-  const [choose, setChoose] = useState<{ mode: BulkMode; path: string } | null>(null);
+  const quick = useQuickActs(sel);
   const colPanes = useMemo(() => panes && { ...panes, list: { hidden, setHidden: (h: boolean) => setPrefs({ hideList: h }) } }, [panes, hidden, setPrefs]);
 
   // the open note's row in sight (a note opened from elsewhere, or by Back), without moving the page
@@ -164,7 +159,7 @@ export function NotesView({ nav, pane = false, open, sectionsFirst = false }: { 
         )}
         {shown.length ? (
           <ul className="card item-list nlist-rows">
-            {shown.map((d) => <NoteLine key={d.path} d={d} sort={prefs.sort} sel={sel} current={d.path === open} choose={(mode) => setChoose({ mode, path: d.path })} />)}
+            {shown.map((d) => <NoteLine key={d.path} d={d} sort={prefs.sort} sel={sel} current={d.path === open} acts={quick.acts(d, d.path === open)} />)}
           </ul>
         ) : (
           <div className="card empty">
@@ -190,34 +185,15 @@ export function NotesView({ nav, pane = false, open, sectionsFirst = false }: { 
         </div>
       )}
       {sheet && <Sheet title="Show" onClose={() => setSheet(false)}>{sections}</Sheet>}
-      {choose && <BulkSheet mode={choose.mode} paths={[choose.path]} onDone={() => setChoose(null)} onClose={() => setChoose(null)} />}
+      {quick.sheet}
       <SelectBar sel={sel} />
     </div>
   );
 }
 
-/** A note's quick actions, behind its row (PLAN.md §60): Pin on one side; Remind, More and Delete on the other. */
-function quickActs(d: Doc, sel: Selection, current: boolean, choose: (m: BulkMode) => void): SwipeActs {
-  const k = bulkKinds([d.path]);
-  return {
-    lead: [{ label: d.pinned ? "Unpin" : "Pin", icon: <IconPin width={20} height={20} />, tone: "accent", run: () => setPinned(d.path, !d.pinned) }],
-    trail: [
-      { label: "Remind", icon: <IconBell width={20} height={20} />, tone: "quiet", run: remindItem(d).run },
-      { label: "More", icon: <IconMore width={20} height={20} />, tone: "mid", menu: [
-        k.lockable && !d.sealed && { label: !d.private ? "Lock" : noteLock() === "off" ? "Unlock…" : "Take the lock off…", icon: d.private ? <IconUnlock /> : <IconLock />, run: () => void togglePrivate(d.path, !!d.private) },
-        k.movable && { label: "Move to folder…", icon: <IconFolder />, run: () => choose("folder") },
-        k.topical && { label: "Add a topic…", icon: <IconPlus />, run: () => choose("topic-add") },
-        "-",
-        { label: "Select", icon: <IconCheck />, run: () => { sel.start(); sel.toggle(d.path); } },
-      ] },
-      { label: "Delete", icon: <IconTrash width={20} height={20} />, tone: "danger", run: () => void deleteDocs([d.path]).then((ok) => { if (ok && current) go("#notes"); }) },
-    ],
-  };
-}
-
 /** One row, as Bear has them: the title, two lines of the note's text, the date under them, and a picture of the
     note's first sketch or web image on the side. */
-function NoteLine({ d, sort, sel, current = false, choose }: { d: Doc; sort: NoteSort; sel: Selection; current?: boolean; choose: (m: BulkMode) => void }) {
+function NoteLine({ d, sort, sel, current, acts }: { d: Doc; sort: NoteSort; sel: Selection; current?: boolean; acts: () => SwipeActs }) {
   const text = d.sealed ? "Locked" : d.kind === "path" ? `Study path${d.excerpt ? " · " + d.excerpt : ""}` : d.excerpt;
   const inner = (
     <>
@@ -245,7 +221,7 @@ function NoteLine({ d, sort, sel, current = false, choose }: { d: Doc; sort: Not
     );
   }
   return (
-    <SwipeRow acts={() => quickActs(d, sel, current, choose)}>
+    <SwipeRow acts={acts}>
       <a className="item-row nlist-row" href={docHref(d.path)} aria-current={current ? "page" : undefined}>{inner}</a>
     </SwipeRow>
   );

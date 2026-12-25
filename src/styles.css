@@ -1295,8 +1295,8 @@ body:has(.notes-view.has-pane.has-nav) { --beside: 530px; }
 .swipe.swiping { --bleed: 16px; margin-inline: calc(-1 * var(--bleed)); padding-inline: var(--bleed); overflow: hidden; overflow: clip; } /* clip: hidden can still be scrolled, by a focus */
 @media (min-width: 768px) { .swipe.swiping { --bleed: 10px; } }
 .item-list > li.swipe.swiping, .item-list > li.swipe.swiping + li { border-color: transparent; }
-.nlist-rows > .swipe.swiping > .item-row.nlist-row:active { opacity: 1; }
-.nlist-rows.item-list > .swipe[data-slide] > a.item-row.nlist-row { transition: transform .2s ease-out; }
+.swipe.swiping > .item-row:active { opacity: 1; }
+.item-list > .swipe.swiping[data-slide] > a.item-row { transition: transform .2s ease-out; }
 .swipe-acts { position: absolute; inset-block: 0; width: var(--swiped, 0); display: flex; overflow: hidden; overflow: clip; }
 .swipe-acts.lead { left: 0; }
 .swipe-acts.trail { right: 0; }

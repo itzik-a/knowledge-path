@@ -1682,7 +1682,7 @@ Asked by the user, who asked what locking a note adds when the whole vault is en
 - **A finger or the Pencil**: a short swipe leaves the buttons open, a long one runs the outermost (Pin at once, Delete still asks). **A trackpad** (two fingers sideways, or Shift and the wheel) opens and closes them and never runs one, since its momentum would.
 - **It gets out of the way**: a slanted scroll stays a scroll; a touch that starts within 20 px of the screen's edge is the system's (back); over a row the browser's own Back swipe is held off. A press elsewhere, a scroll or Esc closes the row, and that press opens nothing. Off in select mode.
 - **The sides are the screen's**, for Hebrew notes too, so Delete is always in the same place.
-- **Only the Notes list** (every section, tag and folder, and beside an open note). The Journal, the Library and the Inbox can have it later: `SwipeRow` takes any row and its buttons.
+- **Only the Notes list** (every section, tag and folder, and beside an open note). The Journal, the Library and the Inbox got it the same day (§61).
 
 ### Milestones (230–232)
 230. **By touch**: `src/lib/swipe.ts` (the rules, `tests/swipe.test.ts`), `components/SwipeRow.tsx`, `quickActs` in `views/NotesView.tsx`; `Menu` can open on the page itself (`lift`) from a button of any look (`button`).
@@ -1690,3 +1690,14 @@ Asked by the user, who asked what locking a note adds when the whole vault is en
 232. **Checks and docs**: audit screens `swipe-*`.
 
 **Not tried yet**: a real iPhone, iPad or trackpad (tested with Chrome's made-up touches and scroll events), so the distances may want tuning (`src/lib/swipe.ts`).
+
+## 61. Quick actions in the Journal, the Library and the Inbox (2026-12-25)
+
+**Asked by the user**, after §60: the same swipe there.
+
+- **The same buttons on the same sides**: Pin on the left; Remind, More and Delete on the right; a trackpad as in §60.
+- **More follows the row**: a saved link has Set status and no Lock or Move; a journal day has Lock and no Move; in the Inbox there's also Keep without a topic. A journal day is deleted by its date ("the entry for Friday…").
+- **Not the Inbox's Feed tab**: its entries aren't in the vault yet, so none of these fit; they keep Keep and Dismiss.
+
+### Milestone (233)
+233. `useQuickActs` (`components/quickacts.tsx`, the Notes list's too), `acts` on `NoteRow`, `ResourceRow` and `DocRow`; the More menu stops above the tab bar; audit screens `swipe-journal`, `swipe-library`, `swipe-library-status`, `swipe-inbox`, `swipe-inbox-topic`.

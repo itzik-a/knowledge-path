@@ -19,7 +19,7 @@ export function BulkSheet({ mode, paths, onDone, onClose }: { mode: BulkMode; pa
 
   if (mode === "status") {
     return (
-      <Sheet title={`Set the status of ${n}`} onClose={onClose}>
+      <Sheet title={n === 1 ? "Set the status" : `Set the status of ${n}`} onClose={onClose}>
         <div className="bulk-list">
           {STATUSES.map((s: Status) => <button key={s} type="button" className="bulk-choice" onClick={() => finish(bulkStatus(paths, s))}>{STATUS_LABEL[s]}</button>)}
         </div>

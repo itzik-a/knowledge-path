@@ -11,6 +11,7 @@ import { showToast } from "../lib/toast";
 import type { Selection } from "./Select";
 import { IconCheck, IconClose, IconLock, IconPin, IconPlus, IconSearch } from "./Icons";
 import { RecipeRow } from "./recipes";
+import { SwipeRow, type SwipeActs } from "./SwipeRow";
 import { clozeParts } from "../../shared/cards.ts";
 import { iconOf, type IconName } from "../../shared/icons.ts";
 import { LineIcon } from "./LineIcons";
@@ -127,6 +128,11 @@ export function StatusPill({ status }: { status: Status }) {
   return <span className={`status-pill s-${status}`}>{status === "done" && <IconCheck width={11} height={11} />}{STATUS_LABEL[status]}</span>;
 }
 
+/** A row's `<li>`: with quick actions behind it when it has any (components/quickacts.tsx), not in select mode. */
+function RowItem({ acts, sel, children }: { acts?: () => SwipeActs; sel?: Selection; children: ReactNode }) {
+  return acts && !sel?.on ? <SwipeRow acts={acts}>{children}</SwipeRow> : <li>{children}</li>;
+}
+
 /** A list row: a link, or in select mode a checkbox. */
 function RowShell({ path, sel, children }: { path: string; sel?: Selection; children: ReactNode }) {
   if (sel?.on) {
@@ -141,12 +147,12 @@ function RowShell({ path, sel, children }: { path: string; sel?: Selection; chil
   return <a className="item-row" href={docHref(path)}>{children}</a>;
 }
 
-export function ResourceRow({ d, ix, showTopics = true, sel, note }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection; note?: string }) {
+export function ResourceRow({ d, ix, showTopics = true, sel, note, acts }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection; note?: string; acts?: () => SwipeActs }) {
   const r = d.resource!;
   const meta = [r.author, r.site && !r.author ? r.site : undefined, TYPE_LABEL[r.type]].filter(Boolean).join(" · ");
   const when = rowDate(d, "Added");
   return (
-    <li>
+    <RowItem acts={acts} sel={sel}>
       <RowShell path={d.path} sel={sel}>
         {/* Bear's rows (PLAN.md §35): a picture at the end when there is one; the type is in the meta line */}
         {r.image && <PageImage className="thumb" src={r.image} loading="lazy" />}
@@ -165,7 +171,7 @@ export function ResourceRow({ d, ix, showTopics = true, sel, note }: { d: Doc; i
           {note && <span className="muted small row-note" dir="auto">{note}</span>}
         </span>
       </RowShell>
-    </li>
+    </RowItem>
   );
 }
 
@@ -197,11 +203,11 @@ export function DocDates({ d }: { d: Doc }) {
 /** An item's name in a short list: a journal day by its date. */
 export const docLabel = (d: Doc) => (d.kind === "journal" && d.date ? shortDate(d.date) : d.title);
 
-export function NoteRow({ d, ix, showTopics = true, sel, note }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection; note?: string }) {
+export function NoteRow({ d, ix, showTopics = true, sel, note, acts }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection; note?: string; acts?: () => SwipeActs }) {
   const label = docLabel(d);
   const when = d.kind === "journal" ? "Journal" : d.kind === "path" ? "Study path" : d.kind === "habit" ? "Habit" : d.kind === "recipe" ? "Recipe" : d.kind === "trip" ? "Trip" : rowDate(d, "Created");
   return (
-    <li>
+    <RowItem acts={acts} sel={sel}>
       <RowShell path={d.path} sel={sel}>
         {/* a plain note has no picture (PLAN.md §33: no 📝 tile on every row); journal days, paths, recipes… keep theirs */}
         {d.kind !== "note" && <span className="thumb glyph" aria-hidden="true"><LineIcon name={docIcon(d)} /></span>}
@@ -217,7 +223,7 @@ export function NoteRow({ d, ix, showTopics = true, sel, note }: { d: Doc; ix: I
           {note && <span className="muted small row-note" dir="auto">{note}</span>}
         </span>
       </RowShell>
-    </li>
+    </RowItem>
   );
 }
 
@@ -291,12 +297,13 @@ export function PersonRow({ d, ix, showTopics = true, sel, note, viaWorks }: { d
   );
 }
 
-/** Any page as a row; `note` is a last grey line inside it (Related's reasons). */
-export function DocRow({ d, ix, showTopics, sel, note }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection; note?: string }) {
+/** Any page as a row; `note` is a last grey line inside it (Related's reasons); `acts`, for a saved link, a note or a
+    journal day, its quick actions. */
+export function DocRow({ d, ix, showTopics, sel, note, acts }: { d: Doc; ix: Index; showTopics?: boolean; sel?: Selection; note?: string; acts?: () => SwipeActs }) {
   if (d.kind === "person") return <PersonRow d={d} ix={ix} showTopics={showTopics} sel={sel} note={note} />;
   if (d.kind === "recipe" && !sel?.on) return <RecipeRow d={d} ix={ix} showTopics={showTopics} note={note} />;
   if (d.kind === "path") return <PathRow d={d} ix={ix} showTopics={showTopics} sel={sel} note={note} />;
-  return d.kind === "resource" ? <ResourceRow d={d} ix={ix} showTopics={showTopics} sel={sel} note={note} /> : <NoteRow d={d} ix={ix} showTopics={showTopics} sel={sel} note={note} />;
+  return d.kind === "resource" ? <ResourceRow d={d} ix={ix} showTopics={showTopics} sel={sel} note={note} acts={acts} /> : <NoteRow d={d} ix={ix} showTopics={showTopics} sel={sel} note={note} acts={acts} />;
 }
 
 export function Breadcrumb({ ix, id, self = false }: { ix: Index; id: string; self?: boolean }) {

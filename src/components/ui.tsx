@@ -190,9 +190,9 @@ export function Menu({ label, items, up, icon, className, text, start, lift: onP
       const vh = window.visualViewport?.height ?? window.innerHeight;
       const vw = document.documentElement.clientWidth;
       // a bar floating over the page below the button (the note's format bar, the tab bar) is where the room ends:
-      // the list would open under it. A lifted list is drawn over those bars, so only the window ends it.
+      // the list would open under it. The editor's lifted list is drawn over those bars, so only the window ends it.
       let floor = vh;
-      if (!lift) {
+      if (!lift || onPage) {
         for (const bar of document.querySelectorAll<HTMLElement>(FLOATING_BARS)) {
           if (bar.contains(btn)) continue;
           const r = bar.getBoundingClientRect();
