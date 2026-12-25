@@ -5,7 +5,7 @@ import { resolve, type Doc, type Index } from "../../../shared/index.ts";
 import { extractLinks } from "../../../shared/vault.ts";
 import {
   ESSAY_STAGES, REST_DAYS, diffCounts, draftOf, draftParagraphs, draftWords, essayStageOf, outlineItems, outlineRange, readingRange, restedDays, reverseOutline,
-  snapStamp, splitSentences, unclearQuestions, wordDiff,
+  snapStamp, snapText, splitSentences, unclearQuestions, wordDiff,
 } from "../../../shared/essay.ts";
 import { todayISO } from "../../../shared/vault.ts";
 import { DRILLS, LESSONS, STAGES, essayFormOf, insightChecks, pieceOf, sectionText, stageOf, targetOf } from "../../../shared/writing.ts";
@@ -354,7 +354,7 @@ function ReverseOutline({ d }: { d: Doc }) {
 }
 
 function Compare({ d, snap, onClose }: { d: Doc; snap: string; onClose: () => void }) {
-  const before = readFile(snap) ?? "";
+  const before = snapText(readFile(snap) ?? "");
   const parts = useMemo(() => wordDiff(before, d.body), [before, d.body]);
   const n = diffCounts(parts);
   const stamp = snapStamp(snap);

@@ -1,20 +1,24 @@
 /* Capture: paste a link, jot a note, or set a reminder (a note with `remind:`, PLAN.md §20). Links become resources (the enricher fills in the details on
    its next run); YouTube titles come right away from YouTube's own oEmbed (only the video URL is sent).
    Without a topic, it lands in the Inbox. Opened by the + button, ⌘N, or #capture?url=…&title=…&text=…
-   (the iOS Shortcut and the bookmarklet). */
+   (the iOS Shortcut and the bookmarklet). What's typed is kept as a draft on this device until it's saved or discarded
+   (src/lib/draft.ts, PLAN.md §55). */
 import { attachFiles, mb, pickFiles } from "../state/attachments";
 import { PeopleNames } from "./people";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { guessType, isHttpUrl, RESOURCE_TYPES, titleFromUrl, todayISO, type ResourceType, type Status } from "../../shared/vault.ts";
+import { guessType, isHttpUrl, RESOURCE_TYPES, splitFrontmatter, titleFromUrl, todayISO, type ResourceType, type Status } from "../../shared/vault.ts";
+import { noteParts } from "../../shared/launch.ts";
 import { fillTemplate } from "../../shared/templates.ts";
 import { templateText, templatesOf } from "../state/templates";
-import { getIndex, useIndex } from "../state/store";
+import { getIndex, readFile, useIndex } from "../state/store";
 import { parseRecipeText, recipeBody } from "../../shared/recipes.ts";
 import { getPassphrase } from "../lib/passphrase";
+import { keepDraft, readDraft, sharedKey, type AddDraft } from "../lib/draft";
 import { docHref, go } from "../lib/route";
-import { openSheet } from "../lib/sheets";
+import { openSheet, type SheetReq } from "../lib/sheets";
 import { showToast } from "../lib/toast";
-import { createNote, createRecipe, createResource } from "../state/actions";
+import { mayLeaveSheet } from "../lib/unsaved";
+import { createNote, createRecipe, createResource, patchResource, retitle, setBodyOf } from "../state/actions";
 import { TopicPicker, TYPE_LABEL } from "./bits";
 import { IconClose, IconLock, IconPaperclip, IconPdf, IconSpark, IconUnlock } from "./Icons";
 import { addPdf } from "../state/pdfs";
@@ -42,26 +46,48 @@ async function youtube(url: string): Promise<{ title?: string; author?: string; 
 
 export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: () => void }) {
   const startUrl = init.url ?? (init.text ? firstUrl(init.text) : undefined);
-  const [mode, setMode] = useState<Mode>(init.mode ?? (startUrl ? "link" : "note"));
-  const [url, setUrl] = useState(startUrl ?? "");
-  const [title, setTitle] = useState(init.title ?? "");
-  const [titleTouched, setTitleTouched] = useState(!!init.title);
+  // what was typed here before and never saved is back, unless another app handed something else over: then it waits
+  const shared = sharedKey(init);
+  const [waiting] = useState(readDraft);
+  const [back, setBack] = useState<AddDraft | null>(waiting && (!shared || waiting.from === shared) ? waiting : null);
+  const [cleared, setCleared] = useState<AddDraft | null>(null);
+  const keeps = !waiting || !!back || !!cleared;
+  const [mode, setMode] = useState<Mode>(back?.mode ?? init.mode ?? (startUrl ? "link" : "note"));
+  const [url, setUrl] = useState(back?.url ?? startUrl ?? "");
+  const [title, setTitle] = useState(back?.title ?? init.title ?? "");
+  const [titleTouched, setTitleTouched] = useState(!!(back?.title || init.title));
   const [type, setType] = useState<ResourceType>(startUrl ? guessType(startUrl) ?? "article" : "article");
   const [typeTouched, setTypeTouched] = useState(false);
-  const [author, setAuthor] = useState("");
+  const [author, setAuthor] = useState(back?.author ?? "");
   const [image, setImage] = useState<string | undefined>();
   const [status, setStatus] = useState<Status>("saved");
-  const [note, setNote] = useState(init.text && init.text.trim() !== startUrl ? init.text.replace(startUrl ?? "", "").trim() : "");
-  const [topics, setTopics] = useState<string[]>(init.topics ?? []);
+  const [note, setNote] = useState(back?.note ?? (init.text && init.text.trim() !== startUrl ? init.text.replace(startUrl ?? "", "").trim() : ""));
+  const [topics, setTopics] = useState<string[]>([...new Set([...(back?.topics ?? []), ...(init.topics ?? [])])]);
   const [priv, setPriv] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
-  const [recipeText, setRecipeText] = useState(init.mode === "recipe" ? init.text ?? "" : "");
+  const [recipeText, setRecipeText] = useState(back?.recipe ?? (init.mode === "recipe" ? init.text ?? "" : ""));
   const ix = useIndex();
   const templates = templatesOf(ix);
   const [tpl, setTpl] = useState("");
-  const [remind, setRemind] = useState(() => remindValueOf());
+  const [remind, setRemind] = useState(() => back?.remind ?? remindValueOf());
   const [err, setErr] = useState("");
   const form = useRef<HTMLFormElement>(null);
+
+  const words = !!(title.trim() || note.trim() || url.trim() || recipeText.trim() || author.trim());
+  const draft = keeps && !priv; // a locked note is never kept readable; another text that waits isn't written over
+  useEffect(() => {
+    if (keeps) keepDraft(words && !priv ? { mode, url, title, note, recipe: recipeText, author, topics, remind, from: shared } : null);
+  }, [keeps, words, priv, mode, url, title, note, recipeText, author, topics, remind, shared]);
+  const fill = (d: AddDraft | null) => {
+    setUrl(d?.url ?? ""); setTitle(d?.title ?? ""); setTitleTouched(!!d?.title); setNote(d?.note ?? ""); setRecipeText(d?.recipe ?? ""); setAuthor(d?.author ?? "");
+    setTopics(d?.topics ?? init.topics ?? []); setRemind(d?.remind ?? remindValueOf()); setErr("");
+  };
+  /** Another sheet takes this one's place. A name typed goes along; anything more stays here as the draft. */
+  const goTo = async (r: SheetReq) => {
+    if (!(await mayLeaveSheet())) return;
+    if (keeps && !(note.trim() || url.trim() || recipeText.trim())) keepDraft(null);
+    openSheet(r);
+  };
 
   // Fill in what can be known from the URL alone.
   useEffect(() => {
@@ -90,7 +116,11 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
     } else {
       if (f.type && f.type !== "application/pdf" && !/\.pdf$/i.test(f.name)) { setErr("That isn't a PDF or an EPUB."); return; }
       path = await addPdf(f, { topics, status });
+      if (author.trim()) patchResource(path, { author: author.trim() });
+      if (title.trim()) path = retitle(path, title);
     }
+    // what was typed before the file was chosen goes with it
+    if (note.trim()) setBodyOf(path, [splitFrontmatter(readFile(path) ?? "").body.trim(), note.trim()].filter(Boolean).join("\n\n") + "\n");
     closeSheet(form.current);
     go(docHref(path));
   }
@@ -135,8 +165,8 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
       const body = note.trim();
       const chosen = templates.find((x) => x.name === tpl);
       if (!body && !title.trim() && !chosen && !files.length) { setErr("Write something first."); return; }
-      const t = title.trim() || body.split("\n")[0].replace(/^#+\s*/, "").slice(0, 60) || (chosen ? `${chosen.name} ${todayISO()}` : files.length ? files[0].name.replace(/\.[a-z0-9]{1,6}$/i, "").replace(/[_]+/g, " ").trim() || "Files" : "Untitled");
-      const rest = title.trim() ? body : body.split("\n").slice(1).join("\n").trim();
+      const { title: t, body: rest } = title.trim() || body ? noteParts(title, body)
+        : { title: chosen ? `${chosen.name} ${todayISO()}` : files[0].name.replace(/\.[a-z0-9]{1,6}$/i, "").replace(/[_]+/g, " ").trim() || "Files", body: "" };
       const filled = chosen ? fillTemplate(templateText(chosen), { title: t, now: new Date() }) : undefined;
       const text = [filled?.body.trimEnd(), rest].filter(Boolean).join("\n\n");
       const path = createNote({ title: t, body: text ? text + "\n" : "", topics, private: priv, fm: filled?.fm });
@@ -149,10 +179,19 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
   }
 
   return (
-    <Sheet title="Add" onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={save}>
+    <Sheet title="Add" onClose={() => { if (keeps) keepDraft(null); onClose(); }}>
+      <form ref={form} className="form-grid" data-unsaved="save" data-dirty={words || !!tpl || files.length > 0} data-draft={draft && !files.length} onSubmit={save}>
+        {(back || (cleared && !words)) && (
+          <p className="muted small draft-line" role="status">
+            {back ? "Kept from before: not saved yet." : "Cleared."}{" "}
+            <button type="button" className="text-btn" onClick={() => {
+              if (back) { setCleared({ mode, url, title, note, recipe: recipeText, author, topics, remind, from: shared }); setBack(null); fill(null); }
+              else { setBack(cleared); setMode(cleared!.mode); fill(cleared); setCleared(null); }
+            }}>{back ? "Clear it" : "Undo"}</button>
+          </p>
+        )}
         <Seg<Mode | "habit" | "trip"> className="full" label="What to add" value={mode}
-          onChange={(m) => { if (m === "habit") { openSheet({ kind: "habit", topics }); return; } if (m === "trip") { openSheet({ kind: "trip" }); return; } setMode(m); setErr(""); }}
+          onChange={(m) => { if (m === "habit" || m === "trip") { const t = title.trim() || undefined; void goTo(m === "habit" ? { kind: "habit", topics, title: t } : { kind: "trip", title: t }); return; } setMode(m); setErr(""); }}
           options={[{ id: "note", label: "Note" }, { id: "link", label: "Link" }, { id: "recipe", label: "Recipe" }, { id: "habit", label: "Habit" }, { id: "trip", label: "Trip" }, { id: "reminder", label: "Reminder" }]} />
         {mode === "reminder" ? (
           <>
@@ -207,7 +246,7 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
             </Field>
             <div className="pdf-pick">
               <span className="muted small">or</span>
-              <button type="button" className="btn ghost sm" onClick={() => openSheet({ kind: "recipeAsk", topics })}><IconSpark /> Ask Claude for a recipe…</button>
+              <button type="button" className="btn ghost sm" onClick={() => void goTo({ kind: "recipeAsk", topics, text: title.trim() || undefined })}><IconSpark /> Ask Claude for a recipe…</button>
             </div>
           </>
         ) : (

@@ -7,7 +7,8 @@ import { getIndex } from "../state/store";
 import { joinHighlights, splitHighlights } from "../lib/highlightsSection";
 import { WordCount } from "./editor/outline";
 import { setBodyOf } from "../state/actions";
-import { exists, writeFile } from "../state/store";
+import { exists, readFile, writeFile } from "../state/store";
+import { bodyOf } from "../../shared/vault.ts";
 import { Suspense } from "react";
 import { lazyPart } from "../lib/lazy";
 import { Markdown } from "./Markdown";
@@ -32,10 +33,12 @@ export function NoteBody({ path, body, placeholder, autoFocus, hideHighlights, o
     if (exists(path)) setBodyOf(path, text, { lazy: true });
     else if (text.trim()) writeFile(path, newFile ? newFile(text) : text);
   };
-  const shown = hideHighlights ? splitHighlights(body).rest : body;
+  const show = (b: string) => (hideHighlights ? splitHighlights(b).rest : b);
+  const fileNow = () => { const c = readFile(path); return c == null ? undefined : show(bodyOf(c)); };
+  const shown = show(body);
   return (
     <Suspense fallback={shown.trim() ? <Markdown body={shown} from={path} className="editor-stand-in" /> : <div className="editor loading" aria-busy="true" />}>
-      <Editor value={shown} onChange={write} placeholder={placeholder} autoFocus={autoFocus} onBlur={onBlur} path={path}
+      <Editor value={shown} fileNow={fileNow} onChange={write} placeholder={placeholder} autoFocus={autoFocus} onBlur={onBlur} path={path}
         onInsertReady={(insert) => registerEditor(path, insert)} onGotoReady={(g) => registerGoto(path, g)} onWhereReady={(w) => registerWhere(path, w)} formatBar={formatBar} />
       {wordCount && <WordCount body={body} />}
     </Suspense>

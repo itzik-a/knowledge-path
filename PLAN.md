@@ -1586,6 +1586,33 @@ Asked by the user: no notes from the scraper any more, only an EPUB; it should g
 
 **As built**: GA 233 made from the real site by the service's own code in its test runtime (9 chapters, 25 pictures, 23 footnotes, 37 s; the file passes the structural check). Tested with made-up books: 73 pages over several runs with none fetched twice, a crash in the middle of a page, a page missing or busy, cancelling, a week unsaved.
 
+## 55. A second bug and security hunt, with hub-sync and claude-jobs (2026-12-25)
+
+Asked by the user on 2026-12-25: hunt for bugs and security issues in this app, hub-sync and claude-jobs. 22 found (by reading, and by running the parts on made-up data), all fixed after the user's yes. The numbers are the report's.
+
+- **Typed text lost**: a note without a title kept only the first 60 characters of its first line (1); Done, Esc or a tap outside dropped what was typed in the + sheet and about thirty other forms (2); edits to a new link made while its page was being read went when it got its name, and a deleted one came back (6); a version put back didn't show in the open editor, and the next key wrote over it (7); the Mac's Scratchpad wrote over a line added on another device, and lost what was typed while the app's window reloaded, saying Saved (16).
+- **The wrong thing done**: ↩ in the launcher ran the row of an earlier letter when the answer was a moment late (17); a corrected or removed recurring payment went back when another device opened Finance (9); a refresh of the dollar rate dropped settings made on another device (13); opening a book sent the other devices back to this one's page (15); a timed session that ended with the app closed was logged on the day it was next opened, or not at all (18).
+- **The app or a page down**: a name cut in the middle of an emoji took down every page that linked to it (8); a character code that's no character lost the page or the feed it was in (21).
+- **Locked notes**: Export backup had them in readable text (3); their text could go to Claude and to Google's voices (4); locking left readable copies: the pictures, an essay's snapshots, the coach's feedback, an insight grown from a locked day (5); a locked file's name let someone who knew the old one guess at the passphrase about 44,000 times faster than the note does (20).
+- **hub-sync**: two devices saving an app's data at once could both be told it worked, and one was lost (10); the last text of a note left alone for 90 days was gone a day after it was changed or deleted, not 90 (11); 20 wrong requests an hour from anybody closed every way to sign in (12); a wrong setup code when rolling back signed the device out (14); Cloudflare's logs kept the address of every page read through `/fetch` (19).
+- **claude-jobs**: deleting a job didn't stop Claude, and the job came back (22).
+
+**Decided on the way**: Done becomes Cancel and Save once something has changed (saving on Done would also save what I meant to drop); a draft is kept only on the device, never of a locked note; "Plan the legs with Claude" stays on a locked trip (only the stops' names go, and the button says Claude); locked files' names are random, so two devices that lock one note before syncing give it two names, and the sync then keeps both.
+
+### Milestones (213–220)
+213. **Typed text and names**: `src/lib/{unsaved,draft}.ts`, `titleAndBody` / `noteParts`, `cutAt`, `mendNames`, `uri`; `tests/{unsaved,odd-names}.test.ts`.
+214. **The launcher and the Scratchpad**: the held ↩, the kept forms, `ontoNote`, answered saves; `tests/{launcher,scratchpad}.test.tsx`.
+215. **Edits meanwhile**: `asNow`, `inUse`, `follow`; `editor/filetext.ts`; `tests/{enrich-edits,editor-file}.test.ts`.
+216. **Locked notes**: `isLocked`, `src/state/lockparts.ts`, `outgoing` / `openJson`, `newLockedName`; `tests/{locked-asks,locked-parts,export}.test.ts`.
+217. **Finance**: `addedBy`, `mergeSettings`; `tests/finance-auto.test.ts`.
+218. **The rest here**: `setPlace` and the reader's anchor, `ABOUT_CODE`, the session's day, `charOf`; `tests/{book-places,epub,signed-out,sit,entities}.test.ts`.
+219. **hub-sync**: `rightCode`, `versions.until`, the version read after the body, 403s, no invocation logs or traces.
+220. **claude-jobs**: `remove()` stops the call.
+
+**As built** (2026-12-25): each fix has a test that fails on the code before it, except the log setting (19), which follows Cloudflare's docs. The audit's check for (15) found one more, fixed too: a picture that came while a book was opening left it a page early (2 openings in 12), and turning the phone or a new text size kept the page's number, not its words; the place is now the anchor of every layout (`land` in `EpubReader`, `firstWordOn`). Looking through the audit's pictures showed that what comes into a form without typing (a pasted map link, a product looked up, Claude's legs, cards and recipe) could still be dropped by Done; it counts as unsaved now. The whole UI audit (2,011 screens in 13 layouts) opened every screen with no error in the console, and has nothing the runs before it didn't have, but for a false alarm of its own on a PDF's invisible text, which it skips now. The launcher and the Scratchpad were run in Chrome with a main window beside them that answers late or reloads, not in the Mac app itself; claude-jobs against a stand-in for Claude. Not yet on the real devices. What was lost before can't be brought back. Also as they were: backups exported before (`knowledge-path-YYYY-MM-DD.json`) hold locked notes in readable text; locked notes keep the file name they have until they're locked again; pictures of notes locked before wait for "Lock them too".
+
+**Seen in the code and left**: a pairing code isn't tied to the app it was made for; rolling the whole vault back also brings back signed-out devices, removed passkeys and old capture keys, and takes Finance, Piano Path and Language Path back with it, which the settings page doesn't say; two Claude calls allow 300 and 400 tokens, which thinking counts in (`state/words.ts`, `state/linkread.ts`); claude-jobs still answers the old github.io address.
+
 ## 56. A picture's size by dragging (2026-12-25)
 
 Asked by the user, who no longer found how to size a picture: its ⋯ showed only while the mouse was over it.

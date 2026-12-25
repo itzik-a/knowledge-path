@@ -66,12 +66,12 @@ import { confirmAsk } from "../lib/confirm";
 import { showToast } from "../lib/toast";
 import { textDir } from "../lib/dir";
 import { BRUSH_SIZES, SHADE_AT, shadeSize, tiltOf, cutPoints, DEFAULT_PRESSURE, PENS, PRESSURE_LEVELS, thinningFor, type Pen, type PressureLevel, fromRuler, recognizeShape, RULER_LEN, RULER_W, rulerEdge, shapePoints, snapAngle, snapShape, toRuler, type Ruler, type Shape, PointFilter, pressureCurve, renderInk, SIM_STEADY, STEADY, type Brush, type InkPoint, type Steady, type SteadyLevel } from "../lib/ink";
-import { deleteSketch, saveSketch } from "../state/sketches";
+import { deleteSketch, lockedSketches, saveSketch } from "../state/sketches";
 import { readHandwriting } from "../lib/handwriting";
 import { claudeKey } from "../lib/claude";
 import { openSheet } from "../lib/sheets";
 import { MAX_PINNED_COLORS, pinSketchColor, setSketchPaper, sketchColorsOf, sketchPaperOf, unpinSketchColor, useSettings } from "../state/settings";
-import { readFile } from "../state/store";
+import { isLocked, readFile } from "../state/store";
 import { useNarrow } from "../lib/narrow";
 import { uploadNow } from "../state/sync";
 import { IconEraser, IconFountain, IconHand, IconHighlighter, IconLasso, IconCopy, IconDuplicate, IconImage, IconPaper, IconPencil, IconRedo, IconRuler, IconText, IconSketch, IconTrash, IconUndo, IconMore } from "./Icons";
@@ -614,7 +614,10 @@ export function SketchSheet({ path: opened, note, onClose }: { path?: string; no
   /** The lasso's To text: Claude reads the selected writing; it becomes a text box where it was, in its colour and
       about its size (⌘Z brings the strokes back). */
   const [reading, setReading] = useState(false);
+  // not from a locked note's sketch: that never goes to Claude
+  const [locked] = useState(() => (!!note && isLocked(note)) || (!!path && lockedSketches().has(path)));
   async function selectionToText() {
+    if (locked) return;
     const written = selected.filter((s) => !s.image && !s.text && s.opacity == null);
     if (!written.length) return;
     if (!claudeKey()) { showToast("Reading handwriting needs a Claude key on this device", { label: "Add a key", run: () => openSheet({ kind: "claudeKey" }) }); return; }
@@ -1318,7 +1321,7 @@ export function SketchSheet({ path: opened, note, onClose }: { path?: string; no
                         onPick={(v, done) => { if (!done) return; setCustom(v); recolorSelected(v); offerPin(v); }} />
                     </span>
                   )}
-                  {selected.some((k) => !k.image && !k.text && k.opacity == null) && (
+                  {!locked && selected.some((k) => !k.image && !k.text && k.opacity == null) && (
                     <button type="button" className="btn ghost sm sel-to-text" onClick={() => void selectionToText()} disabled={reading} title="Turn the handwriting into text (Claude, from this device)">
                       {reading ? "Reading…" : "To text"}
                     </button>

@@ -14,11 +14,11 @@ import { Field, Seg, Sheet, Stepper, Switch, closeSheet } from "./ui";
 import { IconButton, IconPicker } from "./LineIcons";
 import { HABIT_PICKS, iconOf } from "../../shared/icons.ts";
 
-export function HabitSheet({ path, topics: startTopics, onClose }: { path?: string; topics?: string[]; onClose: () => void }) {
+export function HabitSheet({ path, topics: startTopics, title: startName, onClose }: { path?: string; topics?: string[]; title?: string; onClose: () => void }) {
   const ix = useIndex();
   const d = path ? ix.docs.get(path) : undefined;
   const h = d?.habit;
-  const [name, setName] = useState(d?.title ?? "");
+  const [name, setName] = useState(d?.title ?? startName ?? "");
   const [icon, setIcon] = useState(h?.icon ?? "");
   const [per, setPer] = useState<"day" | "week" | "any">(h?.goal.per ?? "day");
   const [times, setTimes] = useState(h?.goal.per === "week" ? h.goal.times : 3);
@@ -58,13 +58,13 @@ export function HabitSheet({ path, topics: startTopics, onClose }: { path?: stri
 
   return (
     <Sheet title={d ? "Edit habit" : "New habit"} onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={save}>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={save}>
         <div className="form-row icon-row">
           <Field label="Icon">
             <IconButton name={shown} open={picking} onToggle={() => setPicking((x) => !x)} />
           </Field>
           <Field label="Name">
-            <input className="text-input" dir="auto" data-autofocus={!d || undefined} value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} placeholder="e.g. Meditate" />
+            <input className="text-input" dir="auto" data-autofocus={!d || undefined} data-was={startName ? "" : undefined} value={name} onChange={(e) => { setName(e.target.value); setErr(""); }} placeholder="e.g. Meditate" />
           </Field>
         </div>
         {picking && <IconPicker value={shown} picks={HABIT_PICKS} onPick={(n) => { setIcon(n); setPicking(false); }} />}

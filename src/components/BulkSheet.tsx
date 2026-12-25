@@ -53,7 +53,7 @@ export function BulkSheet({ mode, paths, onDone, onClose }: { mode: BulkMode; pa
     const make = () => { const f = bulkToPath(paths, { title }); if (f) { onDone(); go(docHref(f)); } };
     return (
       <Sheet title={`Make a study path from ${n}`} onClose={onClose}>
-        <form className="form-grid" onSubmit={(e) => { e.preventDefault(); make(); }}>
+        <form className="form-grid" data-unsaved="save" onSubmit={(e) => { e.preventDefault(); make(); }}>
           <Field label="New study path">
             <input className="text-input" data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Its name" dir="auto" />
           </Field>
@@ -79,7 +79,7 @@ export function BulkSheet({ mode, paths, onDone, onClose }: { mode: BulkMode; pa
       <div className="bulk-list">
         {folders.map((f) => <button key={f || "/"} type="button" className="bulk-choice" onClick={() => finish(bulkMove(paths, f))}><span dir="auto">{f || "Top of the vault"}</span></button>)}
       </div>
-      <form className="form-grid" onSubmit={(e) => { e.preventDefault(); if (folder.trim()) finish(bulkMove(paths, folder.trim())); }}>
+      <form className="form-grid" data-unsaved="save" onSubmit={(e) => { e.preventDefault(); if (folder.trim()) finish(bulkMove(paths, folder.trim())); }}>
         <Field label="A new folder">
           <input className="text-input" value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="Notes/Ideas" dir="auto" />
         </Field>

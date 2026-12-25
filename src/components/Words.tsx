@@ -4,10 +4,11 @@ import { useMemo } from "react";
 import { reviewQueue } from "../../shared/cards.ts";
 import type { Doc } from "../../shared/index.ts";
 import { langName } from "../../shared/words.ts";
+import { uri } from "../lib/route";
 import { useCards } from "../state/cards";
 import { wordsLangOf } from "../state/words";
 
-export const reviewOf = (path: string) => `#review?of=${encodeURIComponent(path)}`;
+export const reviewOf = (path: string) => `#review?of=${uri(path)}`;
 
 export function WordsLine({ d }: { d: Doc }) {
   const code = wordsLangOf(d);

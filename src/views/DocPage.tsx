@@ -23,7 +23,7 @@ import { versionsItem } from "../components/versionsItem";
 import { PeriodLine, periodItem } from "../components/PeriodSheet";
 import { WordsLine } from "../components/Words";
 import { addDays, longDate, medDate } from "../lib/dates";
-import { back, docHref, go, graphHref, tagHref, topicHref } from "../lib/route";
+import { back, docHref, go, graphHref, tagHref, topicHref, uri } from "../lib/route";
 import { openSheet } from "../lib/sheets";
 import { attachTo } from "../lib/attach";
 import { addChapterHighlight, addHighlight, createResource, deleteDocs, editHighlight, inboxItem, makeRecipe, pinItem, patchResource, retitle, setPinned, setStatus, setTopics } from "../state/actions";
@@ -32,7 +32,7 @@ import { canReadLink, fetchArticle, fetchJob, savedArticle } from "../state/link
 import { tickPathStep } from "../state/roadmap";
 import { videoOf } from "../../shared/video.ts";
 import { VideoCard } from "../components/VideoCard";
-import { readFile, useIndex, useVault } from "../state/store";
+import { isLocked, readFile, useIndex, useVault } from "../state/store";
 import { uploadNow } from "../state/sync";
 import { isCard, readCards, setCard } from "../state/cards";
 import { highlightKey } from "../../shared/bookimport.ts";
@@ -177,7 +177,7 @@ const attachItem = (note: string) => ({ label: "Attach a file", run: () => attac
 function PrivateButton({ path, on }: { path: string; on: boolean }) {
   const toggle = async () => {
     if (on) {
-      if (await confirmAsk({ title: "Unlock this note?", body: "Its text and title are readable again on every device signed in to your vault, without the passphrase. The sync service still sees only encrypted text.", ok: "Unlock" })) void setPrivate(path, false);
+      if (await confirmAsk({ title: "Unlock this note?", body: "Its text, title and pictures are readable again on every device signed in to your vault, without the passphrase. The sync service still sees only encrypted text.", ok: "Unlock" })) void setPrivate(path, false);
     } else if (!getPassphrase()) openSheet({ kind: "private", then: path });
     else void setPrivate(path, true);
   };
@@ -192,7 +192,7 @@ function PrivateButton({ path, on }: { path: string; on: boolean }) {
 /** Lock or unlock (the ⋯ menu's item; the top bar's padlock while a note is locked). */
 export async function togglePrivate(path: string, on: boolean) {
   if (on) {
-    if (await confirmAsk({ title: "Unlock this note?", body: "Its text and title are readable again on every device signed in to your vault, without the passphrase. The sync service still sees only encrypted text.", ok: "Unlock" })) void setPrivate(path, false);
+    if (await confirmAsk({ title: "Unlock this note?", body: "Its text, title and pictures are readable again on every device signed in to your vault, without the passphrase. The sync service still sees only encrypted text.", ok: "Unlock" })) void setPrivate(path, false);
   } else if (!getPassphrase()) openSheet({ kind: "private", then: path });
   else void setPrivate(path, true);
 }
@@ -387,7 +387,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
   const epubJob = useEpubFor(canBook ? r.url : undefined);
   const video = videoOf(r.url);
   // Claude never reads rsarchive.org pages (its robots.txt); "Summarise" is for every other link, from this device
-  const canSummarise = !!r.url && !canBook && r.enrich !== "pending";
+  const canSummarise = !!r.url && !canBook && !d.private && r.enrich !== "pending";
   const sumJob = useJob(summaryJob(d.path));
   // a summary Claude wrote (`summarized:` date), not just the page's own description
   const aiSummary = !!d.fm.summarized;
@@ -493,7 +493,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
 
       {r.summary && <SummaryCard d={d} summary={r.summary} />}
 
-      {reading && article && <Reader text={article} url={r.url} from={d.path} title={d.title} onHighlight={(q) => addHighlight(d.path, q)} explain={canBook ? undefined : { path: d.path, title: d.title, highlight: true }} claude={!canBook} />}
+      {reading && article && <Reader text={article} url={r.url} from={d.path} title={d.title} onHighlight={(q) => addHighlight(d.path, q)} explain={canBook || d.private ? undefined : { path: d.path, title: d.title, highlight: true }} claude={!canBook && !d.private} />}
       {book && <BookChapters ix={ix} folder={book} url={canBook ? r.url : undefined} />}
 
       <section className="card">
@@ -557,9 +557,9 @@ function useHighlighter(onHighlight: ((quote: string, block?: string) => void) |
   return { box, button: <>{button}{shown}</> };
 }
 
-/** Explain on a selection in a note's reading view (notes have no Highlight). */
+/** Explain on a selection in a note's reading view (notes have no Highlight); not on a locked page. */
 function ExplainOnSelect({ target, children, off }: { target: Omit<ExplainTarget, "quote" | "around">; children: React.ReactNode; off?: boolean }) {
-  const { box, button } = useHighlighter(null, off ? undefined : target);
+  const { box, button } = useHighlighter(null, off || isLocked(target.path) ? undefined : target);
   return <div ref={box}>{children}{button}</div>;
 }
 
@@ -821,7 +821,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
             <PeriodLine d={d} />
             <WordsLine d={d} />
             {pieceOf(d.fm) && <WritingPanel d={d} ix={ix} />}
-            {typeof d.fm.exercise === "string" && <a className="link" href={`#train/exercises/${encodeURIComponent(d.fm.exercise)}`}>The exercise in Training</a>}
+            {typeof d.fm.exercise === "string" && <a className="link" href={`#train/exercises/${uri(d.fm.exercise)}`}>The exercise in Training</a>}
           </div>
         </div>
         <div className="body-wrap">
@@ -839,7 +839,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
 
 /** More → Find links in this note: the pages it names without linking them. */
 const findLinksItem = (path: string) => ({ label: "Find links in this note", run: () => openSheet({ kind: "mentions", path }) });
-/** Make flashcards with Claude (not from locked-and-sealed pages or rsarchive.org links). */
+/** Make flashcards with Claude (not from locked pages or rsarchive.org links). */
 const cardsItem = (d: Doc, stage?: number) => (canMakeCards(d) ? { label: "Make flashcards with Claude…", run: () => openSheet({ kind: "makeCards", path: d.path, stage }) } : null);
 
 // ── person ────────────────────────────────────────────────────

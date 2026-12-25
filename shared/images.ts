@@ -104,6 +104,17 @@ export function swapImage(body: string, target: string, to: string, nth = 0): st
   return body.slice(0, e.index) + imageEmbed(to, { alt: e.alt, width: e.width }) + body.slice(e.index + e.raw.length);
 }
 
+/** The body with each embed of a picture `to` knows pointing at something else, what's after its bar (the alt text and
+    the width) as it was written. */
+export function swapImages(body: string, to: (target: string) => string | undefined): string {
+  let out = body;
+  for (const e of imageEmbeds(body).reverse()) {
+    const next = to(e.target), bar = e.raw.indexOf("|");
+    if (next) out = `${out.slice(0, e.index)}![[${next}${bar < 0 ? "" : e.raw.slice(bar, -2)}]]${out.slice(e.index + e.raw.length)}`;
+  }
+  return out;
+}
+
 /** The body without the `nth` embed of an image (its line too when it was alone on it). */
 export function removeImage(body: string, target: string, nth = 0): string {
   const e = imageEmbeds(body).filter((x) => sameImage(x.target, target))[nth];

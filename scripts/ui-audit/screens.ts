@@ -68,6 +68,15 @@ const market = async ({ p }: Ctx) => { await p.eval(`__audit.financeMarket()`); 
 /** Finance's made-up RSUs (an investment "audit-rsu"). */
 const rsu = async ({ p }: Ctx) => { await p.eval(`__audit.financeRsu()`); await sleep(700); };
 const isOpen = (p: Page) => p.eval<boolean>(`!!document.querySelector("dialog[open]")`);
+/** The + sheet with a note typed in it. */
+const typedNote = (text: string) => async (c: Ctx) => {
+  await sheet({ kind: "capture", init: {} })(c);
+  await c.p.eval(`document.querySelector("dialog[open] textarea").focus()`);
+  await c.p.type(text);
+  await sleep(300);
+  const head = await c.p.eval<string>(`[...document.querySelectorAll("dialog[open] .card-head button")].map((b) => b.textContent).join()`);
+  if (head !== "Cancel,Save") c.fail(`The sheet's head has ${head}, not Cancel and Save`);
+};
 /** Open a popup, then tap a link outside it: the tap should only close the popup, not open the link under it. */
 const tapOut = (opener: string, popup: string) => async ({ p, fail }: Ctx) => {
   if (!(await p.tap(opener))) return fail(`No ${opener} to open`);
@@ -642,6 +651,24 @@ export const SCREENS: Screen[] = [
 
   // ── flows ───────────────────────────────────────────────────
   { id: "edit-note", name: "Editing a note (keyboard up on the iPhone)", hash: doc("Notes/Long note.md"), steps: editNote, core: true },
+  { id: "edit-put-back", name: "An earlier version put back, and typed on", hash: doc("Notes/Meeting notes.md"), steps: async ({ p, fail }) => {
+    if (!(await p.waitFor(`document.querySelector(".cm-content")`, 8000))) return fail("The note didn't open in the editor");
+    await sleep(400);
+    const file = () => p.eval<string>(`__audit.read("Notes/Meeting notes.md")`), end = () => p.eval(`(() => { const s = getSelection(); s.selectAllChildren(document.querySelector(".cm-content")); s.collapseToEnd(); })()`);
+    const shown = () => p.eval<string>(`[...document.querySelectorAll(".cm-line")].map((l) => l.textContent).join(" ")`);
+    await p.eval(`document.querySelector(".cm-content").focus()`);
+    await end(); await sleep(150);
+    await p.type(" Kept."); await sleep(500);
+    const good = await file();
+    if (!good.includes("Kept.")) return fail("The typing didn't reach the note");
+    await p.type(" A slip"); await sleep(500);
+    await p.eval(`__audit.putBack("Notes/Meeting notes.md", ${JSON.stringify(good)})`); await sleep(500);
+    if (/A slip/.test(await shown())) fail("The version put back doesn't show in the editor");
+    await end(); await sleep(150);
+    await p.type("!"); await sleep(500);
+    const now = await file();
+    if (/A slip/.test(now) || !/Kept\.!/.test(now)) fail("The next key undid the version put back: " + now.slice(-60));
+  } },
   { id: "edit-live", name: "Live preview while editing", hash: doc("Notes/Live preview.md"), steps: async (c) => {
     const { p, fail } = c;
     if (!(await p.waitFor(`document.querySelector(".cm-content")`, 8000))) return fail("The note didn't open in the editor");
@@ -830,6 +857,32 @@ export const SCREENS: Screen[] = [
   // ── sheets ─────────────────────────────────────────────────
   { id: "sh-capture", name: "+ sheet", hash: "#home", steps: sheet({ kind: "capture", init: {} }), core: true },
   { id: "sh-capture-note", name: "+ sheet, Note", hash: "#home", steps: async (c) => { await sheet({ kind: "capture", init: {} })(c); if (!(await c.p.tapText("Note", "dialog[open]"))) c.fail("No Note choice in the + sheet"); await sleep(400); } },
+  // nothing typed in a sheet is lost by closing it (PLAN.md §55)
+  { id: "sh-capture-typed", name: "+ sheet with a note typed (Cancel and Save)", hash: "#home", core: true, steps: typedNote("Why the second movement works better slower") },
+  { id: "sh-capture-long", name: "A long note without a title is kept whole", hash: "#home", steps: async (c) => {
+    const line = "Everything I thought on the train about why the second movement works better slower, and what that says about the rest of it 🎼 שורה";
+    await typedNote(line)(c);
+    if (!(await c.p.tapText("Save", "dialog[open] .card-head"))) c.fail("No Save in the sheet's head");
+    await sleep(700);
+    if (await isOpen(c.p)) c.fail("Save didn't close the sheet");
+    await c.p.tapText("Open", ".toast"); await sleep(900);
+    if (!(await c.p.eval<boolean>(`document.querySelector(".main").innerText.includes(${JSON.stringify(line)})`))) c.fail("The note's first line isn't whole");
+  } },
+  { id: "sh-capture-ask", name: "Esc asks before a typed note goes", hash: "#home", steps: async (c) => {
+    await typedNote("Not saved yet")(c);
+    await c.p.key("Escape"); await sleep(600);
+    const at = await c.p.eval<string>(`[...document.querySelectorAll("dialog[open]")].map((d) => d.innerText).join(" ")`);
+    if (!/Discard your changes/.test(at)) c.fail("Esc closed the sheet, or didn't ask");
+  } },
+  { id: "sh-capture-kept", name: "+ sheet, what was typed before the app was closed", hash: "#home", steps: async (c) => {
+    await typedNote("Written on the bus")(c);
+    await c.p.eval(`location.reload()`).catch(() => {}); await sleep(1500);
+    await c.p.waitFor("window.__audit"); await sleep(1200);
+    if (!(await c.p.eval<boolean>(`/isn't saved yet/.test(document.querySelector(".toast")?.innerText ?? "")`))) c.fail("Nothing says that something waits");
+    await sheet({ kind: "capture", init: {} })(c);
+    if ((await c.p.eval(`document.querySelector("dialog[open] textarea")?.value`)) !== "Written on the bus") c.fail("The text didn't come back");
+    if ((await c.p.eval(`document.querySelector("dialog[open] textarea")?.selectionStart`)) !== 18) c.fail("The cursor isn't after the text");
+  } },
   { id: "sh-search", name: "Search, typed", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("sleep"); await sleep(800); } },
   { id: "sh-search-he", name: "Search, Hebrew", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("שינה"); await sleep(800); } },
   { id: "sh-search-empty", name: "Search, nothing typed (journal, what's going on, recents)", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await sleep(600); } },
@@ -997,6 +1050,38 @@ export const SCREENS: Screen[] = [
     const shown = await c.p.eval<string>(`(() => { const b = document.querySelector(".epub-text").getBoundingClientRect(); const w = document.createTreeWalker(document.querySelector(".epub-text"), NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const rg = document.createRange(); rg.selectNodeContents(n); const q = rg.getClientRects()[0]; if (q && q.left >= b.left - 1 && q.right <= b.right + 1 && n.data.trim()) return n.data.slice(0, 30); } return ""; })()`);
     if (!shown) c.fail("Nothing readable on the page after turning");
   } },
+  { id: "epub-place", name: "An EPUB opened and closed keeps its place; a page turned moves it", hash: "#home", steps: async (c) => {
+    const place = () => c.p.eval<string>(`Object.values(JSON.parse(__audit.read(".hub/books/places.json") || "{}")).map((x) => x.chapter + ":" + x.char + "@" + x.at).join()`);
+    const page = await c.p.eval<string>(`__audit.epub()`);
+    const open = async () => { await c.p.eval(`__audit.sheet({ kind: "epub", path: ${JSON.stringify(page)} })`); await sleep(1200); };
+    const shut = async () => { await c.p.tap(`.epub-dlg [aria-label="Close the book"]`); await sleep(500); };
+    await open(); await c.p.key("ArrowRight"); await sleep(300); await shut();
+    const first = await place();
+    if (!first) return c.fail("Turning a page didn't keep the place");
+    // more than once: a picture in the chapter that came while the book was opening left it a page early, one time in five
+    for (let i = 0; i < 4; i++) {
+      await open();
+      const at = await c.p.eval<string>(`document.querySelector(".epub-foot")?.textContent ?? ""`);
+      await shut();
+      if (!/Page 2 of/.test(at)) { c.fail(`The book didn't open where it was left (page 2) but at ${at}`); break; }
+    }
+    if ((await place()) !== first) c.fail("Opening the book gave its place a new time: it would win over a later one from another device");
+    await open(); await c.p.key("ArrowRight"); await sleep(300); await shut();
+    if ((await place()) === first) c.fail("Turning a page after that didn't move the place");
+    // a new text size: the word I was at stays on the page
+    const char = Number(/:(\d+)@/.exec(await place())?.[1]);
+    const shown = () => c.p.eval<boolean>(`(() => { const b = document.querySelector(".epub-text"), box = b.getBoundingClientRect(), w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+      let n = ${char};
+      for (let t = w.nextNode(); t; t = w.nextNode()) { if (n < t.length) { const r = document.createRange(); r.setStart(t, n); r.setEnd(t, n + 1); const q = r.getClientRects()[0]; return !!q && q.left > box.left - 2 && q.left < box.right; } n -= t.length; }
+      return false; })()`);
+    await open();
+    await c.p.tap(".epub-bar .aa-btn"); await sleep(300);
+    for (let i = 0; i < 4; i++) { await c.p.tap('.read-panel [aria-label="Larger text"]'); await sleep(200); }
+    if (!(await shown())) c.fail("With larger text the page isn't the one with the word I was at");
+    for (let i = 0; i < 4; i++) { await c.p.tap('.read-panel [aria-label="Smaller text"]'); await sleep(200); }
+    if (!(await shown())) c.fail("Back at the first text size the page isn't the one with the word I was at");
+    await c.p.tap(".epub-bar .aa-btn"); await sleep(300);
+  } },
   { id: "epub-link", name: "An EPUB: a footnote link opens the note in a pop-up by it", hash: "#home", steps: async (c) => {
     await openEpub(c);
     await toFootnote(c);
@@ -1086,7 +1171,7 @@ export const SCREENS: Screen[] = [
     await sleep(500);
     const body = await c.p.eval<string>(`__audit.read(${JSON.stringify(page)}) ?? ""`);
     if (!body.includes("> Walking slowly is a skill. At first")) c.fail(`The highlight isn't on the book's page: ${body.slice(body.indexOf("## Highlights"), body.indexOf("## Highlights") + 200)}`);
-    if (!/\[\[EPUBs\/A Small Book of Walks( \d)?\.epub#chapter=1\|The Ridge\]\]/.test(body)) c.fail("The highlight's comment isn't the chapter link");
+    if (!/\[\[EPUBs\/A Small Book of Walks( \d+)?\.epub#chapter=1\|The Ridge\]\]/.test(body)) c.fail("The highlight's comment isn't the chapter link");
     if (!(await c.p.eval<boolean>(`!!CSS.highlights?.get("kp-epub")`))) c.fail("The highlight isn't marked in the reader");
     await c.p.key("Escape"); await sleep(400);
     await c.p.eval(`location.hash = "#doc/" + ${JSON.stringify(page)}.split("/").map(encodeURIComponent).join("/")`);
@@ -1229,7 +1314,7 @@ export const SCREENS: Screen[] = [
   { id: "note-images", name: "A note with pictures", hash: "#home", core: true, steps: async (c) => {
     const r = await c.p.eval(`__audit.images().then((x) => { location.hash = "#doc/" + x.note.split("/").map(encodeURIComponent).join("/"); return x; })`) as { images?: string[] } | undefined;
     if (r?.images?.length !== 2) return c.fail("Adding the two pictures didn't work");
-    if (!r.images.every((p) => /^Images\/Image \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d( \d)?\.(jpg|png)$/.test(p))) c.fail(`Unexpected image paths: ${r.images.join(", ")}`);
+    if (!r.images.every((p) => /^Images\/Image \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d( \d+)?\.(jpg|png)$/.test(p))) c.fail(`Unexpected image paths: ${r.images.join(", ")}`);
     await sleep(1200);
     const shown = await c.p.eval<number[]>(`[...document.querySelectorAll(".img-embed img")].map((i) => i.naturalWidth)`);
     if (shown.length !== 2 || shown.some((w) => !w)) c.fail(`Expected 2 pictures shown, found ${JSON.stringify(shown)}`);
@@ -1345,6 +1430,38 @@ export const SCREENS: Screen[] = [
     if (!/One isn't in any note/.test(text)) c.fail("The unused picture isn't listed");
     await sleep(300);
   } },
+  // what goes with a locked note (PLAN.md §55)
+  { id: "note-lock-pictures", name: "A note with pictures, locked: they're locked files, at their widths", hash: "#home", steps: async (c) => {
+    const at = await c.p.eval<string>(`__audit.lockedPictures().then((n) => { location.hash = "#doc/" + n.split("/").map(encodeURIComponent).join("/"); return n; })`);
+    if (!(await c.p.waitFor(`document.querySelectorAll(".file-pic img").length === 2`, 8000))) return c.fail("The two pictures don't show in the locked note");
+    const body = await c.p.eval<string>(`__audit.read(${JSON.stringify(at)}) ?? ""`);
+    if (/!\[\[(?!Attachments\/)/.test(body)) c.fail(`A picture isn't a locked file: ${body.slice(-160)}`);
+    const w = await c.p.eval<number>(`Math.min(...[...document.querySelectorAll(".file-pic img")].map((x) => Math.round(x.getBoundingClientRect().width)))`);
+    if (w !== 180) c.fail(`The picture that was 180 px wide is ${w}`);
+  } },
+  { id: "sh-private-left", name: "Locked notes, with pictures an earlier version left readable", hash: "#home", steps: async (c) => {
+    await c.p.eval(`__audit.lockedPictures(true)`); await sleep(500);
+    await sheet({ kind: "private" })(c); await sleep(300);
+    const said = () => c.p.eval<string>(`(document.querySelector("dialog[open]")?.innerText ?? "").replace(/\\s+/g, " ")`);
+    if (!/2 pictures of your locked notes aren't locked yet/.test(await said())) c.fail(`It isn't said: ${(await said()).slice(0, 200)}`);
+  } },
+  { id: "sh-private-left-done", name: "Locked notes, after Lock them too", hash: "#home", steps: async (c) => {
+    const at = await c.p.eval<string>(`__audit.lockedPictures(true)`); await sleep(500);
+    await sheet({ kind: "private" })(c); await sleep(300);
+    const files = () => c.p.eval<number>(`+(/(\\d+) locked files? attached/.exec(document.querySelector("dialog[open]").innerText)?.[1] ?? 0)`), before = await files();
+    if (!(await c.p.tapText("Lock them too", "dialog[open]"))) return c.fail("No Lock them too");
+    if (!(await c.p.waitFor(`!/locked yet/.test(document.querySelector("dialog[open]").innerText)`, 8000))) c.fail("The line stayed after Lock them too");
+    await sleep(300);
+    if ((await files()) < before + 2) c.fail(`It still counts ${await files()} locked files`);
+    if (/!\[\[(?!Attachments\/)/.test(await c.p.eval<string>(`__audit.read(${JSON.stringify(at)}) ?? ""`))) c.fail("A picture isn't a locked file");
+  } },
+  { id: "sh-settings-export", name: "Settings → Backup and more, a backup made", hash: "#home", steps: async (c) => {
+    await sheet({ kind: "data", section: "more" })(c); await sleep(300);
+    if (!(await c.p.tapText("Export backup", "dialog[open]"))) return c.fail("No Export backup");
+    if (!(await c.p.waitFor(`/Save the backup/.test(document.querySelector("dialog[open]").innerText)`, 8000))) return c.fail("No file to save");
+    await c.p.eval(`[...document.querySelectorAll("dialog[open] button")].find((b) => /Save the backup/.test(b.innerText)).scrollIntoView({ block: "center" })`); await sleep(300);
+    if (!/\d+ files, \d+ of them locked/.test(await c.p.eval<string>(`document.querySelector("dialog[open]").innerText`))) c.fail("It doesn't say how many are locked in it");
+  } },
   { id: "sh-private", name: "Passphrase for locked notes", hash: "#home", steps: sheet({ kind: "private" }) },
   { id: "note-files", name: "A note with locked files", hash: "#home", core: true, steps: async (c) => {
     const r = await c.p.eval(`__audit.files().then((x) => { location.hash = "#doc/" + x.note.split("/").map(encodeURIComponent).join("/"); return x; })`) as { files?: string[] } | undefined;
@@ -1389,7 +1506,7 @@ export const SCREENS: Screen[] = [
     const note = await c.p.eval<string>(`__audit.epubNote("drop").then((n) => { location.hash = "#doc/" + n.split("/").map(encodeURIComponent).join("/"); return n; })`);
     await sleep(1200);
     const body = await c.p.eval<string>(`__audit.read(${JSON.stringify(note)}) ?? ""`);
-    if (!/\[\[A Small Book of Walks( \d)?\]\]/.test(body)) c.fail(`The note doesn't link to the book: ${body.slice(-160)}`);
+    if (!/\[\[A Small Book of Walks( \d+)?\]\]/.test(body)) c.fail(`The note doesn't link to the book: ${body.slice(-160)}`);
     if (/file-card|\.zip/.test(body)) c.fail("The EPUB became a locked file too");
   } },
   { id: "sh-file-image", name: "A locked picture, full screen", hash: "#home", steps: async (c) => {
@@ -1416,6 +1533,18 @@ export const SCREENS: Screen[] = [
   { id: "sh-shop", name: "Add to shopping list", hash: doc("Recipes/Shakshuka.md"), steps: sheet({ kind: "shop", path: "Recipes/Shakshuka.md" }) },
   { id: "sh-timer", name: "Start a fast", hash: doc("Habits/Fast.md"), steps: sheet({ kind: "timer", path: "Habits/Fast.md" }) },
   { id: "sh-sit", name: "Session timer", hash: doc("Habits/Meditation.md"), steps: sheet({ kind: "sit", path: "Habits/Meditation.md" }) },
+  { id: "sh-sit-late", name: "A session that ended last night with the app closed", hash: doc("Habits/Meditation.md"), steps: async (c) => {
+    const at = new Date(); at.setDate(at.getDate() - 1); at.setHours(21, 0, 0, 0);
+    const day = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
+    const log = () => c.p.eval<string>(`(__audit.read("Habits/Meditation.md") ?? "").split("\\n").filter((l) => /^- \\d{4}/.test(l)).join("\\n")`);
+    const before = await log();
+    await c.p.eval(`localStorage.setItem("knowledgePath.sit", ${JSON.stringify(JSON.stringify({ path: "Habits/Meditation.md", title: "Meditation", total: 20 * 60_000, settle: 0, interval: 0, volume: "medium", started: at.getTime(), pausedMs: 0, lastBell: 0 }))})`);
+    await c.p.eval(`location.reload()`).catch(() => {}); await sleep(1500);
+    await c.p.waitFor("window.__audit && __audit.ready()"); await sleep(1500);
+    const was = before.split("\n"), added = (await log()).split("\n").filter((l) => !was.includes(l));
+    if (added.length !== 1 || !added[0].includes(day)) c.fail(`It should be logged on ${day}: ${added.join(" | ") || "nothing new in the log"}`);
+    await sheet({ kind: "sit", path: "Habits/Meditation.md" })(c); await sleep(400);
+  } },
   { id: "sh-person", name: "A person's details", hash: doc("People/Matthew Walker.md"), steps: sheet({ kind: "person", path: "People/Matthew Walker.md" }) },
   { id: "sh-period", name: "Period", hash: doc("Resources/Citizens.md"), steps: sheet({ kind: "period", path: "Resources/Citizens.md" }) },
   { id: "link-period", name: "A saved link with a period", hash: doc("Resources/Citizens.md") },
@@ -1453,6 +1582,7 @@ export const SCREENS: Screen[] = [
     await sleep(400);
     if ((await c.p.eval<string>(`document.querySelector("dialog[open] input").value`)) !== "Pena Palace") c.fail("The link's name didn't fill the name");
     if (!(await c.p.eval<boolean>(`document.querySelector("dialog[open] .place-geo")?.textContent.includes("38.78760")`))) c.fail("The link's location wasn't read");
+    if ((await c.p.eval<string>(`[...document.querySelector("dialog[open] .card-head").querySelectorAll("button")].map((b) => b.textContent.trim()).join()`)) !== "Cancel,Save") c.fail("A pasted link doesn't count as unsaved: the head has no Cancel and Save");
   } },
   { id: "sh-trip-day", name: "Name a day", hash: doc("Trips/Lisbon.md"), steps: sheet({ kind: "tripDay", path: "Trips/Lisbon.md", day: 3 }) },
   { id: "sh-booking-add", name: "Add a booking", hash: doc("Trips/Lisbon.md"), steps: sheet({ kind: "booking", path: "Trips/Lisbon.md" }) },
@@ -1533,6 +1663,19 @@ export const SCREENS: Screen[] = [
       if (!(await c.p.tap(`button[aria-label="Edit the NVDA grant"]`))) c.fail("No Edit the grant button");
       await sleep(700);
       if (!(await isOpen(c.p))) c.fail("The grant sheet didn't open");
+    },
+  },
+  {
+    id: "fin-grant-typed", name: "Finance → an RSU grant, changed and not saved", hash: "#finance/investments/audit-rsu", finance: true,
+    steps: async (c) => {
+      await rsu(c);
+      await c.p.eval(`document.querySelector('button[aria-label="Edit the NVDA grant"]')?.click()`);
+      await sleep(700);
+      await c.p.eval(`document.querySelector("dialog[open] input").focus()`);
+      await c.p.type("1"); await sleep(300);
+      await c.p.key("Escape"); await sleep(500);
+      if (!(await c.p.eval<boolean>(`/Discard your changes/.test([...document.querySelectorAll("dialog[open]")].map((d) => d.innerText).join(" "))`))) c.fail("Esc didn't ask");
+      await c.p.tapText("Keep editing", "dialog[open]"); await sleep(400);
     },
   },
   {

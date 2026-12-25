@@ -30,7 +30,7 @@ export function CategoriesSheet({ onClose }: { onClose: () => void }) {
       <ul className="cat-list">
         {cats.filter((c) => c.kind === kind).map((c) => <CatRow key={c.id} c={c} />)}
       </ul>
-      <form className="cat-add" onSubmit={add}>
+      <form className="cat-add" data-unsaved="save" onSubmit={add}>
         <input className="text-input emoji-input" aria-label="Emoji" placeholder="🙂" value={emoji} onChange={(e) => setEmoji(e.target.value)} />
         <input className="text-input" aria-label="New category name" placeholder="New category" value={name} onChange={(e) => setName(e.target.value)} dir="auto" />
         <button type="submit" className="icon-btn" aria-label="Add category" disabled={!name.trim()}><IconPlus /></button>

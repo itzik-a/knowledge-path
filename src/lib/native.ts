@@ -221,9 +221,13 @@ async function askMain<A extends { id: string }>(send: string, reply: string, pa
 }
 
 export const scratchLoad = () => askMain<{ id: string; text: string; locked?: boolean }>("kp:scratch-load", "kp:scratch-loaded", {}, 2500);
-export const scratchSave = async (text: string) => (await mac()).emitTo("main", "kp:scratch-save", { text });
-export const scratchToNote = async (text: string) =>
-  (await askMain<{ id: string; ok: boolean; text: string }>("kp:scratch-note", "kp:scratch-noted", { text }, 4000))
+/** What's typed, with the text it was typed on from (`base`: what the window had when it last agreed with the note).
+    The answer: the note's text once it's on disk, which has what came into it from elsewhere too; null when there's
+    none (the main window is loading, or runs a version from before 2026-12-25, which saves without a word). */
+export const scratchSave = (text: string, base: string) =>
+  askMain<{ id: string; ok: boolean; text: string }>("kp:scratch-save", "kp:scratch-saved", { text, base }, 1500);
+export const scratchToNote = async (text: string, base: string) =>
+  (await askMain<{ id: string; ok: boolean; text: string }>("kp:scratch-note", "kp:scratch-noted", { text, base }, 4000))
   ?? { id: "", ok: false, text: "The app's window didn't answer" };
 export const scratchUndo = async () => !!(await askMain<{ id: string; ok: boolean }>("kp:scratch-undo", "kp:scratch-undone", {}, 3000))?.ok;
 export const scratchHide = async () => (await mac()).invoke("scratch_hide");

@@ -1,6 +1,7 @@
 /* The launcher's pure parts (PLAN.md §26; DOM- and Node-free, tests in tests/launch.test.ts): matching a command's
    name to what's typed, web search keywords and engines, splitting typed text into shopping items, adding a line to
    a journal day, and the recents list. The rows themselves are built in src/lib/launch.ts. */
+import { cutAt } from "./vault.ts";
 
 // ── matching ─────────────────────────────────────────────────────────────────
 
@@ -74,8 +75,15 @@ export function titleAndBody(text: string): { title: string; body: string } {
   const first = lines[0].replace(/^#+\s*/, "").trim();
   if (first.length <= 80) return { title: first || "Untitled", body: lines.slice(1).join("\n").trim() };
   // one long line: a title from its start, the whole text kept as the body
-  const cut = first.slice(0, 60).replace(/\s+\S*$/, "");
-  return { title: `${cut || first.slice(0, 60)}…`, body: text.trim() };
+  const start = cutAt(first, 60);
+  return { title: `${start.replace(/\s+\S*$/, "") || start}…`, body: text.trim() };
+}
+
+/** What a note typed in a form is saved as: the title typed with the text under it, or with none its first line as the
+    title (a long one only names it: the whole text stays). */
+export function noteParts(title: string, text: string): { title: string; body: string } {
+  const t = title.trim();
+  return t ? { title: t, body: text.trim() } : titleAndBody(text);
 }
 
 // ── recents ──────────────────────────────────────────────────────────────────

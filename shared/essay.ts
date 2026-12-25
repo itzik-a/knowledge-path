@@ -2,6 +2,8 @@
    the reverse outline, and snapshots of a draft (`.hub/writing/drafts/<id>/<stamp>.md`) compared word by word.
    DOM- and Node-free; tests in tests/essay.test.ts. */
 import { diffComm } from "node-diff3";
+import { isPrivate } from "./private.ts";
+import { splitFrontmatter } from "./vault.ts";
 import { countWords, sectionText } from "./writing.ts";
 
 export type EssayStage = "question" | "draft" | "revise" | "done";
@@ -75,6 +77,10 @@ export const diffCounts = (parts: DiffPart[]) => ({
 });
 
 // ── snapshots ────────────────────────────────────────────────
+/** A snapshot's file: the essay's text as it was. One of a locked essay is a locked file too, `private: true` over the
+    text, so the vault and an export hold it encrypted (shared/private.ts). */
+export const snapFile = (text: string, locked: boolean) => (locked ? `---\nprivate: true\n---\n${text}` : text);
+export const snapText = (content: string) => (isPrivate(content) ? splitFrontmatter(content).body : content);
 export const DRAFTS_DIR = ".hub/writing/drafts";
 export const snapDir = (id: string) => `${DRAFTS_DIR}/${id}/`;
 /** 2026-12-16T14:30:05 → `.hub/writing/drafts/<id>/2026-12-16T14-30-05.md` */

@@ -1,7 +1,7 @@
 /* "Are you sure?" as the app's own modal: `if (!(await confirmAsk({ title: "Delete SPQR?" }))) return;` */
 import { useSyncExternalStore } from "react";
 
-export interface ConfirmReq { title: string; body?: string; ok?: string; danger?: boolean }
+export interface ConfirmReq { title: string; body?: string; ok?: string; cancel?: string; danger?: boolean }
 interface Open extends ConfirmReq { id: number; resolve: (yes: boolean) => void }
 
 let cur: Open | null = null;

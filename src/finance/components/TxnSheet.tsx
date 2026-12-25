@@ -91,7 +91,7 @@ export function TxnSheet({ txn, recurring, newRecurring, defaultKind = "expense"
 
   return (
     <Sheet title={title} onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={submit} noValidate>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={submit} noValidate>
         <Seg<TxnKind> className="full" label="Kind" value={d.kind} onChange={setKind}
           options={[{ id: "expense", label: "Expense" }, { id: "income", label: "Income" }, { id: "invest", label: "Invested" }]} />
         <div className="form-row amount-row">

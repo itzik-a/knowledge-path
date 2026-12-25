@@ -2,13 +2,15 @@
    prepared here, kept in IndexedDB ("blobs") and embedded at once; it goes to the vault in the background (on the
    sync service a big file, sealed and chunked into R2), like a PDF. Another device downloads it the first time it
    shows it and keeps it. A locked note gets locked files instead (src/state/attachments.ts), so nothing of it is
-   ever plain. */
+   ever plain: the ones already in a note become locked files when it's locked (`lockImages`), and pictures again when
+   it's unlocked (`unlockImages`). */
 import { useEffect, useState } from "react";
 import {
-  appendImages, baseName, changeImage, imageEmbed, imageEmbeds, imagePathOf, isImageName, isImagePath, newImagePath, removeImage, swapImage,
+  appendImages, baseName, changeImage, extOf, imageEmbed, imageEmbeds, imagePathOf, isImageName, isImagePath, newImagePath, removeImage, swapImage, swapImages,
   type ImageOpts,
 } from "../../shared/images.ts";
-import { isPrivate, isSealed } from "../../shared/private.ts";
+import { attachmentEmbeds, isAttachmentPath, swapAttachments } from "../../shared/attachments.ts";
+import { isSealed } from "../../shared/private.ts";
 import { setBody, splitFrontmatter } from "../../shared/vault.ts";
 import { isEpubName } from "../../shared/epubs.ts";
 import { linkNameOf } from "../../shared/mentions.ts";
@@ -16,11 +18,11 @@ import { registerImages } from "../lib/attach";
 import { prepareImage, imageSize } from "../lib/imageprep";
 import { insertInEditor, openEditors } from "../lib/insert";
 import { showToast } from "../lib/toast";
-import { attachFiles, pickFiles } from "./attachments";
+import { attachFiles, attachmentUsed, lockedCopy, openAttachment, pickFiles, removeAttachments, uploadAttachments } from "./attachments";
 import { EpubError, bookPageFor } from "./epubs";
-import { allBlobs, deleteBlob, getBlob, putBlob, type BlobRec } from "./db";
+import { allBlobs, deleteBlob, getBlob, getMeta, putBlob, setMeta, type BlobRec } from "./db";
 import { hubFileSizes } from "./hubsync";
-import { allRecords, getIndex, readFile, writeFile } from "./store";
+import { allRecords, getIndex, isLocked, readFile, unstamped, writeFile, writeFiles } from "./store";
 import { deleteVaultFile, fetchVaultFile, onSynced, otherFiles, putVaultFile, vaultConnected } from "./sync";
 
 const listeners = new Set<() => void>();
@@ -149,13 +151,12 @@ export function useLocalImage(target: string): string | null {
 
 // ── adding ────────────────────────────────────────────────────
 
-const lockedNote = (note: string) => { const c = readFile(note); return c != null && (isPrivate(c) || isSealed(c)); };
 const isPicture = (f: File) => (f.type ? /^image\//i.test(f.type) && !/svg/i.test(f.type) : isImageName(f.name));
 
 /** Put files in a note: pictures as images (locked files in a locked note), anything else as a locked file. At the
     editor's cursor when it's open (a drop has put it where the files landed), else at the end. */
 export async function addImages(note: string, files: File[], o: { end?: boolean } = {}): Promise<string[]> {
-  const locked = lockedNote(note);
+  const locked = isLocked(note);
   // an EPUB goes on the shelf (the + sheet's way: a book page, or the book already there) and the note links to it,
   // so it opens in the EPUB reader; in a locked note it stays a locked file like the rest
   const books = locked ? [] : files.filter((f) => isEpubName(f.name, f.type));
@@ -266,9 +267,10 @@ export function uploadImages(): Promise<void> {
       if (!vaultConnected()) return;
       for (const b of await allBlobs()) {
         if (b.uploaded || !isImagePath(b.path)) continue;
+        if (!(await getBlob(b.path))) continue; // taken away meanwhile (removed, or locked with its note)
         try {
           const sha = await putVaultFile(b.path, b.blob);
-          await putBlob({ ...b, uploaded: true, sha });
+          if (await getBlob(b.path)) await putBlob({ ...b, uploaded: true, sha });
         } catch (e) {
           showToast(`Couldn't send a picture to the vault: ${(e as Error).message}. It's kept here and tried again later.`);
           break;
@@ -302,7 +304,7 @@ export function setImageOpts(note: string, target: string, o: ImageOpts, nth = 0
 function usedElsewhere(path: string, except: Set<string>): boolean {
   const paths = knownPaths();
   for (const r of allRecords()) {
-    if (r.deleted || except.has(r.path) || !r.path.endsWith(".md")) continue;
+    if (r.deleted || except.has(r.path) || !r.path.endsWith(".md") || !r.content.includes("![[")) continue;
     for (const e of imageEmbeds(r.content)) if (imagePathOf(e.target, paths) === path) return true;
   }
   return false;
@@ -372,6 +374,101 @@ export function imagesOnlyIn(notes: string[]): string[] {
     for (const e of imageEmbeds(r.content)) { const p = imagePathOf(e.target, paths); if (p) mine.add(p); }
   }
   return [...mine].filter((p) => !usedElsewhere(p, gone));
+}
+
+// ── with a locked note ────────────────────────────────────────
+
+/** The text of a page (not its properties, where a picture is a cover) or of one of an essay's snapshots, changed. */
+function withText(path: string, f: (text: string) => string): string | undefined {
+  const c = readFile(path);
+  if (c == null) return undefined;
+  return path.startsWith(".hub/") ? f(c) : setBody(c, f(splitFrontmatter(c).body));
+}
+const textOf = (path: string) => { let t = ""; withText(path, (x) => (t = x)); return t; };
+const rewrite = (files: string[], f: (text: string) => string) =>
+  unstamped(() => writeFiles(files.flatMap((path) => { const content = withText(path, f); return content == null ? [] : [{ path, content }]; })));
+
+/** The pictures these pages show in their text. */
+export function picturesIn(files: string[]): string[] {
+  const all = knownPaths();
+  return [...new Set(files.flatMap((f) => imageEmbeds(textOf(f)).flatMap((e) => imagePathOf(e.target, all) ?? [])))];
+}
+
+/** A note was locked: its pictures become locked files where they are (`files`: the note first, then an essay's
+    snapshots, which show the same ones). The alt text and width stay after the bar, and the locked file remembers which
+    picture it was. One no other page shows goes: from this device now, from the vault once its locked copy is there.
+    Returns how many are still pictures: they aren't on this device, and couldn't be downloaded (`hereOnly`: only the
+    ones kept here, none is downloaded). */
+export async function lockImages(files: string[], hereOnly = false): Promise<number> {
+  const made = new Map<string, string>();
+  const pics = picturesIn(files).filter((p) => !hereOnly || here.has(p));
+  for (const path of pics) {
+    const alt = files.flatMap((f) => imageEmbeds(textOf(f))).find((e) => e.alt && imagePath(e.target) === path)?.alt;
+    const name = baseName(path);
+    try {
+      const blob = await bytesOf(path);
+      made.set(path, await lockedCopy(blob, { name: alt ? `${alt}${name.slice(name.lastIndexOf("."))}` : name, type: blob.type, was: path }));
+    } catch { /* counted below */ }
+  }
+  if (!made.size) return pics.length;
+  if (!isLocked(files[0])) { await removeAttachments([...made.values()]); return 0; } // unlocked again, or deleted, meanwhile
+  const all = knownPaths();
+  rewrite(files, (t) => swapImages(t, (target) => made.get(imagePathOf(target, all) ?? "")));
+  const gone = [...made.keys()].filter((p) => !usedElsewhere(p, new Set()));
+  await setMeta(DROP, [...new Set([...(await getMeta<string[]>(DROP)) ?? [], ...gone])]);
+  for (const path of gone) {
+    urls.get(path)?.then((x) => URL.revokeObjectURL(x), () => {});
+    urls.delete(path);
+    await deleteBlob(path);
+    here.delete(path);
+  }
+  notify();
+  void uploadAttachments().then(dropFromVault);
+  return pics.length - made.size;
+}
+
+/** The note was unlocked: its locked files that were pictures are pictures again, named as they were. */
+export async function unlockImages(files: string[]): Promise<void> {
+  const back = new Map<string, string>(), put: string[] = [];
+  for (const file of new Set(files.flatMap((f) => attachmentEmbeds(textOf(f))))) {
+    const f = await openAttachment(file).catch(() => null);
+    const was = f?.meta.was;
+    if (!f || !was || !isImagePath(was)) continue;
+    // another page kept it, so it's there still; another picture has its name: a new one
+    const there = knownPaths().includes(was) ? await bytesOf(was).then((b) => b.size, () => -1) : null;
+    if (there === f.blob.size) { back.set(file, was); continue; }
+    const path = there == null ? was : newImagePath(new Date(), extOf(f.meta.type), (p) => knownPaths().includes(p));
+    here.add(path);
+    await putBlob({ path, blob: f.blob, size: f.blob.size, uploaded: false, added: Date.now() });
+    urls.delete(path);
+    back.set(file, path);
+    put.push(path);
+  }
+  if (!back.size) return;
+  if (isLocked(files[0]) || readFile(files[0]) == null) { await removeImageFiles(put); return; } // locked again meanwhile
+  rewrite(files, (t) => swapAttachments(t, (p) => { const to = back.get(p); return to && baseName(to); }));
+  await removeAttachments([...back.keys()].filter((p) => !attachmentUsed(p)));
+  notify();
+  void uploadImages();
+}
+
+/** Pictures to take out of the vault once their locked copies are in it: kept until it's done, over a restart too. */
+const DROP = "dropImages";
+let dropping: Promise<void> | null = null;
+export function dropFromVault(): Promise<void> {
+  return (dropping ??= (async () => {
+    const list = (await getMeta<string[]>(DROP)) ?? [];
+    if (!list.length || !vaultConnected()) return;
+    await uploading; // it may be sending one of them just now
+    if ((await allBlobs()).some((b) => !b.uploaded && isAttachmentPath(b.path))) return;
+    for (const path of list) {
+      if (path in otherFiles() && !here.has(path) && !usedElsewhere(path, new Set())) {
+        try { await deleteVaultFile(path); } catch { return; } // offline: at the next sync
+      }
+      await setMeta(DROP, ((await getMeta<string[]>(DROP)) ?? []).filter((p) => p !== path));
+    }
+    notify();
+  })().finally(() => { dropping = null; }));
 }
 
 // ── for settings ──────────────────────────────────────────────
@@ -497,6 +594,6 @@ export function startImages() {
     notify();
     void uploadImages();
   });
-  onSynced(() => void uploadImages());
+  onSynced(() => { void uploadImages(); void dropFromVault(); });
   window.addEventListener("online", () => void uploadImages());
 }

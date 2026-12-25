@@ -37,7 +37,8 @@ const kindLabel = (f: Opened) => {
   return k === "pdf" ? "PDF" : k === "epub" ? "EPUB" : k === "image" ? "Picture" : k === "text" ? "Text" : ext ?? "File";
 };
 
-export function FileEmbed({ path, note }: { path: string; note?: string }) {
+/** `alt` and `width`: a picture's, from before its note was locked. */
+export function FileEmbed({ path, note, alt, width }: { path: string; note?: string; alt?: string; width?: number }) {
   const s = useAttachment(path);
   const remove = async () => {
     const name = s.kind === "ready" ? `“${s.file.meta.name}”` : "this file";
@@ -67,9 +68,9 @@ export function FileEmbed({ path, note }: { path: string; note?: string }) {
   ];
   if (fileKind(f.meta) === "image") {
     return (
-      <span className="file-pic">
-        <button type="button" className="file-pic-btn" onClick={() => openFile(f, path, note)} aria-label={`${f.meta.name}: open`}>
-          <img src={f.url} alt={f.meta.name} />
+      <span className="file-pic" style={width ? { maxWidth: `min(100%, ${width}px)` } : undefined}>
+        <button type="button" className="file-pic-btn" onClick={() => openFile(f, path, note)} aria-label={`${alt ?? f.meta.name}: open`}>
+          <img src={f.url} alt={alt ?? f.meta.name} />
         </button>
         <span className="file-pic-foot">
           <span className="file-ic small"><IconLock /></span>

@@ -63,15 +63,11 @@ function parts(text: string): [string, string] {
 const LOCKED_NAME = /^Locked [0-9a-f]{8}$/;
 /** A locked note's neutral file name (without .md). */
 export const isLockedName = (name: string) => LOCKED_NAME.test(name);
-const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
-/** A neutral name for a new note. */
+const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+/** A neutral name: random, so it says nothing. Until 2026-12-25 a note that was locked got one worked out from its old
+    name and the passphrase: with both names, guesses at the passphrase could be tried on it tens of thousands of times
+    faster than on the note. */
 export const newLockedName = () => `Locked ${hex(crypto.getRandomValues(new Uint8Array(4)))}`;
-/** The neutral name for an existing note: the same on every device with this passphrase (so two devices locking
-    one note don't make two), and not guessable from the title without it. */
-export async function lockedNameFor(path: string, pass: Pass): Promise<string> {
-  const key = typeof pass === "string" ? await hmacOf(pass) : pass.hmac;
-  return `Locked ${hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`knowledge-path name:${path}`))).slice(0, 8)}`;
-}
 
 /** The frontmatter as lines without the --- fences (null when there is none). */
 function fmLines(head: string): string[] | null {
@@ -95,18 +91,17 @@ const TITLE_TAG = /^<!-- knowledge-path title line: ("(?:[^"\\\n]|\\.)*") -->\n/
 
 // ── the crypto ────────────────────────────────────────────────
 
-/** A passphrase kept as keys that can be used but not read out (PLAN.md §43, milestone 169): PBKDF2 for the
-    notes' keys, HMAC for locked names. `id` tells sets of keys apart (for the session's caches). */
-export interface PassKeys { id: string; pbkdf2: CryptoKey; hmac: CryptoKey }
+/** A passphrase kept as a key that can be used but not read out (PLAN.md §43, milestone 169): PBKDF2, for the notes'
+    keys. `id` tells one from another (for the session's caches). */
+export interface PassKeys { id: string; pbkdf2: CryptoKey }
 /** A passphrase as typed, or as this device keeps it. */
 export type Pass = string | PassKeys;
 const passId = (p: Pass) => (typeof p === "string" ? `s:${p}` : `k:${p.id}`);
-const hmacOf = (pass: string) => crypto.subtle.importKey("raw", new TextEncoder().encode(pass), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
 const pbkdf2Of = (pass: string) => crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey", "deriveBits"]);
 
-/** The keys this device keeps for a passphrase. */
+/** What this device keeps of a passphrase. */
 export async function passKeysOf(pass: string): Promise<PassKeys> {
-  return { id: hex(crypto.getRandomValues(new Uint8Array(8))), pbkdf2: await pbkdf2Of(pass), hmac: await hmacOf(pass) };
+  return { id: hex(crypto.getRandomValues(new Uint8Array(8))), pbkdf2: await pbkdf2Of(pass) };
 }
 
 const b64 = (bytes: Uint8Array) => {
@@ -235,11 +230,33 @@ export async function openSketch(text: string, pass: Pass): Promise<string | nul
   return decryptText(SKETCH_RE.exec(text)![1], pass);
 }
 
-// ── either ────────────────────────────────────────────────────
+// ── the app's own files about a locked page ───────────────────
 
-/** Still encrypted on this device: a locked note's body, or a locked sketch. */
-export const isSealedFile = (path: string, text: string) => (isSvg(path) ? isSealedSketch(text) : path.endsWith(".md") && isSealed(text));
-export const openAny = (path: string, text: string, pass: Pass) => (isSvg(path) ? openSketch(text, pass) : openFile(text, pass));
+/** The app's data about a locked page (what the coach said of it, shared/coach.ts) starts `{"private":true,`; in the
+    vault, and here without the passphrase, it's `{"private":true,"sealed":"<base64>"}` with the whole file inside. */
+const isJson = (path: string) => path.endsWith(".json");
+const SEALED_JSON = /^\{"private":true,"sealed":"([A-Za-z0-9+/]+={0,2})"\}\s*$/;
+const isPrivateJson = (text: string) => text.startsWith('{"private":true,');
+
+// ── any of them ───────────────────────────────────────────────
+
+/** Still encrypted on this device: a locked note's body, a locked sketch, or the app's data about a locked page. */
+export const isSealedFile = (path: string, text: string) =>
+  (isSvg(path) ? isSealedSketch(text) : isJson(path) ? SEALED_JSON.test(text) : path.endsWith(".md") && isSealed(text));
+/** A file that says itself it's locked (a sketch doesn't: its note does). */
+export const isPrivateFile = (path: string, text: string) => (isJson(path) ? isPrivateJson(text) : path.endsWith(".md") && isPrivate(text));
+/** Null when the passphrase doesn't open it. */
+export async function openAny(path: string, text: string, pass: Pass): Promise<string | null> {
+  if (isSvg(path)) return openSketch(text, pass);
+  if (!isJson(path)) return openFile(text, pass);
+  const m = SEALED_JSON.exec(text);
+  return m ? decryptText(m[1], pass) : text;
+}
+/** A locked file (`isPrivateFile`, or a locked note's sketch) as it leaves this device. */
+export async function sealAny(path: string, text: string, pass: Pass): Promise<string> {
+  if (isSealedFile(path, text)) return text;
+  return isSvg(path) ? sealSketch(text, pass) : isJson(path) ? `{"private":true,"sealed":"${await encryptText(text, pass)}"}\n` : sealFile(text, pass);
+}
 
 /** The sync's codec (src/lib/vaultsync.ts `Codec`), with this device's passphrase ("" when it has none) and
     which sketches are in a locked note. */
@@ -252,11 +269,11 @@ export function makeCodec(passphrase: () => Pass | null, lockedSketch: (path: st
     },
     async seal(path: string, text: string): Promise<string | null> {
       if (path.endsWith(".md") && isPrivate(text) && titleInClear(text)) return null;
-      const locked = isSvg(path) ? lockedSketch(path) && !isSealedSketch(text) : path.endsWith(".md") && isPrivate(text) && !isSealed(text);
+      const locked = (isSvg(path) ? lockedSketch(path) : isPrivateFile(path, text)) && !isSealedFile(path, text);
       if (!locked) return text;
       const pass = passphrase();
-      if (!pass) return null; // never send a locked note or its sketches in the clear
-      return isSvg(path) ? sealSketch(text, pass) : sealFile(text, pass);
+      if (!pass) return null; // never send a locked note, or what goes with it, in the clear
+      return sealAny(path, text, pass);
     },
   };
 }

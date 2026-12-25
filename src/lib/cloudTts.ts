@@ -1,10 +1,12 @@
 /* Google voices (PLAN.md §29): Google Cloud Text-to-Speech (Chirp 3 HD where a language has it, else Studio / Neural2 /
    WaveNet) with my own Google Cloud API key, for Listen and Say it; ported from Language Path's src/lib/cloudTts.ts.
    - Off unless switched on (Vault & settings → Google, or the Aa panel) and a key is on this device. While on, the text
-     being read goes from here to Google and nowhere else; locked notes and Finance are never read aloud.
+     being read goes from here to Google and nowhere else; never a locked page's (Listen reads it with the device's own
+     voice), and Finance is never read aloud.
    - The key and the switch stay on this device (localStorage, not the vault). Clips are cached in IndexedDB
-     (db "knowledgePath-tts", not synced), so a paragraph is synthesised once per voice; the characters sent each month
-     are tallied per device (`knowledgePath.googleChars`).
+     (db "knowledgePath-tts", not synced), so a paragraph is synthesised once per voice; they're kept with their words, so
+     locking a note forgets the ones made of it, and locking the device all of them. The characters sent each month are
+     tallied per device (`knowledgePath.googleChars`).
    - Clips play through one <audio> element that the first tap or key press unlocks (iOS and Safari let it play later,
      after the clip has been fetched). Any failure (offline, a bad key, play refused) is the caller's to fall back on. */
 import { useSyncExternalStore } from "react";
@@ -157,8 +159,17 @@ async function prune(d: IDBPDatabase) {
 
 /** Empty this device's clip cache. */
 export async function clearClips() {
+  if (typeof indexedDB === "undefined") return;
   const d = await getDb().catch(() => undefined);
   await d?.clear("clips").catch(() => {});
+}
+
+/** Forget the clips that say any of these texts, whichever the voice. */
+export async function forgetClips(texts: Set<string>) {
+  if (typeof indexedDB === "undefined") return;
+  const d = await getDb().catch(() => undefined);
+  const keys = (await d?.getAllKeys("clips").catch(() => [])) ?? [];
+  for (const k of keys as string[]) if (texts.has(k.slice(k.indexOf("|") + 1))) await d!.delete("clips", k).catch(() => {});
 }
 
 const inflight = new Map<string, Promise<ArrayBuffer>>();

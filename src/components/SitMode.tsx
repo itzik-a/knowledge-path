@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { fmtAmount } from "../../shared/habits.ts";
 import { todayISO } from "../../shared/vault.ts";
 import { primeBell, ringBell, unlockAudio, type BellVolume } from "../lib/bell";
-import { fmtLeft } from "../lib/dates";
+import { fmtLeft, medDate } from "../lib/dates";
 import { useWakeLock } from "../lib/wakelock";
 import { dismissSit, endSit, pauseSit, resumeSit, settleLeft, setSitPrefs, sitElapsed, sitLeft, startSit, useSit, useSitPrefs, type Sit } from "../state/sit";
 import { useIndex } from "../state/store";
@@ -150,13 +150,14 @@ function Running({ sit, onDiscard }: { sit: Sit; onDiscard: () => void }) {
 
 function Done({ sit, onClose }: { sit: Sit; onClose: () => void }) {
   const d = useIndex().docs.get(sit.path);
-  const today = d?.log?.find((e) => e.date === todayISO())?.amount;
+  const day = todayISO(new Date(sit.doneAt!)); // yesterday's, when it ended with the app closed
+  const inAll = d?.log?.find((e) => e.date === day)?.amount;
   const unit = d?.habit?.unit ?? "min";
   return (
     <div className="cook-done sit-done">
       <span className="cook-done-mark" aria-hidden="true"><IconCheck width={34} height={34} /></span>
       <h3>{sit.logged ? `${sit.logged} min logged` : "Under a minute: not logged"}</h3>
-      {sit.logged ? today != null && today !== sit.logged && <p className="muted">{fmtAmount(today)} {unit} today in all.</p> : null}
+      {sit.logged ? inAll != null && inAll !== sit.logged && <p className="muted">{fmtAmount(inAll)} {unit} {day === todayISO() ? "today" : `on ${medDate(day)}`} in all.</p> : null}
       <button type="button" className="btn primary" autoFocus onClick={onClose}>Close</button>
     </div>
   );

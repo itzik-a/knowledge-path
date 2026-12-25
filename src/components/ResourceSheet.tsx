@@ -38,7 +38,7 @@ export function ResourceSheet({ path, onClose }: { path: string; onClose: () => 
 
   return (
     <Sheet title="Details" onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={save}>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={save}>
         <Field label="Title"><input className="text-input" dir="auto" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
         <Field label="Link"><input className="text-input" type="url" inputMode="url" autoCapitalize="off" spellCheck={false} placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} /></Field>
         <div className="form-row">

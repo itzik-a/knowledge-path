@@ -21,6 +21,7 @@ import { resolve } from "../../shared/index.ts";
 import { kindOf, onlyTags } from "../../shared/vault.ts";
 import { sinkCheckedOn } from "../state/settings";
 import { docHref, go, tagHref } from "../lib/route";
+import { fileText } from "./editor/filetext";
 import { headingSizes, livePreview, type PreviewHost } from "./editor/livePreview";
 import { folding } from "./editor/folding";
 import { blocks } from "./editor/blocks";
@@ -151,8 +152,11 @@ export function openEditorFind(el: HTMLElement): boolean {
   return openSearchPanel(view);
 }
 
-export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label, onInsertReady, onGotoReady, onWhereReady, path, toolbarExtra, formatBar }: {
-  value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; onBlur?: () => void; label?: string;
+export function Editor({ value, fileNow, onChange, placeholder, autoFocus, onBlur, label, onInsertReady, onGotoReady, onWhereReady, path, toolbarExtra, formatBar }: {
+  value: string;
+  /** the file's text as it is now: `value` runs a little behind typing (undefined: no file yet) */
+  fileNow: () => string | undefined;
+  onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; onBlur?: () => void; label?: string;
   /** the file being edited, for commands that need it (/sketch, templates' {{title}}) */
   path?: string;
   /** more buttons for the keyboard bar */
@@ -177,10 +181,10 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
   const fmt = useRef(false);
   fmt.current = !touch && !!formatBar && fmtOn;
   const [menu, setMenu] = useState<Menu | null>(null);
-  const mine = useRef<string[]>([value]);
+  const [file] = useState(() => fileText(value));
   const preview = useRef(new Compartment());
-  const cb = useRef({ onChange, onBlur });
-  cb.current = { onChange, onBlur };
+  const cb = useRef({ onChange, onBlur, fileNow });
+  cb.current = { onChange, onBlur, fileNow };
 
   useEffect(() => {
     const v = new EditorView({
@@ -213,10 +217,8 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
           theme,
           EditorView.updateListener.of((u) => {
             if (u.docChanged) {
-              const text = u.state.doc.toString();
-              mine.current.push(text);
-              if (mine.current.length > 30) mine.current.shift();
-              cb.current.onChange(text);
+              cb.current.onChange(u.state.doc.toString());
+              file.typed(cb.current.fileNow());
             }
             if (u.focusChanged) setFocused(u.view.hasFocus);
             if (touch) setMenu((m) => { const n = menuOf(u.state); return sameMenu(m, n) ? m : n; });
@@ -272,14 +274,13 @@ export function Editor({ value, onChange, placeholder, autoFocus, onBlur, label,
     view.current?.dispatch({ effects: preview.current.reconfigure(reading.editor === "live" ? [livePreview(previewHost(path)), blocks(path)] : []) });
   }, [reading.editor, path]);
 
+  // changed elsewhere (another device, an earlier version put back, an Undo): take it, keeping the cursor about where it was
   useEffect(() => {
     const v = view.current;
-    if (!v || mine.current.includes(value) || v.state.doc.toString() === value) return;
-    // changed elsewhere: take it, keeping the cursor about where it was
-    const head = Math.min(v.state.selection.main.head, value.length);
-    v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: value }, selection: { anchor: head } });
-    mine.current = [value];
-  }, [value]);
+    const text = v && file.take(cb.current.fileNow(), () => v.state.doc.toString());
+    if (!v || text == null) return;
+    v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text }, selection: { anchor: Math.min(v.state.selection.main.head, text.length) } });
+  });
 
   return (
     <>

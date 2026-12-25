@@ -73,7 +73,7 @@ export function TopicPicker({ value, onChange, fixed = [], suggested = [] }: { v
   };
 
   return (
-    <div className="picker">
+    <div className="picker" data-value={value.join("\n")}>
       <div className="chips">
         {value.filter((id) => ix.topics.has(id)).map((id) => (
           <button key={id} type="button" className="chip on" onClick={() => remove(id)} aria-label={`Remove ${ix.topics.get(id)!.name}`}>

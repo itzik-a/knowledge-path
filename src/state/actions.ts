@@ -10,6 +10,7 @@ import { addToLog, endTimerIn, fmtAmount, fmtHours, goalText, habitOf, hoursSinc
 import { recipeBody, setCooked } from "../../shared/recipes.ts";
 import { sinkCheckedOn } from "./settings";
 import { addItems, clearDone, parseShopping, SHOPPING_PATH, type NewItem } from "../../shared/shopping.ts";
+import { medDate } from "../lib/dates";
 import { showToast } from "../lib/toast";
 import { citation } from "../../shared/books.ts";
 import { confirmAsk } from "../lib/confirm";
@@ -131,7 +132,8 @@ export async function removeSuggestions() {
 export const suggestionCount = () => [...getIndex().docs.values()].filter((d) => d.resource?.suggested && d.resource.status === "saved" && !d.body.trim()).length;
 
 // ── notes and journal ─────────────────────────────────────────
-/** A new note. `private`: encrypted in the vault from its very first sync (shared/private.ts). */
+/** A new note. `private`: encrypted in the vault from its very first sync (shared/private.ts). A title its file name
+    can't hold whole (over 100 characters, or with / : ? and the like) is kept as `title:`, as for a saved link. */
 export function createNote(o: { title: string; body?: string; topics?: string[]; folder?: string; private?: boolean; fm?: Record<string, unknown> }): string {
   const title = o.title.trim() || "Untitled";
   // a locked note gets a neutral file name, its title goes in the frontmatter (encrypted in the vault)
@@ -139,7 +141,8 @@ export function createNote(o: { title: string; body?: string; topics?: string[];
   // a template's own properties (tags, type…) first; topics given here join its topics
   const { topics: tplTopics, created: _c, private: _p, title: _t, ...tpl } = o.fm ?? {};
   const topics = [...new Set([...(Array.isArray(tplTopics) ? tplTopics.filter((x): x is string => typeof x === "string") : []), ...(o.topics ?? []).map(topicLink)])];
-  const text = setFrontmatter("", { ...tpl, topics, created: todayISO(), private: o.private || undefined }) + (o.body ?? "");
+  const kept = !o.private && safeName(title) !== title ? title : undefined;
+  const text = setFrontmatter("", { title: kept, ...tpl, topics, created: todayISO(), private: o.private || undefined }) + (o.body ?? "");
   writeFile(path, o.private && title !== "Untitled" ? withTitle(text, title) : text);
   return path;
 }
@@ -308,7 +311,8 @@ export function logSession(path: string, date: string, minutes: number, title: s
   const r = addToLog(body, date, minutes, unit);
   writeFile(path, setBody(c, r.body));
   const total = (r.prev?.amount ?? 0) + minutes;
-  showToast(`${title}: ${fmtAmount(minutes)} ${unit ?? "min"} logged${r.prev?.amount ? ` · ${fmtAmount(total)} ${unit ?? "min"} today` : ""}`, {
+  const today = date === todayISO();
+  showToast(`${title}: ${fmtAmount(minutes)} ${unit ?? "min"} logged${today ? "" : ` on ${medDate(date)}`}${r.prev?.amount ? ` · ${fmtAmount(total)} ${unit ?? "min"} ${today ? "today" : "that day"}` : ""}`, {
     label: "Undo",
     run: () => { const now = readFile(path); if (now != null) writeFile(path, setBody(now, setLogEntry(splitFrontmatter(now).body, date, r.prev ? r.prev.amount : null, unit))); },
   });

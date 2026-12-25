@@ -65,7 +65,7 @@ export function LoanSheet({ loan, onClose, onSaved }: { loan?: Loan; onClose: ()
   const years = f.months / 12;
   return (
     <Sheet title={loan ? `Edit ${loan.name}` : "New loan"} onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={submit} noValidate>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={submit} noValidate>
         <Field label="Name" id="ln-name">
           <input id="ln-name" className="text-input" value={f.name} data-autofocus={!loan || undefined} placeholder="e.g. Mortgage, prime track" onChange={(e) => set("name", e.target.value)} dir="auto" />
         </Field>
@@ -170,7 +170,7 @@ export function PrimeSheet({ onClose }: { onClose: () => void }) {
   }
   return (
     <Sheet title="Prime rate" onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={submit} noValidate>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={submit} noValidate>
         <p className="muted small">When the Bank of Israel moves its rate, prime moves with it. Every prime loan's payment is worked out again from that month, from what's left and the payments still to go.</p>
         <div className="form-row">
           <Field label="New prime rate" id="pr-rate">
@@ -226,7 +226,7 @@ export function LoanBalanceSheet({ loan, month: editing, onClose }: { loan: Loan
   }
   return (
     <Sheet title={editing ? "Edit balance" : "Balance from a statement"} onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={submit} noValidate>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={submit} noValidate>
         <p className="muted small">What the bank says is left after a month's payment. The payments from then on are worked out from it, which keeps the forecast true when the real numbers drift (rounding, fees, an early repayment).</p>
         <div className="form-row">
           <Field label="After the payment of" id="lb-month">

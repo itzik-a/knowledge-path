@@ -125,7 +125,7 @@ export function Glyph({ value, fallback, size = 20, className }: { value?: strin
 /** The sheets' Icon field: a button with the icon now, which opens the grid (`IconPicker`) under the row. */
 export function IconButton({ name, open, onToggle }: { name: IconName; open: boolean; onToggle: () => void }) {
   return (
-    <button type="button" className="icon-choose" aria-expanded={open} aria-label={`Icon: ${name}. Choose another`} onClick={onToggle}>
+    <button type="button" className="icon-choose" data-value={name} aria-expanded={open} aria-label={`Icon: ${name}. Choose another`} onClick={onToggle}>
       <LineIcon name={name} size={22} />
     </button>
   );

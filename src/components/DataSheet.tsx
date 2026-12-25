@@ -10,6 +10,9 @@ import { useGoogleChars, useGoogleKey, useGoogleOn, useGooglePrefs } from "../li
 import { RemindersSection } from "./Reminders";
 import { usePushConfig } from "../lib/push";
 import { confirmAsk } from "../lib/confirm";
+import { keepDraft } from "../lib/draft";
+import { JsonBackup } from "./Backup";
+import { clearClips } from "../lib/cloudTts";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useTheme } from "../lib/theme";
 import { ACCENTS, useAccent } from "../state/appearance";
@@ -19,7 +22,7 @@ import { openSheet } from "../lib/sheets";
 import { showToast } from "../lib/toast";
 import { removeSuggestions, suggestionCount } from "../state/actions";
 import { clearAll } from "../state/db";
-import { allRecords, readFile, useIndex, useVault, writeFiles } from "../state/store";
+import { allRecords, readFile, useIndex, useVault } from "../state/store";
 import { useSyncStatus, type SyncStatus } from "../state/sync";
 import { IconBook, IconCloud, IconCloudOff, IconListen, IconBack, IconBell, IconDownload, IconGrip, IconHome, IconLaptop, IconNext, IconRefresh, IconSearch, IconSliders, IconSpark } from "./Icons";
 import { MacSection } from "./MacSettings";
@@ -355,33 +358,6 @@ function CaptureSection() {
 function MoreSection() {
   useVault();
   const n = suggestionCount();
-  const file = useRef<HTMLInputElement>(null);
-  const [note, setNote] = useState("");
-
-  function exportAll() {
-    const files = Object.fromEntries(allRecords().filter((r) => !r.deleted).map((r) => [r.path, r.content]));
-    const blob = new Blob([JSON.stringify({ app: "knowledge-path", exportedAt: new Date().toISOString(), files }, null, 1)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `knowledge-path-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    setNote("Backup downloaded.");
-  }
-  async function importFile(f?: File) {
-    if (!f) return;
-    try {
-      const j = JSON.parse(await f.text()) as { files?: Record<string, string> };
-      if (!j.files || typeof j.files !== "object") throw new Error("That isn't a Knowledge Hub backup.");
-      const add = Object.entries(j.files).filter(([p, c]) => typeof c === "string" && readFile(p) == null).map(([path, content]) => ({ path, content }));
-      const differ = Object.entries(j.files).filter(([p, c]) => readFile(p) != null && readFile(p) !== c).length;
-      if (!(await confirmAsk({ title: `Add ${add.length} files from the backup?`, body: differ ? `${differ} files that are here with other text are left as they are.` : undefined, ok: "Add", danger: false }))) return;
-      writeFiles(add);
-      setNote(`Added ${add.length} files.`);
-    } catch (x) { setNote((x as Error).message); }
-    finally { if (file.current) file.current.value = ""; }
-  }
-
   return (
     <section className="dlg-section" aria-labelledby="more-title">
       <h3 id="more-title">Backup and more</h3>
@@ -392,17 +368,13 @@ function MoreSection() {
           <button type="button" className="btn ghost sm" onClick={() => void removeSuggestions()}>Delete them</button>
         </div>
       )}
-      <p className="muted small">A backup is one JSON file with every note, for Files or iCloud Drive. The sync service keeps earlier versions too (Versions… in a note's menu).</p>
-      <div className="dlg-actions row">
-        <button type="button" className="btn" onClick={exportAll}>Export backup</button>
-        <button type="button" className="btn ghost" onClick={() => file.current?.click()}>Import backup</button>
-        <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => void importFile(e.target.files?.[0])} />
-      </div>
-      {note && <p className="small" role="status">{note}</p>}
+      <JsonBackup />
       <button type="button" className="text-btn danger-text" onClick={async () => {
         const dirty = allRecords().filter((r) => r.dirty).length;
         if (!(await confirmAsk({ title: "Clear this device and start over?", body: dirty ? `${dirty} changes haven't reached the vault yet and would be lost.` : "The vault on the sync service isn't touched: this device gets it again on the next sync.", ok: "Clear" }))) return;
         await clearAll();
+        keepDraft(null);
+        await clearClips(); // Google's clips are kept with the words they say
         location.reload();
       }}>Clear this device</button>
     </section>

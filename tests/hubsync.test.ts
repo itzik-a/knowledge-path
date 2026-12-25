@@ -183,6 +183,38 @@ describe("two devices through the sync service", () => {
     expect((await svc.open(k))["Notes/Race.md"]).toBe("ONE\nTWO\n");
   });
 
+  it("a name with half an emoji in it is mended to one file with a name that opens, on both", async () => {
+    const svc = new FakeService();
+    const k = await keysFrom(newMaster());
+    const mac = await device(svc, k);
+    mac.s.writeFile("Notes/Party \uD83C.md", "the text\n");
+    await mac.sync(); // as an older version made it: the name travels as it is
+    const phone = await device(svc, k);
+    await phone.sync();
+    const party = (d: typeof mac) => d.s.allRecords().filter((r) => !r.deleted && r.path.startsWith("Notes/Party")).map((r) => [r.path, r.content]);
+    expect(party(phone)).toEqual([["Notes/Party \uD83C.md", "the text\n"]]);
+    // both open with the new version, and sync
+    expect([mac.s.mendNames(), phone.s.mendNames()]).toEqual([1, 1]);
+    await mac.sync(); await phone.sync(); await mac.sync();
+    expect(party(mac)).toEqual([["Notes/Party.md", "the text\n"]]);
+    expect(party(phone)).toEqual(party(mac));
+  });
+
+  it("and with an edit to the old name from a device not updated yet, both texts stay", async () => {
+    const svc = new FakeService();
+    const k = await keysFrom(newMaster());
+    const mac = await device(svc, k);
+    mac.s.writeFile("Notes/Party \uD83C.md", "the text\n");
+    await mac.sync();
+    await svc.put(k, "Notes/Party \uD83C.md", "the text\nand a line\n");
+    mac.s.mendNames();
+    await mac.sync(); // the edit comes back under the old name…
+    expect(mac.s.mendNames()).toBe(1); // …and is mended after the sync
+    await mac.sync();
+    const held = Object.entries(await svc.open(k)).filter(([p]) => p.startsWith("Notes/Party")).sort();
+    expect(held).toEqual([["Notes/Party 2.md", "the text\nand a line\n"], ["Notes/Party.md", "the text\n"]]);
+  });
+
   it("removes on the other device, and a removal there removes here", async () => {
     const svc = new FakeService();
     const k = await keysFrom(newMaster());

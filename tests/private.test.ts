@@ -1,7 +1,7 @@
 /* Private notes: the encrypted block (Meld Encrypt's inline v3 format) and whole files in and out. */
 import { describe, expect, it } from "vitest";
 import { parseDoc } from "../shared/index.ts";
-import { decryptText, encryptText, isLockedName, isPrivate, lockedNameFor, newLockedName, withTitle, isSealed, isSealedSketch, makeCodec, openFile, openSketch, sealedPayload, sealFile, sealSketch } from "../shared/private.ts";
+import { decryptText, encryptText, isLockedName, isPrivate, newLockedName, withTitle, isSealed, isSealedSketch, makeCodec, openFile, openSketch, sealedPayload, sealFile, sealSketch } from "../shared/private.ts";
 import { INK, parseSketch, serializeSketch } from "../shared/sketch.ts";
 
 const note = "---\nprivate: true\ncreated: 2026-11-23\n---\n# שלום and hello\n\n[[Stoicism]] #secret\n";
@@ -108,13 +108,10 @@ describe("hidden titles", () => {
     expect(withTitle("Just text\n", undefined)).toBe("Just text\n");
     expect(withTitle("Just text\n", "T")).toBe('---\ntitle: "T"\n---\nJust text\n');
   });
-  it("neutral names: random for a new note; for an existing one the same on every device, but only with the passphrase", async () => {
+  it("neutral names are random", () => {
     expect(isLockedName(newLockedName())).toBe(true);
+    expect(newLockedName()).not.toBe(newLockedName());
     expect(isLockedName("Locked notes about piano")).toBe(false);
-    const a = await lockedNameFor("Notes/Japanese piano pieces.md", "pw-12345");
-    expect(isLockedName(a)).toBe(true);
-    expect(await lockedNameFor("Notes/Japanese piano pieces.md", "pw-12345")).toBe(a);
-    expect(await lockedNameFor("Notes/Japanese piano pieces.md", "other")).not.toBe(a);
   });
   it("a title typed on a device that can't encrypt it is held back", async () => {
     const sealed = await sealFile(locked, "pw-12345");

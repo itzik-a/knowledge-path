@@ -186,7 +186,7 @@ window.__checks = function (o) {
     if (!inFront(el) || !ownText(el) || !visible(el) || el.closest("button:disabled, [aria-disabled=true], .cm-editor, mark")) continue;
     const s = cs(el);
     let fg = rgba(s.color);
-    if (!fg) continue;
+    if (!fg || !fg[3]) continue; // (transparent: there only to be selected, over a PDF's page)
     let op = 1;
     for (let e = el; e && e.nodeType === 1; e = e.parentElement) op *= +cs(e).opacity;
     if (op < 0.6) continue; // dimmed on purpose (disabled-looking)

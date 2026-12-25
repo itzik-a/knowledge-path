@@ -1,6 +1,7 @@
 /* Words (PLAN.md §27; DOM- and Node-free, tests in tests/words.test.ts): the languages, what's typed to look a word
    up ("def kot", "tr cat to greek"), Wiktionary's answer read into entries, and a word as a flashcard line for a
    per-language note's `## Cards`. Fetching is src/lib/wiktionary.ts; Claude and saving are src/state/words.ts. */
+import { charOf } from "./entities.ts";
 
 // ── languages ────────────────────────────────────────────────────────────────
 
@@ -142,7 +143,7 @@ export function plainText(html: string): string {
     .replace(/<span class="mw-empty-elt"[\s\S]*?<\/span>/gi, "")
     .replace(/<[^>]+>/g, "")
     .replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) => {
-      if (e[0] === "#") { const n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); return Number.isFinite(n) ? String.fromCodePoint(n) : m; }
+      if (e[0] === "#") return charOf(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
       return ENTITIES[e.toLowerCase()] ?? m;
     })
     .replace(/\s+/g, " ")

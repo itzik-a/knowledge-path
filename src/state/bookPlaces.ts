@@ -1,5 +1,6 @@
 /* Where I am in each EPUB (PLAN.md §45): `.hub/books/places.json` (shared/epubs.ts), synced, one book a line,
-   merged by the latest. A page turn changes it here at once (so reopening finds it) and writes the file at most every
+   merged by the latest. Only moving in a book changes it: until 2026-12-25 opening one did too, so a device that hadn't
+   heard yet how far another had got sent it back. A page turn changes it here at once (so reopening finds it) and writes the file at most every
    few seconds and on closing, so turning pages doesn't send a sync each time. Closing also moves the book page's
    `progress:` (whole per cent) and its status to In progress when it was Saved or Up next. */
 import { PLACES_PATH, readPlaces, writePlaces, type Place } from "../../shared/epubs.ts";
@@ -15,9 +16,9 @@ export function placeOf(epub: string): Place | undefined {
   return pending.get(epub) ?? readPlaces(readFile(PLACES_PATH))[epub];
 }
 
-/** A new place: kept now, written soon. */
-export function setPlace(epub: string, p: Omit<Place, "at">) {
-  pending.set(epub, { ...p, at: Date.now() });
+/** A new place, moved to at `at` (a new text size a while after still has the time of the move): kept now, written soon. */
+export function setPlace(epub: string, p: Omit<Place, "at">, at: number) {
+  pending.set(epub, { ...p, at });
   clearTimeout(timer);
   timer = window.setTimeout(flushPlaces, WRITE_MS);
 }

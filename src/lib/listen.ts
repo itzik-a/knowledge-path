@@ -1,14 +1,15 @@
 /* Listen (PLAN.md §16, milestone 58): the browser's own speech reads a page aloud, a paragraph at a time, so it's free,
    works offline and sends nothing anywhere; with Google voices switched on (PLAN.md §29, src/lib/cloudTts.ts) each piece
-   is a Google clip instead, the next one fetched while one plays, and any failure reads on with the device's voice. One session at a time, kept here (not in React), so it goes on while I move
-   around the app; the dock (components/Listen.tsx) shows it. The paragraphs are read from the page's rendered text
+   is a Google clip instead, the next one fetched while one plays, and any failure reads on with the device's voice.
+   A locked page is only ever read by a voice of the device itself (`onDevice`). One session at a time, kept here (not in
+   React), so it goes on while I move around the app; the dock (components/Listen.tsx) shows it. The paragraphs are read from the page's rendered text
    (`collectBlocks`): each block's own text, in order; the one being read is marked with the CSS Custom Highlight API
    (`::highlight(kp-listen)`), so the page's DOM never changes. Where I stopped is kept per file per device
    (localStorage `knowledgePath.listenPlace`), and the speed and a voice per language too (`knowledgePath.listen`).
    Pausing cancels the speech and starts the paragraph's piece again on resume: speechSynthesis.pause() is unreliable. */
 import { useSyncExternalStore } from "react";
 import { bodyBlocks, speechChunks, speechLang, speechText, type SpeechLang } from "../../shared/speech.ts";
-import { googleOn, playCloud, prefetchCloud, setCloudRate, stopCloud } from "./cloudTts";
+import { clearClips, forgetClips, googleOn, playCloud, prefetchCloud, setCloudRate, stopCloud } from "./cloudTts";
 import { showToast } from "./toast";
 
 /** `lines`: in a note read from its text (the editor), the lines it's on (0-based, inclusive). */
@@ -24,6 +25,8 @@ export interface ListenState {
   i: number;
   playing: boolean;
   rate: number;
+  /** a locked page: only this device's own voices, nothing goes to Google */
+  onDevice?: boolean;
 }
 
 export interface ListenPrefs { rate: number; voice: Partial<Record<SpeechLang, string>> }
@@ -44,7 +47,7 @@ let gen = 0;
 let cloudFailed = false;
 /** Google takes longer pieces (up to 5000 bytes a request): fewer requests, and sentences flow */
 const CLOUD_PIECE = 1200;
-const useCloud = () => googleOn() && !cloudFailed;
+const useCloud = () => googleOn() && !cloudFailed && !state?.onDevice;
 const piecesOf = (text: string) => speechChunks(text, useCloud() ? CLOUD_PIECE : 220);
 const listeners = new Set<() => void>();
 const emit = () => { listeners.forEach((l) => l()); };
@@ -92,6 +95,15 @@ if (canListen()) { loadVoices(); synth()!.addEventListener?.("voiceschanged", lo
 /** This device's voices for a language. */
 export function voicesFor(lang: SpeechLang): SpeechSynthesisVoice[] {
   return voices.filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith(lang === "he" ? "he" : "en") || (lang === "he" && v.lang.toLowerCase().startsWith("iw")));
+}
+/** The voice to read with: the one chosen for the language, else the browser's own choice (undefined). For a locked page
+    never one that speaks over the network (Chrome lists Google's beside the device's). */
+function voiceTo(lang: SpeechLang, onDevice?: boolean): SpeechSynthesisVoice | undefined {
+  const all = voicesFor(lang);
+  const chosen = prefs.voice[lang] ? all.find((v) => v.voiceURI === prefs.voice[lang]) : undefined;
+  if (!onDevice || all.every((v) => v.localService)) return chosen;
+  const own = all.filter((v) => v.localService);
+  return chosen?.localService ? chosen : own.find((v) => v.default) ?? own[0];
 }
 export const useVoices = () => useSyncExternalStore((l) => { voiceListeners.add(l); return () => { voiceListeners.delete(l); }; }, () => voices);
 const LANG_TAG: Record<SpeechLang, string> = { he: "he-IL", en: "en-US" };
@@ -151,8 +163,7 @@ function speak() {
   const block = state.blocks[state.i];
   if (!block) return finish();
   const pieces = piecesOf(block.text);
-  const voiceId = prefs.voice[block.lang];
-  const voice = voiceId ? voicesFor(block.lang).find((v) => v.voiceURI === voiceId) : undefined;
+  const voice = voiceTo(block.lang, state.onDevice);
   const next = () => { if (my !== gen) return; chunk++; say(); };
   const onDevice = (text: string) => {
     const u = new SpeechSynthesisUtterance(text);
@@ -201,8 +212,9 @@ function finish() {
 /** The blocks of a note's text (the editor's pages, which draw only what's on screen, so their DOM can't be read). */
 export const textBlocks = (body: string, skipHighlights?: boolean) => ({ els: [] as HTMLElement[], nodes: [] as Text[][], blocks: bodyBlocks(body, { skipHighlights }) as Block[] });
 
-/** Start reading `root`, or a note's text `body` (from where I stopped, or `from`). Call it from a tap: iOS speaks only after one. */
-export function startListen(opts: { key: string; title: string; href: string; root?: HTMLElement | null; body?: string; from?: number }): boolean {
+/** Start reading `root`, or a note's text `body` (from where I stopped, or `from`), `onDevice` for a locked page. Call it
+    from a tap: iOS speaks only after one. */
+export function startListen(opts: { key: string; title: string; href: string; root?: HTMLElement | null; body?: string; from?: number; onDevice?: boolean }): boolean {
   if (!canListen()) return false;
   const got = opts.body != null ? textBlocks(opts.body) : opts.root ? collectBlocks(opts.root) : null;
   if (!got) return false;
@@ -212,7 +224,7 @@ export function startListen(opts: { key: string; title: string; href: string; ro
   chunk = 0;
   cloudFailed = false;
   const i = Math.min(opts.from ?? placeOf(opts.key, got.blocks.length) ?? 0, got.blocks.length - 1);
-  state = { key: opts.key, title: opts.title, href: opts.href, blocks: got.blocks, i, playing: true, rate: prefs.rate };
+  state = { key: opts.key, title: opts.title, href: opts.href, blocks: got.blocks, i, playing: true, rate: prefs.rate, onDevice: opts.onDevice };
   emit(); mark(); speak();
   return true;
 }
@@ -278,6 +290,19 @@ export function stopListen(keepPlace = true) {
   chunk = 0;
   unmark();
   emit();
+}
+
+/** A page was locked: stop reading it, and forget where I stopped and the Google clips made of its text (each is kept
+    with the words it says). */
+export function forgetListen(key: string, body: string) {
+  if (state?.key === key) stopListen(false);
+  savePlace(key, null, 0);
+  void forgetClips(new Set(bodyBlocks(body).flatMap((b) => speechChunks(b.text, CLOUD_PIECE))));
+}
+/** The device was locked: nothing of a locked page is left to hear. */
+export function forgetAllListen() {
+  if (state?.onDevice) stopListen(false);
+  void clearClips();
 }
 
 /** Restart the current reading from its first paragraph. */

@@ -228,7 +228,7 @@ function KeepSheet({ entries, topics, onClose, onDone }: { entries: Entry[]; top
   const keep = (el: HTMLElement) => { keepEntries(entries, chosen); onDone(); closeSheet(el); };
   return (
     <Sheet title={entries.length === 1 ? "Keep" : `Keep ${entries.length}`} onClose={onClose}>
-      <div className="form-grid">
+      <div className="form-grid" data-unsaved="save">
         {entries.length === 1
           ? <p className="keep-title" dir="auto"><b>{entries[0].title}</b></p>
           : <ul className="keep-list">{entries.slice(0, 6).map((e) => <li key={e.id} dir="auto">{e.title}</li>)}{entries.length > 6 && <li className="muted">and {entries.length - 6} more</li>}</ul>}
@@ -237,7 +237,7 @@ function KeepSheet({ entries, topics, onClose, onDone }: { entries: Entry[]; top
           <TopicPicker value={chosen} onChange={setChosen} suggested={suggested} />
           <span className="muted small">{entries.length === 1 ? "It becomes" : "They become"} a saved link with the feed's excerpt; the article is fetched as for any link. Without a topic, {entries.length === 1 ? "it waits" : "they wait"} in To file.</span>
         </div>
-        <button type="button" className="btn primary" onClick={(e) => keep(e.currentTarget)}>{chosen.length ? `Keep under ${chosen.length === 1 ? ix.topics.get(chosen[0])?.name ?? "1 topic" : `${chosen.length} topics`}` : "Keep without a topic"}</button>
+        <button type="button" className="btn primary" data-save onClick={(e) => keep(e.currentTarget)}>{chosen.length ? `Keep under ${chosen.length === 1 ? ix.topics.get(chosen[0])?.name ?? "1 topic" : `${chosen.length} topics`}` : "Keep without a topic"}</button>
       </div>
     </Sheet>
   );

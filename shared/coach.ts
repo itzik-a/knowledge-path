@@ -148,7 +148,8 @@ export function cleanFeedback(kind: CoachKind, f: FeedbackOut): FeedbackOut {
 // ── the file ─────────────────────────────────────────────────
 export const FEEDBACK_DIR = ".hub/writing/feedback";
 export interface Round { at: string; model?: string; self?: Record<string, number>; result?: CoachOut }
-export interface FeedbackFile { kind: CoachKind; title: string; rounds: Round[] }
+/** `private`: the piece is locked, so this is too (it quotes the piece; shared/private.ts seals it). */
+export interface FeedbackFile { kind: CoachKind; title: string; rounds: Round[]; private?: boolean }
 export const MAX_ROUNDS = 30;
 
 /** The key a piece's feedback file goes by: a journal day's date, else the piece's `id:`. */
@@ -165,7 +166,7 @@ export function readFeedback(text: string | undefined): FeedbackFile | undefined
 /** One round a line, so two devices' rounds merge line by line. */
 export function writeFeedback(f: FeedbackFile): string {
   const rounds = f.rounds.slice(-MAX_ROUNDS);
-  return `{"kind":${JSON.stringify(f.kind)},"title":${JSON.stringify(f.title)},"rounds":[\n${rounds.map((r) => JSON.stringify(r)).join(",\n")}\n]}\n`;
+  return `{${f.private ? '"private":true,' : ""}"kind":${JSON.stringify(f.kind)},"title":${JSON.stringify(f.title)},"rounds":[\n${rounds.map((r) => JSON.stringify(r)).join(",\n")}\n]}\n`;
 }
 
 // ── from feedback to a rewrite (PLAN.md §57) ─────────────────

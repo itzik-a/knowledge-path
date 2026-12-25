@@ -1,14 +1,17 @@
 /* Explain a passage (PLAN.md §16, milestone 60; the prompt and the kept callout are shared/explain.ts): only from this
-   device, with its own Claude key (the model chosen for Explain, Sonnet 5.5 by default; streamed). Keeping an answer
+   device, with its own Claude key (the model chosen for Explain, Sonnet 5.5 by default; streamed), and never from a
+   locked page. Keeping an answer
    puts it in the page's notes as a callout, or with the highlight as its comment. */
 import { EXPLAIN_SYSTEM, asComment, explainBlock, explainPrompt, withExplanation, type ExplainInput } from "../../shared/explain.ts";
 import { addHighlight as addHl, setBody, setFrontmatter, splitFrontmatter } from "../../shared/vault.ts";
 import { claudeClient, claudeError, modelFor, recordSpend } from "../lib/claude";
 import { showToast } from "../lib/toast";
-import { readFile, writeFile } from "./store";
+import { isLocked, readFile, writeFile } from "./store";
 
-/** Ask from this device; `onText` gets the answer as it comes. Resolves to the whole answer and what it cost. */
-export async function explainHere(x: ExplainInput, onText: (soFar: string) => void, signal?: AbortSignal): Promise<{ answer: string; usd: number; model: string }> {
+/** Ask from this device about a passage on the page `path`; `onText` gets the answer as it comes. Resolves to the whole
+    answer and what it cost. */
+export async function explainHere(path: string, x: ExplainInput, onText: (soFar: string) => void, signal?: AbortSignal): Promise<{ answer: string; usd: number; model: string }> {
+  if (isLocked(path)) throw new Error("Locked notes aren't sent to Claude");
   const { client, Anthropic } = await claudeClient();
   const model = modelFor("explain");
   try {

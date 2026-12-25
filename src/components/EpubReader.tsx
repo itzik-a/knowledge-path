@@ -16,7 +16,7 @@
    tap turns to the match, marked (`::highlight(kp-epub-find)`), and the footer then steps through them (⌘G, ⇧⌘G).
    A footnote link opens its note in a pop-up by the link (`footnoteOf`), with Go to the note for the whole page. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { chapterLink, chapterOf, epubOf, fragOf, pathOf, progressOf } from "../../shared/epubs.ts";
+import { chapterLink, chapterOf, epubOf, firstWordOn, fragOf, pathOf, progressOf } from "../../shared/epubs.ts";
 import { cleanSelection, rangesFor } from "../../shared/pdfs.ts";
 import { parseHighlights } from "../../shared/vault.ts";
 import { addHighlight } from "../state/actions";
@@ -58,7 +58,10 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [toc, setToc] = useState(false);
   const [back, setBack] = useState<Pos[]>([]);
-  // where to land once a chapter is laid out: a character, the last page, or an element's id
+  // the place I'm at, or on my way to: a character, the last page, an element's id, a quote. Only moving in the book
+  // changes it; a new size or type, a picture or a font that comes late, lays the chapter out again and lands on it again.
+  // (Until 2026-12-25 they went by the page shown, measured in the new layout: a picture that came while a book was
+  // opening left it a page early, and turning the phone kept the page's number, not its words.)
   const land = useRef<{ char?: number; last?: boolean; frag?: string; quote?: string }>({});
   const urls = useRef(new Map<string, string>());
   const [dlgEl, setDlgEl] = useState<HTMLDialogElement | null>(null);
@@ -142,17 +145,22 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
     return Number.MAX_SAFE_INTEGER;
   }, [textNodes, pageOfX]);
 
+  /** The first word on page `p`: inside a paragraph when one runs over from the page before (a long one can fill pages,
+      and the next one's start would be further on than I am). */
   const charOfPage = useCallback((p: number) => {
-    let acc = 0;
+    const on = (t: Text, i: number) => { const r = rectAt(t, i); return !!r && pageOfX(r) >= p; };
+    let acc = 0, before: { t: Text; at: number } | null = null; // the last text that starts on an earlier page
+    const over = () => { const i = before ? firstWordOn(before.t.data, (n) => on(before!.t, n)) : -1; return i < 0 ? -1 : before!.at + i; };
     for (const t of textNodes()) {
       const i = t.data.search(/\S/);
       if (i >= 0) {
-        const rect = rectAt(t, i);
-        if (rect && pageOfX(rect) >= p) return acc + i;
+        if (on(t, i)) { const o = over(); return o < 0 ? acc + i : o; }
+        before = { t, at: acc };
       }
       acc += t.length;
     }
-    return acc;
+    const o = over();
+    return o < 0 ? acc : o;
   }, [textNodes, pageOfX]);
 
   // ── laying out a chapter ──
@@ -193,6 +201,9 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
     return u;
   }, [book]);
 
+  const relayout = useRef(layout);
+  relayout.current = layout;
+
   // a chapter's HTML goes in (pictures from inside the EPUB), then it's laid out
   useLayoutEffect(() => {
     const b = box.current;
@@ -201,25 +212,21 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
     for (const img of b.querySelectorAll<HTMLImageElement>("img[data-src]")) {
       const u = srcOf(img.dataset.src!);
       if (u) img.src = u;
-      // a picture changes the layout when it arrives: keep the same words on screen
-      img.addEventListener("load", () => { land.current = { char: charOfPage(pgRef.current) }; layout(); }, { once: true });
+      // a picture changes the layout when it arrives
+      img.addEventListener("load", () => relayout.current(), { once: true });
     }
     layout();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book, chapterData]);
 
-  // a new size or type: the same words stay on screen
   const pgRef = useRef(pg);
   pgRef.current = pg;
-  const firstSize = useRef(true);
+  // a new size or type
   useLayoutEffect(() => {
-    if (!chapterData || !boxW) return;
-    if (firstSize.current) { firstSize.current = false; layout(); return; }
-    land.current = { char: charOfPage(pgRef.current) };
-    layout();
+    if (chapterData && boxW) layout();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boxW, size.h, cols, reading.font, reading.size, reading.spacing, reading.align]);
-  useEffect(() => { void document.fonts?.ready.then(() => { if (box.current) { land.current = { char: charOfPage(pgRef.current) }; layout(); } }); }, [layout, charOfPage]);
+  useEffect(() => { void document.fonts?.ready.then(() => { if (box.current) layout(); }); }, [layout]);
 
   // the box must stay on its page (a drag-selection or the browser's find would scroll it)
   useEffect(() => {
@@ -232,11 +239,13 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
 
   // ── where I am ──
   const lengths = useMemo(() => book?.spine.map((s) => s.size) ?? [], [book]);
-  const char = useMemo(() => (chapterData && box.current ? charOfPage(pg) : 0), [chapterData, pg, pages, charOfPage]); // eslint-disable-line react-hooks/exhaustive-deps
+  const char = useMemo(() => (chapterData && box.current ? land.current.char ?? charOfPage(pg) : 0), [chapterData, pg, pages, charOfPage]); // eslint-disable-line react-hooks/exhaustive-deps
   const progress = book && ch >= 0 ? progressOf(lengths, ch, char) : 0;
+  /** when I last moved in the book since opening it (a page, the contents, a link, a search); 0: not yet */
+  const moved = useRef(0);
   useEffect(() => {
-    if (!epub || !book || ch < 0) return;
-    setPlace(epub, { chapter: ch, char, progress });
+    if (!epub || !book || ch < 0 || !moved.current) return;
+    setPlace(epub, { chapter: ch, char, progress }, moved.current);
   }, [epub, book, ch, char, progress]);
   useEffect(() => {
     if (!epub) return;
@@ -294,17 +303,19 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
     if (!book) return;
     setNote(null);
     const p = pgRef.current + dir;
-    if (p >= 0 && p < pages) { goPage(p); return; }
+    if (p >= 0 && p < pages) { moved.current = Date.now(); land.current = { char: charOfPage(p) }; goPage(p); return; }
     const to = nextLinear(ch, dir);
     if (to < 0) return;
+    moved.current = Date.now();
     land.current = dir > 0 ? {} : { last: true };
     setCh(to);
-  }, [book, pages, ch, goPage]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [book, pages, ch, goPage, charOfPage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goTo = useCallback((href: string, remember = true) => {
     if (!book) return;
     const i = spineIndexOf(book, href);
     if (i < 0) return;
+    moved.current = Date.now();
     if (remember) setBack((s) => [...s, { ch, char }]);
     const frag = fragOf(href);
     land.current = frag ? { frag } : {};
@@ -315,6 +326,7 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
   const goBack = () => {
     const last = back[back.length - 1];
     if (!last) return;
+    moved.current = Date.now();
     setBack((s) => s.slice(0, -1));
     land.current = { char: last.char };
     if (last.ch === ch) layout(); else setCh(last.ch);
@@ -331,6 +343,7 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
   const goToHit = useCallback((i: number) => {
     const h = search.hits[i];
     if (!h || !book) return;
+    moved.current = Date.now();
     if (!searchBack.current) { setBack((s) => [...s, { ch, char }]); searchBack.current = true; }
     setHitAt(i);
     setFound({ ch: h.ch, start: h.start, end: h.end });

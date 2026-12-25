@@ -1,6 +1,7 @@
-/* Every change to the app state goes through here. Each edit stamps the item's `updatedAt`, which sync merges by.
+/* Every change to the app state goes through here. Each edit stamps the item's `updatedAt`, which sync merges by; what
+   the app adds by itself (a recurring item's payment, a loan's, the day's dollar rate) never counts as newer than an edit.
    Deletes are soft (`deletedAt`) with an Undo toast. Editing an example makes it yours (drops `example`). */
-import { addMonths, monthDiff, monthEnd, monthOf, todayStr } from "../lib/dates";
+import { addMonths, dateStr, monthDiff, monthEnd, monthOf, todayStr } from "../lib/dates";
 import { showToast } from "../lib/toast";
 import { uid } from "../lib/uid";
 import { schedule } from "../lib/loan";
@@ -283,24 +284,41 @@ export function nextDue(r: Recurring, today = todayStr()): string | undefined {
 export const dueIn = (r: Recurring, ym: string, after = "") =>
   dueDates(r, monthEnd(ym)).filter((x) => x.date.startsWith(ym) && x.date > after).map((x) => x.date);
 
+/** The stamp of a transaction a recurring item adds: below 1, so an edit or a removal wins over it in every merge, and
+    higher the newer the item it's from, so of two devices' the one that knew the item's last change wins. Until
+    2026-12-25 it was the time it was added: Finance opened on a device that hadn't synced yet put a payment corrected
+    or removed on another one back. */
+const addedBy = (r: Recurring) => r.updatedAt / 1e13;
+
 /** Add the transactions recurring items are due for. Ids are fixed (`r_<id>_<period>`), so two devices
     add the same ones, and a deleted one stays deleted. Called on start, after sync and after edits. */
-export function applyRecurring() {
+export function applyRecurring(today = todayStr()) {
   const s = getState();
-  const have = new Set(s.txns.map((t) => t.id));
-  const add: Txn[] = [];
-  for (const r of liveRecurring(s)) {
-    for (const { key, date } of dueDates(r)) {
-      const id = `r_${r.id}_${key}`;
-      if (have.has(id)) continue;
-      add.push({
+  const have = new Map(s.txns.filter((t) => t.recurringId).map((t) => [t.id, t]));
+  const put: Txn[] = [];
+  for (const r of s.recurring) {
+    const stamp = addedBy(r), changed = dateStr(new Date(r.updatedAt));
+    // it came due after the item's last change, but a device that didn't know of that added it from what the item was
+    const stale = (t: Txn) => t.updatedAt < stamp && t.date > changed;
+    const due = new Map((r.deletedAt ? [] : dueDates(r, today)).map(({ key, date }) => [`r_${r.id}_${key}`, date]));
+    for (const [id, date] of due) {
+      const was = have.get(id);
+      if (was && !stale(was)) continue;
+      put.push({
         id, kind: r.kind, date, amount: r.amount, currency: r.currency, categoryId: r.categoryId, sourceId: r.sourceId,
-        note: r.note, recurringId: r.id, ...(r.example ? { example: true, updatedAt: 0 } : { updatedAt: Date.now() }),
+        note: r.note, recurringId: r.id, ...(r.example ? { example: true } : {}), updatedAt: stamp,
       });
     }
+    for (const t of have.values()) {
+      if (t.recurringId === r.id && !t.deletedAt && !due.has(t.id) && t.date <= today && stale(t)) put.push({ ...t, deletedAt: r.updatedAt, updatedAt: stamp });
+    }
   }
-  if (add.length) update((d) => { d.txns.push(...add); });
-  applyLoans();
+  if (put.length) {
+    update((d) => {
+      for (const t of put) { const at = d.txns.findIndex((x) => x.id === t.id); if (at < 0) d.txns.push(t); else d.txns[at] = t; }
+    });
+  }
+  applyLoans(today);
 }
 
 // ── loans ─────────────────────────────────────────────────────
@@ -364,30 +382,35 @@ export function deletePrime(from: string) {
 /** Keep each loan's payments in Cash flow in step with its schedule: every payment due by today, from the loan's
     `addFrom` month, is an expense with the id `l_<loan id>_<YYYY-MM>` (so two devices write the same ones), updated
     when the schedule changes (a new prime rate, a statement, an edit) and removed when it no longer has that month.
-    A payment removed from Cash flow by hand stays removed. Called with applyRecurring() and after loan changes. */
+    They're stamped 0: every device works them out again after each merge, and a payment removed from Cash flow by hand
+    stays removed, also when another device adds it before it has synced. Called with applyRecurring() and after loan
+    changes. */
 export function applyLoans(today = todayStr()) {
   const s = getState();
   const want = new Map<string, Txn>();
+  const later = new Set<string>(); // due on a day that hasn't begun here: a device in another time zone may have added it
   for (const l of liveLoans(s)) {
     for (const r of schedule(l, s.settings.prime)) {
-      if (r.date > today || r.month < l.addFrom) continue;
+      if (r.month < l.addFrom) continue;
       const id = `l_${l.id}_${r.month}`;
+      if (r.date > today) { later.add(id); continue; }
       want.set(id, { id, kind: "expense", date: r.date, amount: r.payment, currency: l.currency, categoryId: l.categoryId, note: l.name, loanId: l.id, interest: r.interest, updatedAt: 0 });
     }
   }
   const same = (a: Txn, b: Txn) => a.date === b.date && a.amount === b.amount && a.currency === b.currency && a.categoryId === b.categoryId && a.note === b.note && a.interest === b.interest;
   const have = new Map(s.txns.filter((t) => t.loanId).map((t) => [t.id, t]));
+  const gone = (t: Txn) => !!t.loanId && !t.deletedAt && !want.has(t.id) && !later.has(t.id);
   const changes = [...want.values()].some((t) => !have.has(t.id) || (!have.get(t.id)!.deletedAt && !same(have.get(t.id)!, t)))
-    || [...have.values()].some((t) => !t.deletedAt && !want.has(t.id));
+    || [...have.values()].some(gone);
   if (!changes) return;
   update((d) => {
     const now = Date.now();
     for (const [id, t] of want) {
       const at = d.txns.findIndex((x) => x.id === id);
-      if (at < 0) d.txns.push({ ...t, updatedAt: now });
-      else if (!d.txns[at].deletedAt && !same(d.txns[at], t)) d.txns[at] = { ...t, updatedAt: now };
+      if (at < 0) d.txns.push(t);
+      else if (!d.txns[at].deletedAt && !same(d.txns[at], t)) d.txns[at] = t;
     }
-    for (const t of d.txns) if (t.loanId && !t.deletedAt && !want.has(t.id)) { t.deletedAt = now; t.updatedAt = now; }
+    for (const t of d.txns) if (gone(t)) { t.deletedAt = now; t.updatedAt = now; }
   });
 }
 
@@ -397,12 +420,12 @@ export function setSettings(fn: (s: Settings) => void) {
   update((d) => { fn(d.settings); d.settings.updatedAt = Date.now(); });
 }
 
+/** The dollar rate: mine (then it's no longer kept fresh), or the day's from the rate service, which isn't a change of
+    the settings: it's merged by `rateAt` (lib/merge.ts), so it takes nothing set on another device with it. */
 export function setRate(usdIls: number, fromService = false) {
-  setSettings((s) => {
-    s.usdIls = Math.round(usdIls * 10_000) / 10_000;
-    if (fromService) s.rateAt = Date.now();
-    else s.rateAuto = false;
-  });
+  const rate = Math.round(usdIls * 10_000) / 10_000;
+  if (fromService) update((d) => { d.settings.usdIls = rate; d.settings.rateAt = Date.now(); });
+  else setSettings((s) => { s.usdIls = rate; s.rateAuto = false; });
 }
 
 // ── examples ──────────────────────────────────────────────────

@@ -7,6 +7,7 @@ import { useSyncExternalStore } from "react";
 import { todayISO } from "../../shared/vault.ts";
 import { playThroughSilentSwitch, primeBell, ringBell, unlockAudio, type BellVolume } from "../lib/bell";
 import { logSession } from "./actions";
+import { getSnapshot } from "./store";
 
 export interface Sit {
   path: string;
@@ -81,14 +82,19 @@ export function resumeSit() {
   if (sit?.paused != null) set({ ...sit, pausedMs: sit.pausedMs + Date.now() - sit.paused, paused: undefined });
 }
 
+/** The minutes go on the day it ended: a session that ends while the app is closed is found the next time it opens,
+    which can be another day (until 2026-12-25 they went on that one). */
+const log = (s: Sit, doneAt: number, minutes: number) => logSession(s.path, todayISO(new Date(doneAt)), minutes, s.title);
+
 /** End now: log the minutes sat (if at least one), or stop without logging. */
-export function endSit(log: boolean) {
+export function endSit(keep: boolean) {
   if (!sit || sit.doneAt != null) return;
   const now = Date.now();
   const minutes = sitMinutes(sit, now);
-  if (!log) { dismissSit(); return; }
-  if (minutes >= 1) logSession(sit.path, todayISO(), minutes, sit.title);
-  set({ ...sit, doneAt: sit.paused ?? now, logged: minutes >= 1 ? minutes : 0 });
+  if (!keep) { dismissSit(); return; }
+  const doneAt = sit.paused ?? now;
+  if (minutes >= 1) log(sit, doneAt, minutes);
+  set({ ...sit, doneAt, logged: minutes >= 1 ? minutes : 0 });
 }
 
 /** Clear an ended (or discarded) session. */
@@ -109,10 +115,12 @@ function check() {
   if (settleLeft(s, now) > 0) return;
   const el = sitElapsed(s, now);
   if (s.total && el >= s.total) {
+    if (!getSnapshot().ready) return; // the app is starting: the habit isn't loaded yet, so the next tick logs it
     if (s.lastBell < s.total && el - s.total < LATE_MS) ringBell("end", s.volume);
     const minutes = Math.round(s.total / 60_000);
-    if (minutes >= 1) logSession(s.path, todayISO(), minutes, s.title);
-    set({ ...s, lastBell: s.total, doneAt: s.started + s.pausedMs + s.settle + s.total, logged: minutes });
+    const doneAt = s.started + s.pausedMs + s.settle + s.total;
+    if (minutes >= 1) log(s, doneAt, minutes);
+    set({ ...s, lastBell: s.total, doneAt, logged: minutes });
     return;
   }
   // the latest bell that's due: the start (0), or one along the way

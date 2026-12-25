@@ -62,6 +62,28 @@ describe("Lock this device", () => {
   });
 });
 
+describe("a locked note's file name", () => {
+  it("says nothing of its old name or the passphrase: another each time", async () => {
+    const names = new Set<string>();
+    for (let i = 0; i < 2; i++) {
+      vi.resetModules();
+      const { privacy } = await start(rec({ path: "Notes/Diagnosis.md", content: "SECRET\n" }));
+      names.add(await privacy.setPrivate("Notes/Diagnosis.md", true));
+    }
+    expect(names.size).toBe(2);
+    for (const n of names) expect(n).toMatch(/^Notes\/Locked [0-9a-f]{8}\.md$/);
+  });
+  it("and the key they were made with until 2026-12-25 goes from a device that kept one", async () => {
+    const { passKeysOf } = await import("../shared/private.ts");
+    const kept = { ...(await passKeysOf(PASS)), hmac: "a CryptoKey" };
+    h.meta.set("passKeys", kept);
+    const pass = await import("../src/lib/passphrase");
+    await pass.loadPassphrase();
+    expect(pass.getPassphrase()).toEqual({ id: kept.id, pbkdf2: kept.pbkdf2 });
+    expect(h.meta.get("passKeys")).toEqual({ id: kept.id, pbkdf2: kept.pbkdf2 });
+  });
+});
+
 describe("a new passphrase", () => {
   const opens = async (k: unknown, p: string) => {
     const { sealFile } = await import("../shared/private.ts");

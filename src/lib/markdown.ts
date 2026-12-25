@@ -206,12 +206,11 @@ md.renderer.rules.wikilink = (tokens: Token[], idx: number, _o, envAny) => {
     if (f) return `<img class="sketch-img" alt="${esc(alias ?? target)}" src="data:image/svg+xml;charset=utf-8,${esc(encodeURIComponent(f.svg))}">`;
   }
   // a locked file (shared/attachments.ts): a place the reading view fills in once it's decrypted (components/Attachments.tsx)
-  if (embed && isAttachmentPath(target)) return `<span class="file-embed no-listen" data-file="${esc(target)}"></span>`;
   // a picture (shared/images.ts): a place the reading view fills in (components/Images.tsx); its alt text and width
-  // after bars, `![[x.jpg|A sunset|480]]`
-  if (embed && isImageName(target)) {
+  // after bars, `![[x.jpg|A sunset|480]]`, which a locked one keeps
+  if (embed && (isAttachmentPath(target) || isImageName(target))) {
     const o = imageOpts(alias);
-    return `<span class="img-place no-listen" data-image="${esc(target)}"${o.alt ? ` data-alt="${esc(o.alt)}"` : ""}${o.width ? ` data-width="${o.width}"` : ""}></span>`;
+    return `<span class="${isAttachmentPath(target) ? "file-embed" : "img-place"} no-listen" data-${isAttachmentPath(target) ? "file" : "image"}="${esc(target)}"${o.alt ? ` data-alt="${esc(o.alt)}"` : ""}${o.width ? ` data-width="${o.width}"` : ""}></span>`;
   }
   if (embed && !/\.md$/i.test(target) && /\.[a-z0-9]{2,4}$/i.test(target)) return `<span class="embed-chip">📎 ${esc(target)}</span>`;
   const path = env?.resolve?.(target);

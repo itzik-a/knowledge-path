@@ -103,6 +103,16 @@ export function mergePlaces(a: string | undefined, b: string | undefined): strin
   return writePlaces(out);
 }
 
+/** The first word of a text that's `on` a page, when the text began on an earlier one (a word on it means every later one
+    is); -1 when it ends before. A long run with no spaces, as in Japanese, counts in pieces. */
+export function firstWordOn(text: string, on: (i: number) => boolean): number {
+  const words = [...text.matchAll(/\S{1,20}/gu)].map((m) => m.index);
+  if (!words.length || !on(words[words.length - 1])) return -1;
+  let before = -1, at = words.length - 1;
+  while (at - before > 1) { const mid = (before + at) >> 1; if (on(words[mid])) at = mid; else before = mid; }
+  return words[at];
+}
+
 /** How far through the book (0–1): the chapters before, by their length in characters, and this one's part. */
 export function progressOf(lengths: number[], chapter: number, char: number): number {
   const total = lengths.reduce((s, n) => s + n, 0);

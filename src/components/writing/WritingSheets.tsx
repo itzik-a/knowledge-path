@@ -52,17 +52,17 @@ export function PassageSheet({ path, onClose }: { path: string; onClose: () => v
   const pick = (text: string, from?: string) => { setPassage(path, text, from); onClose(); };
   return (
     <Sheet title="A passage to imitate" onClose={onClose}>
-      <div className="form-grid">
+      <div className="form-grid" data-unsaved="save">
         <p className="muted small">100–250 words from a writer you'd like to sound more like. It's hidden once you've taken your notes.</p>
         <label className="field">
           <span className="field-label">Paste one</span>
           <textarea className="text-input" dir="auto" rows={4} value={own} onChange={(e) => setOwn(e.target.value)} />
         </label>
-        {own.trim() && <div className="btn-row"><button type="button" className="btn primary sm" onClick={() => pick(own)}>Use this</button><span className="muted small">{countWords(own)} words</span></div>}
+        {own.trim() && <div className="btn-row"><button type="button" className="btn primary sm" data-save onClick={() => pick(own)}>Use this</button><span className="muted small">{countWords(own)} words</span></div>}
         {all.length > 0 ? (
           <>
             <b className="small">Or one of your highlights</b>
-            {all.length > 6 && <input type="search" className="text-input" dir="auto" placeholder="Search highlights" aria-label="Search highlights" value={q} onChange={(e) => setQ(e.target.value)} />}
+            {all.length > 6 && <input type="search" className="text-input" dir="auto" placeholder="Search highlights" aria-label="Search highlights" data-value="" value={q} onChange={(e) => setQ(e.target.value)} />}
             <ul className="item-list write-passages">
               {found.slice(0, SHOWN).map((h, i) => (
                 <li key={i}><button type="button" className="item-link" onClick={() => pick(h.text, h.name)}>

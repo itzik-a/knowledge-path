@@ -2,6 +2,7 @@
    ⌘K offer for the text on the clipboard, what's typed to get them, the prompts, and the note an answer is kept in.
    Only ever asked from these rows (never by itself), with this device's key. */
 import { noImages } from "./ask.ts";
+import { cutAt } from "./vault.ts";
 
 export type ClipCmd = "fix" | "translate" | "summarise" | "explain" | "ask";
 
@@ -68,7 +69,7 @@ export const clipLabel = (r: ClipReq): string =>
 export function clipNote(r: ClipReq, text: string, answer: string, model: string): { title: string; body: string } {
   const what = r.cmd === "fix" ? "Fixed" : r.cmd === "translate" ? "Translated" : r.cmd === "summarise" ? "Summary" : r.cmd === "explain" ? "Explained" : "Asked";
   const first = text.trim().split("\n")[0].replace(/^#+\s*/, "").replace(/[[\]#|^]/g, "").trim();
-  const short = first.length > 50 ? first.slice(0, 50).replace(/\s+\S*$/, "") + "…" : first;
+  const short = first.length > 50 ? cutAt(first, 50).replace(/\s+\S*$/, "") + "…" : first;
   const quoted = text.trim().split("\n").map((l) => `> ${l}`).join("\n");
   const q = r.cmd === "ask" && r.question ? `**${r.question.trim()}**\n\n` : "";
   return {

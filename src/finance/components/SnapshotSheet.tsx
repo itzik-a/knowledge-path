@@ -23,7 +23,7 @@ export function SnapshotSheet({ source, snapshot, onClose }: { source: Source; s
 
   return (
     <Sheet title={snapshot ? "Edit balance" : `Balance of ${source.name}`} onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={submit} noValidate>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={submit} noValidate>
         <Field label="Balance" id="snap-bal" hint="As shown on the statement or in the app.">
           <AmountInput id="snap-bal" currency={source.currency} value={balance} onChange={setBalance} autoFocus invalid={tried && !ok} />
         </Field>

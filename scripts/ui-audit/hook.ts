@@ -23,7 +23,9 @@ import { addImages } from "../../src/state/images";
 import { addEpub } from "../../src/state/epubs";
 import { auditEpub, auditEpubFolderZip } from "./epub";
 import { createNote } from "../../src/state/actions";
-import { enterPassphrase, lockDevice } from "../../src/state/privacy";
+import { enterPassphrase, lockDevice, setPrivate } from "../../src/state/privacy";
+import { picturesDone } from "../../src/state/lockparts";
+import { restoreVersion } from "../../src/state/history";
 import { getPassphrase } from "../../src/lib/passphrase";
 import { kindleMessage } from "../../src/state/books";
 import { SECRET_NAMES, setSecret, type SecretName } from "../../src/lib/secrets";
@@ -54,6 +56,8 @@ type Audit = {
   /** Finance: leave an investment out of the totals */
   financeLeaveOut: (id: string) => void;
   read: (path: string) => string | undefined;
+  /** What Versions → Put this version back does */
+  putBack: (path: string, text: string) => void;
   /** A saved link to a (made-up) book on rsarchive.org; what its EPUB comes to is in mocks.ts, by the number */
   rsarchive(ga: number): string;
   /** For the word drawer in reading views (PLAN.md §45): a saved article with its text, and a book chapter from rsarchive.org */
@@ -68,6 +72,9 @@ type Audit = {
   unusedImage: () => Promise<void>;
   addPicture: (note: string, w: number, h: number) => Promise<void>;
   pictureFile: (w: number, h: number, type: string) => Promise<File>;
+  /** A note with two pictures, one of them 180 px wide, locked: its path. `before`: as an earlier version locked it,
+      with the pictures left readable. */
+  lockedPictures: (before?: boolean) => Promise<string>;
   /** Forget the passphrase on this device (locked notes and files show locked). */
   lockDevice: () => Promise<void>;
   /** a secret on this device (src/lib/secrets.ts): they're sealed, so localStorage no longer reaches them */
@@ -170,6 +177,7 @@ const audit: Audit = {
     putMarket({ quotes: { NVDA: { price: 182.4, prev: 179.9, currency: "USD", time: now - 600_000, at: now, open: true } } });
   },
   read: (path) => readFile(path),
+  putBack: (path, text) => restoreVersion(path, text, Date.now() - 60_000),
   reading() {
     const walk = "Walking slowly is a skill. At first the mind runs ahead of the feet, already at the summit, already home; after an hour it settles into the rhythm of breath and step.";
     writeFile("Resources/On walking slowly.md", `---\ntype: article\nurl: https://example.org/walking-slowly\nsite: example.org\nstatus: saved\narticle: .hub/articles/On walking slowly.md\n---\n`);
@@ -244,6 +252,19 @@ const audit: Audit = {
     const note = createNote({ title: "Trip photos", body: "Evening at the lake. השקיעה הייתה מדהימה.\n" });
     const images = await addImages(note, [await audit.pictureFile(3200, 2000, "image/jpeg"), await audit.pictureFile(900, 600, "image/png")]);
     return { note, images };
+  },
+  async lockedPictures(before) {
+    const { note } = await audit.images();
+    const c = readFile(note)!.replace(/\.png\]\]/, ".png|180]]");
+    if (before) {
+      const at = `Notes/Locked ${Math.random().toString(16).slice(2, 10).padEnd(8, "0")}.md`;
+      writeFile(at, c.replace(/^---\n/, '---\ntitle: "Locked last month"\nprivate: true\n'));
+      return at;
+    }
+    writeFile(note, c);
+    const at = await setPrivate(note, true);
+    await picturesDone();
+    return at;
   },
   lockDevice: () => lockDevice(),
   secret: (name, value) => setSecret(name, value),

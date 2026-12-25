@@ -1,8 +1,8 @@
 /* The Mac app's capture form (PLAN.md §7, milestone 21), inside the launcher (components/Launcher.tsx, PLAN.md §26):
    Tab or "Choose a topic…" opens it with the link (the clipboard's or the front browser tab's) or what's typed. A link
-   or a note, a topic, and for a link its status; ↩ saves (⌘↩ in the note), Esc goes back to the search. It holds no
-   vault: the topics come from the main window and what's saved goes to it (src/lib/native.ts), which writes it like
-   the + sheet does. */
+   or a note, a topic, and for a link its status; ↩ saves (⌘↩ in the note), Esc goes back to the search (a second one,
+   when that would lose something typed). It holds no vault: the topics come from the main window and what's saved goes
+   to it (src/lib/native.ts), which writes it like the + sheet does. */
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { isHttpUrl, STATUSES, titleFromUrl, type Status } from "../../shared/vault.ts";
 import { mac, sendCapture, type TopicOption } from "../lib/native";
@@ -11,10 +11,17 @@ import { Seg, Select } from "./ui";
 
 type Mode = "link" | "note";
 
-/** What the form starts with: the launcher's link or text. */
-export interface CaptureStart { mode: Mode; url?: string; title?: string; note?: string; from?: "clip" | "tab" | null }
+/** What the form starts with: the launcher's link or text. `sent`: from a knowledgehub:// link, so it's nowhere else
+    (text typed in the search is still there when I go back). */
+export interface CaptureStart { mode: Mode; url?: string; title?: string; note?: string; from?: "clip" | "tab" | null; sent?: boolean }
 
-export function QuickCapture({ start, onBack, onSaved }: { start: CaptureStart; onBack: () => void; onSaved: (text: string) => void }) {
+export function QuickCapture({ start, kept, next, onTyped, onBack, onSaved }: {
+  start: CaptureStart; onBack: () => void; onSaved: (text: string) => void;
+  /** still here from before the window was put away; a link that came meanwhile waits for it */
+  kept?: boolean; next?: boolean;
+  /** whether there's something of mine in it, for the launcher to keep it */
+  onTyped?: (yes: boolean) => void;
+}) {
   const [mode, setMode] = useState<Mode>(start.mode);
   const [url, setUrl] = useState(start.url ?? "");
   const [title, setTitle] = useState(start.title ?? "");
@@ -27,6 +34,15 @@ export function QuickCapture({ start, onBack, onSaved }: { start: CaptureStart; 
   const [from, setFrom] = useState(start.from ?? null);
   const first = useRef<HTMLInputElement>(null);
   const text = useRef<HTMLTextAreaElement>(null);
+  const [sure, setSure] = useState(false);
+
+  const some = !!(url.trim() || title.trim() || note.trim());
+  const changed = url !== (start.url ?? "") || title !== (start.title ?? "") || note !== (start.note ?? "");
+  const mine = some && (changed || !start.from);
+  useEffect(() => { onTyped?.(mine); return () => onTyped?.(false); }, [mine]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setSure(false), [url, title, note]);
+  /** Back to the search: what only this form has goes the second time. */
+  const leave = () => { if (some && (changed || start.sent) && !sure) setSure(true); else onBack(); };
 
   // the topics come from the main window
   useEffect(() => {
@@ -55,7 +71,7 @@ export function QuickCapture({ start, onBack, onSaved }: { start: CaptureStart; 
   }
 
   const keys = (e: KeyboardEvent) => {
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onBack(); }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); leave(); }
     else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void save(); }
   };
 
@@ -66,7 +82,7 @@ export function QuickCapture({ start, onBack, onSaved }: { start: CaptureStart; 
           <Seg label="What to add" value={mode} onChange={(m) => { setMode(m); setErr(""); requestAnimationFrame(() => (m === "link" ? first.current : text.current)?.focus()); }}
             options={[{ id: "link", label: "Link" }, { id: "note", label: "Note" }]} />
           <span className="qc-head-end">
-            <button type="button" className="text-btn" onClick={onBack}>Back to search</button>
+            <button type="button" className="text-btn" onClick={leave}>Back to search</button>
             <button type="button" className="text-btn" onClick={openApp}>Open the app</button>
           </span>
         </div>
@@ -109,8 +125,10 @@ export function QuickCapture({ start, onBack, onSaved }: { start: CaptureStart; 
         </div>
         {err && <p className="form-error" role="alert">{err}</p>}
         <div className="qc-actions">
-          <span className="muted small">{mode === "note" ? "⌘↩" : "↩"} saves · Esc goes back</span>
-          <button type="button" className="btn ghost" onClick={onBack}>Back</button>
+          <span className="muted small" role="status">{sure ? `Not saved yet: ${mode === "note" ? "⌘↩" : "↩"} saves it, Esc again discards it`
+            : kept ? `Kept from before, not saved yet${next ? ". What you just sent comes after it" : ""}`
+            : `${mode === "note" ? "⌘↩" : "↩"} saves · Esc goes back`}</span>
+          <button type="button" className="btn ghost" onClick={leave}>{sure ? "Discard" : "Back"}</button>
           <button type="submit" className="btn primary" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
         </div>
       </form>

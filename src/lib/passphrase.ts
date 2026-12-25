@@ -1,7 +1,7 @@
 /* This device's passphrase for locked notes and files (shared/private.ts). Since PLAN.md §43 (milestone 169) the
-   passphrase itself is never kept: what's kept is a pair of CryptoKeys made from it (PBKDF2 for the notes' keys,
-   HMAC for locked names) that can be used but not read out, in IndexedDB meta "passKeys". A passphrase still in
-   localStorage from before is moved in, and removed there once the keys are read back and work.
+   passphrase itself is never kept: what's kept is a CryptoKey made from it (PBKDF2, for the notes' keys) that can be
+   used but not read out, in IndexedDB meta "passKeys". A passphrase still in localStorage from before is moved in, and
+   removed there once the key is read back and works.
    The Mac app's window can't keep a CryptoKey in IndexedDB: there the passphrase is kept in the macOS Keychain (item
    "passphrase") and made into keys at each start; before that build it sat in localStorage, and is moved over. */
 import { useSyncExternalStore } from "react";
@@ -15,13 +15,12 @@ let current: PassKeys | null = null;
 const emit = () => ls.forEach((l) => l());
 
 const isKeys = (k: unknown): k is PassKeys =>
-  !!k && typeof k === "object" && typeof (k as PassKeys).id === "string" && !!(k as PassKeys).pbkdf2 && !!(k as PassKeys).hmac;
+  !!k && typeof k === "object" && typeof (k as PassKeys).id === "string" && !!(k as PassKeys).pbkdf2;
 
 /** Do these keys still work (a browser could hand back something it can't use)? */
 async function works(k: PassKeys): Promise<boolean> {
   try {
     await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new Uint8Array(16), iterations: 1 }, k.pbkdf2, 256);
-    await crypto.subtle.sign("HMAC", k.hmac, new Uint8Array(1));
     return true;
   } catch { return false; }
 }
@@ -32,7 +31,10 @@ export async function loadPassphrase(): Promise<void> {
   try { plain = localStorage.getItem(LS); } catch { /* none */ }
   try {
     const kept = await getMeta<PassKeys>("passKeys");
-    if (isKeys(kept) && (await works(kept))) current = kept;
+    if (isKeys(kept) && (await works(kept))) {
+      current = { id: kept.id, pbkdf2: kept.pbkdf2 };
+      if (Object.keys(kept).length > 2) await setMeta("passKeys", current); // the key for locked names, from before 2026-12-25
+    }
   } catch { /* no IndexedDB: the plain one below */ }
   const chain = current ? null : await keychainRead("passphrase");
   if (chain?.value) current = await passKeysOf(chain.value);

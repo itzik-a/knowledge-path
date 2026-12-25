@@ -288,7 +288,7 @@ function GrantSheet({ source, grant, onClose }: { source: Source; grant?: Grant;
 
   return (
     <Sheet title={grant ? `Edit the ${cleanSymbol(grant.symbol)} grant` : "New grant"} onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={submit} noValidate>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={submit} noValidate>
         <div className="form-row">
           <Field label="Ticker" id="g-sym">
             <input id="g-sym" className="text-input" placeholder="NVDA" autoCapitalize="characters" autoComplete="off" spellCheck={false}
@@ -356,7 +356,7 @@ function VestSheet({ source, grant, vest, onClose }: { source: Source; grant: Gr
 
   return (
     <Sheet title={`${cleanSymbol(grant.symbol)} · ${shortDate(vest.date)}`} onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={submit} noValidate>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={submit} noValidate>
         <p className="small">{num(vest.shares)} shares, {mine ? "yours since" : "yours on"} {dayLabel(vest.date)}.</p>
         <Field label="Shares sold" id="v-sold" hint="Sold shares no longer count in the value.">
           <input id="v-sold" className="text-input" inputMode="decimal" autoComplete="off" value={sold} data-autofocus aria-invalid={!ok || undefined}

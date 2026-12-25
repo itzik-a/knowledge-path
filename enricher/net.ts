@@ -1,5 +1,6 @@
 /* HTTP and text helpers for the enricher and the feed's collector (feed/). */
 import { createHash } from "node:crypto";
+import { charOf } from "../shared/entities.ts";
 
 /* A browser-like agent: several news sites refuse requests that don't look like a browser.
    "KnowledgePath" at the end says what it is. */
@@ -61,8 +62,7 @@ const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"'
 export function decodeEntities(s: string): string {
   return s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) => {
     if (e[0] === "#") {
-      const code = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : m;
+      return charOf(e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
     }
     return ENTITIES[e.toLowerCase()] ?? m;
   });

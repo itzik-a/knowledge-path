@@ -4,7 +4,8 @@
 import { useSyncExternalStore } from "react";
 import { buildIndex, linkOpens, parseDoc, type Doc, type Index } from "../../shared/index.ts";
 import { SEED } from "../../shared/seed.ts";
-import { basename, renameLinks, touchUpdated, withUpdated } from "../../shared/vault.ts";
+import { isPrivate, isSealed } from "../../shared/private.ts";
+import { basename, renameLinks, touchUpdated, whole, withUpdated } from "../../shared/vault.ts";
 import { stampOf } from "../../shared/habits.ts";
 import { loadAll, reopen, saveFiles, type FileRec } from "./db";
 
@@ -121,6 +122,8 @@ export const getIndex = () => snap.index;
 export function useVault() { return useSyncExternalStore(subscribe, getSnapshot); }
 export function useIndex() { return useVault().index; }
 export const readFile = (path: string) => { const r = files.get(path); return r && !r.deleted ? r.content : undefined; };
+/** A locked page, readable here or not: its text never goes to Claude or Google. */
+export const isLocked = (path: string) => { const c = readFile(path); return c != null && (isSealed(c) || isPrivate(c)); };
 export const exists = (path: string) => { const r = files.get(path); return !!r && !r.deleted; };
 /** True for paths in use or held by an unsynced removal (so a new file doesn't take a name mid-sync). */
 export const taken = (path: string) => files.has(path) || [...files.keys()].some((p) => p.toLowerCase() === path.toLowerCase());
@@ -255,6 +258,25 @@ export function renameFile(from: string, to: string): boolean {
   rebuild();
   local();
   return true;
+}
+
+/** Files whose name has half an emoji in it (names were cut there until 2026-12-25) get the name without it: no address
+    can hold such a name, so the page couldn't be opened, and a list with it took the app down on every device. At the
+    start and after a sync that brought something (src/boot.tsx). */
+export function mendNames(): number {
+  let n = 0;
+  // a topic before the pages in its folder, which move with it
+  const odd = [...files.keys()].filter((p) => whole(p) !== p).sort((a, b) => a.length - b.length);
+  for (const from of odd) {
+    if (!exists(from)) continue;
+    const dot = from.lastIndexOf(".");
+    const ext = whole(from.slice(dot)), base = whole(from.slice(0, dot)).trimEnd();
+    const name = base.endsWith("/") ? `${base}Untitled` : base;
+    let to = name + ext;
+    for (let i = 2; taken(to); i++) to = `${name} ${i}${ext}`;
+    if (unstamped(() => renameFile(from, to))) n++;
+  }
+  return n;
 }
 
 // ── sync side ─────────────────────────────────────────────────

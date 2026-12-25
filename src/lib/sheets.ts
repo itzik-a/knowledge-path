@@ -6,7 +6,8 @@ import type { CaptureInit } from "../components/CaptureSheet";
 export type SheetReq =
   | { kind: "capture"; init: CaptureInit }
   | { kind: "topic"; id?: string; parent?: string }
-  | { kind: "habit"; path?: string; topics?: string[] }
+  /** `title`: a new one's name, typed in the + sheet */
+  | { kind: "habit"; path?: string; topics?: string[]; title?: string }
   | { kind: "search"; word?: unknown }
   /** vault & settings; `section`: scroll to it ("home") */
   | { kind: "data"; section?: string }
@@ -44,8 +45,9 @@ export type SheetReq =
   /** a locked file (a picture or text) full screen; `note`: the note it's in */
   | { kind: "file"; path: string; note?: string }
   | { kind: "image"; target: string; note?: string; alt?: boolean }
-  /** the food log (PLAN.md §15): add to a day's meal (`text`: lines to start with) */
-  | { kind: "foodAdd"; date: string; meal?: string; text?: string }
+  /** the food log (PLAN.md §15): add to a day's meal (`text`: lines to start with; `typed`: they're mine, on the way
+      back from another sheet) */
+  | { kind: "foodAdd"; date: string; meal?: string; text?: string; typed?: boolean }
   /** a line of a day: its food, amount and nutrients */
   | { kind: "foodLine"; date: string; line: number }
   /** which food a name means (a recipe's ingredient, a line) */
@@ -53,7 +55,7 @@ export type SheetReq =
   /** about me: targets and supplements */
   | { kind: "foodMe" }
   /** my own food from a label (`id`: edit it; `name`: a new one's name; `back`: the Add sheet to return to, which gets a line for it) */
-  | { kind: "myFood"; id?: string; name?: string; back?: { kind: "foodAdd"; date: string; meal?: string; text?: string } }
+  | { kind: "myFood"; id?: string; name?: string; back?: { kind: "foodAdd"; date: string; meal?: string; text?: string; typed?: boolean } }
   /** a Claude key for this device (Explain, recipes, the food log's estimate) */
   | { kind: "claudeKey" }
   /** links to write in a note: the other pages it names without linking (components/Mentions.tsx) */
@@ -73,7 +75,7 @@ export type SheetReq =
   /** Make a roadmap for a topic: the questions (components/Roadmap.tsx) */
   | { kind: "roadmap"; topic: string }
   /** a trip's details, or a new trip (components/TripSheets.tsx, PLAN.md §34) */
-  | { kind: "trip"; path?: string }
+  | { kind: "trip"; path?: string; title?: string }
   /** add a place to a trip (`day`: null = not on a day yet), or edit one (`line` + `key`) */
   | { kind: "place"; path: string; day?: number | null; line?: number; key?: string; at?: { lat: number; lng: number } }
   /** name a trip's day */

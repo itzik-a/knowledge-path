@@ -107,7 +107,7 @@ export function RemindSheet({ path, onClose }: { path: string; onClose: () => vo
   };
   return (
     <Sheet title={d.remind ? "Reminder" : "Remind me"} onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={save}>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={save}>
         <p className="muted small" dir="auto">A notification about <b>{d.title}</b>; a tap opens it.</p>
         <RemindPicker value={v} onChange={(x) => { setV(x); setErr(""); }} />
         <PushHint />

@@ -1,10 +1,12 @@
 /* Listen's button and dock (src/lib/listen.ts does the reading). The button reads the element it's given (an article,
    a chapter, a note, a summary); the dock shows what's being read anywhere in the app: back a paragraph, play / pause,
-   next, the speed, and stop; a tap on the title goes back to the page. */
+   next, the speed, and stop; a tap on the title goes back to the page. A locked page is read by this device's own
+   voice only, whichever button starts it. */
 import { useEffect, type RefObject } from "react";
 import { attachListen, canListen, placeOf, RATES, restartListen, setListenRate, startListen, stepListen, stopListen, textBlocks, toggleListen, useListen, collectBlocks } from "../lib/listen";
 import { showToast } from "../lib/toast";
 import { go } from "../lib/route";
+import { isLocked } from "../state/store";
 import { IconClose, IconListen, IconPause, IconPlay, IconSkipBack, IconSkipNext } from "./Icons";
 
 const IOS_NOTE = "knowledgePath.listenNoted";
@@ -19,7 +21,7 @@ function startOrToggle({ root, body, listenKey, title, href }: ListenTarget, min
   if (body == null && !el) return;
   const n = (body != null ? textBlocks(body) : collectBlocks(el!)).blocks.length;
   const from = placeOf(listenKey, n);
-  if (!startListen({ key: listenKey, title, href, root: el, body })) { showToast("Nothing to read here yet"); return; }
+  if (!startListen({ key: listenKey, title, href, root: el, body, onDevice: isLocked(listenKey.replace(/#summary$/, "")) })) { showToast("Nothing to read here yet"); return; }
   if (from != null) showToast(`Picking up at paragraph ${from + 1} of ${n}`, { label: "From the start", run: restartListen });
   else if (matchMedia("(pointer: coarse)").matches && !localStorage.getItem(IOS_NOTE)) {
     localStorage.setItem(IOS_NOTE, "1");

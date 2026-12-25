@@ -163,6 +163,12 @@ export function splitUpdated(mine: string, theirs: string): { strip: (s: string)
   return { strip, later: String(um) > String(ut) ? String(um) : String(ut) };
 }
 
+/** A file's text without its frontmatter (`splitFrontmatter(text).body`, with nothing parsed). */
+export function bodyOf(text: string): string {
+  const m = FM_RE.exec(text);
+  return m ? text.slice(m[0].length) : text;
+}
+
 /** Replace the body (everything after the frontmatter). */
 export function setBody(text: string, body: string): string {
   const m = FM_RE.exec(text);
@@ -245,17 +251,22 @@ export const refTarget = (ref: string) => parseLinkInner(ref.trim().replace(/^\[
 
 // ── Names and paths ───────────────────────────────────────────
 
+/** Without halves of a character. An emoji is two UTF-16 units: a text cut between them ends in one of the two, and
+    `encodeURIComponent` throws on it. */
+export const whole = (s: string) => s.replace(/[\uD800-\uDFFF]/gu, "");
+
+/** The first `n` characters of a text, never ending in half an emoji. */
+export const cutAt = (s: string, n: number) => (s.length > n ? whole(s.slice(0, n)).replace(/\u200D$/, "") : s);
+
 /** A title made safe as a file name on every system (and in Obsidian links). */
 export function safeName(title: string): string {
-  const s = title
+  const s = whole(title)
     .replace(/[\\/:*?"<>|#^[\]]/g, " ")
     .replace(/[\u0000-\u001f]/g, "")
     .replace(/\s+/g, " ")
     .trim()
-    .replace(/^\.+/, "")
-    .slice(0, 100)
-    .trim();
-  return s || "Untitled";
+    .replace(/^\.+/, "");
+  return cutAt(s, 100).trim() || "Untitled";
 }
 
 /** `folder/name.md`, or `folder/name 2.md` if taken. */
@@ -360,10 +371,10 @@ export function titleFromUrl(url: string): string {
       .replace(/[-_+]+/g, " ")
       .trim();
     if (last && /[a-z֐-׿]/i.test(last) && !/^\d+$/.test(last) && last.length > 3) {
-      return `${last[0].toUpperCase()}${last.slice(1)} (${host})`.slice(0, 100);
+      return cutAt(`${last[0].toUpperCase()}${last.slice(1)} (${host})`, 100);
     }
     return host;
-  } catch { return url.slice(0, 80); }
+  } catch { return cutAt(url, 80); }
 }
 
 // ── Highlights (a "## Highlights" section of blockquotes) ─────
@@ -521,7 +532,7 @@ export function toggleStep(body: string, line: number, sink = false): string {
 export function firstLine(body: string): string {
   // a line of only #tags isn't a title (a note made in a tag's section has its tag under an empty first line)
   const l = body.split("\n").map((x) => x.trim()).find((x) => x && !x.startsWith("---") && !onlyTags(x));
-  return (l ?? "").replace(/^#{1,6}\s+/, "").slice(0, 100);
+  return cutAt((l ?? "").replace(/^#{1,6}\s+/, ""), 100);
 }
 
 /** A short plain-text excerpt of a body (no markup, links as their text). */

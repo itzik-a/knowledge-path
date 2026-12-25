@@ -45,7 +45,7 @@ export function PersonSheet({ path, onClose }: { path: string; onClose: () => vo
 
   return (
     <Sheet title="Details" onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={save}>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={save}>
         <Field label="Name"><input className="text-input" dir="auto" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
         <div className="form-row">
           <Field label="Born"><input className="text-input" value={born} onChange={(e) => setBorn(e.target.value)} placeholder="1861 or 1861-02-27" /></Field>

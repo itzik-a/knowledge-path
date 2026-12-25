@@ -39,10 +39,10 @@ export function summarySource(path: string): { text: string; full: boolean } | n
   return desc ? { text: desc, full: false } : null;
 }
 
-/** Ask for a summary. False without a key (the key sheet opens), for rsarchive.org, or while one runs. */
+/** Ask for a summary. False without a key (the key sheet opens), for rsarchive.org, a locked link, or while one runs. */
 export function summarise(path: string): boolean {
   const d = getIndex().docs.get(path);
-  if (!d?.resource?.url || isRsarchive(d.resource.url)) return false;
+  if (!d?.resource?.url || d.private || isRsarchive(d.resource.url)) return false;
   if (!claudeKey()) { openSheet({ kind: "claudeKey" }); return false; }
   const had = jobOf(summaryJob(path));
   if (had && !had.error) return false;

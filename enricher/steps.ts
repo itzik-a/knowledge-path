@@ -14,7 +14,11 @@ export interface EnrichCtx {
   /** The vault's files (path → text), kept up to date by `save`, `rename` and `remove`. */
   files: Map<string, string>;
   save(path: string, text: string): Promise<void>;
-  /** Move a file (its text is saved under the new name right after). */
+  /** A file's text as it is now (`files` is from the start of the run); undefined once it's gone. */
+  read(path: string): string | undefined;
+  /** Its page is being typed in: a new name now would take it away. It waits for a later run. */
+  inUse?(path: string): boolean;
+  /** Move a file, with the links that open it (its text is saved under the new name right after). */
   rename(from: string, to: string): Promise<void>;
   remove(path: string): Promise<void>;
   /** Whether a path is taken outside `files` (the checkout's other files). */
@@ -37,16 +41,25 @@ export async function enrich(ctx: EnrichCtx, max = MAX_PER_RUN): Promise<EnrichC
   const { files, log } = ctx;
   let enriched = 0, failed = 0, recipesDone = 0;
   const errors: string[] = [];
-  const pending = [...indexOf(files).docs.values()].filter((d) => d.kind === "resource" && d.fm.enrich === "pending").slice(0, max.links);
+  const waits = (d: Doc) => d.fm.enrich === "pending" && !(d.fm.provisional === true && ctx.inUse?.(d.path));
+  /** The link or recipe as it is once its page has been read: meanwhile it may have been edited, here or on another
+      device, renamed, deleted or filled in (null: nothing to do, or the next run does it). */
+  const asNow = (d: Doc, url: string) => {
+    const text = ctx.read(d.path);
+    const now = text == null ? null : parseDoc(d.path, text);
+    return now?.fm.enrich === "pending" && (now.resource?.url ?? now.recipe?.source) === url ? { text: text!, fm: now.fm } : null;
+  };
+  const pending = [...indexOf(files).docs.values()].filter((d) => d.kind === "resource" && waits(d)).slice(0, max.links);
   // ── 1. saved links ──────────────────────────────────────────
   // only the page's own details; Claude summaries are asked for from a device (PLAN.md §21)
   await pool(pending, 4, async (d) => {
     const url = d.resource?.url;
-    let text = files.get(d.path)!;
-    if (!url) { await ctx.save(d.path, setFrontmatter(text, { enrich: undefined })); return; }
+    if (!url) { await ctx.save(d.path, setFrontmatter(files.get(d.path)!, { enrich: undefined })); return; }
     try {
       const page = await ctx.readPage(url);
-      const fm = d.fm;
+      const now = asNow(d, url);
+      if (!now) return;
+      const fm = now.fm;
       const title = (page.title || "").trim();
       let articlePath: string | undefined;
       // the new name (captured links), then the article file named after it
@@ -55,11 +68,16 @@ export async function enrich(ctx: EnrichCtx, max = MAX_PER_RUN): Promise<EnrichC
         const taken = (p: string) => p !== d.path && (files.has(p) || ctx.exists(p));
         path = uniquePath("Resources", title, taken);
       }
+      if (path !== d.path && ctx.inUse?.(d.path)) return;
       if (page.markdown && page.markdown.length > 400) {
         articlePath = `${HUB}/articles/${basename(path)}.md`;
         await ctx.save(articlePath, `# ${title || basename(path)}\n\nSource: <${page.url}>\n\n${page.markdown}\n`);
       }
-      text = setFrontmatter(text, {
+      if (path !== d.path) {
+        log(`  rename ${d.path} → ${path}`);
+        await ctx.rename(d.path, path);
+      }
+      await ctx.save(path, setFrontmatter(ctx.read(path) ?? now.text, {
         title: path !== d.path && safeName(title) !== title ? title : fm.title,
         type: fm.provisional === true ? guessType(url) ?? fm.type : fm.type,
         author: fm.author ?? page.author,
@@ -73,39 +91,38 @@ export async function enrich(ctx: EnrichCtx, max = MAX_PER_RUN): Promise<EnrichC
         enrichError: undefined,
         provisional: undefined,
         summarize: undefined, // an old Summarise request: asked from a device now
-      });
-      if (path !== d.path) {
-        log(`  rename ${d.path} → ${path}`);
-        await ctx.rename(d.path, path);
-      }
-      await ctx.save(path, text);
+      }));
       enriched++;
       log(`  ✓ ${basename(path)}`);
     } catch (e) {
+      const now = asNow(d, url);
+      if (!now) return;
       failed++;
       const msg = (e as Error).message.slice(0, 120);
       errors.push(`${d.name}: ${msg}`);
       log(`  ✗ ${d.name}: ${msg}`);
-      await ctx.save(d.path, setFrontmatter(text, { enrich: "failed", enrichError: msg, provisional: undefined }));
+      await ctx.save(d.path, setFrontmatter(now.text, { enrich: "failed", enrichError: msg, provisional: undefined }));
     }
   });
 
   // ── 1b. recipes ─────────────────────────────────────────────
-  const recipes = [...indexOf(files).docs.values()].filter((d) => d.kind === "recipe" && d.fm.enrich === "pending").slice(0, max.links);
+  const recipes = [...indexOf(files).docs.values()].filter((d) => d.kind === "recipe" && waits(d)).slice(0, max.links);
   await pool(recipes, 4, async (d) => {
     const url = d.recipe?.source;
-    let text = files.get(d.path)!;
-    if (!url) { await ctx.save(d.path, setFrontmatter(text, { enrich: undefined })); return; }
+    if (!url) { await ctx.save(d.path, setFrontmatter(files.get(d.path)!, { enrich: undefined })); return; }
     try {
       const page = await ctx.readPage(url);
+      const now = asNow(d, url);
+      if (!now) return;
       const found: Imported | undefined = page.recipe;
-      const fm = d.fm;
+      const fm = now.fm;
       const title = (found?.title || page.title || "").trim();
       let path = d.path;
       if (fm.provisional === true && title) {
         const taken = (p: string) => p !== d.path && (files.has(p) || ctx.exists(p));
         path = uniquePath("Recipes", title, taken);
       }
+      if (path !== d.path && ctx.inUse?.(d.path)) return;
       // no recipe data: the page's text is kept for the recipe, so the app can have Claude copy it out from a device
       const pageText = page.markdown && page.markdown.length > 400 ? page.markdown : page.text;
       let articlePath: string | undefined;
@@ -114,7 +131,11 @@ export async function enrich(ctx: EnrichCtx, max = MAX_PER_RUN): Promise<EnrichC
         await ctx.save(articlePath, `# ${title || basename(path)}\n\nSource: <${page.url}>\n\n${pageText}\n`);
       }
       const why = found ? undefined : articlePath ? NO_RECIPE_DATA : "nothing readable on the page";
-      text = setFrontmatter(text, {
+      if (path !== d.path) {
+        log(`  rename ${d.path} → ${path}`);
+        await ctx.rename(d.path, path);
+      }
+      let text = setFrontmatter(ctx.read(path) ?? now.text, {
         title: path !== d.path && safeName(title) !== title ? title : fm.title,
         servings: fm.servings ?? found?.servings,
         prep: fm.prep ?? found?.prep,
@@ -130,19 +151,17 @@ export async function enrich(ctx: EnrichCtx, max = MAX_PER_RUN): Promise<EnrichC
         provisional: undefined,
       });
       if (found) text = setBody(text, fillRecipe(splitFrontmatter(text).body, found));
-      if (path !== d.path) {
-        log(`  rename ${d.path} → ${path}`);
-        await ctx.rename(d.path, path);
-      }
       await ctx.save(path, text);
       if (found) { recipesDone++; log(`  ✓ recipe ${basename(path)}: ${found.ingredients.length} ingredients, ${found.steps.length} steps`); }
       else { failed++; errors.push(`${d.name}: ${why}`); log(`  ✗ recipe ${d.name}: ${why}`); }
     } catch (e) {
+      const now = asNow(d, url);
+      if (!now) return;
       failed++;
       const msg = (e as Error).message.slice(0, 120);
       errors.push(`${d.name}: ${msg}`);
       log(`  ✗ recipe ${d.name}: ${msg}`);
-      await ctx.save(d.path, setFrontmatter(text, { enrich: "failed", enrichError: msg, provisional: undefined }));
+      await ctx.save(d.path, setFrontmatter(now.text, { enrich: "failed", enrichError: msg, provisional: undefined }));
     }
   });
 

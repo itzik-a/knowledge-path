@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { DEFAULT_MEALS, type MealResult } from "../../shared/nutrition.ts";
 import { todayISO } from "../../shared/vault.ts";
 import { addDays, longDate, parseISO } from "../lib/dates";
-import { go } from "../lib/route";
+import { docHref, go } from "../lib/route";
 import { openSheet } from "../lib/sheets";
 import { useHasPassphrase } from "../lib/passphrase";
 import { lineSub, MicroList, sourcesOf, Summary, fmtAmount } from "../components/nutrition/parts";
@@ -105,7 +105,7 @@ function DayPart({ day, targets }: { day: DayView; targets: ReturnType<typeof ta
       ))}
       {day.supplements && (
         <section className="card">
-          <div className="card-head"><h2>Supplements</h2><a className="link small" href={`#doc/${encodeURIComponent(day.supplements.habit.path)}`}>{day.supplements.habit.title} ticked</a></div>
+          <div className="card-head"><h2>Supplements</h2><a className="link small" href={docHref(day.supplements.habit.path)}>{day.supplements.habit.title} ticked</a></div>
           <p className="muted small">Counted because the habit is ticked for this day. Edit them in Targets & supplements.</p>
         </section>
       )}

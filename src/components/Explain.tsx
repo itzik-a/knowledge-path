@@ -68,7 +68,7 @@ export function ExplainSheet({ target, onClose }: { target: ExplainTarget; onClo
     abort.current = ac;
     setSt({ kind: "running", text: "" });
     try {
-      const r = await explainHere(x, (text) => { if (!ac.signal.aborted) setSt({ kind: "running", text }); }, ac.signal);
+      const r = await explainHere(target.path, x, (text) => { if (!ac.signal.aborted) setSt({ kind: "running", text }); }, ac.signal);
       if (!ac.signal.aborted) setSt({ kind: "done", answer: r.answer, usd: r.usd, model: r.model });
     } catch (e) {
       if (!ac.signal.aborted) setSt({ kind: "error", message: (e as Error).message });
@@ -99,7 +99,7 @@ export function ExplainSheet({ target, onClose }: { target: ExplainTarget; onClo
             </div>
             {!mode && <p className="muted small">Pick what to ask Claude about this passage.</p>}
             {mode === "ask" && (
-              <form className="explain-ask" onSubmit={(e) => { e.preventDefault(); void run("ask"); }}>
+              <form className="explain-ask" data-unsaved="ask" onSubmit={(e) => { e.preventDefault(); void run("ask"); }}>
                 <input className="text-input" dir="auto" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Your question about this passage" data-autofocus aria-label="Your question" />
                 <button type="submit" className="btn primary sm" disabled={!question.trim() || st.kind === "running"}>Ask</button>
               </form>

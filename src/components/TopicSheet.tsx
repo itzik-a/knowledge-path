@@ -37,7 +37,7 @@ export function TopicSheet({ id, parent, onClose }: { id?: string; parent?: stri
 
   return (
     <Sheet title={t ? "Edit topic" : "New topic"} onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={save}>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={save}>
         <div className="form-row icon-row">
           <Field label="Icon">
             <IconButton name={iconOf(icon) ?? iconOf(t?.icon) ?? "hash"} open={picking} onToggle={() => setPicking((x) => !x)} />

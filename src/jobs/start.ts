@@ -1,6 +1,7 @@
 /* When the enricher runs on the device (PLAN.md §43, milestone 177): on a device that uses the sync service, after a sync, while the app is in front and online, when a saved link or recipe
    waits to be filled in. The heavy part (src/jobs/enrich.ts, with the page reader) loads
-   only then. At most one run at a time, and not again within a minute (a link that can't be merged now waits). */
+   only then. At most one run at a time, and not again within a minute (a new link whose page is being typed in waits,
+   until another page is opened at the latest). */
 import { getIndex, onLocalChange } from "../state/store";
 import { hubActive, whenInbox } from "../state/hubsync";
 import { onSynced, syncNow } from "../state/sync";
@@ -37,6 +38,7 @@ export function startJobs() {
   whenInbox(fileInbox);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { schedule(); fileInbox(); } });
   window.addEventListener("online", () => { schedule(); fileInbox(); });
+  window.addEventListener("hashchange", () => schedule());
   schedule(8000);
   setTimeout(fileInbox, 5000);
 }

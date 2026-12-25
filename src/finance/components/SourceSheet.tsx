@@ -39,7 +39,7 @@ export function SourceSheet({ source, onClose, onSaved }: { source?: Source; onC
 
   return (
     <Sheet title={source ? `Edit ${source.name}` : "New investment"} onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={submit} noValidate>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={submit} noValidate>
         <Field label="Name" id="src-name">
           <input id="src-name" className="text-input" value={f.name} data-autofocus={!source || undefined} placeholder="e.g. Pension fund (Migdal)"
             aria-invalid={tried && !nameOk || undefined} onChange={(e) => set("name", e.target.value)} />

@@ -105,7 +105,7 @@ export function MarketSheet({ source, onClose }: { source: Source; onClose: () =
 
   return (
     <Sheet title={`Value of ${source.name}`} onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={submit} noValidate>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={submit} noValidate>
         <div className="field">
           <span className="field-label">Today's value from</span>
           <Seg<Way> className="full" label="Today's value from" value={way} onChange={(v) => { setWay(v); setErr(""); }}

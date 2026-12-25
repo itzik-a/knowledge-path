@@ -483,6 +483,11 @@ html.dragging, html.dragging * { user-select: none; -webkit-user-select: none; c
 .dlg::backdrop { background: rgba(0, 0, 0, .35); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
 @keyframes rise { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
 .dlg-body { display: grid; gap: 18px; padding: 10px 20px calc(24px + env(safe-area-inset-bottom)); }
+/* the sheet's head: its title, and Done, or Cancel and Save once something in it isn't saved (a long title wraps beside them) */
+.dlg-body > .card-head { flex-wrap: nowrap; }
+.dlg-body > .card-head h2 { min-width: 0; overflow-wrap: anywhere; }
+.dlg-body > .card-head > .btn, .sheet-acts { flex: none; }
+.sheet-acts { display: flex; gap: 8px; }
 .dlg-grip { width: 36px; height: 5px; border-radius: 3px; background: var(--track); margin: 0 auto 2px; }
 .dlg-section { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
 .dlg-section h3 { font-size: 1rem; font-weight: 650; }

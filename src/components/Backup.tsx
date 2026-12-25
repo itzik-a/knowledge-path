@@ -1,5 +1,5 @@
 /* Vault & sync → Backup (on the sync service): Back up now, Restore from a backup (src/state/backup.ts), and Export as
-   Markdown (src/state/exportmd.ts). The file is
+   Markdown; Backup and more → Export backup and Import backup, one plain .json (src/state/exportmd.ts). The file is
    made first, then Save hands it over from its own tap (iOS opens the share sheet only from a tap). */
 import { useRef, useState, type FormEvent } from "react";
 import { ago } from "../lib/dates";
@@ -7,7 +7,7 @@ import { confirmAsk } from "../lib/confirm";
 import { handOver } from "../lib/handover";
 import { showToast } from "../lib/toast";
 import { backupMade, lastBackup, makeBackup, openBackup, restoreBackup, type Opened } from "../state/backup";
-import { exportMarkdown, type Exported } from "../state/exportmd";
+import { exportJson, exportMarkdown, openJson, type Exported } from "../state/exportmd";
 import { mb } from "../state/pdfs";
 import { Switch } from "./ui";
 
@@ -78,6 +78,58 @@ export function BackupSection() {
   );
 }
 
+/** What an export has in it, and the locked notes that had to stay out. */
+function InExport({ made }: { made: Exported }) {
+  return (
+    <p className="small" role="status">
+      {made.files} files{made.locked ? `, ${made.locked} of them locked` : ""}.
+      {made.left.length > 0 && ` ${made.left.length} locked ${made.left.length === 1 ? "note isn't" : "notes aren't"} in it: this device has no passphrase to keep ${made.left.length === 1 ? "it" : "them"} locked.`}
+    </p>
+  );
+}
+
+/** Backup and more: every note in one .json, and what's missing here put back from one. */
+export function JsonBackup() {
+  const [made, setMade] = useState<Exported | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+
+  async function make() {
+    setNote(""); setBusy(true);
+    try { setMade(await exportJson()); } catch (e) { setNote(msg(e)); } finally { setBusy(false); }
+  }
+  async function save() {
+    if (!made || !(await handOver(made.file))) return;
+    setMade(null); setNote("Backup saved.");
+  }
+  async function bringIn(f: File) {
+    setNote("");
+    try {
+      const o = await openJson(await f.text());
+      if (!(await confirmAsk({ title: `Add ${o.missing} files from the backup?`, body: o.differ ? `${o.differ} files that are here with other text are left as they are.` : undefined, ok: "Add", danger: false }))) return;
+      o.add();
+      setNote(`Added ${o.missing} files.`);
+    } catch (e) { setNote(msg(e)); }
+    finally { if (input.current) input.current.value = ""; }
+  }
+
+  return (
+    <>
+      <p className="muted small">A backup is one JSON file with every note, for Files or iCloud Drive. Locked notes stay locked in it; the rest is readable, so keep it somewhere private. The sync service keeps earlier versions too (Versions… in a note's menu).</p>
+      {made && <InExport made={made} />}
+      <div className="dlg-actions row">
+        {made
+          ? <button type="button" className="btn primary" onClick={() => void save()}>Save the backup ({mb(made.file.size)})</button>
+          : <button type="button" className="btn" disabled={busy} onClick={() => void make()}>{busy ? "Gathering…" : "Export backup"}</button>}
+        <button type="button" className="btn ghost" onClick={() => input.current?.click()}>Import backup</button>
+        <input ref={input} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void bringIn(f); }} />
+      </div>
+      {note && <p className="small" role="status">{note}</p>}
+    </>
+  );
+}
+
 /** Vault & sync → Export as Markdown (src/state/exportmd.ts): made first, then Save from its own tap. */
 export function ExportSection() {
   const [withFiles, setWithFiles] = useState(false);
@@ -101,12 +153,7 @@ export function ExportSection() {
       <h4 className="hub-sub">Export as Markdown</h4>
       <p className="muted small">Every note as a plain .md file in its folders, in a .zip, to open in Obsidian or any editor. Locked notes stay locked (Obsidian's Meld Encrypt plugin opens them with your passphrase); everything else in it is readable, so keep the file somewhere private.</p>
       <label className="row-between small"><span>With PDFs and files</span><Switch on={withFiles} onChange={setWithFiles} label="Export with PDFs and files" /></label>
-      {made && (
-        <p className="small" role="status">
-          {made.files} files{made.locked ? `, ${made.locked} of them locked` : ""}.
-          {made.left.length > 0 && ` ${made.left.length} locked ${made.left.length === 1 ? "note isn't" : "notes aren't"} in it: this device has no passphrase to keep ${made.left.length === 1 ? "it" : "them"} locked.`}
-        </p>
-      )}
+      {made && <InExport made={made} />}
       <div className="btn-row">
         {made
           ? <button type="button" className="btn primary sm" onClick={() => void save()}>Save the export ({mb(made.file.size)})</button>

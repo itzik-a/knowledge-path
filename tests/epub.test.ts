@@ -4,7 +4,7 @@ import { DOMParser } from "linkedom";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { EpubError, chapterText, chapterTitle, flatToc, footnoteOf, isNoteMark, openEpub, readChapter, spineIndexOf, unwrapEpub } from "../src/lib/epub.ts";
 import {
-  authorName, chapterLink, chapterOf, epubBaseName, epubOf, excerptOf, findInText, foldForSearch, isEpubName, epubPathFor, mergePlaces, progressOf, readPlaces, resolveHref, rtlLang, writePlaces,
+  authorName, chapterLink, chapterOf, epubBaseName, epubOf, excerptOf, findInText, firstWordOn, foldForSearch, isEpubName, epubPathFor, mergePlaces, progressOf, readPlaces, resolveHref, rtlLang, writePlaces,
 } from "../shared/epubs.ts";
 
 Object.assign(globalThis, { DOMParser });
@@ -119,6 +119,25 @@ describe("EPUB 2, right to left, and refusals", () => {
 });
 
 describe("shared/epubs.ts", () => {
+  it("finds the word a page starts with, inside a paragraph that began on an earlier page", () => {
+    const text = "One two three four five six seven.", at = (w: string) => text.indexOf(w);
+    let asked = 0;
+    const from = (n: number) => (i: number) => { asked++; return i >= n; };
+    expect(firstWordOn(text, from(at("four")))).toBe(at("four"));
+    expect(firstWordOn(text, from(at("four") + 1))).toBe(at("five"));
+    expect(firstWordOn(text, from(0))).toBe(0);
+    expect(firstWordOn(text, from(at("seven")))).toBe(at("seven"));
+    expect(firstWordOn(text, from(text.length))).toBe(-1); // it ended before the page
+    expect(firstWordOn(" \n ", from(0))).toBe(-1);
+    // no spaces: in pieces, never inside a letter of two units
+    expect(firstWordOn("吾輩は猫である".repeat(20), from(30))).toBe(40);
+    expect(firstWordOn("😀".repeat(50), from(10))).toBe(40);
+    // measuring is slow: a long paragraph takes a dozen
+    const long = "word ".repeat(5000);
+    asked = 0;
+    expect(firstWordOn(long, from(12_345))).toBe(12_345);
+    expect(asked).toBeLessThan(16);
+  });
   it("resolves links inside the zip", () => {
     expect(resolveHref("OEBPS/Text/a.xhtml", "../Images/x%20y.jpg")).toBe("OEBPS/Images/x y.jpg");
     expect(resolveHref("OEBPS/Text/a.xhtml", "b.xhtml#n1")).toBe("OEBPS/Text/b.xhtml#n1");

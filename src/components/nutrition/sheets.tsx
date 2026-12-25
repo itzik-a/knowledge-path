@@ -10,6 +10,7 @@ import { IconMinus, IconPlus } from "../Icons";
 import { DEFAULT_PROTEIN_PER_KG } from "../../../shared/dri.ts";
 import { todayISO } from "../../../shared/vault.ts";
 import { addDays } from "../../lib/dates";
+import { docHref } from "../../lib/route";
 import { openSheet, type SheetReq } from "../../lib/sheets";
 import { useIndex } from "../../state/store";
 import {
@@ -69,7 +70,7 @@ function AddSheet({ req, onClose }: { req: Req<"foodAdd">; onClose: () => void }
 
   return (
     <Sheet title="Add food" onClose={onClose} actions={<button type="button" className="btn primary sm" disabled={!lines.length} onClick={add}>Add</button>}>
-      <div ref={box} className="form-grid">
+      <div ref={box} className="form-grid" data-unsaved="save" data-dirty={!!text.trim() && (!!req.typed || text !== (req.text ?? ""))}>
         <Seg label="Meal" className="full" value={meal} onChange={setMeal} options={meals.map((m) => ({ id: m, label: m }))} />
         <textarea className="text-input nut-entry" dir="auto" rows={3} data-autofocus value={text} onChange={(e) => setText(e.target.value)}
           placeholder={"100 g tofu, 2 eggs, 1 slice whole wheat bread\n200 גרם חזה עוף"} aria-label="What you ate" />
@@ -79,7 +80,7 @@ function AddSheet({ req, onClose }: { req: Req<"foodAdd">; onClose: () => void }
               <li key={i}>
                 <PreviewRow r={r} db={db} onPick={() => setPicking((p) => (p === r.text ? null : r.text))} />
                 {picking === r.text && r.read.kind === "food" && (
-                  <FoodPicker name={r.read.name} onPick={() => setPicking(null)} back={{ kind: "foodAdd", date: req.date, meal, text }} />
+                  <FoodPicker name={r.read.name} onPick={() => setPicking(null)} back={{ kind: "foodAdd", date: req.date, meal, text, typed: true }} />
                 )}
               </li>
             ))}
@@ -96,7 +97,7 @@ function AddSheet({ req, onClose }: { req: Req<"foodAdd">; onClose: () => void }
             <Select value="" onChange={(t) => t && append(`1 serving [[${t}]]`)} options={[{ id: "", label: "Choose a recipe…" }, ...recipes.map((r) => ({ id: r.title, label: r.title }))]} />
           </Field>
         )}
-        <button type="button" className="link-btn small" onClick={() => openSheet({ kind: "myFood", back: { kind: "foodAdd", date: req.date, meal, text } })}>Look up a product, or add one from its label</button>
+        <button type="button" className="link-btn small" onClick={() => openSheet({ kind: "myFood", back: { kind: "foodAdd", date: req.date, meal, text, typed: true } })}>Look up a product, or add one from its label</button>
       </div>
     </Sheet>
   );
@@ -213,7 +214,7 @@ function LineSheet({ req, onClose }: { req: Req<"foodLine">; onClose: () => void
             {r.weighed && <span className="muted"><br />{fmtAmount(r.weighed.grams, "g")}{r.weighed.how ? ` (${r.weighed.how})` : ""}</span>}
           </p>
         )}
-        {r.recipe && <p className="small">A serving of <a className="link" href={`#doc/${encodeURIComponent(r.recipe)}`} onClick={() => closeSheet(box.current)}>{r.recipe.replace(/^.*\//, "").replace(/\.md$/, "")}</a>, from its ingredients.</p>}
+        {r.recipe && <p className="small">A serving of <a className="link" href={docHref(r.recipe)} onClick={() => closeSheet(box.current)}>{r.recipe.replace(/^.*\//, "").replace(/\.md$/, "")}</a>, from its ingredients.</p>}
         {r.problem === "recipe" && <p className="muted small">No recipe by that name: check the [[link]].</p>}
         {r.problem === "amount" && r.foodId && (
           <Field label={`How many grams is one ${read.kind === "food" ? read.name : ""}?`} hint="Remembered for this food from now on.">
@@ -280,7 +281,7 @@ function MeSheet({ onClose }: { onClose: () => void }) {
   const read = supps.split("\n").filter((l) => l.trim()).map((l) => parseSupplement(l.replace(/^\s*[-*]\s+/, "")));
   return (
     <Sheet title="Targets & supplements" onClose={onClose} actions={<button type="button" className="btn primary sm" onClick={save}>Save</button>}>
-      <div ref={box} className="form-grid">
+      <div ref={box} className="form-grid" data-unsaved="save">
         <p className="muted small">Kept in Nutrition/Me.md, locked like the food log.</p>
         <Seg label="Sex" className="full" value={sex} onChange={setSex} options={[{ id: "male", label: "Male" }, { id: "female", label: "Female" }]} />
         <Field label="Year of birth"><input className="text-input" inputMode="numeric" value={born} onChange={(e) => setBorn(e.target.value.replace(/\D/g, ""))} placeholder="1985" /></Field>
@@ -361,7 +362,7 @@ function MyFoodSheet({ req, onClose }: { req: Req<"myFood">; onClose: () => void
   const sizes = [found?.serving && { label: "A serving", g: found.serving }, found?.pack && { label: "The package", g: found.pack }].filter(Boolean) as { label: string; g: number }[];
   return (
     <Sheet title={editing ? "My food" : "My own food"} onClose={leave} actions={<button type="button" className="btn primary sm" disabled={!name.trim()} onClick={save}>Save</button>}>
-      <div ref={box} className="form-grid">
+      <div ref={box} className="form-grid" data-unsaved="save" data-dirty={!!found || undefined}>
         {lookup
           ? <FoodLookup initial={req.name ?? ""} onFound={fill} />
           : <button type="button" className="link-btn small" onClick={() => setLookup(true)}>Look the product up again</button>}

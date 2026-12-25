@@ -53,7 +53,7 @@ export function AskLinkSheet({ path, onClose }: { path: string; onClose: () => v
   const done = st.kind === "done" ? st : null;
   return (
     <Sheet title="Ask Claude about this link" onClose={() => { abort.current?.abort(); onClose(); }}>
-      <form ref={form} className="form-grid" onSubmit={send}>
+      <form ref={form} className="form-grid" data-unsaved="ask" onSubmit={send}>
         {!key ? (
           <>
             <p className="muted small">This asks Claude from this device, with its own Claude key: only the page, your notes on it and your question go, straight to Anthropic.</p>
@@ -112,7 +112,7 @@ export function PasteArticleSheet({ path, onClose }: { path: string; onClose: ()
   };
   return (
     <Sheet title="Paste the article" onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={save}>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={save}>
         <p className="muted small" dir="auto">
           Open the page, copy the article's text (Safari's Reader view makes it clean) and paste it here. It's saved with <b>{d?.title ?? "this link"}</b> for Read here, highlights, Summarise and Ask the vault. Nothing goes to Claude.
           {had ? " It replaces the text saved now." : ""}

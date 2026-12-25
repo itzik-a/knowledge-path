@@ -15,7 +15,7 @@ import { guessType, isHttpUrl, journalPath, setBody, splitFrontmatter, titleFrom
 import { docIcon, habitIconOf, topicIcon } from "../components/bits";
 import { shortDate } from "../lib/dates";
 import { inMacApp, openOutside } from "../lib/native";
-import { askHref, askNow, docHref, go, topicHref } from "../lib/route";
+import { askHref, askNow, docHref, go, topicHref, uri } from "../lib/route";
 import { search, snippet } from "../lib/search";
 import { openSheet, type SheetReq } from "../lib/sheets";
 import { currentToast, hideToast, showToast } from "../lib/toast";
@@ -97,7 +97,7 @@ function docItem(ix: Index, d: Doc, q: string, ctx: LaunchCtx): LaunchItem {
       : d.person ? [lifeText(d.person), d.person.role, d.aliases.length ? `also ${d.aliases.join(", ")}` : undefined].filter(Boolean).join(" · ") || "Person"
       : q ? snippet(d.body, q) : undefined,
     // the page opens at the first match
-    href: q.trim() ? `${docHref(d.path)}?find=${encodeURIComponent(q.trim())}` : docHref(d.path),
+    href: q.trim() ? `${docHref(d.path)}?find=${uri(q.trim())}` : docHref(d.path),
     url,
     verb: "Open",
     actions: [

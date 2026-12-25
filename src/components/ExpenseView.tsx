@@ -26,8 +26,12 @@ function dayOf(offset: number): { date: string; label: string } {
   return { date: dateStr(d), label };
 }
 
-export function ExpenseView({ start, host, onBack, onDone }: {
+export function ExpenseView({ start, host, onBack, onDone, onTyped, shown }: {
   start: ExpenseQuery; host: ExpenseHost; onBack: () => void;
+  /** whether I changed something and it isn't added yet, for the launcher to keep it when it's put away */
+  onTyped?: (yes: boolean) => void;
+  /** goes up each time it's shown again */
+  shown?: number;
   /** after adding or undoing: how long to keep the message up (the launcher closes then) */
   onDone?: (ms: number) => void;
 }) {
@@ -50,8 +54,11 @@ export function ExpenseView({ start, host, onBack, onDone }: {
 
   useEffect(() => {
     host.state().then(setSt, (e: unknown) => setLoadErr(e instanceof Error ? e.message : "Finance didn't answer"));
+    setPin(""); // (Finance may have locked itself meanwhile)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [shown]);
+  const mine = !added && (amount !== String(start.amount) || currency !== start.currency || note !== start.note || day !== 0 || picked != null);
+  useEffect(() => { onTyped?.(mine); return () => onTyped?.(false); }, [mine]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (st?.lock === "locked") pinRef.current?.focus();
     else if (st?.lock === "open") noteRef.current?.focus();

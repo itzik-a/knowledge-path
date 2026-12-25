@@ -27,7 +27,8 @@ function fakeCtx(files: Record<string, string>, pages: Record<string, Page>): En
   return {
     files: map, removed,
     async save(p, t) { map.set(p, t); },
-    async rename(from) { map.delete(from); removed.push(from); },
+    read: (p) => map.get(p),
+    async rename(from, to) { map.set(to, map.get(from)!); map.delete(from); removed.push(from); },
     async remove(p) { map.delete(p); removed.push(p); },
     exists: () => false,
     async readPage(url) { const p = pages[url]; if (!p) throw new Error(`HTTP 404 for ${url}`); return p; },

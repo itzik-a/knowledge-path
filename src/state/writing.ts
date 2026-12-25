@@ -2,7 +2,7 @@
    vault when first opened, and new writing pieces. The course itself is shared/writing.ts. */
 import { useMemo } from "react";
 import { isPrivate, isSealed } from "../../shared/private.ts";
-import { ESSAY_STAGES, essayId, rebuildBody, reorderDraft, replaceParagraph, snapDir, snapPath, snapStamp, stagePatch, type EssayStage } from "../../shared/essay.ts";
+import { ESSAY_STAGES, essayId, rebuildBody, reorderDraft, replaceParagraph, snapDir, snapPath, snapStamp, snapText, stagePatch, type EssayStage } from "../../shared/essay.ts";
 import { KERNEL_SETS, drillBody, hasOriginal, kernelBlock, kernelSet, passagePath, withSection } from "../../shared/drills.ts";
 import { droppedLine, findSeedLine, grownLine, seedTitle, type Seed } from "../../shared/seeds.ts";
 import { journalPath, setBody, setFrontmatter, splitFrontmatter, todayISO } from "../../shared/vault.ts";
@@ -14,7 +14,8 @@ import { createNote } from "./actions";
 import { docHref, go } from "../lib/route";
 import { showToast } from "../lib/toast";
 import { readSettings, useSettings, writeSetting } from "./settings";
-import { allRecords, getIndex, readFile, useIndex, removeFile, writeFile } from "./store";
+import { setPrivate } from "./privacy";
+import { allRecords, getIndex, isLocked, readFile, useIndex, removeFile, writeFile } from "./store";
 
 export const useWritingPrefs = () => writingPrefsOf(useSettings());
 export const writingPrefs = () => writingPrefsOf(readSettings());
@@ -112,12 +113,13 @@ export function setLessonDone(path: string, done: boolean) {
 
 // ── pieces ──────────────────────────────────────────────────
 /** A new insight note (`Writing/Insights/`): one idea, its title a claim; `seed` the seed it grows from (a journal
-    day's [[link]] goes in `seeds:`), `title` a first title. */
-export function createInsight(o: { title?: string; seedFrom?: string; seedText?: string; topics?: string[] }): string {
+    day's [[link]] goes in `seeds:`), `title` a first title, `private` when that page is locked. */
+export function createInsight(o: { title?: string; seedFrom?: string; seedText?: string; topics?: string[]; private?: boolean }): string {
   return createNote({
     title: o.title?.trim() || "New insight",
     folder: INSIGHTS_DIR,
     topics: o.topics,
+    private: o.private,
     fm: { writing: "insight", stage: "seedling", seeds: o.seedFrom ? [`[[${o.seedFrom}]]`] : undefined, inbox: false },
     body: `${o.seedText ? `> ${o.seedText}\n\n` : ""}\n\n## What I understand now\n\n## Still unclear\n`,
   });
@@ -181,16 +183,16 @@ const localStamp = (d = new Date()) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 };
 
-/** The snapshots of an essay, newest first. */
+/** The snapshots of an essay, newest first (not those of a locked one this device can't read). */
 export function snapshotsOf(fm: Record<string, unknown>): { path: string; stamp: string }[] {
   const id = essayId(fm);
   if (!id) return [];
   const dir = snapDir(id);
-  return allRecords().filter((r) => !r.deleted && r.path.startsWith(dir)).flatMap((r) => { const stamp = snapStamp(r.path); return stamp ? [{ path: r.path, stamp }] : []; })
+  return allRecords().filter((r) => !r.deleted && r.path.startsWith(dir) && !isSealed(r.content)).flatMap((r) => { const stamp = snapStamp(r.path); return stamp ? [{ path: r.path, stamp }] : []; })
     .sort((a, b) => b.stamp.localeCompare(a.stamp));
 }
 
-/** Keep a copy of the essay's text as it is now (never a locked one: the copy would be in the clear). */
+/** Keep a copy of the essay's text as it is now (a locked one has only those from before it was locked). */
 export function saveSnapshot(path: string): boolean {
   const c = readFile(path);
   if (c == null) return false;
@@ -211,7 +213,7 @@ export function saveSnapshot(path: string): boolean {
 export function restoreSnapshot(path: string, snap: string) {
   const c = readFile(path), text = readFile(snap);
   if (c == null || text == null) return;
-  writeFile(path, setBody(c, text));
+  writeFile(path, setBody(c, snapText(text)));
   showToast("Snapshot restored", { label: "Undo", run: () => writeFile(path, c) });
 }
 
@@ -320,17 +322,25 @@ export function dropSeed(s: Seed) {
 }
 
 /** Grow a seed into an insight note: the note made with the seed quoted and its source in `seeds:`, the seed's line
-    pointing to it. Returns the note's path. */
+    pointing to it. From a locked page the note is locked too. Returns the note's path. */
 export function growSeed(s: Seed): string | undefined {
-  const path = createInsight({ title: seedTitle(s.text), seedFrom: linkName(s.path), seedText: s.text });
+  const locked = isLocked(s.path);
+  const path = createInsight({ title: seedTitle(s.text), seedFrom: linkName(s.path), seedText: s.text, private: locked });
   const before = changeSeed(s, (raw) => grownLine(raw, linkName(path)));
-  showToast("A new insight note from the seed", { label: "Undo", run: () => { removeFile(path); if (before != null) writeFile(s.path, before); } });
+  showToast(locked ? "A new insight note from the seed, locked like its page" : "A new insight note from the seed", { label: "Undo", run: () => { removeFile(path); if (before != null) writeFile(s.path, before); } });
   return path;
 }
 
-/** Write more about a seed in today's entry: a line quoting it, linked to where it was planted. */
+/** Write more about a seed in today's entry: a line quoting it, linked to where it was planted. A locked page's isn't
+    quoted in an open entry. */
 export function seedToToday(s: Seed): string | undefined {
   const day = journalPath(todayISO());
+  if (isLocked(s.path) && !isLocked(day)) {
+    showToast("That seed is from a locked page, and today's entry isn't locked", {
+      label: "Lock it and add", run: () => { void setPrivate(day, true, { quiet: true }).then(() => { if (seedToToday(s)) go(docHref(day)); }); },
+    });
+    return;
+  }
   const c = readFile(day);
   if (c != null && isSealed(c)) { showToast("Today's entry is locked on this device"); return; }
   const body = c == null ? "" : splitFrontmatter(c).body;

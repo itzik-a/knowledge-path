@@ -67,7 +67,7 @@ export function FoodLookup({ initial, onFound }: { initial: string; onFound: (f:
   const hitsQ = st.kind === "hits" ? st.q : st.kind === "error" ? st.q ?? "" : "";
 
   return (
-    <div className="food-lookup">
+    <div className="food-lookup" data-value="">{/* (a search typed is nothing to save: src/lib/unsaved.ts) */}
       <form className="food-lookup-search" onSubmit={(e) => { e.preventDefault(); void search(); }}>
         <input className="text-input" dir="auto" type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)}
           placeholder="Name or barcode" aria-label="Product name or barcode" data-autofocus />

@@ -58,6 +58,9 @@ import { TopicSheet } from "./components/TopicSheet";
 import { docHref, readHash, tagHref, type Route } from "./lib/route";
 import { PrivateSheet } from "./components/PrivateNotes";
 import { closeSheetReq, currentSheet, openSheet, useSheet } from "./lib/sheets";
+import { readDraft, sharedKey } from "./lib/draft";
+import { showToast } from "./lib/toast";
+import { goSheet } from "./lib/unsaved";
 import { useSit } from "./state/sit";
 import { useVault } from "./state/store";
 import { ReadingButton } from "./components/ReadingPanel";
@@ -124,14 +127,19 @@ function Shell() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
 
-  // after a reload onto a new version (src/lib/lazy.ts): open what was being opened
-  useEffect(() => { if (ready) reopenSheet(); }, [ready]);
+  // after a reload onto a new version (src/lib/lazy.ts): open what was being opened. Else say when something typed in the
+  // + sheet waits (the phone closed the app before it was saved, src/lib/draft.ts)
+  useEffect(() => {
+    if (!ready) return;
+    reopenSheet();
+    if (!currentSheet() && readDraft()) showToast("You typed something that isn't saved yet", { label: "Open", run: () => openSheet({ kind: "capture", init: {} }) });
+  }, [ready]);
 
   // #capture?url=…&title=…&text=… from the bookmarklet or a shared link
   useEffect(() => {
     if (route.view !== "capture" || !ready) return;
     const p = route.params;
-    openSheet({ kind: "capture", init: { url: p.get("url") ?? undefined, title: p.get("title") ?? undefined, text: p.get("text") ?? undefined } });
+    void goSheet({ kind: "capture", init: { url: p.get("url") ?? undefined, title: p.get("title") ?? undefined, text: p.get("text") ?? undefined } });
     history.replaceState(history.state, "", "#inbox");
     setRoute(readHash());
   }, [route, ready]);
@@ -152,7 +160,7 @@ function Shell() {
   // ⌘K search, ⌘\ the sidebar, N new, ? shortcuts
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openSheet({ kind: "search" }); return; }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); void goSheet({ kind: "search" }); return; }
       if ((e.metaKey || e.ctrlKey) && e.key === "\\" && matchMedia("(min-width: 768px)").matches) { e.preventDefault(); setSideSlim((c) => !c); return; }
       if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
       if (location.hash.startsWith("#train/play")) return; // the player's own keys (Space, ← →)
@@ -324,9 +332,9 @@ function Shell() {
 
       <Toast />
       <ConfirmDialog />
-      {sheet?.kind === "capture" && <CaptureSheet init={sheet.init} onClose={onCaptureClose} />}
+      {sheet?.kind === "capture" && <CaptureSheet key={sharedKey(sheet.init)} init={sheet.init} onClose={onCaptureClose} />}
       {sheet?.kind === "topic" && <TopicSheet id={sheet.id} parent={sheet.parent} onClose={closeSheetReq} />}
-      {sheet?.kind === "habit" && <HabitSheet key={sheet.path ?? "new"} path={sheet.path} topics={sheet.topics} onClose={closeSheetReq} />}
+      {sheet?.kind === "habit" && <HabitSheet key={sheet.path ?? "new"} path={sheet.path} topics={sheet.topics} title={sheet.title} onClose={closeSheetReq} />}
       {/* a row may open another sheet as the dialog closes: close only the search */}
       {sheet?.kind === "search" && <SearchDialog key={sheet.word ? JSON.stringify(sheet.word) : "search"} word={sheet.word as WordStart | undefined} onClose={() => { if (currentSheet()?.kind === "search") closeSheetReq(); }} />}
       {sheet?.kind === "data" && <DataSheet onClose={closeSheetReq} section={sheet.section} />}
@@ -350,7 +358,7 @@ function Shell() {
       {sheet?.kind === "person" && <PersonSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "period" && <PeriodSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
       {sheet?.kind === "remind" && <RemindSheet key={sheet.path} path={sheet.path} onClose={closeSheetReq} />}
-      {sheet?.kind === "trip" && <TripSheet key={sheet.path ?? "new"} path={sheet.path} onClose={closeSheetReq} />}
+      {sheet?.kind === "trip" && <TripSheet key={sheet.path ?? "new"} path={sheet.path} title={sheet.title} onClose={closeSheetReq} />}
       {sheet?.kind === "place" && <PlaceSheet key={`${sheet.path}:${sheet.line ?? "new"}:${sheet.key ?? ""}`} path={sheet.path} line={sheet.line} keyOf={sheet.key} day={sheet.day} at={sheet.at} onClose={closeSheetReq} />}
       {sheet?.kind === "tripDay" && <TripDaySheet key={`${sheet.path}:${sheet.day}`} path={sheet.path} day={sheet.day} onClose={closeSheetReq} />}
       {sheet?.kind === "legs" && <LegsSheet key={`${sheet.path}:${sheet.day}:${sheet.from ?? ""}`} path={sheet.path} day={sheet.day} from={sheet.from} onClose={closeSheetReq} />}

@@ -1,12 +1,14 @@
 /* Private notes: the passphrase form (in Vault & settings, and as its own sheet when a note is made private
    before this device has one), and what a private note shows while this device can't read it. */
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { filesReport, mb, removeUnused, useFilesVersion, type FilesReport } from "../state/attachments";
 import { showToast } from "../lib/toast";
 import { confirmAsk } from "../lib/confirm";
 import { useHasPassphrase } from "../lib/passphrase";
 import { openSheet } from "../lib/sheets";
 import { changePassphrase, enterPassphrase, lockDevice, MIN_PASSPHRASE, sealedHere, setPrivate } from "../state/privacy";
+import { leftOpen, lockLeft } from "../state/lockparts";
+import { useImagesVersion } from "../state/images";
 import { useIndex } from "../state/store";
 import { IconLock } from "./Icons";
 import { Sheet } from "./ui";
@@ -35,6 +37,7 @@ export function PrivateForm({ then }: { then?: string }) {
         <p className="small"><IconLock className="inline-icon" /> {count ? `${notes(count)}, readable on this device` : "Locked notes are readable on this device"} because it has your passphrase. A device without it, an export and Obsidian without the passphrase see only encrypted text.</p>
         {sealed > 0 && <p className="small">{notes(sealed)} here {sealed === 1 ? "was" : "were"} encrypted with another passphrase and can't be read.</p>}
         <LockedFiles />
+        <LeftOpen />
         <div className="dlg-actions">
           <button type="button" className="btn" onClick={() => setChanging(true)}>Change passphrase</button>
           <button type="button" className="btn ghost danger" onClick={async () => {
@@ -129,6 +132,26 @@ function PassForm({ confirm, ok, onSubmit, onCancel }: {
         <button className="btn primary" type="submit" disabled={!ready || busy}>{busy ? "Working…" : ok}</button>
       </div>
     </form>
+  );
+}
+
+/** What locked notes left readable: pictures, an essay's snapshots and the coach's feedback, locked before those went
+    along with a note (until 2026-12-25), or a picture that couldn't be downloaded then. */
+function LeftOpen() {
+  const ix = useIndex();
+  const v = useImagesVersion();
+  const [busy, setBusy] = useState(false);
+  const left = useMemo(() => leftOpen(), [ix, v]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!left.pages.length) return null;
+  const what = [
+    left.pictures && `${left.pictures} ${left.pictures === 1 ? "picture" : "pictures"}`,
+    left.files && `${left.files} ${left.files === 1 ? "snapshot or feedback file" : "snapshots and feedback files"}`,
+  ].filter(Boolean).join(" and ");
+  return (
+    <div className="row-between">
+      <span className="small">{what} of your locked notes {left.pictures + left.files === 1 ? "isn't" : "aren't"} locked yet.</span>
+      <button type="button" className="btn ghost sm" disabled={busy} onClick={() => { setBusy(true); void lockLeft().finally(() => setBusy(false)); }}>{busy ? "Locking…" : left.pictures + left.files === 1 ? "Lock it too" : "Lock them too"}</button>
+    </div>
   );
 }
 

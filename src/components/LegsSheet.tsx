@@ -85,7 +85,7 @@ export function LegsSheet({ path, day: n, from, onClose }: { path: string; day: 
     };
     return (
       <Sheet title={title} onClose={close}>
-        <div ref={box} className="form-grid">
+        <div ref={box} className="form-grid" data-unsaved="save" data-dirty={chosen.length > 0}>
           <ul className="legs-answer">
             {st.legs.map((l, i) => (
               <li key={l.from}>
@@ -101,7 +101,7 @@ export function LegsSheet({ path, day: n, from, onClose }: { path: string; day: 
           </ul>
           <p className="muted small">By Claude {modelName(st.model).replace(/^Claude /, "")} from the web, {money(st.usd)}: check times and fares before you go.</p>
           <div className="btn-row">
-            <button type="button" className="btn primary" disabled={!chosen.length} onClick={save}>{chosen.length === 1 ? "Save the leg" : `Save ${chosen.length} legs`}</button>
+            <button type="button" className="btn primary" data-save disabled={!chosen.length} onClick={save}>{chosen.length === 1 ? "Save the leg" : `Save ${chosen.length} legs`}</button>
             <button type="button" className="btn" onClick={ask}>Ask again</button>
           </div>
         </div>

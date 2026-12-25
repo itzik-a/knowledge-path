@@ -31,7 +31,7 @@ export function ShoppingSheet({ path, onClose }: { path: string; onClose: () => 
   };
   return (
     <Sheet title="Add to the shopping list" onClose={onClose}>
-      <div ref={box} className="form-grid">
+      <div ref={box} className="form-grid" data-unsaved="save">
         <p className="muted small">{scale.base ? `For ${scale.value} servings` : scale.factor !== 1 ? `×${scale.value}` : "As written"}. Untick what you already have.</p>
         <ul className="ing-list shop-pick">
           {items.map((x) => {
@@ -48,7 +48,7 @@ export function ShoppingSheet({ path, onClose }: { path: string; onClose: () => 
           })}
         </ul>
         <div className="btn-row">
-          <button type="button" className="btn primary" disabled={!chosen.length} onClick={add}>Add {chosen.length || ""} to the list</button>
+          <button type="button" className="btn primary" data-save disabled={!chosen.length} onClick={add}>Add {chosen.length || ""} to the list</button>
           <button type="button" className="btn ghost sm" onClick={() => setOn(new Set(on.size === items.length ? [] : items.map((x) => x.line)))}>{on.size === items.length ? "None" : "All"}</button>
         </div>
       </div>

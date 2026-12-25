@@ -51,7 +51,7 @@ export function Stepper({ value, onChange, min = -Infinity, max = Infinity, step
   const shown = format ? format(value) : String(value);
   const read = (raw: string) => { const c = raw.replace(/[−–]/g, "-").replace(/[^\d.\-]/g, ""); const n = Number(c); return /\d/.test(c) && Number.isFinite(n) ? n : NaN; };
   return (
-    <div className="stepper">
+    <div className="stepper" data-value={value}>
       <span className="stepper-label">{label}</span>
       <div className="stepper-ctl">
         <button type="button" aria-label={`Lower ${label.toLowerCase()}`} disabled={value <= min} onClick={() => onChange(round(clamp(value - step)))}><IconMinus /></button>
@@ -132,43 +132,5 @@ export function Select<T extends string>({ value, onChange, options, id, label }
   );
 }
 
-/** A modal sheet (bottom sheet on phones, centred dialog on wider screens). */
-export function Sheet({ title, onClose, children, actions, wide }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; wide?: boolean }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  // Tapping the dimmed backdrop closes the sheet. The dialog element is also the target of a click on its own
-  // scrollbar, on a gap in the sheet, or of a text selection that ends outside a field, so a close needs both the
-  // press and the release outside the sheet's box (the backdrop is everything around it).
-  const downOnBackdrop = useRef(false);
-  const onBackdrop = (e: { target: EventTarget; clientX: number; clientY: number }) => {
-    const d = ref.current;
-    if (!d || e.target !== d) return false;
-    const r = d.getBoundingClientRect();
-    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-  };
-  useEffect(() => {
-    const d = ref.current;
-    d?.showModal();
-    // Focus the field marked data-autofocus, else nothing (rather than a ring on the Done button).
-    const af = d?.querySelector<HTMLElement>("[data-autofocus]");
-    if (af) af.focus(); else (document.activeElement as HTMLElement | null)?.blur();
-    document.documentElement.classList.add("sheet-open");
-    return () => document.documentElement.classList.remove("sheet-open");
-  }, []);
-  return (
-    <dialog ref={ref} className={`dlg${wide ? " wide" : ""}`} aria-labelledby="sheet-title" onClose={onClose}
-      onPointerDown={(e) => { downOnBackdrop.current = onBackdrop(e); }}
-      onClick={(e) => { if (downOnBackdrop.current && onBackdrop(e)) ref.current?.close(); downOnBackdrop.current = false; }}>
-      <div className="dlg-body">
-        <div className="dlg-grip" aria-hidden="true" />
-        <div className="card-head">
-          <h2 id="sheet-title">{title}</h2>
-          {actions ?? <button type="button" className="btn ghost sm" onClick={() => ref.current?.close()}>Done</button>}
-        </div>
-        {children}
-      </div>
-    </dialog>
-  );
-}
-
-/** Close the sheet this element is in (lets the dialog's own close animation and onClose run). */
-export const closeSheet = (el: HTMLElement | null) => el?.closest("dialog")?.close();
+/** The app's own sheet: what's typed in it isn't lost by closing (src/lib/unsaved.ts). */
+export { Sheet, closeSheet } from "../../components/ui";

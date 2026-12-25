@@ -13,14 +13,14 @@ import { inMacApp, isCaptureWindow, mac, type CaptureSave, type CaptureSaved, ty
 import { launchItems, runLaunch, setLaunchUndo, undoLaunch } from "./launch";
 import { previewOf } from "./preview";
 import { askClip } from "./clip";
-import { saveScratch, scratchText, scratchToNote } from "./scratch";
+import { ontoNote, saveScratch, scratchText, scratchToNote } from "./scratch";
 import type { ClipReq } from "../../shared/clip.ts";
-import type { LaunchResult } from "../../shared/launch.ts";
+import { noteParts, type LaunchResult } from "../../shared/launch.ts";
 import type { QuickExpense } from "../finance/quick";
 import { askWord } from "./words";
 import type { WordReq } from "../../shared/words.ts";
 import { docHref } from "../lib/route";
-import { openSheet } from "../lib/sheets";
+import { goSheet, sheetHolds } from "../lib/unsaved";
 import { createNote, createResource } from "./actions";
 import { readCards } from "./cards";
 import { flush, getIndex, subscribe } from "./store";
@@ -37,9 +37,9 @@ export async function startNative(): Promise<void> {
   let fastPath: string | undefined;
 
   void listen<string>("kp:menu", (id) => {
-    if (id === "new") openSheet({ kind: "capture", init: {} });
-    else if (id === "search") openSheet({ kind: "search" });
-    else if (id === "settings") openSheet({ kind: "data", section: "mac" });
+    if (id === "new") void goSheet({ kind: "capture", init: {} });
+    else if (id === "search") void goSheet({ kind: "search" });
+    else if (id === "settings") void goSheet({ kind: "data", section: "mac" });
     else if (id === "journal") location.hash = docHref(journalPath(todayISO()));
     else if (id === "review") location.hash = "#review";
     else if (id === "fast" && fastPath) location.hash = docHref(fastPath);
@@ -50,6 +50,7 @@ export async function startNative(): Promise<void> {
   let shown = true, told = false;
   const update = async (gap: number) => {
     if (!(await newVersionOut(gap)) || !canReloadForUpdate()) return;
+    if (!shown && sheetHolds()) return; // a form with something typed is open in it: the next check
     if (!shown) { uploadNow(); void reloadForUpdate(); return; }
     showToast("Knowledge Hub was updated", { label: "Reload", run: () => { uploadNow(); void reloadForUpdate(); } });
   };
@@ -138,20 +139,35 @@ export async function startNative(): Promise<void> {
   });
   void listen<{ id: string }>("kp:clip-stop", (m) => { clipJobs.get(m.id)?.abort(); });
   // the floating scratch note (PLAN.md §28): its text, written here as it's typed; a change from elsewhere (the sync,
-  // the app) is sent to it; its own saves aren't echoed back
+  // the app) is sent to it; its own saves aren't echoed back, but answered with the note's text once it's on disk
   let scratchLast: string | null = null;
+  /** What was typed there, put on the note (a window from before 2026-12-25 doesn't say what it was typed on from). */
+  const takeTyped = (m: { text: string; base?: string }) => {
+    const text = m.base == null ? m.text : ontoNote(m.text, m.base, scratchText().text);
+    scratchLast = text;
+    saveScratch(text);
+    scratchLast = scratchText().text;
+    return text;
+  };
   void listen<{ id: string }>("kp:scratch-load", (m) => {
     const r = scratchText();
     scratchLast = r.text;
     void emitTo("scratch", "kp:scratch-loaded", { id: m.id, ...r });
   });
-  void listen<{ text: string }>("kp:scratch-save", (m) => {
-    try { saveScratch(m.text); scratchLast = m.text; } catch (e) { console.error(e); }
+  void listen<{ id?: string; text: string; base?: string }>("kp:scratch-save", async (m) => {
+    let reply: { id?: string; ok: boolean; text: string };
+    try {
+      reply = { id: m.id, ok: true, text: takeTyped(m) };
+      await flush();
+    } catch (e) {
+      reply = { id: m.id, ok: false, text: e instanceof Error ? e.message : "It couldn't be saved" };
+    }
+    void emitTo("scratch", "kp:scratch-saved", reply);
   });
-  void listen<{ id: string; text: string }>("kp:scratch-note", (m) => {
+  void listen<{ id: string; text: string; base?: string }>("kp:scratch-note", (m) => {
     let reply: { id: string; ok: boolean; text: string };
     try {
-      const r = scratchToNote(m.text);
+      const r = scratchToNote(takeTyped(m));
       setLaunchUndo(r.undo);
       scratchLast = "";
       uploadNow();
@@ -257,11 +273,9 @@ function saveCapture(c: CaptureSave): string {
     });
     return c.topics.length ? "Saved" : "Saved to the Inbox";
   }
-  const body = c.note?.trim() ?? "";
-  if (!body && !c.title?.trim()) throw new Error("Write something first.");
-  const t = c.title?.trim() || body.split("\n")[0].replace(/^#+\s*/, "").slice(0, 60) || "Untitled";
-  const rest = c.title?.trim() ? body : body.split("\n").slice(1).join("\n").trim();
-  createNote({ title: t, body: rest ? rest + "\n" : "", topics: c.topics });
+  if (!c.note?.trim() && !c.title?.trim()) throw new Error("Write something first.");
+  const { title, body } = noteParts(c.title ?? "", c.note ?? "");
+  createNote({ title, body: body ? body + "\n" : "", topics: c.topics });
   return c.topics.length ? "Note saved" : "Note saved to the Inbox";
 }
 

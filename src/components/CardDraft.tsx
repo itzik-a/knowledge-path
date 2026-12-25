@@ -70,7 +70,7 @@ export function CardDraftSheet({ path, stage: startStage, onClose }: { path: str
 
   return (
     <Sheet title="Make flashcards" onClose={close}>
-      <div ref={box} className="form-grid card-draft">
+      <div ref={box} className="form-grid card-draft" data-unsaved="save" data-dirty={rows.some((r) => r.on)}>
         <p className="muted small" dir="auto">From <b>{d?.title ?? path}</b>{src?.have.length ? ` · it has ${src.have.length} ${src.have.length === 1 ? "card" : "cards"} already` : ""}</p>
         {!key ? (
           <div className="explain-idle">
@@ -78,18 +78,18 @@ export function CardDraftSheet({ path, stage: startStage, onClose }: { path: str
             <button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "claudeKey" })}>Add a Claude key for this device</button>
           </div>
         ) : !src ? (
-          <p className="muted small">There's nothing here to make cards from yet.</p>
+          <p className="muted small">{d?.private ? "Locked notes aren't sent to Claude." : "There's nothing here to make cards from yet."}</p>
         ) : (
           <>
             {stages.length > 0 && (
-              <label className="field">
+              <label className="field" data-value="">
                 <span className="field-label">Stage</span>
                 <select className="text-input" value={stage} onChange={(e) => { setStage(Number(e.target.value)); setSt({ kind: "idle" }); setRows([]); }}>
                   {stages.map((s, i) => <option key={i} value={i}>{s.title || "Before the first stage"}</option>)}
                 </select>
               </label>
             )}
-            <div className="card-draft-opts">
+            <div className="card-draft-opts" data-value="">
               <label className="switch-row small"><Switch on={harder} onChange={setHarder} label="Harder questions" /> Harder questions <span className="muted">(Opus)</span></label>
               <button type="button" className="btn sm" onClick={() => void run()} disabled={st.kind === "running"}>{st.kind === "idle" ? "Make cards" : "Make others"}</button>
             </div>
@@ -122,7 +122,7 @@ export function CardDraftSheet({ path, stage: startStage, onClose }: { path: str
           <>
             {rows.length > 0 && (
               <div className="btn-row">
-                <button type="button" className="btn primary sm" disabled={!keep.length} onClick={add}>Add {keep.length} {keep.length === 1 ? "card" : "cards"} to the page</button>
+                <button type="button" className="btn primary sm" data-save disabled={!keep.length} onClick={add}>Add {keep.length} {keep.length === 1 ? "card" : "cards"} to the page</button>
               </div>
             )}
             <p className="muted small">{modelName(st.model)} from this device · {money(st.usd)} · Cloze words are marked ==like this==.</p>

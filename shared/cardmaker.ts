@@ -19,9 +19,9 @@ export interface CardSource {
   have: string[];
 }
 
-/** May Claude make cards from this page? */
+/** May Claude make cards from this page? Never a locked one. */
 export const canMakeCards = (d: Doc | undefined): d is Doc =>
-  !!d && !d.sealed && ["note", "journal", "resource", "person", "path"].includes(d.kind) && !(d.kind === "resource" && isRsarchive(d.resource?.url));
+  !!d && !d.sealed && !d.private && ["note", "journal", "resource", "person", "path"].includes(d.kind) && !(d.kind === "resource" && isRsarchive(d.resource?.url));
 
 const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n).replace(/\s+\S*$/, "") + " …" : s);
 

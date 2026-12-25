@@ -62,7 +62,7 @@ export function AboutPicker({ ix, d }: { ix: Index; d: Doc }) {
   const options = s ? ix.people.all.map((p) => ix.docs.get(p)!).filter((x) => x && !chosen.includes(x.path) && [x.title, ...x.aliases].some((n) => n.toLowerCase().includes(s))).slice(0, 6) : [];
   const add = (p: string) => { setAboutPeople(d.path, [...chosen, p]); setQ(""); };
   return (
-    <div className="picker about-picker">
+    <div className="picker about-picker" data-value="">{/* saves each choice by itself */}
       {chosen.length > 0 && (
         <div className="chips">
           {chosen.map((p) => (

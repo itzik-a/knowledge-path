@@ -2,6 +2,7 @@
    around it, where its translation goes, Google Translate's request and answer (v2, with an API key), its errors in
    plain words, and the question for Claude's "In this sentence". The drawer is components/WordDrawer.tsx, the
    calls src/lib/translate.ts. */
+import { charOf } from "./entities.ts";
 
 /** A selection that's a single word, tidied (punctuation around it dropped), or null: letters with an apostrophe,
     hyphen or Hebrew geresh inside are one word; spaces, digits only or more than 40 characters aren't. */
@@ -60,11 +61,10 @@ export function translateError(status: number, json: unknown): string {
 }
 
 function decodeEntities(s: string): string {
-  return s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|#39);/gi, (m, e: string) => {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|#39);/gi, (_, e: string) => {
     const k = e.toLowerCase();
     if (k === "amp") return "&"; if (k === "lt") return "<"; if (k === "gt") return ">"; if (k === "quot") return "\""; if (k === "apos" || k === "#39") return "'";
-    const n = k.startsWith("#x") ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10);
-    return Number.isFinite(n) ? String.fromCodePoint(n) : m;
+    return charOf(k.startsWith("#x") ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10));
   });
 }
 

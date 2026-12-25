@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from "react-dom";
 import { IconCheck, IconChevronDown, IconMinus, IconPlus } from "./Icons";
 import { backdropClose, swallowClick } from "../lib/backdrop";
+import { watchSheet, type SheetWatch, type Unsaved } from "../lib/unsaved";
 
 /** State kept in sessionStorage, so a filter survives switching tabs but not closing the app. */
 export function useSessionState<T>(key: string, initial: T) {
@@ -55,7 +56,7 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (on: bo
 export function Stepper({ value, onChange, min, max, step, label, unit, format }: { value: number; onChange: (v: number) => void; min: number; max: number; step: number; label: string; unit?: string; format?: (v: number) => string }) {
   const round = (v: number) => Math.round(v * 1000) / 1000;
   return (
-    <div className="stepper">
+    <div className="stepper" data-value={value}>
       <span className="stepper-label">{label}</span>
       <div className="stepper-ctl">
         <button type="button" aria-label={`Lower ${label.toLowerCase()}`} disabled={value <= min} onClick={() => onChange(round(Math.max(min, value - step)))}><IconMinus /></button>
@@ -98,25 +99,41 @@ export function How({ children, label = "How it works" }: { children: ReactNode;
   );
 }
 
-/** A modal sheet (bottom sheet on phones, centred dialog on wider screens). */
+/** A modal sheet (bottom sheet on phones, centred dialog on wider screens). A form in it marked `data-unsaved` is never
+    lost by closing: Done becomes Cancel and Save, and leaving any other way asks (src/lib/unsaved.ts). */
 export function Sheet({ title, onClose, children, actions, wide }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const watch = useRef<SheetWatch | null>(null);
+  const [unsaved, setUnsaved] = useState<Unsaved | null>(null);
   useEffect(() => {
-    const d = ref.current;
-    d?.showModal();
+    const d = ref.current!;
+    d.showModal();
     // Focus the field marked data-autofocus, else nothing (rather than a ring on the Done button).
-    const af = d?.querySelector<HTMLElement>("[data-autofocus]");
+    const af = d.querySelector<HTMLElement>("[data-autofocus]");
     if (af) af.focus(); else (document.activeElement as HTMLElement | null)?.blur();
+    // a box with text in it already (a draft that was kept): I go on after it, not in front of it
+    if (af?.tagName === "TEXTAREA") { const t = af as HTMLTextAreaElement; t.setSelectionRange(t.value.length, t.value.length); }
     document.documentElement.classList.add("sheet-open");
-    return () => document.documentElement.classList.remove("sheet-open");
+    const w = (watch.current = watchSheet(d, setUnsaved));
+    return () => { w.stop(); document.documentElement.classList.remove("sheet-open"); };
   }, []);
+  const leave = () => { void (watch.current?.leave() ?? Promise.resolve(true)).then((yes) => { if (yes) ref.current?.close(); }); };
   return (
-    <dialog ref={ref} className={`dlg${wide ? " wide" : ""}`} aria-labelledby="sheet-title" onClose={onClose} {...backdropClose(ref)}>
+    <dialog ref={ref} className={`dlg${wide ? " wide" : ""}`} aria-labelledby="sheet-title" onClose={onClose} {...backdropClose(ref, leave)}
+      // Esc: from the key itself, since the browser may close a dialog on a second Esc whatever `cancel` is told
+      onKeyDown={(e) => { if (e.key === "Escape" && !e.defaultPrevented && !e.nativeEvent.isComposing && watch.current?.now()) { e.preventDefault(); leave(); } }}
+      // (a file picker's own `cancel` bubbles up here too)
+      onCancel={(e) => { if (e.target === e.currentTarget && watch.current?.now()) { e.preventDefault(); leave(); } }}>
       <div className="dlg-body">
         <div className="dlg-grip" aria-hidden="true" />
         <div className="card-head">
           <h2 id="sheet-title">{title}</h2>
-          {actions ?? <button type="button" className="btn ghost sm" onClick={() => ref.current?.close()}>Done</button>}
+          {actions ?? (unsaved === "save" ? (
+            <span className="sheet-acts">
+              <button type="button" className="btn ghost sm" onClick={leave}>Cancel</button>
+              <button type="button" className="btn primary sm" onClick={() => watch.current?.save()}>Save</button>
+            </span>
+          ) : <button type="button" className="btn ghost sm" onClick={leave}>Done</button>)}
         </div>
         {children}
       </div>

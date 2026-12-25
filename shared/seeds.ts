@@ -2,7 +2,7 @@
    that might be true beyond the day they were written. A grown one ends with `→ [[Insight]]`, a dropped one is
    `#seed/dropped`. DOM- and Node-free; tests in tests/seeds.test.ts. */
 import { isTrigger, type Trigger } from "./reflect.ts";
-import { withoutCode } from "./vault.ts";
+import { cutAt, withoutCode } from "./vault.ts";
 import { pieceOf, type WritingDoc } from "./writing.ts";
 
 export interface Seed {
@@ -88,7 +88,7 @@ export function findSeedLine(lines: string[], s: Pick<Seed, "line" | "raw">): nu
 /** An insight's first title from a seed: its first sentence, at most ~80 characters, no closing full stop. */
 export function seedTitle(text: string): string {
   const first = text.split(/(?<=[.!?])\s/)[0] ?? text;
-  let t = first.length > 80 ? first.slice(0, 80).replace(/\s+\S*$/, "") + "…" : first;
+  let t = first.length > 80 ? cutAt(first, 80).replace(/\s+\S*$/, "") + "…" : first;
   t = t.replace(/[.:;,]+$/, "").replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim();
   return t ? t[0].toUpperCase() + t.slice(1) : "New insight";
 }

@@ -12,7 +12,7 @@ import type { Doc, Index } from "./index.ts";
 import { resolve, subtree } from "./index.ts";
 import { isRsarchive } from "./books.ts";
 import { isTemplatePath } from "./templates.ts";
-import { basename, splitFrontmatter } from "./vault.ts";
+import { basename, cutAt, splitFrontmatter } from "./vault.ts";
 
 export interface AskScope {
   /** only this topic (and its subtopics) */
@@ -430,7 +430,7 @@ export function sharedTopics(ix: Index, a: AskAnswer): string[] {
 /** A note's file name from a question (short, no characters a file name can't have). */
 export function askNoteTitle(q: string): string {
   const t = q.replace(/[\\/:*?"<>|#^[\]]/g, " ").replace(/\s+/g, " ").trim();
-  return t.length > 80 ? t.slice(0, 80).replace(/\s+\S*$/, "") + "…" : t || "Asked";
+  return t.length > 80 ? cutAt(t, 80).replace(/\s+\S*$/, "") + "…" : t || "Asked";
 }
 
 /** Questions to start from, made from what I opened or saved lately (no Claude). */

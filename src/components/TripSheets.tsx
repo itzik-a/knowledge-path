@@ -25,11 +25,11 @@ const csv = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
 
 // ── The trip ──────────────────────────────────────────────────
 
-export function TripSheet({ path, onClose }: { path?: string; onClose: () => void }) {
+export function TripSheet({ path, title: startName, onClose }: { path?: string; title?: string; onClose: () => void }) {
   const ix = useIndex();
   const d = path ? ix.docs.get(path) : undefined;
   const t = d?.trip;
-  const [title, setTitle] = useState(d?.title ?? "");
+  const [title, setTitle] = useState(d?.title ?? startName ?? "");
   const [start, setStart] = useState(t?.start ?? "");
   const [end, setEnd] = useState(t?.end ?? "");
   const [cities, setCities] = useState(t?.cities.join(", ") ?? "");
@@ -56,9 +56,9 @@ export function TripSheet({ path, onClose }: { path?: string; onClose: () => voi
 
   return (
     <Sheet title={d ? "Trip details" : "New trip"} onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={save}>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={save}>
         <Field label="Name">
-          <input className="text-input" dir="auto" data-autofocus={!d || undefined} value={title} onChange={(e) => { setTitle(e.target.value); setErr(""); }} placeholder="e.g. Lisbon 2027" />
+          <input className="text-input" dir="auto" data-autofocus={!d || undefined} data-was={startName ? "" : undefined} value={title} onChange={(e) => { setTitle(e.target.value); setErr(""); }} placeholder="e.g. Lisbon 2027" />
         </Field>
         <div className="form-row">
           <Field label="From">
@@ -112,6 +112,7 @@ export function PlaceSheet({ path, line, keyOf, day: startDay, at, onClose }: {
   const [leg, setLeg] = useState(p?.leg?.text ?? "");
   const [err, setErr] = useState("");
   const [hint, setHint] = useState("");
+  const [linked, setLinked] = useState(false); // a link filled some of it in: not saved yet
   const form = useRef<HTMLFormElement>(null);
   const near = useTripCenter(all, d?.trip?.cities ?? []);
   // a dropped pin: the nearest named place's name and kind, when the name is still empty
@@ -146,6 +147,7 @@ export function PlaceSheet({ path, line, keyOf, day: startDay, at, onClose }: {
       }
       r = read;
     }
+    if (r.lat != null || inName || !name.trim()) setLinked(true);
     if (r.lat != null && r.lng != null) setGeo({ lat: r.lat, lng: r.lng });
     if (inName || !name.trim()) setName(r.name ?? (inName ? "" : name));
     setPicked(true); setQ(""); setHint(r.lat == null ? "That link has a name but no location: search for it below." : "");
@@ -175,14 +177,14 @@ export function PlaceSheet({ path, line, keyOf, day: startDay, at, onClose }: {
   const searchFor = editing ? q : picked ? "" : name;
   return (
     <Sheet title={editing ? "Place" : "Add a place"} onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={save}>
+      <form ref={form} className="form-grid" data-unsaved="save" data-dirty={linked || undefined} onSubmit={save}>
         <Field label="Name" hint={!editing && !picked ? "Type to search, or paste a Google Maps link." : undefined}>
           <input className="text-input" dir="auto" data-autofocus={!editing || undefined} value={name} autoComplete="off" placeholder="e.g. Belém Tower"
             onChange={(e) => { const v = e.target.value; setName(v); setErr(""); setHint(""); if (!editing && picked && !at) { setPicked(false); setGeo(null); } }}
             onPaste={(e) => { const t = e.clipboardData.getData("text"); if (readMapLink(t)) { e.preventDefault(); void readLink(t, true); } }} />
         </Field>
         {!editing && !picked && <PlaceResults q={searchFor} near={near} onPick={pick} />}
-        <div className="field">
+        <div className="field" data-value={geo ? `${geo.lat},${geo.lng}` : ""}>
           <span className="field-label">Location</span>
           {geo ? (
             <div className="place-geo">
@@ -306,7 +308,7 @@ export function TripDaySheet({ path, day, onClose }: { path: string; day: number
   const save = (e: FormEvent) => { e.preventDefault(); nameTripDay(path, day, title); closeSheet(form.current); };
   return (
     <Sheet title={`Day ${day}`} onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={save}>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={save}>
         <Field label="What the day is" hint="Where you'll be, or what for.">
           <input className="text-input" dir="auto" data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Belém" />
         </Field>
@@ -376,7 +378,7 @@ export function BookingSheet({ path, line, onClose }: { path: string; line?: num
 
   return (
     <Sheet title={b ? "Booking" : "Add a booking"} onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={save}>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={save}>
         <div className="chips" role="radiogroup" aria-label="Kind">
           {BOOKING_KINDS.map((k) => <button key={k.id} type="button" className="chip" role="radio" aria-checked={kind === k.id} aria-pressed={kind === k.id} onClick={() => setKind(k.id)}><Glyph value={k.icon} size={15} /> {k.label}</button>)}
         </div>

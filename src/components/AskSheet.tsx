@@ -42,7 +42,7 @@ export function AskSheet({ path, onClose }: { path: string; onClose: () => void 
   const running = st.kind === "running";
   return (
     <Sheet title="Ask Claude about this note" onClose={() => { abort.current?.abort(); onClose(); }}>
-      <form ref={form} className="form-grid" onSubmit={send}>
+      <form ref={form} className="form-grid" data-unsaved="ask" onSubmit={send}>
         {!key ? (
           <>
             <p className="muted small">This asks Claude from this device, with its own Claude key: only the note and your question go, straight to Anthropic.</p>

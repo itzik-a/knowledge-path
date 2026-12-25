@@ -10,7 +10,7 @@ import { IconClose, IconCopy, IconPlus, IconSliders, IconSpark, IconTrash } from
 import { Markdown } from "../components/Markdown";
 import { Switch } from "../components/ui";
 import { modelName, useClaudeKey, useModelFor } from "../lib/claude";
-import { docHref, wasPressed } from "../lib/route";
+import { docHref, uri, wasPressed } from "../lib/route";
 import { search } from "../lib/search";
 import { openSheet } from "../lib/sheets";
 import { showToast } from "../lib/toast";
@@ -21,7 +21,7 @@ const money = (usd: number) => `$${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2)}
 const fresh = (topic?: string | null): AskThread => ({ id: newThreadId(), at: "", scope: { locked: false, topic: topic || undefined }, turns: [] });
 
 /** Where a citation goes: the page at the passage, or the web page. */
-const citeHref = (s: AskSource, quote: string) => (s.web ? s.ref : `${docHref(s.ref)}${quote ? `?find=${encodeURIComponent(findWords(quote))}` : ""}`);
+const citeHref = (s: AskSource, quote: string) => (s.web ? s.ref : `${docHref(s.ref)}${quote ? `?find=${uri(findWords(quote))}` : ""}`);
 
 interface Running { q: string; text: string; steps: string[] }
 
@@ -86,7 +86,7 @@ export function Ask({ params }: { params: URLSearchParams }) {
     if (pt && pt !== thread.scope.topic && !thread.turns.length) setScope({ topic: pt });
     if (!pq || asked.current === pq || !key) return;
     asked.current = pq;
-    history.replaceState(history.state, "", `#ask${pt ? `?topic=${encodeURIComponent(pt)}` : ""}`);
+    history.replaceState(history.state, "", `#ask${pt ? `?topic=${uri(pt)}` : ""}`);
     if (thread.turns.length) setThread(fresh(pt));
     if (!wasPressed(pq)) { setQ(pq); input.current?.focus(); return; }
     // after the thread above is in place

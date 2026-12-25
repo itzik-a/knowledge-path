@@ -3,9 +3,9 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { Boundary } from "./components/Boundary";
 import { trackHistory } from "./lib/route";
-import { flush, init, onSaveTrouble } from "./state/store";
+import { flush, init, mendNames, onSaveTrouble } from "./state/store";
 import { showToast } from "./lib/toast";
-import { startSync } from "./state/sync";
+import { onSynced, startSync } from "./state/sync";
 import { startAppearance } from "./state/appearance";
 import "./lib/theme";
 import "./lib/reading";
@@ -55,6 +55,8 @@ function startApp() {
   });
   void init().then(async (ok) => {
     if (!ok) return; // the notes kept here couldn't be read: App says so, and nothing syncs over them
+    mendNames(); // names cut in the middle of an emoji by an older version, here or on another device
+    onSynced(mendNames);
     startAppearance(); startSync(); startPdfs(); startAttachments(); startImages(); void startFeed(); startReminders(); startJobs(); startEpubs();
     void startNative().catch((e) => console.error(e)); // the Mac app's menus, menu bar and capture window; nothing elsewhere
     startBooks(); // the Mac app: Apple Books and Kindle sync again once the vault has synced (PLAN.md §38)

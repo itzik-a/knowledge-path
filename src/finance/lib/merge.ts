@@ -2,7 +2,9 @@
    - every list (sources, snapshots, txns, categories, recurring, loans): per item, the newer `updatedAt` wins
      (soft deletes win the same way)
    - settings: the copy with the newer `settings.updatedAt`, except the market-price key (`quotesKey`), which comes
-     with the newer `quotesKeyAt`: a rate refresh on a device that hadn't seen the key yet mustn't drop it */
+     with the newer `quotesKeyAt`, and the dollar rate while it's kept fresh by itself, which comes with the newer
+     `rateAt` (a refresh doesn't make the settings newer: until 2026-12-25 it did, and a device that opened Finance
+     before its first sync dropped what had been set on another one) */
 import type { AppState } from "../types";
 
 function byId<T extends { id: string; updatedAt: number }>(a: T[], b: T[]): T[] {
@@ -16,10 +18,12 @@ function byId<T extends { id: string; updatedAt: number }>(a: T[], b: T[]): T[] 
 }
 
 function mergeSettings(local: AppState["settings"], remote: AppState["settings"]): AppState["settings"] {
-  const out = { ...((remote.updatedAt || 0) > (local.updatedAt || 0) ? remote : local) };
+  const [newer, older] = (remote.updatedAt || 0) > (local.updatedAt || 0) ? [remote, local] : [local, remote];
+  const out = { ...newer };
   const k = (remote.quotesKeyAt || 0) > (local.quotesKeyAt || 0) ? remote : local;
   if (k.quotesKey) out.quotesKey = k.quotesKey; else delete out.quotesKey;
   if (k.quotesKeyAt) out.quotesKeyAt = k.quotesKeyAt; else delete out.quotesKeyAt;
+  if (newer.rateAuto && older.rateAuto && (older.rateAt || 0) > (newer.rateAt || 0)) { out.usdIls = older.usdIls; out.rateAt = older.rateAt; }
   return out;
 }
 

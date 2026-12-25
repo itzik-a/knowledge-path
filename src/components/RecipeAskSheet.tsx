@@ -75,7 +75,7 @@ export function RecipeAskSheet({ text: startText, topics: startTopics, onClose }
     ].filter(Boolean).join(" · ");
     return (
       <Sheet title="Ask Claude for a recipe" onClose={close}>
-        <div ref={box} className="form-grid recipe-ask">
+        <div ref={box} className="form-grid recipe-ask" data-unsaved="save" data-dirty="true">
           <div className="recipe-ask-preview" dir="auto">
             <h2 className="recipe-ask-title">{w.title}</h2>
             {meta && <p className="muted small">{meta}</p>}
@@ -86,7 +86,7 @@ export function RecipeAskSheet({ text: startText, topics: startTopics, onClose }
             <TopicPicker value={topics} onChange={setTopics} />
           </div>
           <div className="btn-row">
-            <button type="button" className="btn primary" onClick={() => { saveAskedRecipe(r, text, topics, st.model); closeSheet(box.current); }}>Save the recipe</button>
+            <button type="button" className="btn primary" data-save onClick={() => { saveAskedRecipe(r, text, topics, st.model); closeSheet(box.current); }}>Save the recipe</button>
             <button type="button" className="btn" onClick={() => void run(ideas)}><IconSpark /> Another idea</button>
             <button type="button" className="btn ghost" onClick={() => setSt({ kind: "form" })}>Change what I asked</button>
           </div>
@@ -99,9 +99,9 @@ export function RecipeAskSheet({ text: startText, topics: startTopics, onClose }
   const running = st.kind === "running";
   return (
     <Sheet title="Ask Claude for a recipe" onClose={close}>
-      <form className="form-grid recipe-ask" onSubmit={(e) => { e.preventDefault(); setIdeas([]); void run([]); }}>
+      <form className="form-grid recipe-ask" data-unsaved="ask" onSubmit={(e) => { e.preventDefault(); setIdeas([]); void run([]); }}>
         <Field label="What do you want to cook?" hint={<>Ingredients you have, a dish, or both: “chickpeas, spinach, a lemon”, “a quick weeknight soup”, “<bdi>פשטידת ירקות בלי גלוטן</bdi>”.</>}>
-          <textarea className="text-input" dir="auto" rows={4} data-autofocus disabled={running} value={text} onChange={(e) => setText(e.target.value)}
+          <textarea className="text-input" dir="auto" rows={4} data-autofocus data-was={startText ? "" : undefined} disabled={running} value={text} onChange={(e) => setText(e.target.value)}
             placeholder="e.g. eggs, feta and half a zucchini, something for lunch" />
         </Field>
         <div className="field">

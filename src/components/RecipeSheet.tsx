@@ -38,7 +38,7 @@ export function RecipeSheet({ path, onClose }: { path: string; onClose: () => vo
 
   return (
     <Sheet title="Details" onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={save}>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={save}>
         <Field label="Title"><input className="text-input" dir="auto" value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
         <div className="form-row">
           <Field label="Servings" hint="A number scales it; or e.g. “12 cookies”"><input className="text-input" dir="auto" value={servings} onChange={(e) => setServings(e.target.value)} placeholder="4" /></Field>

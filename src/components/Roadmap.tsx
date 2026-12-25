@@ -41,7 +41,7 @@ export function RoadmapSheet({ topic, onClose }: { topic: string; onClose: () =>
   if (!t) return <Sheet title="Make a roadmap" onClose={onClose}><p className="muted">This topic isn't here any more.</p></Sheet>;
   return (
     <Sheet title={`A roadmap for ${t.name}`} onClose={onClose}>
-      <form ref={box} className="form-grid roadmap-ask" onSubmit={send}>
+      <form ref={box} className="form-grid roadmap-ask" data-unsaved="ask" onSubmit={send}>
         <p className="muted small">A few questions, so the route fits you. The answers are kept for {t.name}.</p>
         <Field label="Why this topic?" hint="Optional: what you hope to get from it.">
           <textarea className="text-input" dir="auto" rows={2} value={p.why} onChange={(e) => set({ why: e.target.value })} placeholder="e.g. to read the Stoics with more than quotes" />

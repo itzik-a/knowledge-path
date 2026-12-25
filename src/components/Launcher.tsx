@@ -4,7 +4,9 @@
    the link on the clipboard or in the front browser tab, what's going on and what I use most. The Mac's apps are found
    and opened here, without the main window (PLAN.md §53). ↑ ↓ choose, ↩ runs,
    ⌘↩ asks Claude, ⌘K lists a row's other actions, Tab opens the capture form (components/QuickCapture.tsx), Esc
-   closes; after a change, ⌘Z undoes it. It holds no vault: only the main window writes. */
+   closes; after a change, ⌘Z undoes it. It holds no vault: only the main window writes. The rows come a moment after
+   each key, so a key that acts on them waits for the ones that belong to what's typed; and a form with something in it
+   stays when the window is put away and opened again (PLAN.md §55). */
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { LaunchCtx, LaunchItem } from "../../shared/launch.ts";
 import { isHttpUrl } from "../../shared/vault.ts";
@@ -27,6 +29,10 @@ import { appDo, macApps, recentApps } from "../lib/apps";
 import { WordView, type WordHost, type WordStart } from "./WordView";
 
 interface Msg { text: string; undo?: boolean; error?: boolean }
+/** What a key asks of the rows: ↩, ⌘↩, Tab, ⌘K. */
+type Press = "run" | "ask" | "form" | "menu";
+/** An app needs nothing from the main window: how long ↩ on one waits for its rows. */
+const APP_WAIT = 300;
 
 export function Launcher() {
   const [ctx, setCtx] = useState<LaunchCtx>({ mac: true });
@@ -45,6 +51,15 @@ export function Launcher() {
   const list = useRef<HTMLUListElement>(null);
   const applied = useRef(0);
   const asked = useRef(0);
+  // what's typed (and what was in front) when the rows were asked for
+  const [rowsOf, setRowsOf] = useState<{ q: string; ctx: LaunchCtx } | null>(null);
+  const fresh = rowsOf?.q === q && rowsOf.ctx === ctx;
+  const held = useRef<Press | null>(null); // a key pressed before its rows were here
+  const moved = useRef(false); // ↑ ↓: a row I see and chose
+  // the form or the expense open has something in it that's nowhere else, and a link that came meanwhile
+  const typed = useRef(false);
+  const later = useRef<CaptureOpen["intent"]>(null);
+  const [kept, setKept] = useState(0);
   const closer = useRef(0);
   const panel = isPanel();
   // a sum, a unit, a currency: worked out here, the first row (PLAN.md §28)
@@ -75,10 +90,11 @@ export function Launcher() {
     const o = await invoke<CaptureOpen | null>("capture_take");
     if (!o || o.seq === applied.current) { focus(); return; }
     applied.current = o.seq;
-    previews.current.clear();
     clearTimeout(closer.current);
-    const c: LaunchCtx = { mac: true, clip: o.clip ?? null, pageUrl: o.pageUrl ?? null, pageTitle: o.pageTitle ?? null };
-    setCtx(c);
+    previews.current.clear();
+    held.current = null; moved.current = false;
+    setCtx({ mac: true, clip: o.clip ?? null, pageUrl: o.pageUrl ?? null, pageTitle: o.pageTitle ?? null });
+    if (typed.current) { later.current = o.intent ?? later.current; setKept((n) => n + 1); return; }
     setQ(""); setForm(null); setWord(null); setExpense(null); setClip(null); setMsg(null); setMenu(null); setSel(0); setBusy(false);
     focus();
     if (o.intent) follow(o.intent);
@@ -89,18 +105,18 @@ export function Launcher() {
   // yet; the reloaded page takes the same opening from Rust) and asks the main window to look too
   function checkUpdate() {
     void mac().then(({ emitTo }) => emitTo("main", "kp:update-check", {}));
-    void newVersionOut(60_000).then((n) => { if (n && !input.current?.value && !document.querySelector(".word-view, .qc")) location.reload(); });
+    void newVersionOut(60_000).then((n) => { if (n && !input.current?.value && !document.querySelector(".word-view, .qc, .expense-view, .clip-view")) location.reload(); });
   }
 
   // a knowledgehub:// link: search for it, open the form with it, or save it at once
   function follow({ kind, params: p }: { kind: string; params: Record<string, string> }) {
     const text = p.text ?? p.q ?? "";
     if (kind === "search") { setQ(p.q ?? p.text ?? ""); return; }
-    if (kind === "capture") { setForm(p.url ? { mode: "link", url: p.url, title: p.title, note: p.text } : { mode: "note", title: p.title, note: text }); return; }
+    if (kind === "capture") { setForm(p.url ? { mode: "link", url: p.url, title: p.title, note: p.text, sent: true } : { mode: "note", title: p.title, note: text, sent: true }); return; }
     if (!text.trim()) { setQ(""); return; }
     // any web page can open a knowledgehub:// link, so what it brings waits for ↩ here instead of going straight
     // into the vault: a note in the note form, a journal line or shopping items as the typed command
-    if (kind === "note") { setForm({ mode: "note", title: p.title, note: text }); return; }
+    if (kind === "note") { setForm({ mode: "note", title: p.title, note: text, sent: true }); return; }
     const word = kind === "journal" ? "journal" : kind === "shop" ? "buy" : null;
     if (!word) { setQ(text); return; }
     setQ(`${word} ${text.replace(/\s+/g, " ").trim()}`);
@@ -121,7 +137,7 @@ export function Launcher() {
     const ask = (tries: number) => void launchQuery(q, ctx).then((r) => {
       if (my !== asked.current) return;
       setLate(r == null);
-      if (r) { setItems(r); setSel(0); setMenu(null); }
+      if (r) { setItems(r); setRowsOf({ q, ctx }); setSel(0); setMenu(null); moved.current = false; }
       else if (tries > 0) setTimeout(() => { if (my === asked.current) ask(tries - 1); }, 500);
     });
     ask(6);
@@ -220,6 +236,42 @@ export function Launcher() {
 
   const cur = rows?.[sel];
 
+  function act(what: Press) {
+    if (what === "ask") void run(items?.find((x) => x.id === "ask"));
+    else if (what === "form") setForm(formFor(cur?.id === "cap:link" ? cur : undefined));
+    else if (what === "menu") setMenu(cur?.actions?.length ? 0 : null);
+    else void run(cur);
+  }
+  /** At once when the rows are the ones for what's typed, or the row is one I chose or needs no other window; else as
+      soon as they're here (typing on, or Esc, takes it back). */
+  function press(what: Press) {
+    held.current = null;
+    const own = what === "run" ? !!cur && (isAnswer(cur) || (late && !!appPath(cur))) : what === "form" && late;
+    if (fresh || moved.current || own) { act(what); return; }
+    if (what === "form" && q.trim()) { setForm(formFor()); return; }
+    held.current = what;
+    if (what !== "run" || !cur || !appPath(cur)) return;
+    const n = asked.current;
+    setTimeout(() => { if (held.current === "run" && n === asked.current) { held.current = null; void run(cur); } }, APP_WAIT);
+  }
+  useEffect(() => {
+    const what = held.current;
+    if (!what || !fresh) return;
+    held.current = null;
+    act(what);
+  });
+
+  /** Out of the form or the expense: on to a link that waited for it, else back to the search. */
+  function done(m?: Msg) {
+    const next = later.current;
+    typed.current = false; later.current = null;
+    setForm(null); setExpense(null); setKept(0);
+    if (m) say(m, next ? undefined : 1100);
+    // (in its own time, so that another form starts from its own text)
+    if (next) setTimeout(() => { setQ(""); follow(next); });
+    if (!m || next) focus();
+  }
+
   useEffect(() => {
     if (!pane || !cur || !canPreview(cur)) { setPreview(null); return; }
     const id = cur.id;
@@ -237,28 +289,29 @@ export function Launcher() {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const d = e.key === "ArrowDown" ? 1 : -1;
+      if (menu == null) moved.current = true;
       if (menu != null) setMenu((m) => Math.max(0, Math.min(actions.length - 1, (m ?? 0) + d)));
       else if (cmd) setSel(d > 0 ? (rows?.length ?? 1) - 1 : 0);
       else setSel((s) => Math.max(0, Math.min((rows?.length ?? 1) - 1, s + d)));
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (menu != null) void run(cur, actions[menu]?.id);
-      else if (cmd) void run(items?.find((x) => x.id === "ask"));
-      else void run(cur);
+      else press(cmd ? "ask" : "run");
     } else if (cmd && e.key.toLowerCase() === "p") {
       e.preventDefault();
       togglePreview();
     } else if (cmd && e.key.toLowerCase() === "k") {
       e.preventDefault();
-      setMenu((m) => (m != null || !actions.length ? null : 0));
+      if (menu != null) setMenu(null); else press("menu");
     } else if (cmd && e.key.toLowerCase() === "z" && msg?.undo && !q) {
       e.preventDefault();
       void undo();
     } else if (e.key === "Tab" && !e.shiftKey) {
       e.preventDefault();
-      setForm(formFor(cur?.id === "cap:link" ? cur : undefined));
+      press("form");
     } else if (e.key === "Escape") {
       e.preventDefault();
+      held.current = null;
       if (menu != null) setMenu(null); else close();
     }
   }
@@ -269,11 +322,12 @@ export function Launcher() {
         {clip ? (
           <ClipView start={clip} host={clipHost} onBack={() => { setClip(null); focus(); }} onDone={closeSoon} />
         ) : expense ? (
-          <ExpenseView start={expense} host={expenseHost} onBack={() => { setExpense(null); focus(); }} onDone={closeSoon} />
+          <ExpenseView start={expense} host={expenseHost} shown={kept} onTyped={(yes) => { typed.current = yes; }} onBack={() => done()}
+            onDone={(ms) => { if (!later.current) { closeSoon(ms); return; } clearTimeout(closer.current); closer.current = window.setTimeout(() => done(), ms); }} />
         ) : word ? (
           <WordView start={word} host={wordHost} onBack={() => { setWord(null); focus(); }} />
         ) : form ? (
-          <QuickCapture start={form} onBack={() => { setForm(null); focus(); }} onSaved={(t) => { setForm(null); say({ text: t }, 1100); }} />
+          <QuickCapture start={form} kept={kept > 0} next={!!later.current} onTyped={(yes) => { typed.current = yes; }} onBack={() => done()} onSaved={(t) => done({ text: t })} />
         ) : (
           <>
             <label className="launcher-search">
@@ -281,7 +335,7 @@ export function Launcher() {
               <input ref={input} type="text" dir="auto" autoCapitalize="off" autoCorrect="off" spellCheck={false}
                 placeholder={apps.length ? "Search, open an app, or type to add…" : "Search, go to, or type to add…"} aria-label="Search" value={q}
                 aria-controls="launcher-results" aria-activedescendant={cur ? `lr-${sel}` : undefined}
-                onChange={(e) => { setQ(e.target.value); setSel(0); setMenu(null); if (msg) { clearTimeout(closer.current); setMsg(null); } }} onKeyDown={onKey} />
+                onChange={(e) => { setQ(e.target.value); setSel(0); setMenu(null); held.current = null; moved.current = false; if (msg) { clearTimeout(closer.current); setMsg(null); } }} onKeyDown={onKey} />
             </label>
             <div className={`launcher-split${pane ? " on" : ""}`}>
               <ul ref={list} id="launcher-results" className="search-results launcher-results" role="listbox">

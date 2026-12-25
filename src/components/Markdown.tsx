@@ -69,7 +69,8 @@ export function Markdown({ body, from, onToggle, className, empty, answer }: { b
   return (
     <>
       <div ref={box} className={`prose ${className ?? ""}`} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
-      {files.map((el, i) => createPortal(<FileEmbed path={el.dataset.file!} note={from} />, el, `${i}:${el.dataset.file}`))}
+      {files.map((el, i) => createPortal(
+        <FileEmbed path={el.dataset.file!} alt={el.dataset.alt} width={el.dataset.width ? Number(el.dataset.width) : undefined} note={from} />, el, `${i}:${el.dataset.file}`))}
       {images.map((el, i) => createPortal(
         <ImageEmbed target={el.dataset.image!} alt={el.dataset.alt} width={el.dataset.width ? Number(el.dataset.width) : undefined} note={from} />,
         el, `${i}:${el.dataset.image}:${el.dataset.width ?? ""}:${el.dataset.alt ?? ""}`))}

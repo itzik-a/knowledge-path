@@ -71,6 +71,10 @@ export class HubError extends Error {
   constructor(msg: string, status: number) { super(msg); this.status = status; }
 }
 
+/** Where a 401 is about what was given (a wrong code or passkey), not about this device's sign-in. The service says 403
+    there since 2026-12-25; until then a wrong setup code for a roll-back signed the device out. */
+const ABOUT_CODE = ["/auth/pair/finish", "/auth/register/finish", "/auth/restore-to"];
+
 export type Api = <T = any>(method: string, path: string, body?: unknown, opts?: { raw?: boolean; keepalive?: boolean }) => Promise<T>;
 
 export function hubApi(cfg: Pick<HubCfg, "url"> & { session?: string } = hubConfig() ?? { url: HUB_SYNC_URL }): Api {
@@ -91,7 +95,7 @@ export function hubApi(cfg: Pick<HubCfg, "url"> & { session?: string } = hubConf
     let data: any = null;
     try { data = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
     if (!res.ok) {
-      if (res.status === 401 && cfg.session && path !== "/auth/pair/finish") signedOut();
+      if (res.status === 401 && cfg.session && !ABOUT_CODE.includes(path)) signedOut();
       const err = new HubError(data?.error ?? `The sync service answered ${res.status}`, res.status);
       (err as HubError & { data?: unknown }).data = data;
       throw err;
@@ -225,10 +229,11 @@ export interface PasskeyInfo { id: string; name: string; created: number; used: 
 export const listPasskeys = async () => (await hubApi()<{ passkeys: PasskeyInfo[] }>("GET", "/auth/passkeys")).passkeys;
 export const removePasskey = (id: string) => hubApi()("DELETE", `/auth/passkeys/${encodeURIComponent(id)}`);
 /** Roll the whole vault back to `at` (hub-sync's point-in-time recovery; the setup code too). The service restarts,
-    so the request itself fails; whether it worked shows in the next sync. */
+    so the request itself fails; whether it worked shows in the next sync. A refusal (a wrong code, a time too long
+    ago, too many tries) is an answer, and is told. */
 export async function rollBackTo(at: number, setupCode: string): Promise<void> {
   try { await hubApi()("POST", "/auth/restore-to", { at, setupCode }); }
-  catch (e) { if (e instanceof HubError && (e.status === 401 || e.status === 400)) throw e; }
+  catch (e) { if (e instanceof HubError && e.status >= 400 && e.status < 500) throw e; }
 }
 
 /** Sign out here: the session ends on the service too; the device's copy of the vault stays. */

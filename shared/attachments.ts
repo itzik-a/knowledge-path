@@ -17,14 +17,18 @@
 
    A file's layout: "KPF" · version 1 (4 bytes) · the key's id (8 bytes) · IV (12 bytes) · AES-GCM
    ciphertext + 16-byte tag, with those first 24 bytes as additional data. The plaintext is a 4-byte
-   big-endian length · that many bytes of JSON `{ name, type, size }` · the file's bytes. */
+   big-endian length · that many bytes of JSON `{ name, type, size, was? }` · the file's bytes. */
 import { decryptText, encryptText, type Pass } from "./private.ts";
 
 export const ATTACH_FOLDER = "Attachments";
 /** The app data file with the wrapped files key(s). */
 export const KEYS_FILE = ".hub/attachments.json";
 
-export interface FileMeta { name: string; type: string; size: number }
+export interface FileMeta {
+  name: string; type: string; size: number;
+  /** the picture it was (`Images/x.jpg`) until its note was locked: it's one again when the note is unlocked */
+  was?: string;
+}
 export interface KeyEntry { id: string; key: string }
 
 const hex = (b: Uint8Array) => [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -41,16 +45,20 @@ export const isAttachmentPath = (p: string) => PATH_RE.test(p);
 /** A new file's path (random, so it says nothing about the file). */
 export const newAttachmentPath = () => `${ATTACH_FOLDER}/${hex(crypto.getRandomValues(new Uint8Array(6)))}.enc`;
 
-const EMBED_RE = /!\[\[(Attachments\/[0-9a-f]{12}\.enc)(?:\|[^\]]*)?\]\]/g;
+/** The path, and what's after a bar: a picture's alt text and width, from before its note was locked. */
+const EMBED_RE = /!\[\[(Attachments\/[0-9a-f]{12}\.enc)((?:\|[^\]]*)?)\]\]/g;
 /** The files a note embeds, in order, each once. */
 export function attachmentEmbeds(text: string): string[] {
   return [...new Set([...text.matchAll(EMBED_RE)].map((m) => m[1]))];
 }
 export const attachmentEmbed = (path: string) => `![[${path}]]`;
+/** The body with each embed of a file `to` knows pointing at something else, what's after its bar as it was. */
+export const swapAttachments = (body: string, to: (path: string) => string | undefined) =>
+  body.replace(EMBED_RE, (as: string, path: string, rest: string) => { const next = to(path); return next ? `![[${next}${rest}]]` : as; });
 
 /** The body with a file's embed taken out (its line too, when the embed was alone on it). */
 export function removeAttachmentEmbed(body: string, path: string): string {
-  const e = attachmentEmbed(path).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const e = `!\\[\\[${path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\|[^\\]]*)?\\]\\]`;
   return body.replace(new RegExp(`^[ \\t]*${e}[ \\t]*\\r?\\n?`, "m"), "").replace(new RegExp(e, "g"), "");
 }
 
@@ -127,7 +135,7 @@ export async function sealBytes(bytes: Uint8Array, meta: FileMeta, key: CryptoKe
   head.set(MAGIC, 0);
   head.set(unhex(keyId), 4);
   head.set(crypto.getRandomValues(new Uint8Array(12)), 12);
-  const m = new TextEncoder().encode(JSON.stringify({ name: meta.name, type: meta.type, size: meta.size }));
+  const m = new TextEncoder().encode(JSON.stringify({ name: meta.name, type: meta.type, size: meta.size, was: meta.was }));
   const plain = new Uint8Array(4 + m.length + bytes.length);
   new DataView(plain.buffer).setUint32(0, m.length);
   plain.set(m, 4);
@@ -151,7 +159,7 @@ export async function openBytes(sealed: Uint8Array, key: CryptoKey): Promise<{ m
     if (4 + n > plain.length) return null;
     const j = JSON.parse(new TextDecoder().decode(plain.subarray(4, 4 + n))) as Partial<FileMeta>;
     const bytes = plain.subarray(4 + n);
-    return { meta: { name: typeof j.name === "string" && j.name ? j.name : "File", type: typeof j.type === "string" ? j.type : "", size: bytes.length }, bytes };
+    return { meta: { name: typeof j.name === "string" && j.name ? j.name : "File", type: typeof j.type === "string" ? j.type : "", size: bytes.length, ...(typeof j.was === "string" ? { was: j.was } : {}) }, bytes };
   } catch {
     return null;
   }

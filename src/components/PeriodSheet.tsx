@@ -30,7 +30,7 @@ export function PeriodSheet({ path, onClose }: { path: string; onClose: () => vo
 
   return (
     <Sheet title="Period" onClose={onClose}>
-      <form ref={form} className="form-grid" onSubmit={save}>
+      <form ref={form} className="form-grid" data-unsaved="save" onSubmit={save}>
         <p className="muted small" dir="auto">The years <strong>{d.title}</strong> is about (not when it was made): it places it on its topics' timelines.</p>
         <Field label="Years" hint={bad ? undefined : p ? <>{periodYears(p)} · {periodLength(p)}</> : <>For example {EXAMPLES.join(", ")}</>}>
           <input className="text-input" data-autofocus value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. 1789–1799" aria-invalid={bad || undefined} autoCapitalize="off" spellCheck={false} />

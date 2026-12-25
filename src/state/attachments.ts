@@ -222,6 +222,26 @@ export async function attachFromPicker(note: string) {
   if (files.length) await attachFiles(note, files);
 }
 
+/** One file encrypted and kept here, for `uploadAttachments` to send. Its path. */
+async function keepLocked(bytes: Uint8Array, meta: FileMeta, k: { id: string; key: CryptoKey }): Promise<string> {
+  const sealed = await sealBytes(bytes, meta, k.key, k.id);
+  let path = newAttachmentPath();
+  while (path in otherFiles() || (await getBlob(path))) path = newAttachmentPath();
+  await putBlob({ path, blob: new Blob([sealed as BlobPart]), size: sealed.length, uploaded: false, added: Date.now() });
+  const blob = new Blob([bytes as BlobPart], { type: meta.type || "application/octet-stream" });
+  cache.set(path, Promise.resolve({ meta, blob, url: URL.createObjectURL(blob) }));
+  return path;
+}
+
+/** A picture kept as a locked file (its note was locked: src/state/images.ts). Throws without a passphrase. */
+export async function lockedCopy(blob: Blob, meta: Omit<FileMeta, "size">): Promise<string> {
+  const pass = getPassphrase();
+  if (!pass) throw new FileError("nopass", "Type your passphrase on this device first.");
+  const path = await keepLocked(new Uint8Array(await blob.arrayBuffer()), { ...meta, size: blob.size }, await currentKey(pass));
+  notify();
+  return path;
+}
+
 /** Encrypt files, keep them here, put their embeds in the note (at the cursor while editing, else at the end)
     and send them to the vault. Returns the new paths. */
 export async function attachFiles(note: string, files: File[]): Promise<string[]> {
@@ -241,15 +261,7 @@ export async function attachFiles(note: string, files: File[]): Promise<string[]
   }
   const paths: string[] = [];
   for (const f of ok) {
-    const bytes = new Uint8Array(await f.arrayBuffer());
-    const meta: FileMeta = { name: f.name || "File", type: f.type, size: f.size };
-    const sealed = await sealBytes(bytes, meta, k.key, k.id);
-    let path = newAttachmentPath();
-    while (path in otherFiles() || (await getBlob(path))) path = newAttachmentPath();
-    await putBlob({ path, blob: new Blob([sealed as BlobPart]), size: sealed.length, uploaded: false, added: Date.now() });
-    const blob = new Blob([bytes as BlobPart], { type: f.type || "application/octet-stream" });
-    cache.set(path, Promise.resolve({ meta, blob, url: URL.createObjectURL(blob) }));
-    paths.push(path);
+    paths.push(await keepLocked(new Uint8Array(await f.arrayBuffer()), { name: f.name || "File", type: f.type, size: f.size }, k));
   }
   const text = paths.map(attachmentEmbed).join("\n");
   if (!insertInEditor(note, text)) {
@@ -317,6 +329,9 @@ export async function removeAttachment(path: string, note?: string) {
   const undo = await dropFiles([path]);
   showToast("Removed the file", { label: "Undo", run: () => { undo(); if (note && before != null) writeFile(note, before); } });
 }
+
+/** Whether any page still embeds this file. */
+export const attachmentUsed = (path: string) => allRecords().some((r) => !r.deleted && r.path.endsWith(".md") && r.content.includes(path));
 
 /** Files embedded in these notes and in no other note: they go when the notes are deleted. */
 export function attachmentsOnlyIn(paths: string[]): string[] {
