@@ -151,6 +151,21 @@ async function selectTwo({ p, fail }: Ctx) {
   if (!/2 selected|2\b/.test(picked)) fail(`After tapping two items the bar says “${picked.trim().slice(0, 40)}”`);
 }
 
+/** A saved rsarchive.org link's page; with `says`, its EPUB asked for and the page saying so. */
+async function rsarchive(c: Ctx, ga: number, says?: string): Promise<boolean> {
+  const path = await c.p.eval<string>(`__audit.rsarchive(${ga})`);
+  await c.p.eval(`location.hash = "#doc/" + ${JSON.stringify(path)}.split("/").map(encodeURIComponent).join("/")`);
+  await sleep(900);
+  const main = () => c.p.eval<string>(`document.querySelector(".main")?.innerText ?? ""`);
+  if (/Make it a book/.test(await main())) c.fail("The page still offers to make chapter notes");
+  if (!says) { if (!/Make the EPUB/.test(await main())) c.fail("No Make the EPUB on an rsarchive.org link"); return true; }
+  if (!(await c.p.tapText("Make the EPUB", ".recipe-nudge"))) { c.fail("No Make the EPUB button"); return false; }
+  await sleep(700);
+  if ((await main()).includes(says)) return true;
+  c.fail(`The page doesn't say "${says}"`);
+  return false;
+}
+
 export const SCREENS: Screen[] = [
   // ── the main pages ──────────────────────────────────────────
   { id: "home", name: "Home", hash: "#home", bottom: true, core: true },
@@ -1123,6 +1138,20 @@ export const SCREENS: Screen[] = [
     const text = await c.p.eval<string>(`document.querySelector(".word-drawer")?.textContent ?? ""`);
     if (!text.includes("מיומנות")) return c.fail(`No word drawer on the chapter: ${text.slice(0, 200)}`);
     if (text.includes("In this sentence")) c.fail("Claude is offered on rsarchive.org text");
+  } },
+  { id: "rsarchive-link", name: "A link to rsarchive.org: Make the EPUB", hash: "#home", hub: true, steps: async (c) => { await rsarchive(c, 997); } },
+  { id: "rsarchive-epub", name: "Its EPUB being made", hash: "#home", hub: true, steps: async (c) => {
+    await rsarchive(c, 997, "chapter 12 of 31");
+  } },
+  { id: "rsarchive-epub-failed", name: "Its EPUB couldn't be made", hash: "#home", hub: true, steps: async (c) => {
+    await rsarchive(c, 996, "Couldn't make the EPUB");
+  } },
+  { id: "rsarchive-epub-ready", name: "Home offers an EPUB that's ready", hash: "#home", hub: true, steps: async (c) => {
+    if (!(await rsarchive(c, 998, "is ready"))) return;
+    await sleep(3500); // its file is fetched at the next look
+    await c.p.eval(`location.hash = "#home"`);
+    await sleep(700);
+    if (!(await c.p.eval<boolean>(`[...document.querySelectorAll(".epub-offers button")].some((b) => b.textContent.includes("Save EPUB") && !b.disabled)`))) c.fail("Home doesn't offer to save the EPUB");
   } },
   { id: "epub-rtl", name: "A Hebrew EPUB: right to left, ← turns forward", hash: "#home", steps: async (c) => {
     await openEpub(c, true);

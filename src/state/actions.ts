@@ -401,15 +401,7 @@ export function makeRecipe(path: string): string | undefined {
   return to;
 }
 
-// ── books (rsarchive.org) ─────────────────────────────────────
-/** Ask the enricher to fetch the book behind a saved rsarchive.org link (it arrives after a sync or two). */
-export function makeBook(path: string) {
-  const c = readFile(path);
-  if (c == null) return;
-  patch(path, { book: "pending", bookError: undefined });
-  showToast("Fetching the book: it arrives in a few minutes", { label: "Undo", run: () => writeFile(path, c) });
-}
-
+// ── book chapters ─────────────────────────────────────
 /** A passage from a chapter, kept with the book's other highlights, with a link back to its paragraph. */
 export function addChapterHighlight(chapterPath: string, quote: string, block?: string) {
   const ix = getIndex();

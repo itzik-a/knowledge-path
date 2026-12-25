@@ -54,6 +54,8 @@ type Audit = {
   /** Finance: leave an investment out of the totals */
   financeLeaveOut: (id: string) => void;
   read: (path: string) => string | undefined;
+  /** A saved link to a (made-up) book on rsarchive.org; what its EPUB comes to is in mocks.ts, by the number */
+  rsarchive(ga: number): string;
   /** For the word drawer in reading views (PLAN.md §45): a saved article with its text, and a book chapter from rsarchive.org */
   reading: () => { article: string; chapter: string };
   /** the synced accent (none = plum) */
@@ -175,6 +177,11 @@ const audit: Audit = {
     writeFile("Resources/Lectures on Walking.md", `---\ntype: book\nurl: https://rsarchive.org/Lectures/GA999/English/AUD1999/19990101p01.html\nsite: rsarchive.org\nstatus: saved\nbook: Books/Lectures on Walking (GA 999)\nchapters: 1\n---\n`);
     writeFile("Books/Lectures on Walking (GA 999)/01 The First Lecture.md", `---\nbook: "[[Lectures on Walking]]"\norder: 1\nsource: https://rsarchive.org/Lectures/GA999/English/AUD1999/19990101p01.html\nga: "999"\n---\n\n\\[1\\] ${walk} ^p1\n`);
     return { article: "Resources/On walking slowly.md", chapter: "Books/Lectures on Walking (GA 999)/01 The First Lecture.md" };
+  },
+  rsarchive(ga) {
+    const path = `Resources/Riddles of Walking ${ga}.md`;
+    writeFile(path, `---\ntype: book\nurl: https://rsarchive.org/Books/GA${ga}/\nsite: rsarchive.org\nauthor: Rudolf Steiner\nstatus: saved\nenrich: done\n---\n`);
+    return path;
   },
   accent: (a) => writeSetting("accent", a),
   close: () => closeSheetReq(),

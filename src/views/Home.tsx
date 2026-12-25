@@ -39,6 +39,7 @@ import { IconTrip, IconBook } from "../components/Icons";
 import { isBook, isSyncedBook, ReadingRow } from "./Books";
 import { useBookPrefs } from "../state/books";
 import { BackupNudge } from "../components/BackupNudge";
+import { EpubOffers } from "../components/Epub";
 import { WritingHomeCard, writingHomeTitle } from "./Writing";
 import { useWritingPrefs } from "../state/writing";
 
@@ -354,6 +355,7 @@ export function Home() {
         </section>
       )}
 
+      <EpubOffers />
       <BackupNudge />
 
       {layout.order.filter((id) => !layout.hidden.includes(id)).map((id) => <Fragment key={id}>{cards[id]}</Fragment>)}

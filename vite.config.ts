@@ -2,15 +2,15 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 
-/* The enricher, the feed collector and the rsarchive scraper also run in the app (src/jobs/, PLAN.md §43): their
-   few Node imports become src/jobs/node-shim.ts in the app's build. Vitest runs them on Node itself. */
+/* The enricher and the feed collector also run in the app (src/jobs/, PLAN.md §43): their one
+   Node import becomes src/jobs/node-shim.ts in the app's build. Vitest runs them on Node itself. */
 const NODE_SHIM = fileURLToPath(new URL("./src/jobs/node-shim.ts", import.meta.url));
 const nodeShim = (): Plugin => ({
   name: "kp-node-shim",
   enforce: "pre",
   resolveId(id) {
     if (process.env.VITEST) return null;
-    return /^node:(crypto|fs\/promises|os|path)$/.test(id) ? NODE_SHIM : null;
+    return id === "node:crypto" ? NODE_SHIM : null;
   },
 });
 

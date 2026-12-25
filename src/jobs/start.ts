@@ -1,5 +1,5 @@
 /* When the enricher runs on the device (PLAN.md §43, milestone 177): on a device that uses the sync service, after a sync, while the app is in front and online, when a saved link or recipe
-   waits to be filled in or a book to be fetched. The heavy part (src/jobs/enrich.ts, with the page reader) loads
+   waits to be filled in. The heavy part (src/jobs/enrich.ts, with the page reader) loads
    only then. At most one run at a time, and not again within a minute (a link that can't be merged now waits). */
 import { getIndex, onLocalChange } from "../state/store";
 import { hubActive, whenInbox } from "../state/hubsync";
@@ -10,7 +10,7 @@ let lastRun = 0;
 let timer = 0;
 
 const waiting = () => [...getIndex().docs.values()].some((d) =>
-  ((d.kind === "resource" || d.kind === "recipe") && d.fm.enrich === "pending") || (d.kind === "resource" && d.fm.book === "pending"));
+  (d.kind === "resource" || d.kind === "recipe") && d.fm.enrich === "pending");
 
 function schedule(ms = 3000) { clearTimeout(timer); timer = window.setTimeout(() => void run(), ms); }
 

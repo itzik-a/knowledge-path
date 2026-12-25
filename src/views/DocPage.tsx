@@ -8,7 +8,7 @@ import { useNarrow } from "../lib/narrow";
 import { resolve, topicIdOf, type Doc, type Index } from "../../shared/index.ts";
 import { currentStage, extractTags, journalDate, onlyTags, journalPath, kindOf, parseHighlights, parseStages, parseSteps, STATUSES, todayISO, type Highlight, type Status, type Step } from "../../shared/vault.ts";
 import { DocDates, DocRow, PersonAvatar, Progress, QuoteText, STATUS_LABEL, TYPE_ICON, TYPE_LABEL, TopicPicker } from "../components/bits";
-import { IconBook, IconCheck, IconPlus, IconSpark, IconRecipe, IconBack, IconEdit, IconExternal, IconLock, IconMore, IconPin, IconUnlock, IconNext, IconQuote, IconRead, IconSketch, IconGraph, IconCards, IconPaperclip, IconSearch, IconListen, IconTrash } from "../components/Icons";
+import { IconCheck, IconPlus, IconSpark, IconRecipe, IconBack, IconEdit, IconExternal, IconLock, IconMore, IconPin, IconUnlock, IconNext, IconQuote, IconRead, IconSketch, IconGraph, IconCards, IconPaperclip, IconSearch, IconListen, IconTrash } from "../components/Icons";
 import { Markdown } from "../components/Markdown";
 import { NoteBody } from "../components/NoteBody";
 import { FindButton, FindHost, findItem } from "../components/FindBar";
@@ -26,7 +26,7 @@ import { addDays, longDate, medDate } from "../lib/dates";
 import { back, docHref, go, graphHref, tagHref, topicHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
 import { attachTo } from "../lib/attach";
-import { addChapterHighlight, addHighlight, createResource, deleteDocs, editHighlight, inboxItem, makeBook, makeRecipe, pinItem, patchResource, retitle, setPinned, setStatus, setTopics } from "../state/actions";
+import { addChapterHighlight, addHighlight, createResource, deleteDocs, editHighlight, inboxItem, makeRecipe, pinItem, patchResource, retitle, setPinned, setStatus, setTopics } from "../state/actions";
 import { acceptSuggestedTag, dismissSuggestions, summarise, summaryJob } from "../state/summary";
 import { canReadLink, fetchArticle, fetchJob, savedArticle } from "../state/linkread";
 import { tickPathStep } from "../state/roadmap";
@@ -54,9 +54,9 @@ import { TripPage } from "./Trips";
 import { LockedBody } from "../components/PrivateNotes";
 import { getPassphrase } from "../lib/passphrase";
 import { setPrivate } from "../state/privacy";
-import { bookOf, chaptersIn, isRsarchive, plainLinks, readingText, sectionsOf } from "../../shared/books.ts";
+import { bookFolderOf, chaptersIn, isRsarchive, plainLinks, readingText, sectionsOf } from "../../shared/books.ts";
 import { EpubButton, EpubStatus } from "../components/Epub";
-import { makeEpubHere } from "../jobs/epubHere";
+import { makeEpub, useEpubFor } from "../state/epubjobs";
 import { hubActive } from "../state/hubsync";
 import { useHeldSelection } from "../lib/selection";
 import { ageOf, lifeText, nameKey, sourcesOf, workTopics } from "../../shared/people.ts";
@@ -382,8 +382,9 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
   const [reading, setReading] = useState(false);
   const hls = parseHighlights(d.body);
   const toRecipe = () => { const to = makeRecipe(d.path); if (to) { history.replaceState(history.state, "", docHref(to)); window.dispatchEvent(new HashChangeEvent("hashchange")); } };
-  const book = bookOf(d.fm);
+  const book = bookFolderOf(d.fm);
   const canBook = isRsarchive(r.url);
+  const epubJob = useEpubFor(canBook ? r.url : undefined);
   const video = videoOf(r.url);
   // Claude never reads rsarchive.org pages (its robots.txt); "Summarise" is for every other link, from this device
   const canSummarise = !!r.url && !canBook && r.enrich !== "pending";
@@ -434,8 +435,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
             canSave ? { label: hasText ? "Replace the article with pasted text" : "Paste the article", run: paste } : null,
             cardsItem(d),
             r.type === "book" && !epub && !pdf ? { label: "Add the EPUB…", run: () => pickEpubFor(d.path) } : null,
-            canBook ? { label: book.state === "ready" || book.state === "failed" ? "Fetch the book again" : "Make it a book", run: () => makeBook(d.path) } : null,
-            canBook && hubActive() ? { label: "Download as EPUB", run: () => void makeEpubHere(r.url!, d.title) } : null,
+            canBook && hubActive() && !epubJob ? { label: "Make the EPUB", run: () => void makeEpub(r.url!) } : null,
             canBook ? null : { label: "Make it a recipe", run: toRecipe },
             { label: "Delete", danger: true, run: async () => { if (await deleteDocs([d.path])) back("#library"); } },
           ]} />
@@ -464,16 +464,13 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
         {fetchJ?.error && <p className="small" role="alert"><span className="form-error">{fetchJ.error}</span> <button type="button" className="text-btn" onClick={paste}>Paste it</button> <button type="button" className="text-btn" onClick={() => stopJob(fetchJ.key)}>Dismiss</button></p>}
         {sumJob && !sumJob.error && <p className="muted small" role="status"><IconSpark className="spin-slow" /> Claude is summarising it…</p>}
         {sumJob?.error && <p className="small" role="alert"><span className="form-error">Couldn't summarise it: {sumJob.error}</span> <button type="button" className="text-btn" onClick={() => stopJob(sumJob.key)}>Dismiss</button></p>}
-        {canBook && !book.state && (
+        {canBook && hubActive() && !epubJob && !book && (
           <div className="recipe-nudge">
-            <span className="grow"><b>This is on the Rudolf Steiner Archive.</b> <span className="muted">Make it a book to read and highlight it here, chapter by chapter (the text goes in the vault), or just get the EPUB (nothing is kept).</span></span>
-            <button type="button" className="btn primary sm" onClick={() => makeBook(d.path)}><IconBook /> Make it a book</button>
-            <EpubButton url={r.url!} title={d.title} />
+            <span className="grow"><b>This is on the Rudolf Steiner Archive.</b> <span className="muted">Get the whole book as an EPUB. It takes a few minutes and goes on with the app closed.</span></span>
+            <EpubButton url={r.url!} className="btn primary sm" label="Make the EPUB" />
           </div>
         )}
         {canBook && <EpubStatus url={r.url!} />}
-        {book.state === "pending" && <p className="muted small">Fetching the book from rsarchive.org: it arrives after a sync, in a few minutes (a second a page).</p>}
-        {book.state === "failed" && <p className="muted small">Couldn't make the book{book.error ? ` (${book.error})` : ""}. A contents page or a chapter of the edition you want works best as the link.</p>}
         {d.fm.recipe === true && !canBook && (
           <div className="recipe-nudge">
             <span className="grow"><b>There's a recipe on this page.</b> <span className="muted">Make it a recipe to scale it and cook from it.</span></span>
@@ -497,7 +494,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
       {r.summary && <SummaryCard d={d} summary={r.summary} />}
 
       {reading && article && <Reader text={article} url={r.url} from={d.path} title={d.title} onHighlight={(q) => addHighlight(d.path, q)} explain={canBook ? undefined : { path: d.path, title: d.title, highlight: true }} claude={!canBook} />}
-      {book.state === "ready" && book.folder && <BookChapters ix={ix} folder={book.folder} url={r.url} title={d.title} note={book.error} />}
+      {book && <BookChapters ix={ix} folder={book} url={canBook ? r.url : undefined} />}
 
       <section className="card">
         <div className="card-head">
@@ -507,7 +504,7 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
       </section>
 
       <Highlights path={d.path} hls={hls} pdf={!!pdf} epub={!!epub} />
-      <LinkedFrom ix={ix} path={d.path} skip={(x) => x.kind === "chapter" && !!book.folder && x.path.startsWith(book.folder + "/")} />
+      <LinkedFrom ix={ix} path={d.path} skip={(x) => x.kind === "chapter" && !!book && x.path.startsWith(book + "/")} />
       <UnlinkedMentions ix={ix} path={d.path} />
       <RelatedCard ix={ix} d={d} />
       <Tags d={d} />
@@ -601,17 +598,16 @@ function Reader({ text, url, from, title, onHighlight, explain, claude }: { text
 }
 
 // ── books ─────────────────────────────────────────────────────
-/** A book's chapters on its saved link's page, by part; its EPUB on request. */
-function BookChapters({ ix, folder, url, title, note }: { ix: Index; folder: string; url?: string; title: string; note?: string }) {
+/** A book's chapters on its saved link's page, by part (imported until 2026-12-25; no longer made). */
+function BookChapters({ ix, folder, url }: { ix: Index; folder: string; url?: string }) {
   const chapters = chaptersIn(ix, folder);
+  if (!chapters.length) return null;
   return (
     <section className="card">
       <div className="card-head">
-        <h2>Chapters{chapters.length ? <span className="muted"> · {chapters.length}</span> : null}</h2>
-        {url && <EpubButton url={url} title={title} />}
+        <h2>Chapters<span className="muted"> · {chapters.length}</span></h2>
+        {url && <EpubButton url={url} />}
       </div>
-      {!chapters.length && <p className="muted small">The chapters are on their way: they come with the next sync.</p>}
-      {note && <p className="muted small">{note}.</p>}
       {sectionsOf(chapters).map((s, i) => (
         <div key={s.heading ?? i} className="book-part">
           {s.heading && <h3 className="book-part-head" dir="auto">{s.heading}</h3>}

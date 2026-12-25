@@ -76,6 +76,15 @@ const HUB_ANSWERS: Record<string, unknown> = {
   "/inbox": { items: [] },
 };
 
+/** Asked for an EPUB of a made-up rsarchive.org book (PLAN.md §54): 997 is being made, 998 is ready, 996 failed. */
+function epubFor(url: string) {
+  const ga = /GA(\d+)/.exec(url)?.[1] ?? "";
+  const job = { id: `e${ga}`, url, title: "The Riddles of Walking, Presented in Outline", state: "making", what: "chapters", done: 12, total: 31, file: null as string | null, size: 0, chapters: 0, missing: 0, error: null as string | null };
+  if (ga === "998") Object.assign(job, { state: "ready", what: null, file: "The Riddles of Walking (GA 998).epub", size: 2_998_678, chapters: 31, missing: 1 });
+  if (ga === "996") Object.assign(job, { state: "failed", title: null, what: null, error: "HTTP 404 for https://rsarchive.org/Books/GA996/" });
+  return JSON.stringify(job);
+}
+
 /** Google Translate's made-up answers, by word (anything else comes back as itself). */
 const TRANSLATIONS: Record<string, [string, string]> = { skill: ["מיומנות", "en"], walking: ["הליכה", "en"], "שלום": ["Hello", "iw"], library: ["ספרייה", "en"] };
 
@@ -110,6 +119,8 @@ export function mockFor(url: string, post?: string): string | undefined {
     // asked from the start (serviceVault: is the vault there?), the service has files: a device not switched yet
     // is offered "Use it on this device" (an empty one would be a move to finish)
     if (u.pathname === "/v/changes" && u.search === "?since=0") return JSON.stringify({ seq: 1, changes: [{ id: "audit", ver: 1 }], more: false, epoch: "0" });
+    if (u.pathname === "/epubs") return post ? epubFor((JSON.parse(post) as { url: string }).url) : undefined;
+    if (/^\/epubs\/\w+\/file$/.test(u.pathname)) return "PK";
     const a = HUB_ANSWERS[u.pathname];
     return a ? JSON.stringify(a) : undefined;
   }

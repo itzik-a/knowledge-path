@@ -1,5 +1,5 @@
 /* The enricher on the device (PLAN.md §43, milestone 177): once the vault is on the sync service, GitHub's Action no
-   longer sees it, so the app fills in saved links and recipes and fetches rsarchive.org books itself, with the same
+   longer sees it, so the app fills in saved links and recipes itself, with the same
    steps (enricher/steps.ts), reading pages through the sync service (src/jobs/proxy.ts). Loaded only when something
    waits (src/jobs/start.ts). Its writes aren't stamped `updated:`, and a file edited here while its page was being
    read is merged with what the enricher wrote (left for the next run when they clash). */
@@ -10,7 +10,7 @@ import { HUB, isSynced } from "../../shared/vault.ts";
 import { merge3 } from "../lib/vaultsync";
 import { allRecords, readFile, removeFiles, unstamped, writeFile } from "../state/store";
 import { otherFiles } from "../state/sync";
-import { fetcherViaService, pageViaService } from "./proxy";
+import { pageViaService } from "./proxy";
 
 setPageFetch(pageViaService);
 
@@ -20,7 +20,6 @@ export async function runEnricher(log: (m: string) => void = () => {}): Promise<
   const r = await enrich({
     files,
     readPage,
-    fetcher: fetcherViaService({ log }),
     log,
     exists: (p) => readFile(p) != null || p in otherFiles(),
     async save(path, text) {
@@ -42,7 +41,7 @@ export async function runEnricher(log: (m: string) => void = () => {}): Promise<
     async remove(p) { files.delete(p); if (readFile(p) != null) removeFiles([p]); },
   });
   if (r.tried) {
-    const status = { at: new Date().toISOString(), enriched: r.enriched, recipes: r.recipes, books: r.books, failed: r.failed, error: r.errors.length ? r.errors.slice(0, 3).join(" · ") : undefined, where: "device" };
+    const status = { at: new Date().toISOString(), enriched: r.enriched, recipes: r.recipes, failed: r.failed, error: r.errors.length ? r.errors.slice(0, 3).join(" · ") : undefined, where: "device" };
     unstamped(() => writeFile(`${HUB}/status.json`, JSON.stringify(status, null, 2) + "\n"));
   }
   return r;

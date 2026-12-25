@@ -1,16 +1,14 @@
-/* The enricher's steps 1–1c run by the app
+/* The enricher's steps run by the app
    (src/jobs/enrich.ts, on the device's copy, fetching through the sync service; PLAN.md §43, milestone 177). Nothing
    here touches Node or the DOM: `ctx` reads pages, keeps files and says what's taken. */
 import { isRsarchive } from "../shared/books.ts";
-import { GENERIC_SUMMARY, importBook } from "./book.ts";
 import { buildIndex, parseDoc, type Doc } from "../shared/index.ts";
-import { basename, kindOf, guessType, HUB, safeName, setBody, setFrontmatter, splitFrontmatter, uniquePath } from "../shared/vault.ts";
+import { basename, guessType, HUB, safeName, setBody, setFrontmatter, splitFrontmatter, uniquePath } from "../shared/vault.ts";
 import { fillRecipe } from "../shared/recipes.ts";
 import { NO_RECIPE_DATA } from "../shared/recipe-page.ts";
 import type { Imported } from "./recipe.ts";
 import { shortDescription, type Page } from "./extract.ts";
 import { pool } from "./net.ts";
-import type { Fetcher } from "./rsarchive/net.ts";
 
 export interface EnrichCtx {
   /** The vault's files (path → text), kept up to date by `save`, `rename` and `remove`. */
@@ -22,22 +20,24 @@ export interface EnrichCtx {
   /** Whether a path is taken outside `files` (the checkout's other files). */
   exists(path: string): boolean;
   readPage(url: string): Promise<Page>;
-  fetcher: Fetcher;
   log(m: string): void;
 }
 
-export interface EnrichCounts { enriched: number; recipes: number; books: number; failed: number; errors: string[]; tried: number }
+export interface EnrichCounts { enriched: number; recipes: number; failed: number; errors: string[]; tried: number }
 
-export const MAX_PER_RUN = { links: 40, books: 3 };
+export const MAX_PER_RUN = { links: 40 };
+
+/** The site's own description of itself, which an rsarchive.org page gives as its summary. */
+const GENERIC_SUMMARY = /^Rudolf Steiner Archive: An electronic Library/i;
 
 export const indexOf = (files: Map<string, string>) =>
   buildIndex(new Map([...files].filter(([p]) => p.endsWith(".md")).map(([p, c]) => [p, parseDoc(p, c)] as [string, Doc])));
 
-export async function enrich(ctx: EnrichCtx, max = MAX_PER_RUN, only?: { books?: boolean }): Promise<EnrichCounts> {
+export async function enrich(ctx: EnrichCtx, max = MAX_PER_RUN): Promise<EnrichCounts> {
   const { files, log } = ctx;
-  let enriched = 0, failed = 0, recipesDone = 0, booksDone = 0;
+  let enriched = 0, failed = 0, recipesDone = 0;
   const errors: string[] = [];
-  const pending = only?.books ? [] : [...indexOf(files).docs.values()].filter((d) => d.kind === "resource" && d.fm.enrich === "pending").slice(0, max.links);
+  const pending = [...indexOf(files).docs.values()].filter((d) => d.kind === "resource" && d.fm.enrich === "pending").slice(0, max.links);
   // ── 1. saved links ──────────────────────────────────────────
   // only the page's own details; Claude summaries are asked for from a device (PLAN.md §21)
   await pool(pending, 4, async (d) => {
@@ -91,7 +91,7 @@ export async function enrich(ctx: EnrichCtx, max = MAX_PER_RUN, only?: { books?:
   });
 
   // ── 1b. recipes ─────────────────────────────────────────────
-  const recipes = only?.books ? [] : [...indexOf(files).docs.values()].filter((d) => d.kind === "recipe" && d.fm.enrich === "pending").slice(0, max.links);
+  const recipes = [...indexOf(files).docs.values()].filter((d) => d.kind === "recipe" && d.fm.enrich === "pending").slice(0, max.links);
   await pool(recipes, 4, async (d) => {
     const url = d.recipe?.source;
     let text = files.get(d.path)!;
@@ -146,47 +146,5 @@ export async function enrich(ctx: EnrichCtx, max = MAX_PER_RUN, only?: { books?:
     }
   });
 
-  // ── 1c. books from rsarchive.org ────────────────────────────
-  const bookIx = indexOf(files); // after step 1, which may have renamed a captured link
-  const books = [...bookIx.docs.values()].filter((d) => d.kind === "resource" && d.fm.book === "pending").slice(0, max.books);
-  for (const d of books) {
-    let text = files.get(d.path)!;
-    const url = d.resource?.url;
-    if (!isRsarchive(url)) {
-      failed++;
-      errors.push(`${d.name}: not an rsarchive.org link`);
-      await ctx.save(d.path, setFrontmatter(text, { book: "failed", bookError: "Only links to rsarchive.org can be made into a book." }));
-      continue;
-    }
-    try {
-      log(`  book ${d.name}: ${url}`);
-      const r = await importBook(url!, d.name, { fetcher: ctx.fetcher, log });
-      // chapters from an earlier import of this book that the new one doesn't have
-      for (const p of [...files.keys()]) {
-        if (p.startsWith(r.folder + "/") && kindOf(p) === "chapter" && !r.notes.has(p)) {
-          await ctx.remove(p);
-        }
-      }
-      for (const [p, note] of r.notes) await ctx.save(p, note);
-      const fm = d.fm;
-      const missing = Object.fromEntries(Object.entries(r.home.missing).filter(([k]) => fm[k] == null || fm[k] === "" || (k === "summary" && GENERIC_SUMMARY.test(String(fm[k]))) || (k === "type" && fm.type !== "book")));
-      const n = r.notes.size;
-      text = setFrontmatter(text, {
-        ...missing,
-        ...r.home.always,
-        bookError: r.failed.length ? `${r.failed.length} of ${n + r.failed.length} pages couldn't be read` : undefined,
-      });
-      await ctx.save(d.path, text);
-      booksDone++;
-      log(`  ✓ book ${d.name}: ${n} chapters, ${r.book.images.size} images${r.failed.length ? `, ${r.failed.length} pages failed` : ""}`);
-    } catch (e) {
-      failed++;
-      const msg = (e as Error).message.split("\n")[0].slice(0, 160);
-      errors.push(`${d.name}: ${msg}`);
-      log(`  ✗ book ${d.name}: ${msg}`);
-      await ctx.save(d.path, setFrontmatter(text, { book: "failed", bookError: msg }));
-    }
-  }
-
-  return { enriched, recipes: recipesDone, books: booksDone, failed, errors, tried: pending.length + recipes.length + books.length };
+  return { enriched, recipes: recipesDone, failed, errors, tried: pending.length + recipes.length };
 }

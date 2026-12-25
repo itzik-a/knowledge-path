@@ -31,7 +31,6 @@ function fakeCtx(files: Record<string, string>, pages: Record<string, Page>): En
     async remove(p) { map.delete(p); removed.push(p); },
     exists: () => false,
     async readPage(url) { const p = pages[url]; if (!p) throw new Error(`HTTP 404 for ${url}`); return p; },
-    fetcher: { get: async () => { throw new Error("no books here"); } },
     log: () => {},
   };
 }
@@ -54,6 +53,15 @@ describe("the enricher's steps", () => {
     const gone = ctx.files.get("Resources/Gone.md")!;
     expect(splitFrontmatter(gone).fm).toMatchObject({ enrich: "failed" });
     expect(gone).toMatch(/my notes/);
+  });
+});
+
+describe("a link once asked to be made a book", () => {
+  it("is left alone: chapters are no longer imported", async () => {
+    const link = "---\nurl: https://rsarchive.org/Books/GA018/\nbook: pending\nenrich: done\n---\n";
+    const ctx = fakeCtx({ "Resources/Riddles.md": link }, {});
+    expect(await enrich(ctx)).toMatchObject({ tried: 0, failed: 0 });
+    expect([...ctx.files]).toEqual([["Resources/Riddles.md", link]]);
   });
 });
 

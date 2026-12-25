@@ -302,7 +302,7 @@ function EnricherSection() {
   return (
     <section className="dlg-section" aria-labelledby="en-title">
       <h3 id="en-title">Filling in saved links</h3>
-      <p className="muted small">The app fills in each new link's title, author, image and text itself, on whichever device is open, reading the page through your sync service. Books from rsarchive.org are fetched the same way, and the feed runs on this device when you tap Run now.</p>
+      <p className="muted small">The app fills in each new link's title, author, image and text itself, on whichever device is open, reading the page through your sync service. The feed runs on this device when you tap Run now.</p>
       <How>
         <p>A browser can't read other sites, so the sync service fetches the page for a signed-in device and passes it on: it sees the address and the page, and keeps nothing. Nothing here asks Claude: for a summary and the topics a link fits, tap Summarise on the link.</p>
       </How>

@@ -1,7 +1,6 @@
-/* What the enricher, the collector and the rsarchive scraper import from Node, for the app's build (vite.config.ts
-   points node:crypto, node:fs/promises, node:os and node:path here outside Vitest). The device runs them through the
-   sync service (src/jobs/), PLAN.md §43: they need only a synchronous SHA-256 (ids and hashes, so they must match
-   Node's byte for byte: tests/jobs.test.ts checks); the scraper's disk cache is never used here. */
+/* What the enricher and the collector import from Node, for the app's build (vite.config.ts points node:crypto here
+   outside Vitest). The device runs them through the sync service (src/jobs/), PLAN.md §43: they need only a
+   synchronous SHA-256 (ids and hashes, so they must match Node's byte for byte: tests/jobs.test.ts checks). */
 
 const K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
@@ -66,11 +65,4 @@ export function createHash(alg: string) {
   return api;
 }
 
-const nope = (what: string) => () => { throw new Error(`${what} isn't available in the app`); };
-// node:fs/promises, node:os, node:path: the scraper's disk cache (never used in the app: its fetcher is src/jobs/proxy.ts)
-export const mkdir = nope("mkdir");
-export const readFile = nope("readFile");
-export const writeFile = nope("writeFile");
-export const homedir = () => "";
-export const join = (...p: string[]) => p.join("/");
-export default { createHash, mkdir, readFile, writeFile, homedir, join };
+export default { createHash };

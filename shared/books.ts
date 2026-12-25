@@ -1,40 +1,26 @@
-/* Books from the Rudolf Steiner Archive (rsarchive.org), read here chapter by chapter.
-   Used by the app and the enricher, so it stays free of DOM and Node APIs.
+/* Books from the Rudolf Steiner Archive (rsarchive.org). Used by the app and the enricher, so it stays free of DOM
+   and Node APIs.
 
-   A saved link (a resource) is the book's home: its status, topics, notes and highlights.
-   "Make it a book" sets `book: pending` on it; the enricher (enricher/rsarchive/, run on the
-   device by src/jobs/) fetches the book and writes:
+   A book on the site becomes an EPUB, made by the sync service and saved outside the vault (src/state/epubjobs.ts).
+   Until 2026-12-25 "Make it a book" also imported its chapters as notes. That's gone (PLAN.md §54), but the chapters
+   a vault already has still read as before:
      - one note per chapter in Books/<Title (GA n)>/<NN chapter>.md (kind "chapter"): frontmatter
        book: "[[<home>]]", order, section, date, place, translator, source, german, summary; the text
        with [^1] footnotes and Obsidian block ids on numbered paragraphs (… ^p12), images linked on
-       rsarchive.org (the app syncs text only); a ← previous · Contents · next → line at the end;
-     - on the home: book: "Books/<Title (GA n)>", chapters: N, and type, author, translator, ga, image,
-       summary where they were missing.
-   An EPUB of one is made on the device (src/jobs/epubHere.ts) and handed over, never kept in the vault. That
-   works with or without making it a book first.
-   `book: failed` with `bookError` says why it didn't work. */
+       rsarchive.org; a ← previous · Contents · next → line at the end;
+     - the saved link is the book's home: book: "Books/<Title (GA n)>", chapters: N; its status, topics, notes and
+       highlights. */
 import type { Doc, Index } from "./index.ts";
 import { FOLDER, refTarget } from "./vault.ts";
 
 export const isRsarchive = (url?: string) => !!url && /^https?:\/\/(www\.)?rsarchive\.org\//i.test(url);
 
-export interface BookState {
-  state?: "pending" | "failed" | "ready";
-  /** Books/<Title (GA n)> when ready. */
-  folder?: string;
-  chapters?: number;
-  error?: string;
-}
-
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
 
-/** The book state of a resource's frontmatter. */
-export function bookOf(fm: Record<string, unknown>): BookState {
+/** Where a saved link's chapters are (Books/<Title (GA n)>), if it was made a book before 2026-12-25. */
+export function bookFolderOf(fm: Record<string, unknown>): string | undefined {
   const b = str(fm.book);
-  const out: BookState = { error: str(fm.bookError), chapters: typeof fm.chapters === "number" ? fm.chapters : undefined };
-  if (b === "pending" || b === "failed") return { ...out, state: b };
-  if (b && b.startsWith(FOLDER.books + "/")) return { ...out, state: "ready", folder: b.replace(/\/+$/, "") };
-  return out;
+  return b?.startsWith(FOLDER.books + "/") ? b.replace(/\/+$/, "") : undefined;
 }
 
 export interface ChapterInfo {

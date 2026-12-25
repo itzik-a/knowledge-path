@@ -1716,7 +1716,8 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .recipe-nudge { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--accent-soft); }
 .recipe-nudge .grow { flex: 1 1 220px; }
 .epub-status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface-2); }
-.epub-status .grow { flex: 1 1 220px; }
+.epub-status .grow { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.epub-offers { display: grid; gap: 10px; }
 
 /* ---------- Locked files (PLAN.md §25) ---------- */
 /* an embed's place in a note: a row for a PDF, text or other file; a picture shows itself */
