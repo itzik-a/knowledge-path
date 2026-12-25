@@ -30,7 +30,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - run: npx wrangler@4 pages deploy dist --project-name minervault-hub --branch main --commit-hash "$GITHUB_SHA" --commit-message "$(git log -1 --format=%s)"
+      # one version of wrangler, the same as in package.json: this step holds the token, so nothing new runs unseen
+      - run: npx wrangler@4.177.0 pages deploy dist --project-name minervault-hub --branch main --commit-hash "$GITHUB_SHA" --commit-message "$(git log -1 --format=%s)"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
