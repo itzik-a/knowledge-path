@@ -42,3 +42,35 @@ export function settle({ x, v, side, buttons, row }: { x: number; v: number; sid
 export const QUIET = 140;
 /** What the end of a trackpad's scroll does: opens or closes, never runs anything (its momentum would). */
 export const settleWheel = (x: number, buttons: number): "close" | "open" => (Math.abs(x) > Math.min(buttons / 2, 60) ? "open" : "close");
+
+/* What's left of a trackpad's flick once the row has got where it was going. macOS goes on sending scroll events for
+   up to a second after the fingers lift, fading away; taken as part of the same gesture they made the row deaf to the
+   next one. `newPush` tells the fingers' next move from that tail, one event at a time. */
+export interface Tail { dir: number; peak: number; faded: number; low: number; up: number; back: number; t: number }
+/** fingers put down again stop the momentum: a pause this long (ms) is the end of it */
+export const GAP = 80;
+/** the px a new push has made when it's noticed, enough to say which way it goes */
+export const PUSH = 4;
+
+export const tailOf = (d: number, t: number): Tail => ({ dir: Math.sign(d), peak: Math.abs(d), faded: 0, low: Infinity, up: 0, back: 0, t });
+
+/** Whether the event (`d` px at `t` ms) is a new push: after a pause, the other way, or faster again after fading.
+    Speeding up before it has faded is still the same swipe. */
+export function newPush(k: Tail, d: number, t: number): boolean {
+  const gap = t - k.t, a = Math.abs(d);
+  k.t = t;
+  if (gap > GAP) return true;
+  if (!a) return false;
+  if (Math.sign(d) !== k.dir) { k.back += a; return k.back >= PUSH; }
+  k.back = 0;
+  if (k.faded < 3) { // fingers are uneven: three slow events in a row
+    k.peak = Math.max(k.peak, a);
+    k.faded = a <= k.peak * 0.6 ? k.faded + 1 : 0;
+    k.low = a;
+    return false;
+  }
+  if (a > k.low * 1.5 + 2) return ++k.up >= 2;
+  k.up = 0;
+  k.low = Math.min(k.low, a);
+  return false;
+}

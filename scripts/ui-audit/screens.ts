@@ -365,6 +365,23 @@ export const SCREENS: Screen[] = [
     if (!held.length || held.includes(false)) fail(`The browser got ${held.filter((h) => !h).length} of ${held.length} sideways scrolls (it would go Back)`);
     if ((await p.eval<string>("location.hash")) !== "#notes") fail("The page changed");
   } },
+  { id: "swipe-pad-quick", name: "Trackpad flicks one after another, each through the last one's momentum", hash: "#notes", on: ["mac"], steps: async (c) => {
+    const { p, fail } = c;
+    // a flick, its momentum cut short by the next one
+    const flick = (dir: number): [number, number][] => [4, 12, 26, 36, 30, 24, 20, 17, 14, 12, 10, 8, 7, 6, 5, 4, 4, 3, 3].map((n): [number, number] => [n * dir, 0]);
+    await wheelRow(c, "App ideas", [], true);
+    const at = (await p.eval<[number, number]>(`(() => { const b = ${rowOf("App ideas")}.parentElement.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()`));
+    const x = () => p.eval<number>(`Math.round(new DOMMatrix(getComputedStyle(${rowOf("App ideas")}).transform).m41)`);
+    const steps: [number, string, (x: number) => boolean][] = [
+      [1, "left: the three buttons", (v) => v < -150], [-1, "right: closed", (v) => Math.abs(v) < 5], [-1, "right again: Pin", (v) => v > 50],
+      [1, "left: closed", (v) => Math.abs(v) < 5], [1, "left again: the three buttons", (v) => v < -150], [-1, "right: closed", (v) => Math.abs(v) < 5], [1, "left: the three buttons", (v) => v < -150],
+    ];
+    for (const [i, [dir, what, ok]] of steps.entries()) {
+      await p.wheel(at[0], at[1], flick(dir));
+      const v = await x();
+      if (!ok(v)) fail(`Flick ${i + 1}, ${what}: the row is at ${v}px`);
+    }
+  } },
   { id: "swipe-delete-open", name: "The open note deleted from the list: back to the list", hash: doc("Notes/App ideas.md"), on: ["mac", "tablet"], steps: async (c) => {
     if (!(await c.p.waitFor(`document.querySelector(".notes-list-col")`, 1500))) return; // an iPad upright: the note alone
     await sleep(500);

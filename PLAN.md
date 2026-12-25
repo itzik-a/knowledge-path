@@ -1686,7 +1686,7 @@ Asked by the user, who asked what locking a note adds when the whole vault is en
 
 ### Milestones (230–232)
 230. **By touch**: `src/lib/swipe.ts` (the rules, `tests/swipe.test.ts`), `components/SwipeRow.tsx`, `quickActs` in `views/NotesView.tsx`; `Menu` can open on the page itself (`lift`) from a button of any look (`button`).
-231. **By trackpad**: one gesture lasts until its scroll events stop for 140 ms, momentum included.
+231. **By trackpad**: one gesture lasts until its scroll events stop for 140 ms, momentum included. (Changed the same day: the user found it laggy, as a second swipe was ignored until the first one's momentum had stopped. It now ends when the row is open or closed, and `newPush` tells the next push from the momentum.)
 232. **Checks and docs**: audit screens `swipe-*`.
 
 **Not tried yet**: a real iPhone, iPad or trackpad (tested with Chrome's made-up touches and scroll events), so the distances may want tuning (`src/lib/swipe.ts`).
