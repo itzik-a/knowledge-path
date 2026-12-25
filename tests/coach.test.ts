@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RUBRICS, calibration, cleanFeedback, clipPiece, coachPrompt, modesFor, readFeedback, writeFeedback, type FeedbackFile } from "../shared/coach.ts";
+import { RUBRICS, calibration, checkEarlier, cleanFeedback, clipPiece, coachPrompt, modesFor, nextDrill, pickOf, readFeedback, toFix, writeFeedback, type FeedbackFile } from "../shared/coach.ts";
 
 describe("the coach", () => {
   it("offers the modes that fit a kind", () => {
@@ -50,5 +50,32 @@ describe("the coach", () => {
     expect(c.rounds).toBe(1);
     expect(c.gap).toBe(1);
     expect(c.byCriterion.claim).toBe(2);
+  });
+  describe("from feedback to a rewrite", () => {
+    const pr = (what: string, o = {}) => ({ where: "a few words", what, why: "", ask: "Which day?", ...o });
+    const round = (at: string, scores: Record<string, number>, priorities: ReturnType<typeof pr>[]) => ({ at, result: { mode: "feedback" as const, out: { scores: Object.entries(scores).map(([id, score]) => ({ id, score, why: "" })), strength: "", priorities } } });
+    const file: FeedbackFile = { kind: "essay", title: "Rest", rounds: [
+      round("2026-12-16T10:00", { claim: 3, support: 2, order: 3, plain: 4 }, [pr("Thin example", { answer: "accept", fixed: "2026-12-17" }), pr("Too long", { answer: "decline" })]),
+      round("2026-12-18T10:00", { claim: 4, support: 3, order: 2, plain: 2 }, [pr("Order", { answer: "accept" }), pr("Not answered")]),
+    ] };
+    it("lists what I took on, the newest first, until the coach sees it fixed", () => {
+      expect(toFix(file).map((t) => t.p.what)).toEqual(["Order", "Thin example"]);
+      const { file: next, earlier } = checkEarlier(file, toFix(file), [{ n: 1, fixed: true, why: " Yes. " }, { n: 2, fixed: false, why: "Only the words changed." }, { n: 9, fixed: true, why: "" }], "2026-12-20T10:00");
+      expect(toFix(next).map((t) => [t.p.what, t.p.fixed, t.p.check?.why])).toEqual([["Thin example", undefined, "Only the words changed."]]);
+      expect(earlier).toEqual([{ what: "Order", fixed: true, why: "Yes." }, { what: "Thin example", fixed: false, why: "Only the words changed." }]);
+      expect(toFix(file)).toHaveLength(2); // the file it was given isn't changed
+      expect(readFeedback(writeFeedback(next))).toEqual(JSON.parse(JSON.stringify(next)));
+      expect(toFix(undefined)).toEqual([]);
+    });
+    it("tells the next round what I took on", () => {
+      const ask = (earlier?: ReturnType<typeof pr>[]) => coachPrompt({ kind: "essay", mode: "feedback", title: "", text: "t", earlier });
+      expect(ask(toFix(file).map((t) => t.p as ReturnType<typeof pr>))).toContain('<earlier>\n1. "a few words": Order (asked: Which day?)\n2. ');
+      expect(ask([])).not.toContain("<earlier>");
+    });
+    it("picks the drill for the weakest criterion of the latest feedback", () => {
+      expect(nextDrill([file])).toEqual({ drill: "franklin", criterion: "Order", score: 2, title: "Rest", at: "2026-12-18T10:00" });
+      expect(pickOf("essay", "", round("x", { claim: 4, support: 4, order: 4, plain: 4 }, []))).toBeUndefined();
+      expect(nextDrill([])).toBeUndefined();
+    });
   });
 });

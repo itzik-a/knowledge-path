@@ -4,6 +4,8 @@
    for it, rewrites one passage as an example. Never a locked page. What I and Claude said is kept per piece in
    `.hub/writing/feedback/<key>.json`. DOM- and Node-free; tests in tests/coach.test.ts. */
 
+import type { DrillKind } from "./writing.ts";
+
 export type CoachKind = "journal" | "insight" | "essay" | "drill";
 export type CoachMode = "feedback" | "reader" | "dig" | "counter" | "example";
 
@@ -72,6 +74,8 @@ export interface CoachInput {
   passage?: string;
   /** the drill's instructions (drill) */
   task?: string;
+  /** what I took on from earlier feedback, for this round to check (feedback) */
+  earlier?: Priority[];
 }
 
 /** The piece cut to `COACH_MAX_CHARS` at a paragraph, and whether it was cut. */
@@ -96,7 +100,7 @@ export function coachPrompt(i: CoachInput): string {
       const self = i.self && Object.keys(i.self).length
         ? `The writer scored it first:\n${RUBRICS[i.kind].map((c) => `- ${c.id}: ${i.self![c.id] ?? "?"}`).join("\n")}`
         : "";
-      return `${head}\n\n${piece}\n\nScore it 1–4 on each criterion (1 not yet, 2 getting there, 3 good, 4 strong), each with one sentence of why:\n${RUBRIC_TEXT(i.kind)}\n${self ? `\n${self}\nScore independently; don't anchor on theirs.\n` : ""}\nThen name one real strength, and at most three priorities, the most important first: what to work on in this piece, each pointing at a place in it (a short quote), what the problem is, why it matters to a reader, and one question the writer can ask themselves to fix it. Fewer than three is fine. Don't rewrite anything.`;
+      return `${head}\n\n${piece}\n\nScore it 1–4 on each criterion (1 not yet, 2 getting there, 3 good, 4 strong), each with one sentence of why:\n${RUBRIC_TEXT(i.kind)}\n${self ? `\n${self}\nScore independently; don't anchor on theirs.\n` : ""}\nThen name one real strength, and at most three priorities, the most important first: what to work on in this piece, each pointing at a place in it (a short quote), what the problem is, why it matters to a reader, and one question the writer can ask themselves to fix it. Fewer than three is fine. Don't rewrite anything.${i.earlier?.length ? `\n\nEarlier you gave the writer these priorities, and they took them on. For each, by its number, say whether the piece as it is now has fixed it, with one sentence of why (point at the words). Be honest: a place that merely changed isn't fixed. Don't repeat one of these as a new priority; if it isn't fixed, say so there.\n<earlier>\n${i.earlier.map((p, n) => `${n + 1}. ${p.where ? `"${p.where}": ` : ""}${p.what} ${p.ask ? `(asked: ${p.ask})` : ""}`.trim()).join("\n")}\n</earlier>` : ""}`;
     }
     case "reader":
       return `${head}\n\n${piece}\n\nRead it as a curious person who knows nothing about the subject and hasn't met the writer. Say in a few sentences what you understood the main point to be, then list the places where you got lost or had to guess (quote a few words each, and say what you were missing), and what you expected to come next that didn't. Don't give advice or rewrite anything: only report your experience as a reader.`;
@@ -110,8 +114,16 @@ export function coachPrompt(i: CoachInput): string {
 }
 
 // ── what comes back ──────────────────────────────────────────
-export interface Priority { where: string; what: string; why: string; ask: string; answer?: "accept" | "decline" }
-export interface FeedbackOut { scores: { id: string; score: number; why: string }[]; strength: string; priorities: Priority[] }
+export interface Priority {
+  where: string; what: string; why: string; ask: string;
+  answer?: "accept" | "decline";
+  /** the day I ticked it as rewritten */
+  fixed?: string;
+  /** what a later round said about it */
+  check?: { at: string; fixed: boolean; why: string };
+}
+/** `earlier`: what became of the priorities taken on before this round */
+export interface FeedbackOut { scores: { id: string; score: number; why: string }[]; strength: string; priorities: Priority[]; earlier?: { what: string; fixed: boolean; why: string }[] }
 export interface ReaderOut { understood: string; lost: { where: string; missing: string }[]; expected: string }
 export interface DigOut { questions: { where: string; question: string }[]; rest: boolean }
 export interface CounterOut { claim: string; objections: { point: string; reason: string }[]; settle: string }
@@ -154,6 +166,54 @@ export function readFeedback(text: string | undefined): FeedbackFile | undefined
 export function writeFeedback(f: FeedbackFile): string {
   const rounds = f.rounds.slice(-MAX_ROUNDS);
   return `{"kind":${JSON.stringify(f.kind)},"title":${JSON.stringify(f.title)},"rounds":[\n${rounds.map((r) => JSON.stringify(r)).join(",\n")}\n]}\n`;
+}
+
+// ── from feedback to a rewrite (PLAN.md §57) ─────────────────
+/** One priority, and where it is in its file. */
+export interface ToFix { at: string; i: number; p: Priority }
+/** What I took on and the coach hasn't seen fixed yet, the newest round's first. */
+export function toFix(f: FeedbackFile | undefined): ToFix[] {
+  return [...(f?.rounds ?? [])].reverse().flatMap((r) => (r.result?.mode === "feedback" ? r.result.out.priorities.flatMap((p, i) => (p.answer === "accept" && !p.check?.fixed ? [{ at: r.at, i, p }] : [])) : []));
+}
+/** At most this many go with a new round. */
+export const MAX_EARLIER = 6;
+
+/** A later round's word on them (`n` from 1, as sent), written into the file; and for that round, what it said. One the
+    coach finds not fixed loses my tick, so it's back on the list. */
+export function checkEarlier(f: FeedbackFile, sent: ToFix[], said: { n: number; fixed: boolean; why: string }[], at: string): { file: FeedbackFile; earlier: NonNullable<FeedbackOut["earlier"]> } {
+  const rounds = structuredClone(f.rounds);
+  const earlier: NonNullable<FeedbackOut["earlier"]> = [];
+  for (const [k, t] of sent.entries()) {
+    const s = said.find((x) => x.n === k + 1);
+    const r = rounds.find((x) => x.at === t.at);
+    const p = r?.result?.mode === "feedback" ? r.result.out.priorities[t.i] : undefined;
+    if (!s || !p) continue;
+    p.check = { at, fixed: s.fixed, why: s.why.trim() };
+    if (!s.fixed) delete p.fixed;
+    earlier.push({ what: p.what, fixed: s.fixed, why: s.why.trim() });
+  }
+  return { file: { ...f, rounds }, earlier };
+}
+
+/** The drill that practises a criterion. */
+const CRITERION_DRILL: Record<CoachKind, Record<string, DrillKind>> = {
+  journal: { concrete: "versions", meaning: "outsider" },
+  insight: { claim: "summary", own: "summary", support: "outsider", links: "outsider" },
+  essay: { claim: "summary", support: "outsider", order: "franklin", plain: "cut" },
+  drill: { plain: "cut", own: "summary", care: "versions" },
+};
+export interface DrillPick { drill: DrillKind; criterion: string; score: number; title: string; at: string }
+/** A round's weakest criterion (the coach's score, 3 or less) and the drill for it. */
+export function pickOf(kind: CoachKind, title: string, r: Round): DrillPick | undefined {
+  if (r.result?.mode !== "feedback") return undefined;
+  const out = r.result.out;
+  const low = RUBRICS[kind].flatMap((c) => { const s = out.scores.find((x) => x.id === c.id)?.score; return s && s <= 3 && CRITERION_DRILL[kind][c.id] ? [{ c, s }] : []; }).sort((a, b) => a.s - b.s)[0];
+  return low && { drill: CRITERION_DRILL[kind][low.c.id], criterion: low.c.name, score: low.s, title, at: r.at };
+}
+/** The next drill, from the latest feedback on anything I wrote. */
+export function nextDrill(files: FeedbackFile[]): DrillPick | undefined {
+  const last = files.flatMap((f) => f.rounds.filter((r) => r.result?.mode === "feedback").map((r) => ({ f, r }))).sort((a, b) => b.r.at.localeCompare(a.r.at))[0];
+  return last && pickOf(last.f.kind, last.f.title, last.r);
 }
 
 /** My scores against the coach's, over every round that has both: the average gap (mine minus Claude's). */

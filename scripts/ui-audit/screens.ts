@@ -336,6 +336,13 @@ export const SCREENS: Screen[] = [
   } },
   { id: "writing-drill", name: "A drill (Cut it) with its measure", hash: ({ today }) => doc(`Writing/Drills/${today} Cut it.md`), steps: async ({ p }) => { await unfold(p); } },
   { id: "writing-mini", name: "A mini essay's tools", hash: doc("Writing/Essays/Walks beat naps.md"), steps: async ({ p }) => { await unfold(p); } },
+  { id: "writing-fix", name: "An article's checklist from the coach, ticked", hash: doc("Writing/Essays/Why rest is hard.md"), steps: async ({ p, fail }) => {
+    await unfold(p);
+    if (!(await p.eval(`(() => { const b = document.querySelector(".write-fix .write-check-row"); b?.click(); return !!b; })()`))) return fail("No checklist from the accepted feedback");
+    await sleep(400);
+    if (!(await p.eval(`document.querySelector(".write-fix .write-check-row")?.getAttribute("aria-pressed") === "true"`))) fail("The tick didn't stay");
+    if (!(await p.eval(`document.body.textContent.includes("Ask whether they're fixed")`))) fail("All ticked, but no way on to the next round");
+  } },
   { id: "writing-reverse", name: "An article's reverse outline, reordered", hash: doc("Writing/Essays/Why rest is hard.md"), steps: async ({ p, fail }) => {
     await unfold(p); await p.eval(`[...document.querySelectorAll(".write-essay-tools button")].find((b) => b.textContent === "Reverse outline")?.click()`); await sleep(300);
     const file = () => p.eval<string>(`__audit.read("Writing/Essays/Why rest is hard.md")`);

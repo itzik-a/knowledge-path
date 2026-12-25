@@ -3277,6 +3277,7 @@ button.write-tick { border: 1px solid var(--line); background: none; padding: 0;
 .write-outline ol.write-rev { padding: 0; gap: 10px; }
 .write-rev-move { display: flex; flex: none; }
 .write-panel .text-input, .write-rev .text-input { background: var(--surface); }
+.write-fix { display: grid; gap: 4px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .write-missed { margin: 10px 0 0; }
 .write-next { align-items: center; }
 .coach-self { display: grid; gap: 8px; }

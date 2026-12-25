@@ -2,11 +2,13 @@
    and a journal day's Reflect card). Score it yourself first, then ask; nothing goes to Claude without a tap, and a
    locked page never does. The asking is src/state/coach.ts, the prompts shared/coach.ts. */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { RUBRICS, SCORE_NAMES, modesFor, type CoachKind, type CoachMode, type Round } from "../../../shared/coach.ts";
-import { DRILLS, pieceOf } from "../../../shared/writing.ts";
+import { RUBRICS, SCORE_NAMES, modesFor, pickOf, toFix, type CoachKind, type CoachMode, type Round } from "../../../shared/coach.ts";
+import { DRILLS, drillName, pieceOf } from "../../../shared/writing.ts";
 import { longDate } from "../../lib/dates";
 import { modelName, useClaudeKey, useModelFor } from "../../lib/claude";
+import { docHref, go } from "../../lib/route";
 import { openSheet } from "../../lib/sheets";
+import { createDrill } from "../../state/writing";
 import { answerPriority, askCoach, coachKey, feedbackOf } from "../../state/coach";
 import { useIndex, useVault } from "../../state/store";
 import { IconSpark } from "../Icons";
@@ -35,6 +37,7 @@ export function CoachSheet({ path, onClose }: { path: string; onClose: () => voi
   const fkey = !locked ? coachKey(path) : undefined;
   const file = feedbackOf(fkey);
   const rounds = (file?.rounds ?? []).filter((r) => r.result?.mode === mode).reverse();
+  const waiting = mode === "feedback" ? toFix(file).length : 0;
   const title = d ? (d.kind === "journal" ? longDate(d.date ?? "") : d.title) : "";
   const paras = useMemo(() => (d ? d.body.split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p && !/^#{1,6}\s/.test(p) && p.length > 40) : []), [d]);
   const rubric = kind ? RUBRICS[kind] : [];
@@ -83,6 +86,7 @@ export function CoachSheet({ path, onClose }: { path: string; onClose: () => voi
                     </div>
                   ))}
                   <p className="muted small">1 not yet · 2 getting there · 3 good · 4 strong</p>
+                  {waiting > 0 && <p className="small">The coach will also say whether the {waiting === 1 ? "thing" : `${waiting} things`} you took on last time {waiting === 1 ? "is" : "are"} fixed. Rewrite first, then ask.</p>}
                 </div>
               )}
               {mode === "example" && (
@@ -111,7 +115,7 @@ export function CoachSheet({ path, onClose }: { path: string; onClose: () => voi
               {rounds.map((r, i) => (
                 <details key={r.at} className="coach-round" open={i === 0}>
                   <summary className="small muted">{r.at.replace("T", " ")}{r.model ? ` · ${modelName(r.model)}` : ""}</summary>
-                  <RoundView r={r} kind={kind} fkey={fkey!} />
+                  <RoundView r={r} kind={kind} fkey={fkey!} latest={i === 0} title={title} onClose={close} />
                 </details>
               ))}
             </>
@@ -121,11 +125,12 @@ export function CoachSheet({ path, onClose }: { path: string; onClose: () => voi
   );
 }
 
-function RoundView({ r, kind, fkey }: { r: Round; kind: CoachKind; fkey: string }) {
+function RoundView({ r, kind, fkey, latest, title, onClose }: { r: Round; kind: CoachKind; fkey: string; latest: boolean; title: string; onClose: () => void }) {
   const res = r.result;
   if (!res) return null;
   if (res.mode === "feedback") {
     const f = res.out;
+    const pick = latest ? pickOf(kind, title, r) : undefined;
     return (
       <div className="coach-out">
         <table className="coach-table">
@@ -145,6 +150,12 @@ function RoundView({ r, kind, fkey }: { r: Round; kind: CoachKind; fkey: string 
           </tbody>
         </table>
         <ul className="coach-whys small">{f.scores.map((s) => <li key={s.id}><b>{RUBRICS[kind].find((c) => c.id === s.id)?.name}:</b> {s.why}</li>)}</ul>
+        {!!f.earlier?.length && (
+          <>
+            <b className="small">From last time</b>
+            <ul className="coach-whys small">{f.earlier.map((e, i) => <li key={i}><b>{e.fixed ? "Fixed" : "Not yet"}:</b> {e.what} <span className="muted">{e.why}</span></li>)}</ul>
+          </>
+        )}
         {f.strength && <p className="small"><b>Strength:</b> {f.strength}</p>}
         {f.priorities.length > 0 && <b className="small">To work on</b>}
         <ol className="coach-prios">
@@ -160,6 +171,13 @@ function RoundView({ r, kind, fkey }: { r: Round; kind: CoachKind; fkey: string 
             </li>
           ))}
         </ol>
+        {latest && f.priorities.some((p) => p.answer === "accept") && <p className="muted small">What you accept is a checklist on the piece. Rewrite, tick each off, then ask again.</p>}
+        {pick && (
+          <div className="write-panel-row">
+            <span className="grow small"><b>Weakest: {pick.criterion}, {pick.score} of 4.</b> <span className="muted">The drill for it: {drillName(pick.drill)}.</span></span>
+            <button type="button" className="btn ghost sm" onClick={() => { const to = createDrill(pick.drill); onClose(); go(docHref(to)); }}>Start the drill</button>
+          </div>
+        )}
       </div>
     );
   }

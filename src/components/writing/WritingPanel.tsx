@@ -12,6 +12,8 @@ import { DRILLS, LESSONS, STAGES, essayFormOf, insightChecks, pieceOf, sectionTe
 import { drillMeasure, hasOriginal, longWords, type DrillMeasure } from "../../../shared/drills.ts";
 import { shortDate } from "../../lib/dates";
 import { useNarrow } from "../../lib/narrow";
+import { toFix } from "../../../shared/coach.ts";
+import { coachKey, feedbackOf, tickPriority } from "../../state/coach";
 import { docHref, go } from "../../lib/route";
 import { readFile, useVault } from "../../state/store";
 import {
@@ -41,15 +43,37 @@ function useFold(): [boolean, () => void] {
   return [open, () => { const next = open ? "shut" : "open"; setChosen(next); try { localStorage.setItem(FOLD_KEY, next); } catch { /* this visit only */ } }];
 }
 function PanelHead({ name, sum, open, toggle, d }: { name: string; sum: ReactNode; open: boolean; toggle: () => void; d: Doc }) {
+  useVault(); // the coach's files are .hub files
+  const key = d.private ? undefined : coachKey(d.path);
+  const fix = key ? toFix(feedbackOf(key)) : [];
+  const left = fix.filter((t) => !t.p.fixed).length;
   return (
+    <>
     <div className="write-panel-row write-panel-head">
       <button type="button" className="write-fold-btn" aria-expanded={open} onClick={toggle}>
         <span className="chev" aria-hidden="true">›</span>
         <span className="eyebrow">{name}</span>
-        {!open && <span className="small muted">{sum}</span>}
+        {!open && <span className="small muted">{sum}{left ? ` · ${left} to fix` : ""}</span>}
       </button>
       <CoachButton path={d.path} locked={!!d.private} />
     </div>
+    {open && key && fix.length > 0 && (
+      <div className="write-fix">
+        <b className="small">To fix, from the coach</b>
+        <ul className="write-checks">
+          {fix.map((t) => (
+            <li key={`${t.at}:${t.i}`}>
+              <button type="button" className="write-check-row" aria-pressed={!!t.p.fixed} onClick={() => tickPriority(key, t.at, t.i)}>
+                <span className={`write-tick${t.p.fixed ? " on" : ""}`} aria-hidden="true">{t.p.fixed ? <IconCheck width={12} height={12} /> : null}</span>
+                <span className="small"><span className={t.p.fixed ? "muted" : undefined}>{t.p.what}</span> <span className="muted">{t.p.ask}{t.p.check && !t.p.check.fixed && !t.p.fixed ? ` Last time: ${t.p.check.why}` : ""}</span>{t.p.where && <q className="coach-quote" dir="auto">{t.p.where}</q>}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {left === 0 && <div className="btn-row"><button type="button" className="btn sm primary" onClick={() => openSheet({ kind: "coach", path: d.path })}>Ask whether they're fixed</button></div>}
+      </div>
+    )}
+    </>
   );
 }
 

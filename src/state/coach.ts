@@ -3,14 +3,14 @@
    prompts and the file are shared/coach.ts. Rounds (my scores, Claude's answer, my accept / decline) are kept in
    `.hub/writing/feedback/<key>.json`. */
 import {
-  COACH_SYSTEM, RUBRICS, cleanFeedback, coachPrompt, feedbackPath, readFeedback, writeFeedback,
+  COACH_SYSTEM, FEEDBACK_DIR, MAX_EARLIER, RUBRICS, checkEarlier, cleanFeedback, coachPrompt, feedbackPath, readFeedback, toFix, writeFeedback,
   type CoachInput, type CoachKind, type CoachOut, type FeedbackFile, type Round,
 } from "../../shared/coach.ts";
 import { essayId } from "../../shared/essay.ts";
 import { isPrivate, isSealed } from "../../shared/private.ts";
-import { journalDate, setFrontmatter, splitFrontmatter } from "../../shared/vault.ts";
+import { journalDate, setFrontmatter, splitFrontmatter, todayISO } from "../../shared/vault.ts";
 import { claudeClient, claudeError, modelFor, recordSpend } from "../lib/claude";
-import { readFile, writeFile } from "./store";
+import { allRecords, readFile, writeFile } from "./store";
 
 const localStamp = (d = new Date()) => {
   const p = (n: number) => String(n).padStart(2, "0");
@@ -50,11 +50,25 @@ export function answerPriority(key: string, at: string, i: number, answer: "acce
   writeFile(feedbackPath(key), writeFeedback(f));
 }
 
+/** Tick an accepted priority as rewritten (again to undo); the next round of feedback checks it. */
+export function tickPriority(key: string, at: string, i: number) {
+  const f = feedbackOf(key);
+  const r = f?.rounds.find((x) => x.at === at);
+  const p = r?.result?.mode === "feedback" ? r.result.out.priorities[i] : undefined;
+  if (!f || !p) return;
+  p.fixed = p.fixed ? undefined : todayISO();
+  writeFile(feedbackPath(key), writeFeedback(f));
+}
+
+/** Every piece's feedback on this device. */
+export const allFeedback = (): FeedbackFile[] => allRecords().filter((r) => !r.deleted && r.path.startsWith(FEEDBACK_DIR + "/")).flatMap((r) => { const f = readFeedback(r.content); return f ? [f] : []; });
+
 /** Ask the coach. Kept as a round in the piece's file; returns it. */
 export async function askCoach(path: string, input: Omit<CoachInput, "title" | "text"> & { title: string; text: string }, signal?: AbortSignal): Promise<{ round: Round; usd: number }> {
   const key = coachKey(path, true);
   if (!key) throw new Error("Locked pages never go to Claude");
   const model = modelFor("coach");
+  const sent = input.mode === "feedback" ? toFix(feedbackOf(key)).slice(0, MAX_EARLIER) : [];
   const [{ client, Anthropic }, { zodOutputFormat }, { z }] = await Promise.all([
     claudeClient(), import("@anthropic-ai/sdk/helpers/zod"), import("zod"),
   ]);
@@ -64,6 +78,7 @@ export async function askCoach(path: string, input: Omit<CoachInput, "title" | "
       scores: z.array(z.object({ id: z.enum(RUBRICS[input.kind].map((c) => c.id) as [string, ...string[]]), score: z.number().int(), why: z.string() })),
       strength: z.string(),
       priorities: z.array(z.object({ where: quote, what: z.string(), why: z.string(), ask: z.string() })),
+      earlier: z.array(z.object({ n: z.number().int(), fixed: z.boolean(), why: z.string() })).describe("one for each numbered earlier priority; empty when none were given"),
     }),
     reader: z.object({ understood: z.string(), lost: z.array(z.object({ where: quote, missing: z.string() })), expected: z.string() }),
     dig: z.object({ questions: z.array(z.object({ where: quote, question: z.string() })), rest: z.boolean() }),
@@ -76,7 +91,7 @@ export async function askCoach(path: string, input: Omit<CoachInput, "title" | "
       max_tokens: 8000,
       system: COACH_SYSTEM,
       output_config: { effort: "medium", format: zodOutputFormat(formats[input.mode]) },
-      messages: [{ role: "user", content: coachPrompt(input) }],
+      messages: [{ role: "user", content: coachPrompt({ ...input, earlier: sent.map((t) => t.p) }) }],
     }, { signal });
     const usd = recordSpend(model, res.usage);
     if (res.stop_reason === "refusal") throw new Error("Claude declined this one");
@@ -85,7 +100,14 @@ export async function askCoach(path: string, input: Omit<CoachInput, "title" | "
     const result = (input.mode === "feedback"
       ? { mode: "feedback", out: cleanFeedback(input.kind, out as never) }
       : { mode: input.mode, out }) as CoachOut;
-    const round: Round = { at: localStamp(), model, self: input.mode === "feedback" ? input.self : undefined, result };
+    const at = localStamp();
+    const now = feedbackOf(key);
+    if (sent.length && now && result.mode === "feedback") {
+      const { file, earlier } = checkEarlier(now, sent, (out as { earlier?: { n: number; fixed: boolean; why: string }[] }).earlier ?? [], at);
+      writeFile(feedbackPath(key), writeFeedback(file));
+      result.out.earlier = earlier;
+    }
+    const round: Round = { at, model, self: input.mode === "feedback" ? input.self : undefined, result };
     addRound(key, input.kind, input.title, round);
     return { round, usd };
   } catch (e) {

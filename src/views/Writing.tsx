@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { resolve, type Doc, type Index } from "../../shared/index.ts";
 import { journalPath, safeName } from "../../shared/vault.ts";
 import {
-  COURSE_DAYS, COURSE_WEEKS, DRILLS, LESSONS, WEEKS, courseDay, daysBetween, essayFormOf, journalDays, missTwice, pieceOf, plusDays,
+  COURSE_DAYS, COURSE_WEEKS, DRILLS, DRILL_LESSON, LESSONS, WEEKS, courseDay, daysBetween, essayFormOf, journalDays, missTwice, pieceOf, plusDays,
   STAGES, courseWindow, stageOf, weekInfo, wordsByDay, wordsByWeek, type Lesson, type Product,
 } from "../../shared/writing.ts";
 import { unclearQuestions } from "../../shared/essay.ts";
@@ -17,8 +17,10 @@ import { IconCheck, IconJournal } from "../components/Icons";
 import { Menu, Seg } from "../components/ui";
 import { longDate, shortDate, todayISO } from "../lib/dates";
 import { docHref, go } from "../lib/route";
-import { allRecords, useIndex, useVault } from "../state/store";
-import { FEEDBACK_DIR, RUBRICS, calibration, readFeedback } from "../../shared/coach.ts";
+import { useIndex, useVault } from "../state/store";
+import { RUBRICS, calibration, nextDrill, type DrillPick } from "../../shared/coach.ts";
+import { drillMeasure } from "../../shared/drills.ts";
+import { allFeedback } from "../state/coach";
 import { createDrill, createEssay, createInsight, dropSeed, essayFrom, goToWeek, growSeed, openLesson, refreshLessons, seedToToday, seedsReviewed, setWritingPrefs, startCourse, useCoursePosition, useWritingPrefs } from "../state/writing";
 
 type Tab = "week" | "seeds" | "course" | "pieces" | "progress";
@@ -111,14 +113,19 @@ function StartCard() {
 
 // ── this week ────────────────────────────────────────────────
 function ThisWeek({ docs, started, seeds }: { docs: Doc[]; started: string; seeds: Seed[] }) {
+  useVault(); // the coach's files are .hub files
   const today = todayISO();
   const pos = useCoursePosition();
   if (courseDay(started, today) < 0) return <section className="card empty"><p className="muted">The course starts {longDate(started)}.</p></section>;
   const p = weekProgress(docs, pos, today, seeds, started);
+  // the drill the last feedback points to, once its lesson has come and until it's done
+  const last = nextDrill(allFeedback());
+  const pick = last && LESSONS.find((l) => l.id === DRILL_LESSON[last.drill])!.week <= p.week
+    && !docs.some((d) => pieceOf(d.fm) === "drill" && d.fm.drill === last.drill && (d.created ?? "") >= last.at.slice(0, 10) && drillMeasure(last.drill, d.body).ok) ? last : undefined;
   return (
     <>
       <TodayCard docs={docs} started={started} week={pos.week} />
-      <WeekCard p={p} />
+      <WeekCard p={p} pick={pick} />
       <DaysCard docs={docs} started={started} />
     </>
   );
@@ -171,7 +178,7 @@ function GoalRow({ g }: { g: Goal }) {
 /** At most this many passed-over lessons on This week (the Course tab has them all). */
 const MISSED_SHOWN = 2;
 
-function WeekCard({ p }: { p: WeekProgress }) {
+function WeekCard({ p, pick }: { p: WeekProgress; pick?: DrillPick }) {
   const { info } = p;
   const today = todayISO();
   const inCourse = p.week <= COURSE_WEEKS;
@@ -195,9 +202,15 @@ function WeekCard({ p }: { p: WeekProgress }) {
         </>
       )}
       {p.goals.map((g) => <GoalRow key={g.product.kind} g={g} />)}
-      {p.drills.length > 0 && (
+      {(p.drills.length > 0 || pick) && (
         <div className="write-drill">
-          {p.drills.map(({ id, done }) => { const d = DRILLS.find((x) => x.id === id)!; return (
+          {pick && (
+            <div className="write-panel-row">
+              <span className="grow small"><b>The drill you need: {DRILLS.find((x) => x.id === pick.drill)!.name}.</b> <span className="muted">The coach's last feedback was weakest on {pick.criterion.toLowerCase()}, {pick.score} of 4{pick.title ? <>, in <span dir="auto">{pick.title}</span></> : null}.</span></span>
+              <button type="button" className="btn sm" onClick={() => go(docHref(createDrill(pick.drill)))}>Start</button>
+            </div>
+          )}
+          {p.drills.filter((x) => x.id !== pick?.drill).map(({ id, done }) => { const d = DRILLS.find((x) => x.id === id)!; return (
             <div key={id} className="write-panel-row">
               {done && <span className="write-tick on" role="img" aria-label="Done this week"><IconCheck width={14} height={14} /></span>}
               <span className="grow small"><b>Drill: {d.name}.</b> <span className="muted">{d.what}</span></span>
@@ -427,7 +440,7 @@ function Progress({ ix, docs, started }: { ix: Index; docs: Doc[]; started: stri
   const done = docs.filter((d) => pieceOf(d.fm) === "essay" && d.fm.stage === "done")
     .sort((a, b) => String(b.fm.finished ?? "").localeCompare(String(a.fm.finished ?? "")));
   const evergreen = insights.filter((d) => stageOf(d.fm) === "evergreen");
-  const files = allRecords().filter((r) => !r.deleted && r.path.startsWith(FEEDBACK_DIR + "/")).flatMap((r) => { const f = readFeedback(r.content); return f ? [f] : []; });
+  const files = allFeedback();
   const cal = calibration(files);
   const prios = files.flatMap((f) => f.rounds.flatMap((r) => (r.result?.mode === "feedback" ? r.result.out.priorities : [])));
   const accepted = prios.filter((p) => p.answer === "accept").length, declined = prios.filter((p) => p.answer === "decline").length;
