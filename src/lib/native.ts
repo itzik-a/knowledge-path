@@ -73,7 +73,7 @@ export interface CaptureSave { id: string; mode: "link" | "note"; url?: string; 
 export interface CaptureSaved { id: string; ok: boolean; text: string }
 export interface TopicOption { id: string; label: string }
 
-export interface MacInfo { shortcut: string; shortcutLabel: string; browserLink: boolean; version: string; scratchShortcut?: string; scratchShortcutLabel?: string }
+export interface MacInfo { shortcut: string; shortcutLabel: string; browserLink: boolean; version: string; scratchShortcut?: string; scratchShortcutLabel?: string; /** the launcher is always there (PLAN.md §52); an app built before has no such switch */ always?: boolean }
 export const macInfo = async () => (await mac()).invoke<MacInfo>("mac_info");
 /** The capture shortcut, as the global-shortcut plugin writes it ("Control+Alt+Space"); resolves to its label. */
 export const setShortcut = async (shortcut: string, which?: "scratch") => (await mac()).invoke<string>("set_shortcut", { shortcut, which: which ?? null });
@@ -93,8 +93,8 @@ export const onKindlePage = async (run: (url: string) => void) => (await mac()).
 /** The Kindle window was closed by hand (its red button). */
 export const onKindleClosed = async (run: () => void) => (await mac()).listen("kp:kindle-closed", () => run());
 export const onKindleData = async (run: (d: { kind: string; payload: string }) => void) => (await mac()).listen<{ kind: string; payload: string }>("kp:kindle-data", run);
-export const autostartOn = async () => (await mac()).invoke<boolean>("plugin:autostart|is_enabled");
-export const setAutostart = async (on: boolean) => (await mac()).invoke<void>(on ? "plugin:autostart|enable" : "plugin:autostart|disable");
+/** The launcher always there: started with the Mac, still running after ⌘Q (PLAN.md §52). */
+export const setAlways = async (on: boolean) => (await mac()).invoke<void>("set_always", { on });
 
 /** A key press as the global-shortcut plugin names it, or null while only modifiers are down (or none are). */
 export function shortcutOf(e: KeyboardEvent): string | null {

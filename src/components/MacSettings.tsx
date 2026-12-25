@@ -1,21 +1,18 @@
 /* Vault & settings → Mac app (only inside the Mac app, src-tauri/, PLAN.md §7): the launcher's and the scratch note's
-   shortcuts (PLAN.md §28), taking
-   the link from the front browser tab, launch at login. These are this Mac's own (the app keeps them in its prefs
-   file and macOS's login items), not the vault's. */
+   shortcuts (PLAN.md §28), taking the link from the front browser tab, the launcher always there (PLAN.md §52). These
+   are this Mac's own (the app keeps them in its prefs file and macOS's login items), not the vault's. */
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { autostartOn, macInfo, setAutostart, setBrowserLink, setShortcut, shortcutLabel, shortcutOf, tryBrowserLink, type MacInfo } from "../lib/native";
+import { macInfo, setAlways, setBrowserLink, setShortcut, shortcutLabel, shortcutOf, tryBrowserLink, type MacInfo } from "../lib/native";
 import { showToast } from "../lib/toast";
 import { Switch } from "./ui";
 
 export function MacSection() {
   const [info, setInfo] = useState<MacInfo | null>(null);
-  const [login, setLogin] = useState<boolean | null>(null);
   const [recording, setRecording] = useState<"launcher" | "scratch" | null>(null);
   const [err, setErr] = useState("");
 
   useEffect(() => {
     void macInfo().then(setInfo).catch(() => setErr("The app didn't answer: update it from the Releases page."));
-    void autostartOn().then(setLogin).catch(() => setLogin(null));
   }, []);
 
   const record = (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -33,9 +30,10 @@ export function MacSection() {
     }).catch((x) => setErr(`${shortcutLabel(s)} can't be used (${String(x)}). Another app may hold it: try another.`));
   };
 
-  const toggleLogin = (on: boolean) => {
-    setLogin(on);
-    void setAutostart(on).catch(() => { setLogin(!on); showToast("macOS didn't allow it"); });
+  const toggleAlways = (on: boolean) => {
+    const show = (always: boolean) => setInfo((i) => (i ? { ...i, always } : i));
+    show(on);
+    void setAlways(on).catch(() => { show(!on); showToast("macOS didn't allow it"); });
   };
 
   const toggleBrowser = (on: boolean) => {
@@ -66,8 +64,12 @@ export function MacSection() {
       )}
       <label className="switch-row"><Switch on={!!info?.browserLink} onChange={toggleBrowser} label="Take the link from the tab in front" /> Take the link from the tab in front</label>
       <p className="muted small">When Safari or Chrome is in front, quick capture starts with its page and title instead of the clipboard. macOS asks once whether Knowledge Hub may read the browser's tab.</p>
-      <label className="switch-row"><Switch on={!!login} onChange={toggleLogin} label="Open at login" /> Open at login</label>
-      <p className="muted small">The app starts with the Mac, so the shortcut and the menu bar icon are always there. Closing the window (⌘W) keeps it running; ⌘Q quits.</p>
+      {info?.always !== undefined && <>
+        <label className="switch-row"><Switch on={info.always} onChange={toggleAlways} label="Launcher always available" /> Launcher always available</label>
+        <p className="muted small">{info.always
+          ? "The launcher, the Scratchpad and the menu bar icon start with the Mac, with no window. ⌘W and ⌘Q close the app's window and leave them running; Quit Completely in the menu bar icon's menu ends them too."
+          : "The launcher works only while the app is open: it doesn't start with the Mac, and ⌘Q ends it. ⌘W closes the window and keeps it running."}</p>
+      </>}
       {err && <p className="form-error" role="alert">{err}</p>}
       {info && <p className="muted small">Knowledge Hub for Mac {info.version}. The app shows the live site, so updates arrive by themselves; the app itself changes only for new Mac features.</p>}
     </section>

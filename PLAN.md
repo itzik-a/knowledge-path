@@ -1539,3 +1539,18 @@ Asked by the user on 2026-12-23: hunt for bugs and security issues. 17 found (by
 ## 51. Cook mode without timers (2026-12-24)
 
 Asked by the user: the recipe timers weren't used. **Removed**: the timer buttons on a step's times, the running timers in cook mode and their dock elsewhere in the app, their ringing, and their notifications (a cook timer still running on a device is forgotten; its pending notification is taken off the server when that device next opens the app). A step's times are in bold in cook mode, as on the recipe's page. The kind of reminder "Cook and session timers" is now "Session timer" (its id stays `timers`, so each device keeps its choice). The session timer and fasts are as they were; the two pieces they shared with the cook timers moved: `unlockAudio` to `src/lib/bell.ts`, `fmtLeft` to `src/lib/dates.ts`.
+
+## 52. The launcher without the app (2026-12-25)
+
+Asked by the user: the launcher should open independently of the app and always be available on the Mac. Until now it worked only while the app ran: opening at login was off unless switched on (and then opened the window too), ⌘Q ended it, and closing the launcher hid the whole app, so the next ⌃⌥Space brought the app's window back with it.
+
+- **Still one process**, not a second app: the launcher has no vault of its own, the main window's page answers it. A separate one would need its own copy of the vault and its own sync. So the app always runs and its *window* is what opens and closes.
+- **Starts with the Mac**, in the background: no window, no Dock icon; again after a crash. On by default, one switch (Launcher always available) in place of Open at login.
+- **⌘W, ⌘Q and the Dock's Quit** close the window; the Dock icon goes with it. **Quit Completely**, in the menu bar icon's menu, ends everything; logging out does too.
+- **The app's window stays where it is** while the launcher is used: behind other windows, on another desktop, or hidden with ⌘H.
+- **Up to date without a window**: the page syncs when the launcher opens and every 30 minutes, and an update of the site reloads it.
+
+### Milestone (209)
+209. `src-tauri/src/stay.rs`; `leave`, `settle_dock`, `give_back`, `tuck`, `keep_loading` in lib.rs; `set_always`; the setting; `catchUp` in mac.ts. The autostart plugin is gone.
+
+**As built**: checked with a test copy of the app (its own identity, a local page in its windows) driven by a script, reading from macOS which app is in front, whose menus are showing and which windows are on the screen: starting before the network, ⌘Q, the Dock's Quit, a log out, full screen, another desktop, ⌘H, the Scratchpad, the switch off. Not yet tried by hand: the installed app with the real vault, a restart of the Mac, and the start after a crash.

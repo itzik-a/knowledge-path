@@ -47,17 +47,26 @@ export async function startNative(): Promise<void> {
 
   // hiding the window is leaving; showing it again is coming back
   // a new deploy (src/lib/update.ts): reloaded while the window is put away, offered while it's in front
-  let shown = true;
+  let shown = true, told = false;
   const update = async (gap: number) => {
     if (!(await newVersionOut(gap)) || !canReloadForUpdate()) return;
     if (!shown) { uploadNow(); void reloadForUpdate(); return; }
     showToast("Knowledge Hub was updated", { label: "Reload", run: () => { uploadNow(); void reloadForUpdate(); } });
   };
-  void listen("kp:hidden", () => { shown = false; void flush(); uploadNow(); void update(0); });
-  void listen("kp:shown", () => { shown = true; if (vaultConnected()) void syncNow(); void update(5 * 60_000); });
+  void listen("kp:hidden", () => { shown = false; told = true; void flush(); uploadNow(); void update(0); });
+  void listen("kp:shown", () => { shown = true; told = true; if (vaultConnected()) void syncNow(); void update(5 * 60_000); });
+  // started with the Mac, or reloaded while put away: no window to begin with (PLAN.md §52)
+  void invoke<boolean>("plugin:window|is_visible", { label: "main" }).then((v) => { if (!told) shown = v; }).catch(() => { /* taken as shown */ });
+  // put away for days, this page still answers the launcher, and nothing else brings in what other devices wrote
+  let synced = Date.now();
+  const catchUp = (gap: number) => {
+    if (shown || !vaultConnected() || Date.now() - synced < gap) return;
+    synced = Date.now();
+    void syncNow();
+  };
   // the launcher asks each time it opens (it reloads itself)
-  void listen("kp:update-check", () => void update(5 * 60_000));
-  setInterval(() => { if (!shown) void update(0); }, 30 * 60_000);
+  void listen("kp:update-check", () => { catchUp(60_000); void update(5 * 60_000); });
+  setInterval(() => { if (!shown) { catchUp(0); void update(0); } }, 30 * 60_000);
   void listen("kp:quit", async () => {
     try {
       await flush();

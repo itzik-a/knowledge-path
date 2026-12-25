@@ -165,7 +165,7 @@ function SettingsMenu({ onPick }: { onPick: (p: Page) => void }) {
     home: `${shown} of ${order.length} cards shown`,
     search: `Web search with ${web.name} · word languages`,
     books: books.length ? `Synced: ${books.join(", ")}` : "Apple Books and Kindle",
-    mac: "The launcher's shortcut, open at login",
+    mac: "The launcher's shortcut, always available",
     more: "Save from other apps, backup, shortcuts",
   };
   return (

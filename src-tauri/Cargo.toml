@@ -19,7 +19,6 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-window-state = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-opener = "2"
-tauri-plugin-autostart = "2"
 tauri-plugin-clipboard-manager = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -29,6 +28,10 @@ tauri-plugin-deep-link = "2"
 # the device's secrets and passphrase in the macOS Keychain (keychain_get / keychain_set in lib.rs)
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework = "3"
+# the launcher without the app's window (stay.rs): the app in front, the Dock's Quit; the versions Tauri uses
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSApplication", "NSResponder", "NSRunningApplication", "NSWindow", "NSWorkspace"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAppleEventDescriptor", "NSAppleEventManager"] }
 
 [profile.release]
 codegen-units = 1

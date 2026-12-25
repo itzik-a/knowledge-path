@@ -6,14 +6,20 @@
 //! window holds the vault and syncs; the capture window (the same site with `?capture=mac`, which renders only the
 //! capture form) sends what's typed to it as an event. The page side of all this is `src/lib/native.ts`. The floating
 //! scratch note (`scratch`, `?scratch=mac`, PLAN.md §28) edits one note the same way, through the main window.
+//!
+//! The launcher is there whether or not the app's window is (PLAN.md §52, `stay.rs`): the app starts with the Mac with
+//! no window, and closing or quitting the window leaves it running, without a Dock icon. The main window is then only
+//! hidden: its page answers the launcher.
 
-use std::{collections::BTreeMap, fs, path::PathBuf, process::Command, sync::Mutex, thread, time::Duration};
+mod stay;
+
+use std::{collections::{BTreeMap, BTreeSet}, fs, path::PathBuf, process::Command, sync::Mutex, thread, time::Duration};
 
 use serde::{Deserialize, Serialize};
 use tauri::{
   menu::{Menu, MenuBuilder, MenuEvent, MenuItem, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder},
   tray::TrayIconBuilder,
-  webview::{DownloadEvent, NewWindowResponse},
+  webview::{DownloadEvent, NewWindowResponse, PageLoadEvent},
   AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent, Wry,
 };
 use tauri_plugin_clipboard_manager::ClipboardExt;
@@ -59,10 +65,13 @@ struct Prefs {
   browser_link: bool,
   /// opens and hides the floating scratch note (PLAN.md §28; a prefs file from before it gets the default)
   scratch_shortcut: String,
+  /// the launcher is always there (PLAN.md §52): started with the Mac, and still running after ⌘Q. Off: the app starts
+  /// when I open it and ⌘Q ends it
+  always: bool,
 }
 
 impl Default for Prefs {
-  fn default() -> Self { Prefs { shortcut: DEFAULT_SHORTCUT.into(), browser_link: false, scratch_shortcut: DEFAULT_SCRATCH.into() } }
+  fn default() -> Self { Prefs { shortcut: DEFAULT_SHORTCUT.into(), browser_link: false, scratch_shortcut: DEFAULT_SCRATCH.into(), always: true } }
 }
 
 fn prefs_path(app: &AppHandle) -> Option<PathBuf> { app.path().app_config_dir().ok().map(|d| d.join("prefs.json")) }
@@ -105,10 +114,20 @@ struct Shell {
   cards_item: MenuItem<Wry>,
   fast_item: MenuItem<Wry>,
   fast_shown: Mutex<bool>,
-  /// the app was in front when the capture window opened (else closing it hides the app, so focus goes back)
-  was_active: Mutex<bool>,
+  /// which of the app's own windows had the focus when the capture window opened (none: another app was in front)
+  was_front: Mutex<Option<&'static str>>,
   /// the same for the scratch note
   scratch_was_active: Mutex<bool>,
+  /// the app that was in front when the launcher or the scratch note opened
+  before: Mutex<Option<i32>>,
+  /// the main window is open as I see it (behind other windows, minimized or hidden with ⌘H too), not put away
+  main_out: Mutex<bool>,
+  /// the main window is see-through while the launcher is open over an app hidden with ⌘H (`tuck`)
+  tucked: Mutex<bool>,
+  /// the Dock icon is waiting to go (`settle_dock`)
+  settling: Mutex<bool>,
+  /// windows whose page has begun to arrive (`keep_loading`)
+  arrived: Mutex<BTreeSet<String>>,
   pending: Mutex<Option<CaptureOpen>>,
   /// a `knowledgehub://open` link's params, until the main window takes them
   open_pending: Mutex<Option<BTreeMap<String, String>>>,
@@ -139,7 +158,11 @@ fn web_window<'a>(app: &'a AppHandle, label: &str, url: Url) -> WebviewWindowBui
   let h = app.clone();
   let base = base_url();
   let h2 = app.clone();
+  let h3 = app.clone();
   WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
+    .on_page_load(move |w, p| {
+      if matches!(p.event(), PageLoadEvent::Started) { h3.state::<Shell>().arrived.lock().unwrap().insert(w.label().to_string()); }
+    })
     // target="_blank" and window.open: other sites open in the default browser; the app's own pages in the main window
     .on_new_window(move |url, _| {
       if is_app_page(&url, &base) {
@@ -157,9 +180,26 @@ fn web_window<'a>(app: &'a AppHandle, label: &str, url: Url) -> WebviewWindowBui
     })
 }
 
-fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+/// Started with the Mac, the app can be ahead of the network, and a page that didn't load stays blank: ask again until
+/// each window has one.
+fn keep_loading(app: &AppHandle) {
+  let h = app.clone();
+  thread::spawn(move || {
+    for wait in [5, 10, 20].into_iter().chain(std::iter::repeat(30)) {
+      thread::sleep(Duration::from_secs(wait));
+      let arrived = h.state::<Shell>().arrived.lock().unwrap().clone();
+      let missing: Vec<_> = [("main", base_url()), ("capture", capture_url())].into_iter().filter(|(l, _)| !arrived.contains(*l)).collect();
+      if missing.is_empty() { return; }
+      for (label, url) in missing { if let Some(w) = h.get_webview_window(label) { let _ = w.navigate(url); } }
+    }
+  });
+}
+
+/// `visible` false: started in the background, the page loads and answers the launcher with the window put away.
+fn build_main(app: &AppHandle, visible: bool) -> tauri::Result<WebviewWindow> {
   let b = web_window(app, "main", base_url())
     .title("Knowledge Hub")
+    .visible(visible)
     .inner_size(1240.0, 860.0)
     .min_inner_size(380.0, 480.0)
     // files dropped on the window go to the page (pictures into a note, PLAN.md §44): Tauri's own handler would take
@@ -218,6 +258,7 @@ fn show_scratch(app: &AppHandle) {
   let st = app.state::<Shell>();
   let app_front = ["main", "capture"].iter().any(|l| app.get_webview_window(l).map(|w| w.is_focused().unwrap_or(false)).unwrap_or(false));
   *st.scratch_was_active.lock().unwrap() = app_front;
+  if let Some(pid) = stay::front_pid() { *st.before.lock().unwrap() = Some(pid); }
   let w = match app.get_webview_window("scratch") { Some(w) => w, None => match build_scratch(app) { Ok(w) => w, Err(_) => return } };
   let _ = w.show();
   let _ = w.set_focus();
@@ -229,7 +270,45 @@ fn hide_scratch(app: &AppHandle) {
   if let Some(w) = app.get_webview_window("scratch") { let _ = w.hide(); }
   if let Some(m) = app.get_webview_window("main") { let _ = m.emit("kp:scratch-hidden", ()); }
   let was_active = *app.state::<Shell>().scratch_was_active.lock().unwrap();
-  if !was_active {
+  if !was_active { give_back(app); }
+}
+
+fn is_out(app: &AppHandle, label: &str) -> bool { app.get_webview_window(label).is_some_and(|w| w.is_visible().unwrap_or(false)) }
+
+/// ⌘H hid the app, and any of its windows taking the focus brings them all back: the main window stays unseen while
+/// the launcher is open, and `untuck` hides the app again.
+fn tuck(app: &AppHandle) {
+  let st = app.state::<Shell>();
+  if !stay::is_hidden() || !*st.main_out.lock().unwrap() { return; }
+  if let Some(w) = app.get_webview_window("main") { *st.tucked.lock().unwrap() = true; stay::see_through(&w, true); }
+}
+
+/// `hide`: the launcher closed, so the app is hidden again before its window can be seen; else the window comes back.
+fn untuck(app: &AppHandle, hide: bool) -> bool {
+  if !std::mem::take(&mut *app.state::<Shell>().tucked.lock().unwrap()) { return false; }
+  let h = app.clone();
+  let seen = move || if let Some(w) = h.get_webview_window("main") { stay::see_through(&w, false) };
+  if !hide { seen(); return true; }
+  #[cfg(target_os = "macos")]
+  let _ = app.hide();
+  let h = app.clone();
+  thread::spawn(move || {
+    thread::sleep(Duration::from_millis(250));
+    let h2 = h.clone();
+    // opened again meanwhile: that opening's own closing does it
+    let _ = h.run_on_main_thread(move || if !*h2.state::<Shell>().tucked.lock().unwrap() { seen() });
+  });
+  true
+}
+
+/// The focus back to the app that was in front. Hiding this app does that, but takes its other windows along (and the
+/// next opening would bring them all back): with one of them out, the app from before is brought forward instead.
+fn give_back(app: &AppHandle) {
+  if untuck(app, true) { return; }
+  if is_out(app, "main") || is_out(app, "scratch") {
+    let before = *app.state::<Shell>().before.lock().unwrap();
+    if let Some(pid) = before { stay::activate(pid); }
+  } else {
     #[cfg(target_os = "macos")]
     let _ = app.hide();
   }
@@ -244,19 +323,89 @@ fn toggle_scratch(app: &AppHandle) {
 }
 
 fn show_main(app: &AppHandle) {
-  let w = match app.get_webview_window("main") { Some(w) => w, None => match build_main(app) { Ok(w) => w, Err(_) => return } };
+  if stay::needs_step_back() {
+    #[cfg(target_os = "macos")]
+    let _ = app.hide();
+    let h = app.clone();
+    thread::spawn(move || {
+      thread::sleep(Duration::from_millis(120));
+      let h2 = h.clone();
+      let _ = h.run_on_main_thread(move || raise_main(&h2));
+    });
+  } else { raise_main(app); }
+}
+
+fn raise_main(app: &AppHandle) {
+  let w = match app.get_webview_window("main") { Some(w) => w, None => match build_main(app, true) { Ok(w) => w, Err(_) => return } };
   let was_hidden = !w.is_visible().unwrap_or(true);
+  untuck(app, false);
+  *app.state::<Shell>().main_out.lock().unwrap() = true;
+  stay::dock(app, true);
   let _ = w.unminimize();
   let _ = w.show();
   let _ = w.set_focus();
   if was_hidden { let _ = w.emit("kp:shown", ()); }
 }
 
-/// ⌘W and the close button hide the main window: the app stays in the menu bar and the Dock, and the page's
-/// "on leaving" upload runs (a hidden WKWebView doesn't always say it's hidden, so the page is told).
-fn hide_main(w: &tauri::Window) {
+/// ⌘W and the close button (and ⌘Q, `leave`) hide the main window: the launcher and the menu bar icon stay, the Dock
+/// icon goes, and the page's "on leaving" upload runs (a hidden WKWebView doesn't always say it's hidden, so the page
+/// is told).
+fn hide_main(app: &AppHandle) {
+  let Some(w) = app.get_webview_window("main") else { return };
+  if w.is_fullscreen().unwrap_or(false) {
+    // hidden in full screen it would leave an empty black Space: out of it first, which macOS animates
+    let _ = w.set_fullscreen(false);
+    let h = app.clone();
+    thread::spawn(move || {
+      thread::sleep(Duration::from_millis(1200));
+      let h2 = h.clone();
+      let _ = h.run_on_main_thread(move || put_away(&h2, &w));
+    });
+    return;
+  }
+  put_away(app, &w);
+}
+
+fn put_away(app: &AppHandle, w: &WebviewWindow) {
   let _ = w.hide();
   let _ = w.emit("kp:hidden", ());
+  *app.state::<Shell>().main_out.lock().unwrap() = false;
+  // with no window left, the focus goes to the next app
+  #[cfg(target_os = "macos")]
+  if !["capture", "scratch", "kindle"].iter().any(|l| is_out(app, l)) { let _ = app.hide(); }
+  settle_dock(app);
+}
+
+/// No window left: no Dock icon either, unless the app isn't meant to stay on its own (`Prefs::always`). Only once
+/// another app is in front: taking the icon from the active app takes the windows it has off the screen for good, the
+/// launcher too (it had the focus and couldn't be seen).
+fn settle_dock(app: &AppHandle) {
+  if std::mem::replace(&mut *app.state::<Shell>().settling.lock().unwrap(), true) { return; }
+  let h = app.clone();
+  thread::spawn(move || loop {
+    thread::sleep(Duration::from_millis(400));
+    let (h2, (tx, rx)) = (h.clone(), std::sync::mpsc::channel());
+    let sent = h.run_on_main_thread(move || {
+      let st = h2.state::<Shell>();
+      let (always, main_out) = (st.prefs.lock().unwrap().always, *st.main_out.lock().unwrap());
+      let wanted = always && !main_out && !is_out(&h2, "kindle");
+      if wanted && stay::is_active() { let _ = tx.send(false); return; }
+      if wanted { stay::dock(&h2, false); }
+      *st.settling.lock().unwrap() = false;
+      let _ = tx.send(true);
+    });
+    if sent.is_err() || rx.recv().unwrap_or(true) { return; }
+  });
+}
+
+/// ⌘Q, and Quit in the Dock: the app's windows go, the launcher stays. False when it isn't meant to stay.
+fn leave(app: &AppHandle) -> bool {
+  if !app.state::<Shell>().prefs.lock().unwrap().always { return false; }
+  if let Some(w) = app.get_webview_window("kindle") { let _ = w.destroy(); }
+  if is_out(app, "capture") { close_capture(app); }
+  let main_out = *app.state::<Shell>().main_out.lock().unwrap();
+  if main_out { hide_main(app); }
+  true
 }
 
 fn emit_menu(app: &AppHandle, id: &str, show: bool) {
@@ -311,8 +460,12 @@ fn open_capture_with(app: &AppHandle, intent: Option<Intent>) {
   if let Some(w) = app.get_webview_window("capture") {
     if intent.is_none() && w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false) { close_capture(app); return; }
   }
-  let main_front = app.get_webview_window("main").map(|w| w.is_focused().unwrap_or(false)).unwrap_or(false);
-  *st.was_active.lock().unwrap() = main_front;
+  // opened again while it's open (a link): what had the focus before stays as it was
+  if !is_out(app, "capture") {
+    *st.was_front.lock().unwrap() = ["main", "scratch"].into_iter().find(|l| app.get_webview_window(l).is_some_and(|w| w.is_focused().unwrap_or(false)));
+  }
+  let main_front = *st.was_front.lock().unwrap() == Some("main");
+  if let Some(pid) = stay::front_pid() { *st.before.lock().unwrap() = Some(pid); }
   let clip = app.clipboard().read_text().ok().and_then(|s| clip_text(&s));
   let browser = st.prefs.lock().unwrap().browser_link && !main_front && intent.is_none();
   let h = app.clone();
@@ -327,6 +480,7 @@ fn open_capture_with(app: &AppHandle, intent: Option<Intent>) {
       let w = match h2.get_webview_window("capture") { Some(w) => w, None => match build_capture(&h2) { Ok(w) => w, Err(_) => return } };
       let _ = w.emit("kp:capture", ());
       place_launcher(&h2, &w);
+      tuck(&h2);
       let _ = w.show();
       let _ = w.set_focus();
     });
@@ -364,18 +518,13 @@ fn place_launcher(app: &AppHandle, w: &WebviewWindow) {
   let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
 }
 
-/// Hide the capture window and give the focus back: to the main window if the app was in front, else to the app
-/// that was (hiding the app does that on macOS).
+/// Hide the capture window and give the focus back: to the app's own window that had it, else to the app that did.
 fn close_capture(app: &AppHandle) {
   if let Some(w) = app.get_webview_window("capture") { let _ = w.hide(); }
-  let was_active = *app.state::<Shell>().was_active.lock().unwrap();
-  let scratch_open = app.get_webview_window("scratch").map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false);
-  if was_active {
-    if let Some(m) = app.get_webview_window("main") { let _ = m.set_focus(); }
-  } else if !scratch_open {
-    // hiding the app hides the floating scratch note too, so not while it's out
-    #[cfg(target_os = "macos")]
-    let _ = app.hide();
+  let was_front = *app.state::<Shell>().was_front.lock().unwrap();
+  match was_front.filter(|l| is_out(app, l)).and_then(|l| app.get_webview_window(l)) {
+    Some(w) => { let _ = w.set_focus(); }
+    None => give_back(app),
   }
 }
 
@@ -402,7 +551,7 @@ fn shortcut_label(s: &str) -> String {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct MacInfo { shortcut: String, shortcut_label: String, browser_link: bool, version: String, scratch_shortcut: String, scratch_shortcut_label: String }
+struct MacInfo { shortcut: String, shortcut_label: String, browser_link: bool, version: String, scratch_shortcut: String, scratch_shortcut_label: String, always: bool }
 
 #[tauri::command]
 fn mac_info(app: AppHandle) -> MacInfo {
@@ -410,6 +559,7 @@ fn mac_info(app: AppHandle) -> MacInfo {
   MacInfo {
     shortcut_label: shortcut_label(&p.shortcut), shortcut: p.shortcut, browser_link: p.browser_link, version: app.package_info().version.to_string(),
     scratch_shortcut_label: shortcut_label(&p.scratch_shortcut), scratch_shortcut: p.scratch_shortcut,
+    always: p.always,
   }
 }
 
@@ -500,6 +650,17 @@ fn set_browser_link(app: AppHandle, on: bool) {
   let mut p = st.prefs.lock().unwrap();
   p.browser_link = on;
   save_prefs(&app, &p);
+}
+
+/// The launcher always there, or only while the app is open (PLAN.md §52).
+#[tauri::command]
+fn set_always(app: AppHandle, on: bool) -> Result<(), String> {
+  stay::login_item(&app.config().identifier, on).map_err(|e| e.to_string())?;
+  let st = app.state::<Shell>();
+  let mut p = st.prefs.lock().unwrap();
+  p.always = on;
+  save_prefs(&app, &p);
+  Ok(())
 }
 
 /// Try the front tab now, so macOS asks for permission while the settings are open.
@@ -686,14 +847,17 @@ fn kindle_open(app: AppHandle, url: Option<String>, show: Option<bool>) -> Resul
         .build().map_err(|e| e.to_string())?
     }
   };
-  if show.unwrap_or(true) { let _ = w.show(); let _ = w.set_focus(); }
+  if show.unwrap_or(true) { stay::dock(&app, true); let _ = w.show(); let _ = w.set_focus(); }
   Ok(())
 }
 
 #[tauri::command]
 fn kindle_run(app: AppHandle, script: String, show: Option<bool>) -> Result<(), String> {
   let w = app.get_webview_window("kindle").ok_or("closed")?;
-  if let Some(s) = show { let _ = if s { w.show() } else { w.hide() }; }
+  if let Some(s) = show {
+    if s { stay::dock(&app, true); }
+    let _ = if s { w.show() } else { w.hide() };
+  }
   w.eval(&script).map_err(|e| e.to_string())
 }
 
@@ -815,7 +979,8 @@ fn app_menu(app: &AppHandle, label: &str, scratch_label: &str) -> tauri::Result<
 
 fn on_menu(app: &AppHandle, ev: MenuEvent) {
   match ev.id().as_ref() {
-    "quit" => request_quit(app),
+    "quit" => if !leave(app) { request_quit(app) },
+    "quit-all" => request_quit(app),
     "capture" => open_capture(app),
     "scratch" => show_scratch(app),
     "main" | "open" => show_main(app),
@@ -827,6 +992,14 @@ fn on_menu(app: &AppHandle, ev: MenuEvent) {
     id @ ("new" | "search" | "settings" | "journal" | "review" | "fast") => emit_menu(app, id, true),
     _ => {}
   }
+}
+
+/// What's remembered of the windows: where they were, not whether they were showing (the plugin would show the main
+/// window when the app starts in the background; nor full screen then, which shows it too).
+fn window_state(background: bool) -> tauri_plugin_window_state::StateFlags {
+  use tauri_plugin_window_state::StateFlags as F;
+  let f = F::all() - F::VISIBLE;
+  if background { f - F::FULLSCREEN } else { f }
 }
 
 /// capabilities/default.json again, for the page `base_url()` loads when that isn't the live site.
@@ -844,22 +1017,28 @@ fn dev_capability(app: &AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+  let background = stay::is_background(std::env::args());
   tauri::Builder::default()
     // first, so a second launch only brings the window forward
-    .plugin(tauri_plugin_single_instance::init(|app, _, _| show_main(app)))
-    .plugin(tauri_plugin_window_state::Builder::default().with_denylist(&["capture"]).build())
+    // (the login item's launch doesn't, when macOS already opened the app again)
+    .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+      if stay::is_background(args) { return; }
+      let h = app.clone();
+      let _ = app.run_on_main_thread(move || show_main(&h));
+    }))
+    .plugin(tauri_plugin_window_state::Builder::default().with_denylist(&["capture"]).with_state_flags(window_state(background)).build())
     .plugin(tauri_plugin_global_shortcut::Builder::new().build())
     .plugin(tauri_plugin_deep_link::init())
     .plugin(tauri_plugin_opener::init())
     .plugin(tauri_plugin_clipboard_manager::init())
-    .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
     .invoke_handler(tauri::generate_handler![
-      mac_info, set_shortcut, set_browser_link, try_browser_link, tray_status, capture_take, capture_done, capture_open_app, quit_now, mac_log,
+      mac_info, set_shortcut, set_browser_link, set_always, try_browser_link, tray_status, capture_take, capture_done, capture_open_app, quit_now, mac_log,
       scratch_show, scratch_hide, open_take, follow_map_link, apple_books, kindle_open, kindle_run, kindle_close, kindle_data,
       keychain_get, keychain_set
     ])
-    .setup(|app| {
+    .setup(move |app| {
       let h = app.handle().clone();
+      if background { app.set_activation_policy(tauri::ActivationPolicy::Accessory); }
       // `npm run mac` (or KP_URL): the same bridge for the page it loads; a release build gives it only to the live site
       if cfg!(debug_assertions) || std::env::var("KP_URL").is_ok() { dev_capability(&h); }
       let prefs = load_prefs(&h);
@@ -881,7 +1060,7 @@ pub fn run() {
         .item(&cards_item)
         .separator()
         .item(&MenuItemBuilder::with_id("open", "Open Knowledge Hub").build(&h)?)
-        .item(&MenuItemBuilder::with_id("quit", "Quit").build(&h)?)
+        .item(&MenuItemBuilder::with_id("quit-all", "Quit Completely").build(&h)?)
         .build()?;
       TrayIconBuilder::with_id("kp")
         .icon_templated(tauri::include_image!("icons/tray.png"))
@@ -894,8 +1073,13 @@ pub fn run() {
         prefs: Mutex::new(prefs.clone()),
         tray_menu, capture_item, scratch_item, cards_item, fast_item,
         fast_shown: Mutex::new(false),
-        was_active: Mutex::new(false),
+        was_front: Mutex::new(None),
         scratch_was_active: Mutex::new(false),
+        before: Mutex::new(None),
+        main_out: Mutex::new(!background),
+        tucked: Mutex::new(false),
+        settling: Mutex::new(false),
+        arrived: Mutex::new(BTreeSet::new()),
         pending: Mutex::new(None),
         open_pending: Mutex::new(None),
         seq: Mutex::new(0),
@@ -905,9 +1089,14 @@ pub fn run() {
       if let Err(e) = register_shortcut(&h, &prefs.shortcut, false) { eprintln!("Couldn't register {}: {e}", prefs.shortcut); }
       if let Err(e) = register_shortcut(&h, &prefs.scratch_shortcut, true) { eprintln!("Couldn't register {}: {e}", prefs.scratch_shortcut); }
 
-      build_main(&h)?;
+      if let Err(e) = stay::login_item(&h.config().identifier, prefs.always) { eprintln!("Couldn't set the login item: {e}"); }
+      let h1 = h.clone();
+      stay::on_quit(move || leave(&h1));
+
+      build_main(&h, !background)?;
       // loaded now, hidden, so the shortcut opens it at once
       build_capture(&h)?;
+      keep_loading(&h);
 
       // knowledgehub:// links: those that started the app, then each one while it runs
       let h2 = h.clone();
@@ -918,7 +1107,7 @@ pub fn run() {
     .on_window_event(|w, ev| {
       if let WindowEvent::CloseRequested { api, .. } = ev {
         match w.label() {
-          "main" => { api.prevent_close(); hide_main(w) }
+          "main" => { api.prevent_close(); hide_main(w.app_handle()) }
           "scratch" => { api.prevent_close(); hide_scratch(w.app_handle()) }
           "capture" => { api.prevent_close(); close_capture(w.app_handle()) }
           // the Kindle window really closes (its sign-in stays in the cookies); the page hears it's gone
@@ -926,9 +1115,10 @@ pub fn run() {
           _ => {}
         }
       }
+      if matches!(ev, WindowEvent::Destroyed) && w.label() == "kindle" { settle_dock(w.app_handle()); }
       if let WindowEvent::Focused(false) = ev {
         // the capture window is a panel: clicking elsewhere puts it away
-        if w.label() == "capture" && w.is_visible().unwrap_or(false) { let _ = w.hide(); }
+        if w.label() == "capture" && w.is_visible().unwrap_or(false) { let _ = w.hide(); untuck(w.app_handle(), true); }
       }
     })
     .build(tauri::generate_context!())
@@ -937,7 +1127,7 @@ pub fn run() {
       // the Dock icon clicked with the window hidden
       #[cfg(target_os = "macos")]
       RunEvent::Reopen { .. } => show_main(app),
-      // Quit from the Dock or logging out: let the page send what's unsent first
+      // the last window gone without ⌘Q: let the page send what's unsent first (the Dock's Quit is stay::on_quit)
       RunEvent::ExitRequested { api, code: None, .. } => {
         if !*app.state::<Shell>().quitting.lock().unwrap() { api.prevent_exit(); request_quit(app); }
       }
