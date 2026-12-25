@@ -9,7 +9,9 @@ import { showToast } from "../lib/toast";
 import { backupMade, lastBackup, makeBackup, openBackup, restoreBackup, type Opened } from "../state/backup";
 import { exportJson, exportMarkdown, openJson, type Exported } from "../state/exportmd";
 import { mb } from "../state/pdfs";
+import { NeedsNotes } from "./NoteLock";
 import { Switch } from "./ui";
+import { useNoteLock } from "../lib/notelock";
 
 const msg = (e: unknown) => (e as Error)?.message || String(e);
 
@@ -18,6 +20,7 @@ export function BackupSection() {
   const [busy, setBusy] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [err, setErr] = useState("");
+  const locked = useNoteLock() === "locked";
   const [last, setLast] = useState(lastBackup());
   const [pick, setPick] = useState<File | null>(null);
   const [pass, setPass] = useState("");
@@ -64,9 +67,10 @@ export function BackupSection() {
         {file
           ? <button type="button" className="btn primary sm" onClick={() => void save()}>Save the backup ({mb(file.size)})</button>
           : <button type="button" className="btn primary sm" disabled={!!busy} onClick={() => void make()}>{busy ? `${busy}…` : "Back up now"}</button>}
-        <button type="button" className="btn ghost sm" disabled={!!busy} onClick={() => input.current?.click()}>Restore from a backup</button>
+        <button type="button" className="btn ghost sm" disabled={!!busy || locked} onClick={() => input.current?.click()}>Restore from a backup</button>
         <input ref={input} type="file" accept=".khbackup,application/octet-stream" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void restore(f); }} />
       </div>
+      {locked && <p className="muted small">To restore one, open your locked notes first.</p>}
       {pick && (
         <form className="form-grid" onSubmit={(e: FormEvent) => { e.preventDefault(); void restore(pick, pass); }}>
           <input className="text-input" type="password" autoComplete="current-password" placeholder="The passphrase it was made with" aria-label="Passphrase" value={pass} onChange={(e) => setPass(e.target.value)} />
@@ -93,6 +97,7 @@ export function JsonBackup() {
   const [made, setMade] = useState<Exported | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const locked = useNoteLock() === "locked";
   const input = useRef<HTMLInputElement>(null);
 
   async function make() {
@@ -117,12 +122,13 @@ export function JsonBackup() {
   return (
     <>
       <p className="muted small">A backup is one JSON file with every note, for Files or iCloud Drive. Locked notes stay locked in it; the rest is readable, so keep it somewhere private. The sync service keeps earlier versions too (Versions… in a note's menu).</p>
+      <NeedsNotes why="Your locked notes and the food log go into a backup encrypted. Open them first." />
       {made && <InExport made={made} />}
       <div className="dlg-actions row">
         {made
           ? <button type="button" className="btn primary" onClick={() => void save()}>Save the backup ({mb(made.file.size)})</button>
-          : <button type="button" className="btn" disabled={busy} onClick={() => void make()}>{busy ? "Gathering…" : "Export backup"}</button>}
-        <button type="button" className="btn ghost" onClick={() => input.current?.click()}>Import backup</button>
+          : <button type="button" className="btn" disabled={busy || locked} onClick={() => void make()}>{busy ? "Gathering…" : "Export backup"}</button>}
+        <button type="button" className="btn ghost" disabled={locked} onClick={() => input.current?.click()}>Import backup</button>
         <input ref={input} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void bringIn(f); }} />
       </div>
       {note && <p className="small" role="status">{note}</p>}
@@ -136,6 +142,7 @@ export function ExportSection() {
   const [busy, setBusy] = useState("");
   const [made, setMade] = useState<Exported | null>(null);
   const [err, setErr] = useState("");
+  const locked = useNoteLock() === "locked";
 
   async function make() {
     setErr(""); setMade(null); setBusy("Gathering");
@@ -153,11 +160,12 @@ export function ExportSection() {
       <h4 className="hub-sub">Export as Markdown</h4>
       <p className="muted small">Every note as a plain .md file in its folders, in a .zip, to open in Obsidian or any editor. Locked notes stay locked (Obsidian's Meld Encrypt plugin opens them with your passphrase); everything else in it is readable, so keep the file somewhere private.</p>
       <label className="row-between small"><span>With PDFs and files</span><Switch on={withFiles} onChange={setWithFiles} label="Export with PDFs and files" /></label>
+      <NeedsNotes why="Your locked notes and the food log go into an export encrypted. Open them first." />
       {made && <InExport made={made} />}
       <div className="btn-row">
         {made
           ? <button type="button" className="btn primary sm" onClick={() => void save()}>Save the export ({mb(made.file.size)})</button>
-          : <button type="button" className="btn ghost sm" disabled={!!busy} onClick={() => void make()}>{busy ? `${busy}…` : "Export as Markdown"}</button>}
+          : <button type="button" className="btn ghost sm" disabled={!!busy || locked} onClick={() => void make()}>{busy ? `${busy}…` : "Export as Markdown"}</button>}
       </div>
       {err && <p className="form-error" role="alert">{err}</p>}
     </>

@@ -1,16 +1,19 @@
 /* Private notes: the passphrase form (in Vault & settings, and as its own sheet when a note is made private
    before this device has one), and what a private note shows while this device can't read it. */
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { filesReport, mb, removeUnused, useFilesVersion, type FilesReport } from "../state/attachments";
 import { showToast } from "../lib/toast";
 import { confirmAsk } from "../lib/confirm";
+import { useNoteLock } from "../lib/notelock";
 import { useHasPassphrase } from "../lib/passphrase";
 import { openSheet } from "../lib/sheets";
 import { changePassphrase, enterPassphrase, lockDevice, MIN_PASSPHRASE, sealedHere, setPrivate } from "../state/privacy";
 import { leftOpen, lockLeft } from "../state/lockparts";
 import { useImagesVersion } from "../state/images";
+import { kindOf } from "../../shared/vault.ts";
 import { useIndex } from "../state/store";
 import { IconLock } from "./Icons";
+import { FoodLockLine, NoteLockSettings, NotePin } from "./NoteLock";
 import { Sheet } from "./ui";
 
 /** `then`: a note to make private once the passphrase is set. */
@@ -25,24 +28,55 @@ export function PrivateSheet({ then, onClose }: { then?: string; onClose: () => 
 export function PrivateForm({ then }: { then?: string }) {
   const ix = useIndex();
   const has = useHasPassphrase();
+  const pinLock = useNoteLock();
   const [changing, setChanging] = useState(false);
-  const sealed = sealedHere().length;
-  const count = [...ix.docs.values()].filter((d) => d.private).length;
+  const [newer, setNewer] = useState(false);
+  const form = useRef<HTMLDivElement>(null);
+  const sealed = sealedHere().filter((r) => kindOf(r.path) !== "food").length;
+  const count = [...ix.docs.values()].filter((d) => d.private && d.kind !== "food").length;
   const notes = (n: number) => (n === 1 ? "1 locked note" : `${n} locked notes`);
   const done = (dlg: HTMLDialogElement | null) => { if (then) { void setPrivate(then, true); dlg?.close(); } };
 
+  if (pinLock === "locked") {
+    return (
+      <div ref={form}>
+        <NotePin then={then} onOpened={() => done(form.current?.closest("dialog") ?? null)}>
+          <p className="small"><IconLock className="inline-icon" /> {then ? "Your locked notes are locked. Open them to lock this one too." : count ? `${notes(count)}, locked on this device.` : "Locked notes are locked on this device."}</p>
+        </NotePin>
+      </div>
+    );
+  }
   if (has && !changing) {
     return (
       <>
-        <p className="small"><IconLock className="inline-icon" /> {count ? `${notes(count)}, readable on this device` : "Locked notes are readable on this device"} because it has your passphrase. A device without it, an export and Obsidian without the passphrase see only encrypted text.</p>
-        {sealed > 0 && <p className="small">{notes(sealed)} here {sealed === 1 ? "was" : "were"} encrypted with another passphrase and can't be read.</p>}
+        {pinLock === "open"
+          ? <p className="small"><IconLock className="inline-icon" /> {count ? `${notes(count)}, open now` : "Locked notes are open now"}. On this device they're always kept encrypted, and in the vault, an export and Obsidian they're encrypted with your passphrase.</p>
+          : <p className="small"><IconLock className="inline-icon" /> {count ? `${notes(count)}, readable on this device` : "Locked notes are readable on this device"} because it has your passphrase. A device without it, an export and Obsidian without the passphrase see only encrypted text.</p>}
+        {sealed > 0 && (
+          <>
+            <p className="small">{notes(sealed)} here {sealed === 1 ? "was" : "were"} encrypted with another passphrase and can't be read.{" "}
+              {!newer && <button type="button" className="link-btn" onClick={() => setNewer(true)}>Type that passphrase</button>}</p>
+            {newer && <PassForm confirm={false} ok="Use it on this device" onCancel={() => setNewer(false)} onSubmit={async (pass) => {
+              if (!(await enterPassphrase(pass))) return "That passphrase doesn't open them.";
+              setNewer(false);
+              return null;
+            }} />}
+          </>
+        )}
         <LockedFiles />
         <LeftOpen />
+        <FoodLockLine />
+        {pinLock === "open" ? <NoteLockSettings /> : (
+          <div className="row-between">
+            <span className="small">A PIN or Face ID can keep them locked on this device too.</span>
+            <button type="button" className="btn primary sm" onClick={() => openSheet({ kind: "noteLock" })}>PIN lock…</button>
+          </div>
+        )}
         <div className="dlg-actions">
           <button type="button" className="btn" onClick={() => setChanging(true)}>Change passphrase</button>
-          <button type="button" className="btn ghost danger" onClick={async () => {
+          {pinLock === "off" && <button type="button" className="btn ghost danger" onClick={async () => {
             if (await confirmAsk({ title: "Forget the passphrase on this device?", body: "Locked notes and files stay encrypted here until you type it again.", ok: "Forget it" })) void lockDevice();
-          }}>Forget the passphrase here</button>
+          }}>Forget the passphrase here</button>}
         </div>
       </>
     );
@@ -157,6 +191,13 @@ function LeftOpen() {
 
 /** In place of a private note's text while this device can't read it. */
 export function LockedBody() {
+  if (useNoteLock() === "locked") {
+    return (
+      <div className="locked-body">
+        <NotePin focus={false}><IconLock /><p className="small">This note is locked.</p></NotePin>
+      </div>
+    );
+  }
   return (
     <div className="locked-body">
       <IconLock />

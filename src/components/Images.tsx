@@ -239,7 +239,7 @@ export function ImagesSection() {
         {pics(r.count)} in notes{r.here ? `, ${r.here === r.count ? "all" : r.here} kept on this device (${mb(r.hereBytes)})` : ""}.
         {r.waiting > 0 && ` ${r.waiting === 1 ? "One waits" : `${r.waiting} wait`} to go to the vault.`}
       </p>
-      {!r.canTellUnused && <p className="muted small">Type your passphrase on this device to see which pictures no note shows: a locked note might.</p>}
+      {!r.canTellUnused && <p className="muted small">Open your locked notes on this device to see which pictures no note shows: a locked note might.</p>}
       {r.unused.length > 0 && (
         <>
           <p className="small">{r.unused.length === 1 ? "One isn't" : `${r.unused.length} aren't`} in any note any more{known.length ? ` (${mb(total)}${known.length < r.unused.length ? " and more" : ""})` : ""}:</p>

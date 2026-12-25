@@ -1645,3 +1645,20 @@ Asked by the user after a check of the course (§41) against its own lessons; it
 225. **From feedback to a rewrite**: what I accept is a checklist on the piece; the next round of feedback, still only on a tap, is told and says what's fixed; the weakest criterion picks the next drill.
 
 Not yet tried with a real answer from Claude: the new part of the feedback round (tested with made-up answers).
+
+## 58. A PIN for locked notes (2026-12-25)
+
+Asked by the user, who asked what locking a note adds when the whole vault is encrypted. Until now: on the device, nothing. A device with the passphrase kept locked notes readable and opened them without asking.
+
+- **What a lock means now**, once the PIN lock is on for a device: locked notes stay encrypted on it and open with a 6-digit PIN, Face ID or Touch ID, together, until they lock again: 5 minutes away, the app restarting, or Lock now.
+- **The second encryption stays for locked notes** (it's what keeps them closed on the device, in exports and in Obsidian) **and goes from the food log**, which the vault's encryption covers; a PIN to log lunch would be a nuisance. Exports, which leave that encryption, still lock it.
+- **Off until it's turned on, and nothing changes before that.** Turning it on offers a backup first, asks for the passphrase (which also proves it isn't lost), and checks every note on the disk before the old way in goes.
+- **A forgotten PIN loses nothing**: the passphrase opens the notes. So do 10 wrong tries.
+- **What it's for**: somebody holding the unlocked phone or Mac, and a copy of the app's data. A program already running inside the app while the notes are open can still read them.
+
+### Milestones (226–228)
+226. **The food log**: `src/state/foodlog.ts`, the setting `foodOpen`, exports.
+227. **The PIN lock**: `src/lib/notelock.ts`, `src/state/privacy.ts`, `sealOnDisk` in the store, `Codec.waits`, `components/NoteLock.tsx`; `tests/note-lock.test.ts`, the audit's `note-pin*`, `sh-notelock*`.
+228. **Face ID and Touch ID** in the browser and the Home Screen app: a passkey's PRF output. Touch ID in the Mac app is not built (its window has no passkeys).
+
+**Found while testing**: an interrupted turning on left a note that had been deleted, and not synced yet, readable; the new PIN after a forgotten one was never asked for. Both fixed. **Not tried yet**: Face ID on a real iPhone or iPad, Touch ID on a real Mac (tested with Chrome's made-up passkey device), and the lock in the Mac app itself. An older readable copy can stay in the browser's own database files until it tidies them.

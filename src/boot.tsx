@@ -6,6 +6,7 @@ import { trackHistory } from "./lib/route";
 import { flush, init, mendNames, onSaveTrouble } from "./state/store";
 import { showToast } from "./lib/toast";
 import { onSynced, startSync } from "./state/sync";
+import { startNoteLock } from "./state/privacy";
 import { startAppearance } from "./state/appearance";
 import "./lib/theme";
 import "./lib/reading";
@@ -55,6 +56,7 @@ function startApp() {
   });
   void init().then(async (ok) => {
     if (!ok) return; // the notes kept here couldn't be read: App says so, and nothing syncs over them
+    await startNoteLock(); // before anything is written or synced
     mendNames(); // names cut in the middle of an emoji by an older version, here or on another device
     onSynced(mendNames);
     startAppearance(); startSync(); startPdfs(); startAttachments(); startImages(); void startFeed(); startReminders(); startJobs(); startEpubs();

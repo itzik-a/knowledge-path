@@ -6,6 +6,7 @@ import { isSealed } from "../shared/private.ts";
 const vault = new Map<string, string>();
 const h = vi.hoisted(() => ({ pass: "correct horse" as string | null, sketches: [] as string[] }));
 vi.mock("../src/state/store", () => ({
+  subscribe: () => () => {}, unstamped: (f: () => void) => f(), writeFile: (p: string, c: string) => vault.set(p, c),
   allRecords: () => [...vault].map(([path, content]) => ({ path, content })),
   readFile: (p: string) => vault.get(p),
   writeFiles: (c: { path: string; content: string }[]) => c.forEach((x) => vault.set(x.path, x.content)),
@@ -56,6 +57,18 @@ describe("Export backup", () => {
     const out = await exportJson();
     expect(await out.file.text()).not.toMatch(SECRETS);
     expect(out.left.sort()).toEqual(["Journal/2026/2026-12-24.md", "Notes/Locked 0a1b2c3d.md", "Sketches/a.svg"]);
+  });
+  it("locks the food log too, when it isn't locked here, and brings it back as it was", async () => {
+    vault.set(".hub/settings.json", '{ "foodOpen": true }');
+    vault.set("Nutrition/2026/2026-12-25.md", "## Lunch\n- 100 g tofu\n");
+    const text = await (await exportJson()).file.text();
+    expect(text).not.toContain("tofu");
+    expect(await openJson(text)).toMatchObject({ missing: 0, differ: 0 });
+    vault.delete("Nutrition/2026/2026-12-25.md");
+    (await openJson(text)).add();
+    expect(vault.get("Nutrition/2026/2026-12-25.md")).toBe("## Lunch\n- 100 g tofu\n");
+    h.pass = null;
+    expect((await exportJson()).left).toContain("Nutrition/2026/2026-12-25.md");
   });
   it("reads the older backups, and nothing else", async () => {
     vault.clear();

@@ -272,7 +272,7 @@ function MeSheet({ onClose }: { onClose: () => void }) {
   const [kcal, setKcal] = useState(me.calories ? String(me.calories) : "");
   const [habit, setHabit] = useState(me.habit ?? (habits.find((h) => /supplement|תוספ/i.test(h.title))?.title ?? ""));
   const [supps, setSupps] = useState(me.supplements.map((s) => s.text).join("\n"));
-  if (sealed) return <Sheet title="Targets & supplements" onClose={onClose}><p className="muted">Locked on this device: enter your passphrase first.</p></Sheet>;
+  if (sealed) return <Sheet title="Targets & supplements" onClose={onClose}><p className="muted">Locked on this device: open your locked notes first.</p></Sheet>;
   const num = (s: string) => { const n = Number(s.replace(",", ".")); return Number.isFinite(n) && n > 0 ? n : undefined; };
   const save = () => {
     saveMe({ sex: sex === "male" || sex === "female" ? sex : undefined, born: num(born), weight: num(weight), proteinPerKg: perKg, calories: num(kcal), habit: habit || undefined, supplements: supps.split("\n") });
@@ -282,7 +282,7 @@ function MeSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Targets & supplements" onClose={onClose} actions={<button type="button" className="btn primary sm" onClick={save}>Save</button>}>
       <div ref={box} className="form-grid" data-unsaved="save">
-        <p className="muted small">Kept in Nutrition/Me.md, locked like the food log.</p>
+        <p className="muted small">Kept in Nutrition/Me.md, encrypted with your vault.</p>
         <Seg label="Sex" className="full" value={sex} onChange={setSex} options={[{ id: "male", label: "Male" }, { id: "female", label: "Female" }]} />
         <Field label="Year of birth"><input className="text-input" inputMode="numeric" value={born} onChange={(e) => setBorn(e.target.value.replace(/\D/g, ""))} placeholder="1985" /></Field>
         <Field label="Weight (kg)"><input className="text-input" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="75" /></Field>

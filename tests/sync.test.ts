@@ -544,6 +544,34 @@ describe("private notes", () => {
     expect(doc.topicRefs).toEqual(["Philosophy"]); // its frontmatter still files it
   });
 
+  it("changed here and elsewhere while the PIN lock is locked: waits, then merges once it's open", async () => {
+    const { makeCodec, openFile, sealFile } = await import("../shared/private.ts");
+    const gh = new FakeGitHub(), pass = { v: "pw-12345" };
+    const a = await device(await codecWith({ v: "pw-12345" })); await a.sync(gh);
+    a.s.writeFile(P, note); await a.sync(gh);
+    const b = await device(makeCodec(() => pass.v, () => false, () => !pass.v)); await b.sync(gh);
+    b.s.writeFile(P, note + "\nAnd more.\n");
+    // the notes lock before it goes out (src/state/privacy.ts): every copy encrypted, the key gone
+    const r = b.s.getRecord(P)!;
+    b.s.replaceTexts([{ path: P, content: await sealFile(r.content, pass.v), base: await sealFile(r.base!, pass.v) }]);
+    pass.v = "";
+    a.s.writeFile(P, note.replace("What I really think", "What I think"));
+    a.s.writeFile("Notes/Open.md", "Plain\n");
+    await a.sync(gh);
+    const inVault = gh.files().get(P)!, mine = b.s.readFile(P)!;
+    for (let i = 0; i < 2; i++) {
+      const w = await b.sync(gh);
+      expect(w).toMatchObject({ conflicts: [], held: [P], pushed: 0 });
+      expect(b.s.readFile(P)).toBe(mine);
+      expect(gh.files().get(P)).toBe(inVault);
+    }
+    expect(b.s.readFile("Notes/Open.md")).toBe("Plain\n"); // the rest syncs meanwhile
+    pass.v = "pw-12345";
+    b.s.replaceTexts([{ path: P, content: (await openFile(mine, pass.v))!, base: (await openFile(b.s.getRecord(P)!.base!, pass.v))! }]);
+    expect((await b.sync(gh)).conflicts).toEqual([]);
+    expect(b.s.readFile(P)).toBe(note.replace("What I really think", "What I think") + "\nAnd more.\n");
+  });
+
   it("edits merge on the plain text; a device without the passphrase can still change the frontmatter", async () => {
     const gh = new FakeGitHub();
     const a = await device(await codecWith({ v: "pw-12345" })); await a.sync(gh);

@@ -52,8 +52,9 @@ import { HabitPage } from "./Habits";
 import { RecipePage } from "./Recipes";
 import { TripPage } from "./Trips";
 import { LockedBody } from "../components/PrivateNotes";
+import { noteLock } from "../lib/notelock";
 import { getPassphrase } from "../lib/passphrase";
-import { setPrivate } from "../state/privacy";
+import { lockNotes, setPrivate } from "../state/privacy";
 import { bookFolderOf, chaptersIn, isRsarchive, plainLinks, readingText, sectionsOf } from "../../shared/books.ts";
 import { EpubButton, EpubStatus } from "../components/Epub";
 import { makeEpub, useEpubFor } from "../state/epubjobs";
@@ -209,7 +210,8 @@ function noteMenu({ d, path, sealed, listen, panes, wide, extra = [], end = [] }
     d && { label: "Show in graph", icon: <IconGraph />, run: () => go(graphHref(path)) },
     "-",
     d && { label: d.pinned ? "Unpin" : "Pin", icon: <IconPin />, run: () => setPinned(path, !d.pinned) },
-    !sealed && { label: d?.private ? "Unlock…" : "Lock", icon: d?.private ? <IconUnlock /> : <IconLock />, run: () => void togglePrivate(path, !!d?.private) },
+    !sealed && { label: !d?.private ? "Lock" : noteLock() === "off" ? "Unlock…" : "Take the lock off…", icon: d?.private ? <IconUnlock /> : <IconLock />, run: () => void togglePrivate(path, !!d?.private) },
+    !sealed && !!d?.private && noteLock() === "open" && { label: "Lock now", icon: <IconLock />, run: () => void lockNotes() },
     !sealed && { label: "Add a sketch", icon: <IconSketch />, run: () => openSheet({ kind: "sketch", note: path }) },
     !sealed && icon(attachItem(path), <IconPaperclip />),
     versionsItem(path),

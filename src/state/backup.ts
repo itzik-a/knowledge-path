@@ -5,7 +5,8 @@
    here and puts back what differs, after saying how many, with Undo. */
 import { keysFrom, openFileBody, sealFileBody, unwrapMaster, type VaultKeys } from "../../shared/sealed.ts";
 import { isSynced } from "../../shared/vault.ts";
-import type { Pass } from "../../shared/private.ts";
+import { makeCodec, type Pass } from "../../shared/private.ts";
+import { notesLocked } from "../lib/notelock";
 import { getPassphrase } from "../lib/passphrase";
 import { HubError, hubApi, vaultKeys } from "./hubsync";
 import { getBlob } from "./db";
@@ -75,6 +76,7 @@ export async function openBackup(file: Blob, pass: Pass | null = getPassphrase()
   let head: Head;
   try { head = JSON.parse(await file.text()) as Head; } catch { throw new Error("That isn't a Knowledge Hub backup."); }
   if (head?.app !== BACKUP_APP || !head.wrapped || !head.body) throw new Error("That isn't a Knowledge Hub backup.");
+  if (notesLocked()) throw new Error("Open your locked notes first: the backup has them too.");
   if (!pass) return null;
   const master = await unwrapMaster(head.wrapped, pass);
   if (!master) return null;
@@ -82,6 +84,9 @@ export async function openBackup(file: Blob, pass: Pass | null = getPassphrase()
   try { keys = await keysFrom(master); } finally { master.fill(0); }
   const { text } = await openFileBody(keys, ID, unb64(head.body));
   const inside = JSON.parse(text) as Inside;
+  // one made while the PIN lock was locked has the locked notes encrypted in it
+  const codec = makeCodec(() => pass);
+  for (const [p, c] of Object.entries(inside.files)) inside.files[p] = await codec.open(p, c);
   const add: string[] = [], change: string[] = [];
   for (const [p, c] of Object.entries(inside.files)) {
     const here = readFile(p);

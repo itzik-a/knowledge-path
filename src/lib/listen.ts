@@ -299,9 +299,11 @@ export function forgetListen(key: string, body: string) {
   savePlace(key, null, 0);
   void forgetClips(new Set(bodyBlocks(body).flatMap((b) => speechChunks(b.text, CLOUD_PIECE))));
 }
+/** The notes were locked: a locked page isn't read aloud any more (one never has clips from Google: the device's voices). */
+export function stopLockedListen() { if (state?.onDevice) stopListen(false); }
 /** The device was locked: nothing of a locked page is left to hear. */
 export function forgetAllListen() {
-  if (state?.onDevice) stopListen(false);
+  stopLockedListen();
   void clearClips();
 }
 

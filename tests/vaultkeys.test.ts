@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   meta: new Map<string, unknown>(),
   wrapped: null as string | null,
   pass: "correct horse" as string | null,
+  secrets: new Map<string, string>(),
   webkit: true, // like the Mac app: storing a CryptoKey throws
 }));
 
@@ -20,7 +21,7 @@ vi.mock("../src/state/db", () => ({
   },
 }));
 vi.mock("../src/lib/passphrase", () => ({ getPassphrase: () => h.pass }));
-vi.mock("../src/lib/secrets", () => ({ getSecret: () => null, setSecret: async () => {} }));
+vi.mock("../src/lib/secrets", () => ({ getSecret: (n: string) => h.secrets.get(n) ?? null, setSecret: async (n: string, v: string | null) => { if (v == null) h.secrets.delete(n); else h.secrets.set(n, v); } }));
 
 globalThis.fetch = (async (url: string, init?: RequestInit) => {
   const path = new URL(url).pathname;
@@ -32,7 +33,7 @@ globalThis.fetch = (async (url: string, init?: RequestInit) => {
 const fresh = async () => { vi.resetModules(); return import("../src/state/hubsync"); };
 
 describe("the vault key where IndexedDB can't keep CryptoKeys", () => {
-  beforeEach(() => { h.meta.clear(); h.wrapped = null; h.pass = "correct horse"; h.webkit = true; });
+  beforeEach(() => { h.meta.clear(); h.secrets.clear(); h.wrapped = null; h.pass = "correct horse"; h.webkit = true; });
 
   it("makes the key without failing, and a new start opens it again from the passphrase", async () => {
     const a = await fresh();
@@ -64,6 +65,29 @@ describe("the vault key where IndexedDB can't keep CryptoKeys", () => {
     const c = await fresh();
     await c.loadVaultKeys();
     expect(c.vaultKeys()).toBeNull();
+  });
+
+  it("with the PIN lock on, opens the vault without the passphrase from its copy with the other secrets, until it's off", async () => {
+    const a = await fresh();
+    await a.createVaultKey();
+    const sig = async (k: CryptoKey) => new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("Notes/A.md"))).join();
+    const before = await sig(a.vaultKeys()!.ids);
+    await a.keepVaultKeyCopy("correct horse");
+    h.pass = null; // the notes are locked
+    const b = await fresh();
+    await b.loadVaultKeys();
+    expect(await sig(b.vaultKeys()!.ids)).toBe(before);
+    await b.dropVaultKeyCopy();
+    const c = await fresh();
+    await c.loadVaultKeys();
+    expect(c.vaultKeys()).toBeNull();
+    expect(h.secrets.size).toBe(0);
+    // where the browser keeps the keys themselves there's no copy
+    h.webkit = false; h.pass = "correct horse";
+    const d = await fresh();
+    await d.createVaultKey();
+    await d.keepVaultKeyCopy("correct horse");
+    expect(h.secrets.size).toBe(0);
   });
 
   it("keeps the keys themselves where the browser can", async () => {

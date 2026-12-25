@@ -15,6 +15,7 @@ import { decryptText, encryptText, isSealed, type Pass } from "../../shared/priv
 import { setBody, splitFrontmatter } from "../../shared/vault.ts";
 import { registerAttach } from "../lib/attach";
 import { insertInEditor } from "../lib/insert";
+import { notesLocked } from "../lib/notelock";
 import { getPassphrase } from "../lib/passphrase";
 import { openSheet } from "../lib/sheets";
 import { showToast } from "../lib/toast";
@@ -136,7 +137,7 @@ async function sealedBytes(path: string, fresh = false): Promise<{ bytes: Uint8A
 
 async function decrypt(path: string): Promise<Opened> {
   const pass = getPassphrase();
-  if (!pass) throw new FileError("nopass", "Type your passphrase on this device to open it.");
+  if (!pass) throw new FileError("nopass", notesLocked() ? "Your locked notes are locked: open them to see it." : "Type your passphrase on this device to open it.");
   let { bytes, rec } = await sealedBytes(path);
   for (let attempt = 0; ; attempt++) {
     const id = keyIdOf(bytes);
@@ -214,7 +215,7 @@ export function pickFiles(accept?: string): Promise<File[]> {
 /** Attach files to a note from a tap: asks for the passphrase first if this device has none. */
 export async function attachFromPicker(note: string) {
   if (!getPassphrase()) {
-    showToast("Files are encrypted with your passphrase: choose one first");
+    showToast(notesLocked() ? "Files are encrypted like your locked notes: open those first" : "Files are encrypted with your passphrase: choose one first");
     openSheet({ kind: "private" });
     return;
   }

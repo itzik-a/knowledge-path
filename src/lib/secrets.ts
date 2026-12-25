@@ -21,6 +21,10 @@ export const SECRET_NAMES = [
   "knowledgePath.push",
   "knowledgePath.watchGist",
   "knowledgePath.hubSync",
+  // this device's part of the PIN lock (src/lib/notelock.ts), and with that lock, where the browser can't keep the
+  // vault's keys itself (the Mac app), the vault key (src/state/hubsync.ts)
+  "knowledgePath.noteLock",
+  "knowledgePath.vaultKey",
 ] as const;
 export type SecretName = (typeof SECRET_NAMES)[number];
 

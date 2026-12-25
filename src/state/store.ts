@@ -4,7 +4,8 @@
 import { useSyncExternalStore } from "react";
 import { buildIndex, linkOpens, parseDoc, type Doc, type Index } from "../../shared/index.ts";
 import { SEED } from "../../shared/seed.ts";
-import { isPrivate, isSealed } from "../../shared/private.ts";
+import { isPrivate, isSealed, isSealedFile } from "../../shared/private.ts";
+import { notesLocked } from "../lib/notelock";
 import { basename, renameLinks, touchUpdated, whole, withUpdated } from "../../shared/vault.ts";
 import { stampOf } from "../../shared/habits.ts";
 import { loadAll, reopen, saveFiles, type FileRec } from "./db";
@@ -50,14 +51,32 @@ function persist(paths: string[], batched = false) {
   if (batched) flushTimer = setTimeout(flush, 300) as unknown as number;
   else void flush();
 }
-export async function flush() {
+export function flush(): Promise<void> {
   clearTimeout(flushTimer);
+  if (!forDisk) return save();
+  // one at a time: encrypting takes a moment, and an older text must not be written after a newer one
+  tail = tail.then(save);
+  return tail;
+}
+let tail: Promise<void> = Promise.resolve();
+/** With the PIN lock on (PLAN.md §58): locked notes as they may be kept on the disk, encrypted. */
+let forDisk: ((recs: FileRec[]) => Promise<FileRec[]>) | null = null;
+export async function sealOnDisk(f: typeof forDisk): Promise<void> {
+  await flush();
+  forDisk = f;
+}
+/** Write these again as they are. */
+export async function saveAgain(paths: string[]): Promise<void> { persist(paths); await flush(); }
+/** Nothing is left to be saved on this device. */
+export const allSaved = () => !toPut.size && !toDel.size;
+
+async function save() {
   if (!persistOn) { toPut.clear(); toDel.clear(); return; }
   const put = [...toPut].map((p) => files.get(p)).filter((r): r is FileRec => !!r);
   const del = [...toDel];
   toPut.clear(); toDel.clear();
   try {
-    await saveFiles(put, del);
+    await saveFiles(forDisk && put.length ? await forDisk(put) : put, del);
     if (failures && (put.length || del.length)) { failures = 0; saveListeners.forEach((l) => l(null)); }
   } catch (e) {
     console.error("Saving to IndexedDB failed", e);
@@ -148,9 +167,14 @@ export function noStamps() { stamping = false; }
 export function unstamped<T>(f: () => T): T { const was = stamping; stamping = false; try { return f(); } finally { stamping = was; } }
 const stamped = (path: string, before: string | undefined, after: string, now: string) => (stamping ? withUpdated(path, before, after, now) : after);
 
+/** A page's text put over a locked note this device holds only encrypted, while the PIN lock is on: from an editor that was
+    open when the notes locked (what it had is saved already), or an Undo. It would lose the note. */
+const overLocked = (r: FileRec | undefined, content: string) =>
+  !!r && !r.deleted && notesLocked() && isSealedFile(r.path, r.content) && !isSealedFile(r.path, content);
+
 export function writeFile(path: string, content: string, opts: { lazy?: boolean } = {}) {
   const r = files.get(path);
-  if (r && !r.deleted && r.content === content) return;
+  if ((r && !r.deleted && r.content === content) || overLocked(r, content)) return;
   content = stamped(path, r && !r.deleted ? r.content : undefined, content, nowStamp());
   const now = Date.now();
   files.set(path, r
@@ -171,7 +195,7 @@ export function writeFiles(changes: { path: string; content: string }[]) {
   for (const change of changes) {
     const { path } = change;
     const r = files.get(path);
-    if (r && !r.deleted && r.content === change.content) continue;
+    if ((r && !r.deleted && r.content === change.content) || overLocked(r, change.content)) continue;
     const content = stamped(path, r && !r.deleted ? r.content : undefined, change.content, stamp);
     files.set(path, r ? { ...r, content, deleted: undefined, dirty: true, mtime: now, rev: r.rev + 1 } : { path, content, dirty: true, mtime: now, rev: 1 });
     touched.push(path);
@@ -334,8 +358,9 @@ export function settle(done: { path: string; rev: number; content: string | null
   rebuild();
 }
 
-/** The same files with other text and nothing to sync: private notes decrypted or locked on this device. */
-export function replaceTexts(changes: { path: string; content: string; base?: string; sent?: string }[]) {
+/** The same files with other text and nothing to sync: private notes decrypted or locked on this device. `kept`: what's
+    on the disk stays (their encrypted text, while the PIN lock has them open). */
+export function replaceTexts(changes: { path: string; content: string; base?: string; sent?: string }[], kept = false) {
   const touched: string[] = [];
   for (const c of changes) {
     const r = files.get(c.path);
@@ -344,7 +369,7 @@ export function replaceTexts(changes: { path: string; content: string; base?: st
     touched.push(c.path);
   }
   if (!touched.length) return;
-  persist(touched);
+  if (!kept) persist(touched);
   rebuild();
 }
 

@@ -12,7 +12,9 @@ import { fillTemplate } from "../../shared/templates.ts";
 import { templateText, templatesOf } from "../state/templates";
 import { getIndex, readFile, useIndex } from "../state/store";
 import { parseRecipeText, recipeBody } from "../../shared/recipes.ts";
+import { notesLocked, useNoteLock } from "../lib/notelock";
 import { getPassphrase } from "../lib/passphrase";
+import { PinInForm } from "./NoteLock";
 import { keepDraft, readDraft, sharedKey, type AddDraft } from "../lib/draft";
 import { docHref, go } from "../lib/route";
 import { openSheet, type SheetReq } from "../lib/sheets";
@@ -64,6 +66,7 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
   const [note, setNote] = useState(back?.note ?? (init.text && init.text.trim() !== startUrl ? init.text.replace(startUrl ?? "", "").trim() : ""));
   const [topics, setTopics] = useState<string[]>([...new Set([...(back?.topics ?? []), ...(init.topics ?? [])])]);
   const [priv, setPriv] = useState(false);
+  const pinLocked = useNoteLock() === "locked";
   const [files, setFiles] = useState<File[]>([]);
   const [recipeText, setRecipeText] = useState(back?.recipe ?? (init.mode === "recipe" ? init.text ?? "" : ""));
   const ix = useIndex();
@@ -133,6 +136,7 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
       if (!t) { setErr("What should it remind you of?"); return; }
       const r = remindFrom(remind);
       if (typeof r === "string") { setErr(r); return; }
+      if (priv && notesLocked()) { setErr("Your locked notes are locked: type the PIN above, then save."); return; }
       const body = note.trim();
       const path = createNote({ title: t, body: body ? body + "\n" : "", topics, fm: { remind: r.at, repeat: r.repeat } });
       const next = nextRemind(r, Date.now());
@@ -278,10 +282,11 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
             {priv && <span className="muted small">Readable only with your passphrase, from the first save.</span>}
           </div>
         )}
+        {mode === "note" && priv && pinLocked && <PinInForm />}
         {mode === "note" && (
           <div className="private-pick attach-pick">
             <button type="button" className="chip" onClick={() => {
-              if (!getPassphrase()) { setErr("Files are encrypted with your passphrase: choose one in Vault & settings → Locked notes first."); return; }
+              if (!getPassphrase()) { setErr(notesLocked() ? "Files are encrypted like your locked notes: open those first (tap Lock)." : "Files are encrypted with your passphrase: choose one in Vault & settings → Locked notes first."); return; }
               void pickFiles().then((f) => { if (f.length) setFiles((cur) => [...cur, ...f]); });
             }}><IconPaperclip className="inline-icon" /> Attach files</button>
             {!files.length && <span className="muted small">PDFs, pictures or any file, encrypted.</span>}
