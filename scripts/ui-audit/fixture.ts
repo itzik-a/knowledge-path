@@ -293,8 +293,8 @@ Feta on top is good.
   f["Words/Polish words.md"] = "---\nwords: pl\ninbox: false\ncreated: " + dayISO(-20) + "\n---\nWords in Polish, kept from look-ups.\n\n## Cards\n\nkot (Polish, noun)::cat · m., pl. koty — Kot śpi na kanapie. (The cat is sleeping on the sofa.)\nksiążka (Polish, noun)::book · f., pl. książki\nprzepraszam (Polish, interjection)::excuse me; sorry\nzdecydowanie (Polish, adverb)::decidedly, definitely — Zdecydowanie wolę herbatę. (I definitely prefer tea.)\n";
   f["Shopping list.md"] = "## Produce\n- [ ] 2 onions ([[Shakshuka]])\n- [ ] 1 bunch parsley\n- [x] bananas\n\n## Dairy & eggs\n- [ ] 6 eggs ([[Shakshuka]])\n- [ ] חלב\n\n## Pantry\n- [ ] crushed tomatoes\n";
 
-  // ── nutrition (locked: needs the passphrase the harness sets) ─
-  put("Nutrition/Me.md", { private: true }, "## Me\n- Sex: male\n- Born: 1989\n- Weight: 75 kg\n- Protein: 1.2 g/kg\n- Supplements habit: [[Supplements]]\n\n## Supplements\n- Vitamin D3 · 1 capsule: vitamin D 2000 IU");
+  // ── what's left of the food log (locked; Backup and more offers to delete it) ─
+  put("Nutrition/Me.md", { private: true }, "## Me\n- Sex: male\n- Born: 1989\n- Weight: 75 kg");
   put(`Nutrition/${dayISO(0).slice(0, 4)}/${dayISO(0)}.md`, { private: true }, "## Breakfast\n- 2 eggs\n- 1 slice whole wheat bread\n- 1 banana\n\n## Lunch\n- 1 serving [[Shakshuka]]\n- 200 גרם חזה עוף\n\n## Dinner\n- 100 g tofu\n- 1 cup rice");
 
   // ── a sketch, embedded in Long note ─────────────────────────

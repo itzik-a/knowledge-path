@@ -122,7 +122,7 @@ export function JsonBackup() {
   return (
     <>
       <p className="muted small">A backup is one JSON file with every note, for Files or iCloud Drive. Locked notes stay locked in it; the rest is readable, so keep it somewhere private. The sync service keeps earlier versions too (Versions… in a note's menu).</p>
-      <NeedsNotes why="Your locked notes and the food log go into a backup encrypted. Open them first." />
+      <NeedsNotes why="Your locked notes go into a backup encrypted. Open them first." />
       {made && <InExport made={made} />}
       <div className="dlg-actions row">
         {made
@@ -160,7 +160,7 @@ export function ExportSection() {
       <h4 className="hub-sub">Export as Markdown</h4>
       <p className="muted small">Every note as a plain .md file in its folders, in a .zip, to open in Obsidian or any editor. Locked notes stay locked (Obsidian's Meld Encrypt plugin opens them with your passphrase); everything else in it is readable, so keep the file somewhere private.</p>
       <label className="row-between small"><span>With PDFs and files</span><Switch on={withFiles} onChange={setWithFiles} label="Export with PDFs and files" /></label>
-      <NeedsNotes why="Your locked notes and the food log go into an export encrypted. Open them first." />
+      <NeedsNotes why="Your locked notes go into an export encrypted. Open them first." />
       {made && <InExport made={made} />}
       <div className="btn-row">
         {made

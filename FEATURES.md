@@ -18,29 +18,28 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 10. [The feed](#10-the-feed)
 11. [Habits and timers](#11-habits-and-timers)
 12. [Recipes, cooking and the shopping list](#12-recipes-cooking-and-the-shopping-list)
-13. [Nutrition](#13-nutrition)
-14. [Training](#14-training)
-15. [Finance](#15-finance)
-16. [Claude in the app](#16-claude-in-the-app)
-17. [Privacy and locked notes](#17-privacy-and-locked-notes)
-18. [Organising: search, pins, select mode](#18-organising-search-pins-select-mode)
-19. [Home, appearance and settings](#19-home-appearance-and-settings)
-20. [Reminders](#20-reminders)
-21. [The Mac app](#21-the-mac-app)
-22. [Trips](#22-trips)
-23. [Writing](#23-writing)
+13. [Training](#13-training)
+14. [Finance](#14-finance)
+15. [Claude in the app](#15-claude-in-the-app)
+16. [Privacy and locked notes](#16-privacy-and-locked-notes)
+17. [Organising: search, pins, select mode](#17-organising-search-pins-select-mode)
+18. [Home, appearance and settings](#18-home-appearance-and-settings)
+19. [Reminders](#19-reminders)
+20. [The Mac app](#20-the-mac-app)
+21. [Trips](#21-trips)
+22. [Writing](#22-writing)
 
 ---
 
 ## 1. The app and the vault
 
 - **Installable web app (PWA)** on the iPhone, iPad and Mac Home Screen / Dock; works **offline** (a service worker caches the app; the whole vault is kept on the device in IndexedDB).
-- **Layout**: on the iPhone a top bar, up to four tabs (**Home · Topics · Library · Notes** unless you choose others) then **More**, and a **+** button. **More** shows everything the sidebar has that isn't a tab, as a grid (Study paths, People, Writing, Ask the vault, the Inbox with its count, Graph, Flashcards, Reminders, Habits, Recipes, Trips, Shopping list, Nutrition, Books, Anime), then Pinned, Training and Finance; its tab gets a dot when the Inbox, cards due or a reminder is waiting behind it. **Edit tabs** there chooses this device's tabs (any of those places, Training and Finance too), in order, with a way back to the usual four; a chosen tab shows its count; from 768 px a light sidebar, like Bear's: quiet rows, the page you're on in grey, Add, search, Aa and a sync cloud (struck through when offline, red when sending failed) along its top; it scrolls as one, with foldable More, Pinned, Training and Finance sections, and can narrow to a rail of icons (⌘\\).
+- **Layout**: on the iPhone a top bar, up to four tabs (**Home · Topics · Library · Notes** unless you choose others) then **More**, and a **+** button. **More** shows everything the sidebar has that isn't a tab, as a grid (Study paths, People, Writing, Ask the vault, the Inbox with its count, Graph, Flashcards, Reminders, Habits, Recipes, Trips, Shopping list, Books), then Pinned, Training and Finance; its tab gets a dot when the Inbox, cards due or a reminder is waiting behind it. **Edit tabs** there chooses this device's tabs (any of those places, Training and Finance too), in order, with a way back to the usual four; a chosen tab shows its count; from 768 px a light sidebar, like Bear's: quiet rows, the page you're on in grey, Add, search, Aa and a sync cloud (struck through when offline, red when sending failed) along its top; it scrolls as one, with foldable More, Pinned, Training and Finance sections, and can narrow to a rail of icons (⌘\\).
 - **Every page like Bear's**: the pages sit on one plain surface, with no cards. Sections have a small grey heading, and items are rows with hairlines between them: the title, a line or two of text, the date, and a picture at the end when there is one. Page heads have faint icon buttons, and filters are small menus in one row ("Any status ▾ · Every topic ▾ … Newest first ▾"). The Inbox and the feed are lines rather than banners. Topics are a list, with subtopics as grey pills. Emoji sit bare, with no tile, and a page's buttons use the soft accent. Training and Finance too: workouts, routines and a workout's blocks are rows, with an accent strip on the routine you follow, the next workout in a rotation and a superset; Finance's cards are sections with small grey headings, its examples note a quiet line; the workout player, the tiles and the charts stay as they were.
 - **Sync**: every change is kept on the device at once and goes to the vault a couple of seconds after you stop typing, on **⌘S**, on leaving the app or switching to another app or window, on Done and on leaving a page; other devices' changes come in as they happen while the app is open, and on start, when the app comes back and on **⌘⇧S** (a toast says what came in). Leaving with one small change sends it in a single request that finishes even as the iPhone suspends the app. A file changed on two devices is merged line by line; if the same lines changed, a `(conflict <date>)` copy is kept beside it, so nothing is lost. Habit logs, recipe "cooked" logs, flashcards, sketches and app data merge item by item without conflict copies. A status pill shows the sync state. If this device can't save (its storage is full, or the system closed the app's database), the change is kept in memory and tried again, and a message says to keep the app open; if the vault can't be read at all, the app says so and offers to reload rather than start empty.
 - **The sync service** (your own, on Cloudflare; Vault & settings → Vault & sync → Sync service): every file is sealed on the device (AES-256-GCM with the vault's key, the file names hidden too) before it goes, so the service holds only sealed data; changes reach the other open devices within seconds; sign in with a **passkey** (Face ID, Touch ID), or with a code from a signed-in device (for the Mac app, Piano Path or Language Path: you choose which, and the code opens only that), with a **recovery code** for when every passkey is lost; the devices signed in, each with Sign out; passkeys added and removed. The vault's key opens with your passphrase. A new device signs in, then **Use it on this device** opens the vault with your passphrase. (The vault moved here from GitHub on 2026-12-17; the GitHub repo is a read-only copy from that day.) PDFs and locked files up to 512 MB once the service's file storage is on. **Versions…** (More, on any page): earlier versions for 90 days, compared word by word with now, any one put back. **Deleted in the last 90 days**, brought back with a tap. **Back up now**: one sealed file of the whole vault (PDFs and files too if you like) to Files or iCloud Drive, or Downloads on the Mac; it opens with the passphrase alone; **Restore from a backup** adds what's missing and puts back what differs, with Undo. **Export as Markdown**: the whole vault as plain .md files in their folders, in a .zip (PDFs and files too if you like), to open in Obsidian or any editor; locked notes stay locked (Meld Encrypt's format), as in **Export backup**, one .json of every note that **Import backup** puts back. **Roll the whole vault back** to any minute in the last 30 days (with the setup code); Finance, Piano Path and Language Path, your devices and your passkeys stay as they are. The app itself fills in saved links and runs the feed (reading pages through the service), the service makes rsarchive.org EPUBs, and the iPhone Shortcut sends links to the service's inbox, filed by the next device that opens. **On this device** says how much is kept here and frees the space of files that are in the vault.
 - **Obsidian-compatible**: plain Markdown and YAML frontmatter, `[[links]]`, `#tags`, callouts, footnotes, `![[embeds]]`, aliases, templates. App-only data lives in `.hub/`.
-- **Hebrew and English** throughout: per-line text direction in notes, right-to-left lists, Hebrew-aware search, Hebrew recipe headings, ingredients and foods.
+- **Hebrew and English** throughout: per-line text direction in notes, right-to-left lists, Hebrew-aware search, Hebrew recipe headings and ingredients.
 - **Capture from anywhere**: the + sheet (link, note, recipe, PDF), the launcher in the Mac app (⌃⌥Space over any app; also `knowledgehub://` links from Raycast, Alfred or Shortcuts), a Mac bookmarklet, an iOS Shortcut, and the share sheet (`#capture?url=…`). A note without a title is named by the start of its text and keeps all of it.
 - **What you type isn't lost**: once something in a sheet has changed, Done becomes Cancel and Save, and Esc or a tap outside asks before discarding. The + sheet also keeps a draft on the device (never of a locked note): if the phone closes the app, it's there when you open the sheet again.
 - **Created and updated dates** are stamped on notes and saved links and shown on rows, under a saved link's title and in a note's ⓘ panel.
@@ -166,20 +165,8 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 - **Cook mode**: full screen, tick off ingredients, one step at a time in big type (swipe or arrows), its times in bold, the screen kept awake, Done logs the day.
 - **Shopping list**: add a recipe's ingredients at the chosen scale; items sorted into aisles (English and Hebrew), duplicates added up, tick off, clear with Undo, edit as text.
 - **Ask Claude for a recipe** from what you have or want; save it, ask for another idea, or change the request.
-- **Nutrition per serving** card on each recipe, with Log a serving.
 
-## 13. Nutrition
-
-- **A food log per day** (encrypted from the start), by meal, in plain lines like `100 g tofu` or `200 גרם חזה עוף`, or a serving of a recipe.
-- **7,283 foods** from USDA's SR Legacy database plus 354 common foods with English and Hebrew names; your own foods from a label.
-- **Targets** from the National Academies' DRIs for your sex and age, protein by body weight, optional calories; supplements counted on days their habit is ticked.
-- **Day and 7-day views**: protein and calories, macros, and every vitamin and mineral with over-limit / low / getting there / met, and which foods supplied it.
-- **Adjust amounts** with steppers and multipliers; fix unmatched foods.
-- **Look up a product** on Open Food Facts (name or barcode), from a **label photo**, or by having Claude find it on the web.
-- **Claude's estimate** turns a free-text meal into lines to check.
-- A Home card shows today's protein and calories and what's low this week.
-
-## 14. Training
+## 13. Training
 
 The former Workout Path app, built in:
 
@@ -189,7 +176,7 @@ The former Workout Path app, built in:
 - A Home card with today's or the next workout per followed routine.
 - Data stored in the vault (`.hub/workout/`) and merged item by item across devices.
 
-## 15. Finance
+## 14. Finance
 
 The former Finance Path app, built in, and kept **out of the vault**:
 
@@ -206,24 +193,24 @@ The former Finance Path app, built in, and kept **out of the vault**:
 - **10-year projection** with contributions, fees, inflation and low/high runs; ILS and USD with a daily exchange rate.
 - Encrypted backup files; a Home card that hides amounts until you choose to show them.
 
-## 16. Claude in the app
+## 15. Claude in the app
 
 Always from the device, with its own key, and only when you ask.
 
-- **Ask the vault** (`#ask`: the sidebar, ✦ in the phone's top bar, ⌘K → "Ask Claude: …" or ⌘↩, ✦ on a topic page): a question answered from my notes, journal, saved links (summaries and saved articles too), people, study paths and recipes, with numbered citations that open the page at the passage and a Sources list. Claude searches and reads on its own (the steps show while it works), cost and model under each answer. Follow-ups in a thread; the last 50 threads stay on the device. **Save as note** (Notes/Asked/, with footnotes and the shared topics) or **Add to note**; suggested questions; **Also the web**; **Include locked notes** (that thread isn't kept). A link to Ask with a question in it only fills the question in; Claude is asked when you press. Pictures from the web in Claude's answers show as links, so nothing loads by itself. Food days, habits, Finance and Training data, templates and rsarchive.org text are never sent.
-- **From the device, with its own key** (never stored in the vault): **Ask the vault**, **/ask** in a note (streamed, then put where the cursor was), **Claude** on a selected passage (Explain / Define / Context / Ask, picked each time, then streamed; keep it in the note or as a highlight comment), **Summarise** a saved link (only when asked: a summary from the page text the app saved, plus topics it isn't filed under and tags from your own tags, as chips to tap, or Not these), **Ask about this link** (from its saved article, else Claude opens the page itself; keep the answer in your notes) and, when nothing from the page was saved, **Save the article with Claude** (Claude opens the page and its text is saved for Read here, highlights and Summarise) or **Paste the article** yourself (no Claude; either way the toast then offers Summarise), **person profiles**, **Explore** for a topic and **roadmaps** (Opus by default; they run in the background, so you can leave the page, with a word count and Stop), **Read it with Claude** for a recipe page without recipe data, **Ask Claude for a recipe**, **flashcards** written by Claude, Nutrition's **meal estimate** and **food lookup**, **More with Claude** on a looked-up word, and the lasso's handwriting **To text**. The model per feature (Haiku / Sonnet / Opus) is chosen once for all devices, and the month's spend from each device is shown.
+- **Ask the vault** (`#ask`: the sidebar, ✦ in the phone's top bar, ⌘K → "Ask Claude: …" or ⌘↩, ✦ on a topic page): a question answered from my notes, journal, saved links (summaries and saved articles too), people, study paths and recipes, with numbered citations that open the page at the passage and a Sources list. Claude searches and reads on its own (the steps show while it works), cost and model under each answer. Follow-ups in a thread; the last 50 threads stay on the device. **Save as note** (Notes/Asked/, with footnotes and the shared topics) or **Add to note**; suggested questions; **Also the web**; **Include locked notes** (that thread isn't kept). A link to Ask with a question in it only fills the question in; Claude is asked when you press. Pictures from the web in Claude's answers show as links, so nothing loads by itself. Habits, Finance and Training data, templates and rsarchive.org text are never sent.
+- **From the device, with its own key** (never stored in the vault): **Ask the vault**, **/ask** in a note (streamed, then put where the cursor was), **Claude** on a selected passage (Explain / Define / Context / Ask, picked each time, then streamed; keep it in the note or as a highlight comment), **Summarise** a saved link (only when asked: a summary from the page text the app saved, plus topics it isn't filed under and tags from your own tags, as chips to tap, or Not these), **Ask about this link** (from its saved article, else Claude opens the page itself; keep the answer in your notes) and, when nothing from the page was saved, **Save the article with Claude** (Claude opens the page and its text is saved for Read here, highlights and Summarise) or **Paste the article** yourself (no Claude; either way the toast then offers Summarise), **person profiles**, **Explore** for a topic and **roadmaps** (Opus by default; they run in the background, so you can leave the page, with a word count and Stop), **Read it with Claude** for a recipe page without recipe data, **Ask Claude for a recipe**, **flashcards** written by Claude, **More with Claude** on a looked-up word, and the lasso's handwriting **To text**. The model per feature (Haiku / Sonnet / Opus) is chosen once for all devices, and the month's spend from each device is shown.
 
-## 17. Privacy and locked notes
+## 16. Privacy and locked notes
 
 - **The whole vault is encrypted on the sync service**, locked or not; each device keeps a readable copy (protected by the device's own encryption).
 - **Lock** any note or journal entry to go further: its body is encrypted with your passphrase (AES-256-GCM, compatible with Obsidian's Meld Encrypt plugin), its file gets a neutral name so the title is hidden too, and its sketches, its pictures, an essay's earlier versions and what the coach said about it are encrypted as well (unlocking opens them again). Only a device where the passphrase is typed can read it (there it's kept readable, like other notes, until **Forget the passphrase here**); exports and backups keep it encrypted; its reminders don't say its title; nothing of it goes to Claude or Google (Listen reads it with the device's own voices), unless you turn on "Include locked notes" in Ask the vault, or tap "Plan the legs with Claude" on a locked trip (the stops' names only); the Notes list's previews leave it out. Notes locked by an earlier version may still have readable pictures: Vault & settings → Locked notes says so, with **Lock them too**.
 - One passphrase per device unlocks them; without it, locked notes stay sealed and are never sent in the clear. Changing it needs the sync service: offline, or if another device changed it first, it says so and nothing changes.
 - **Locked files**: attach PDFs, pictures, text or any file to a note or journal entry (dragged onto the note, Image/File on the format bar or the keyboard bar, More → Attach a file, `/file`, or Attach files in the + sheet's Note form). They're always encrypted, on the device as well as in the vault, with their names hidden, and open only in memory while shown. Pictures put in a locked note become locked files. Pictures show in the note, PDFs open in the reader, an EPUB in the EPUB reader (put on the shelf the first time, to keep your place and highlights), text files in a viewer, and anything else can be shared or downloaded. Up to 512 MB each. Changing the passphrase doesn't re-upload them.
 - **PIN lock** (Vault & settings → Vault & sync → Locked notes → PIN lock…; off until you turn it on, for each device): locked notes stay encrypted on the device, and a 6-digit PIN, or Face ID / Touch ID, opens them. They lock again after 5 minutes away, when the app restarts, and from Lock now; while locked no title or text of theirs shows, and the rest syncs as usual. Forgot the PIN, or 10 wrong tries: your passphrase opens them and you choose a new one. An unsaved drawing or form about a locked note waits behind the PIN. (The Mac app has the PIN only.)
-- The food log is locked like a note until you choose to leave it out (then it's encrypted like the rest of the vault, and needs no PIN); exports keep it locked either way. Finance never touches the vault.
+- Finance never touches the vault.
 - **Secrets on the device**: the vault token, the Claude and Google keys, the push and gist settings and the sync service's session are sealed with a key that never leaves the browser (IndexedDB, not readable text); the passphrase is kept only as keys that can't be read back. In the Mac app, whose window can't keep such keys, they're in the macOS Keychain instead.
 
-## 18. Organising: search, pins, select mode
+## 17. Organising: search, pins, select mode
 
 - **Search** (⌘K): instant, Hebrew-aware, ranks people by name, includes book chapters' full text and sketches' words. It also finds pages to go to (Shopping list, Flashcards with how many are due, Settings…) and things to do by name: log a habit today, start or end a fast. Typed text offers a new note, a line in today's journal or items for the shopping list; a word first picks what to make (`buy milk, eggs`, `j …`, `remind me to …`, `ate …`, `person …`, `recipe …`); `def …` and `tr …` look a word up. Last, Ask Claude and a web search (Google unless changed in Vault & settings → Search & launcher; `yt …`, `w …`, `wh …`, `m …`, `gh …`, `ddg …` search one site). With nothing typed: today's journal, what's going on (cards due, a running fast, habits still to do) and what you use most.
 - **Answers as you type** (⌘K and the Mac launcher): a sum (`12*3`, `15% of 340`, `340 + 17%`, `sqrt(2)`, `2k / 3`), a unit (`5 km in mi`, `350f to c`, `70 kg in lb`, `2 cups flour in g`, `100 km/h in mph`, `3 tb in gb`), a currency (`100 usd in ils`, `₪250 in $`, `50 eur`; the ECB's daily rates, fetched only when a currency is typed) or a time somewhere (`time in tokyo`, `3pm ny in tel aviv`, `15:00 london to israel`) shows as the first row; ↩ copies it. Nothing about you is sent for these.
@@ -235,14 +222,14 @@ Always from the device, with its own key, and only when you ask.
 - **Select mode** in the Library, Notes, Journal, Recipes and the Inbox: delete, set status, add or remove a topic, make a study path, pin, lock, move to a folder, copy as links, all with one Undo.
 - **Undo** toasts after every change; deletions always ask first, and Undo works after they've synced too.
 
-## 19. Home, appearance and settings
+## 18. Home, appearance and settings
 
-- **Home**: today's journal, in progress and up next, a highlight to revisit, habits, Training, Finance, Nutrition, recipes to cook again, flashcards due, feed to review, pinned items, the notes and study paths changed last (Recent notes), reminders coming up. When no device has made a backup in 30 days, Home says so, with Back up and Later. Cards fold per device; which ones show and their order is one choice for all devices.
+- **Home**: today's journal, in progress and up next, a highlight to revisit, habits, Training, Finance, recipes to cook again, flashcards due, feed to review, pinned items, the notes and study paths changed last (Recent notes), reminders coming up. When no device has made a backup in 30 days, Home says so, with Back up and Later. Cards fold per device; which ones show and their order is one choice for all devices.
 - **Themes**: System, Light, Dark and Sepia per device; **accents** (Plum, Blue, Teal, Green, Amber, Indigo, Crimson, Graphite) shared across devices, with matching tab icons.
 - **Vault & settings**: in three groups. Connections: the vault and sync (with locked notes and filling in saved links), Claude (the key, and a model per feature folded away), Google voices, reminders, the Mac app. The app: appearance and checklists, Home's cards, search. Other: saving from other apps, backup, shortcuts. Longer explanations fold under "How it works"; what can be typed in Search is in the Shortcuts sheet (?).
 - **Robust updates**: parts that load on demand recover gracefully when a new version is deployed while the app is open.
 
-## 20. Reminders
+## 19. Reminders
 
 - **Notifications while the app is closed**, on the iPhone and iPad (the Home Screen app) and the Mac: a fast reaching the length chosen when it started (and halfway, if wanted), a habit not done by its reminder time on days it's still due, a session timer ending on the device that started it, and **your own reminders on notes**. Flashcards never notify and nothing goes on the app's icon: the count of cards due is in the app (sidebar, Home).
 - **A reminder on any page** (notes, saved links, journal days, people, study paths, recipes, topics, chapters): More → **Remind me…** with quick picks (later today, this evening, tomorrow morning, next Monday), a day and time, and a repeat (once, every day, week, month or year). The page shows 🔔 the next time under its title; a one-time reminder that has rung shows **Rang** with **Clear** until you clear it. It's kept in the note (`remind: 2026-12-08T09:00`, `repeat: weekly`), so Obsidian shows it too.
@@ -253,7 +240,7 @@ Always from the device, with its own key, and only when you ask.
 - **Private by design**: each reminder is encrypted on the device for the device it goes to, so the reminders server (your own Cloudflare Worker) and Apple's or Google's push services see only sealed bytes and when to send them.
 - The schedule reaches two weeks ahead and updates itself after a sync or a change (a tick, a fast, a session); a tap on a notification opens the habit or the page.
 
-## 21. The Mac app
+## 20. The Mac app
 
 - **Knowledge Hub for Mac**: the same app in its own window, with a Dock icon and its own menus (⌘N new, ⌘K search, ⌘, settings, Today's journal, Reload, Full screen). It shows the live site, so every update arrives without reinstalling; the vault is entered once, as on the iPhone.
 - **The launcher, from any app**: **⌃⌥Space** (changeable) opens a Spotlight-like box over whatever you're doing, on the screen the pointer is on. It searches the vault like ⌘K (the same rows), and its first row saves the link on the clipboard or in the Safari or Chrome tab in front (optional) to the Inbox. ↩ runs a row, ⌘↩ asks Claude, **⌘K** lists a row's other actions (open the web page, copy as a `[[link]]` or the web address, add the clipboard to the end of a note, pin, ask Claude about it), **⌘Z** undoes what it just did, **Tab** opens the capture form (a link or a note, a topic, a status), `def kot` opens a word to keep as a flashcard, Esc closes, and you're back where you were. ↩ pressed before the rows have caught up with your typing waits for them. A form you were filling in is still there when the launcher opens again. What it saves goes to the vault at once.
@@ -266,7 +253,7 @@ Always from the device, with its own key, and only when you ask.
 - **Bear's window**: no title bar; the window's buttons sit over the top of the sidebar and the window drags by the sidebar, the list's head and the note's top bar.
 - **Small**: about 10 MB, drawn by the same engine as the iPhone and iPad (WebKit).
 
-## 22. Trips
+## 21. Trips
 
 - **Planning a trip**: sidebar → More → Trips, or + → Trip: a name, the dates (optional; an idea has none), the cities and who's coming. Each day of the trip gets its own section. The trip is one Markdown note in `Trips/`, readable and editable in Obsidian, and the Trips page lists the trips under way, coming up, ideas and past ones.
 - **Places**: + Place searches for a place by name, near the trip's places or its first city (place names in English), or takes a pasted Google Maps, Apple Maps or OpenStreetMap link (short `maps.app.goo.gl` links too in the Mac app); a long-press (or right-click) on the map drops a pin and names it from what's there. Each place has a kind (see, eat, drink, shop, do, stay), an optional time and a note, and stays in **Places** until it's put on a day.
@@ -277,7 +264,7 @@ Always from the device, with its own key, and only when you ask.
 - **Packing**: a checklist; add several at once with commas.
 - **Home**: a Trips card with the next trip, its next booking and today's stops while a trip is under way.
 
-## 23. Writing
+## 22. Writing
 
 A course in learning to write, from no experience, for a journal, insight notes and articles (PLAN.md §41; the research behind it is there).
 

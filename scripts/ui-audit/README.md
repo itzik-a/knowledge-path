@@ -10,8 +10,8 @@ in light and dark (Sepia, Graphite and Crimson on a short list). It visits every
   The site's own build never has the hook. The app runs from a `file://` URL because the sandbox can't open a
   local port.
 - **The vault**: `fixture.ts`, made up and dated from today. It has Hebrew and English, a long note, a locked
-  note, saved links with highlights, a roadmap, people, recipes, habits with a running fast, flashcards, the food
-  log and a feed. None of it is my data. Finance uses the PIN 1234 and its own examples.
+  note, saved links with highlights, a roadmap, people, recipes, habits with a running fast, flashcards, some
+  old food log files and a feed. None of it is my data. Finance uses the PIN 1234 and its own examples.
 - **Chrome**: `chrome.ts` drives Chrome over `--remote-debugging-pipe`. It handles touch or mouse input, the
   coarse pointer, an iOS user agent and the safe areas (`Emulation.setSafeAreaInsetsOverride`). To simulate the
   on-screen keyboard it shrinks the viewport by 336px, as iOS does.

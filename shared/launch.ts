@@ -162,7 +162,7 @@ export interface LaunchPreview {
 
 // ── a word first: "buy milk", "remind call mom" ──────────────────────────────
 
-export type Verb = "note" | "journal" | "shop" | "person" | "recipe" | "reminder" | "food" | "link";
+export type Verb = "note" | "journal" | "shop" | "person" | "recipe" | "reminder" | "link";
 
 const VERBS: { verb: Verb; words: string[] }[] = [
   { verb: "note", words: ["note", "new note"] },
@@ -171,7 +171,6 @@ const VERBS: { verb: Verb; words: string[] }[] = [
   { verb: "person", words: ["person", "new person"] },
   { verb: "recipe", words: ["recipe", "new recipe"] },
   { verb: "reminder", words: ["remind", "remind me", "remind me to", "reminder"] },
-  { verb: "food", words: ["ate", "eat", "food", "log food"] },
   { verb: "link", words: ["save", "link"] },
 ];
 

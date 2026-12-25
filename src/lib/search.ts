@@ -46,7 +46,7 @@ export function updateSearch(ix: Index) {
     if (now !== d || (now.body.includes(".svg") && sketchText(now) !== (sketchSeen.get(p) ?? ""))) { ms.discard(p); seen.delete(p); }
   }
   for (const d of ix.docs.values()) {
-    if (d.kind === "hub" || d.kind === "food" || seen.has(d.path)) continue; // the food log is locked and has its own page
+    if (d.kind === "hub" || d.kind === "food" || seen.has(d.path)) continue; // what's left of the food log is private
     const sk = sketchText(d);
     if (sk) sketchSeen.set(d.path, sk); else sketchSeen.delete(d.path);
     ms.add(row(d, ix));

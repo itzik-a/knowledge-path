@@ -51,9 +51,6 @@ const Finance = lazyPart(() => import("./finance/Finance"));
 const PdfReader = lazyPart(() => import("./components/PdfReader").then((m) => ({ default: m.PdfReader })));
 const EpubReader = lazyPart(() => import("./components/EpubReader").then((m) => ({ default: m.EpubReader })));
 const SitDock = lazyPart(() => import("./components/SitMode").then((m) => ({ default: m.SitDock })));
-const Nutrition = lazyPart(() => import("./views/Nutrition"));
-const NutritionSheets = lazyPart(() => import("./components/nutrition/sheets").then((m) => ({ default: m.NutritionSheets })));
-const NUTRITION_SHEETS = new Set(["foodAdd", "foodLine", "foodPick", "foodMe", "myFood"]);
 import { TopicSheet } from "./components/TopicSheet";
 import { docHref, readHash, tagHref, type Route } from "./lib/route";
 import { NoteLockSheet, NotesGate } from "./components/NoteLock";
@@ -317,7 +314,6 @@ function Shell() {
           : route.view === "people" ? <People />
           : route.view === "shopping" ? <Shopping />
           : route.view === "books" ? <Books sub={route.sub} />
-          : route.view === "nutrition" ? <Boundary><Suspense fallback={null}><Nutrition sub={route.sub} /></Suspense></Boundary>
           : route.view === "writing" ? <Writing sub={route.sub} />
           : route.view === "review" ? <Review of={route.params.get("of") ?? undefined} />
           : route.view === "reminders" ? <RemindersPage />
@@ -375,7 +371,6 @@ function Shell() {
           {sheet?.kind === "file" && <FileViewer key={sheet.path} path={sheet.path} note={sheet.note} onClose={closeSheetReq} />}
           {sheet?.kind === "image" && <ImageViewer key={sheet.target} target={sheet.target} note={sheet.note} alt={sheet.alt} onClose={closeSheetReq} />}
           {sheet?.kind === "sketch" && <SketchSheet key={sheet.path ?? "new"} path={sheet.path} note={sheet.note} onClose={closeSheetReq} />}
-          {sheet && NUTRITION_SHEETS.has(sheet.kind) && <NutritionSheets sheet={sheet} onClose={closeSheetReq} />}
         </Suspense>
       </Boundary>
       <Boundary quiet><ListenDock /></Boundary>

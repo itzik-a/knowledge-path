@@ -20,7 +20,7 @@ Vite + React 19 + TypeScript. Node 22 (`.nvmrc`). On this Mac `npm start` runs `
 | [docs/feed.md](docs/feed.md) | The feed: `shared/feed.ts`, `feed/`, `src/state/feed.ts`, `src/jobs/feed.ts`, `views/{Feed,FeedSettings}.tsx` |
 | [docs/claude.md](docs/claude.md) | Claude in the app: `src/lib/claude.ts`, `src/state/{explain,vaultask}.ts`, Ask the vault, Explain (features with their own file keep their part there) |
 | [docs/organising.md](docs/organising.md) | People, paths, links between things, pins: `shared/{people,mentions,graph,periods,roadmap}.ts`, select mode, pins, the sidebar, Home cards |
-| [docs/daily.md](docs/daily.md) | Habits, recipes, nutrition, trips, reminders: `shared/{habits,recipes,shopping,nutrition,nutrients,dri,trips,reminders,webpush}.ts` and their views |
+| [docs/daily.md](docs/daily.md) | Habits, recipes, trips, reminders: `shared/{habits,recipes,shopping,trips,reminders,webpush}.ts` and their views |
 | [docs/cards-words-writing.md](docs/cards-words-writing.md) | Flashcards, words, Writing: `shared/{cards,cardmaker,words,writing,reflect,seeds,essay,drills,coach}.ts`, `views/{Review,Writing}.tsx` |
 | [docs/training.md](docs/training.md) | Training and the watch: `src/workout/`, `watch/` |
 | [docs/finance.md](docs/finance.md) | Finance: `src/finance/` |

@@ -15,7 +15,6 @@ const TYPE_TO_ADD: [string, string][] = [
   ["j a line for today", "adds it to today's journal"],
   ["note An idea", "a new note in the Inbox"],
   ["remind me to call", "a reminder (its time next)"],
-  ["ate 2 eggs", "the food log's Add, filled in"],
   ["person Rudolf Steiner", "a person's page"],
   ["recipe Shakshuka", "a new recipe"],
 ];

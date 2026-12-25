@@ -1,12 +1,12 @@
 /* Hash routes:
    #home · #ask[?q=…&topic=<id>] (Ask the vault) · #reminders · #topics · #topics/<topic id> · #library · #notes · #notes/journal · #notes/tags · #notes/graph[?of=<path>] · #inbox · #paths · #people · #habits · #recipes · #trips · #shopping · #books[/want|/read|/kindle] · #review · #more (the iPhone's More tab) · #writing[/course|/pieces|/seeds|/progress] · #tag/<tag>
-   #train[/…] (Training: src/workout/nav.ts) · #finance[/…] (Finance: src/finance/nav.ts) · #nutrition[/<date>] (the food log)
+   #train[/…] (Training: src/workout/nav.ts) · #finance[/…] (Finance: src/finance/nav.ts)
    #doc/<vault path> (a resource, note, journal entry, study path, habit, recipe or trip)
    #capture?url=…&title=…&text=… (from the iOS Shortcut or the Mac bookmarklet) */
 import { whole } from "../../shared/vault.ts";
 
-export type View = "home" | "ask" | "reminders" | "topics" | "library" | "notes" | "inbox" | "paths" | "people" | "habits" | "recipes" | "trips" | "shopping" | "books" | "nutrition" | "review" | "writing" | "train" | "finance" | "tag" | "doc" | "capture" | "more";
-const VIEWS: View[] = ["home", "ask", "reminders", "topics", "library", "notes", "inbox", "paths", "people", "habits", "recipes", "trips", "shopping", "books", "nutrition", "review", "writing", "train", "finance", "tag", "doc", "capture", "more"];
+export type View = "home" | "ask" | "reminders" | "topics" | "library" | "notes" | "inbox" | "paths" | "people" | "habits" | "recipes" | "trips" | "shopping" | "books" | "review" | "writing" | "train" | "finance" | "tag" | "doc" | "capture" | "more";
+const VIEWS: View[] = ["home", "ask", "reminders", "topics", "library", "notes", "inbox", "paths", "people", "habits", "recipes", "trips", "shopping", "books", "review", "writing", "train", "finance", "tag", "doc", "capture", "more"];
 
 export interface Route { view: View; sub?: string; params: URLSearchParams }
 

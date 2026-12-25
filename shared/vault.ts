@@ -44,7 +44,8 @@ export function kindOf(path: string): Kind {
   if (top === FOLDER.people && path.split("/").length === 2) return "person";
   if (top === FOLDER.books && path.split("/").length === 3) return "chapter";
   if (top === FOLDER.journal && JOURNAL_RE.test(basename(path))) return "journal";
-  // the food log (PLAN.md §15): a day's note, and Me.md (targets, supplements); not notes, so locking keeps their names
+  // what's left of the food log (removed, PLAN.md §59): a day's note, and Me.md. Its own kind so it shows nowhere and
+  // Claude never reads it
   if (top === FOLDER.nutrition && (path === `${FOLDER.nutrition}/Me.md` || /^Nutrition\/\d{4}\/\d{4}-\d{2}-\d{2}\.md$/.test(path))) return "food";
   return "note";
 }

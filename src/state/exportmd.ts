@@ -3,7 +3,7 @@
    in Obsidian). Export backup (Backup and more): the same files as one .json, which Import backup puts back. Locked
    notes and their sketches go in locked, as GitHub kept them (Meld Encrypt's format: Obsidian with that plugin opens
    them with the passphrase); a locked note this device can't seal (no passphrase here, and it isn't sealed already) is
-   left out and counted. The food log goes in locked too, also when it isn't locked here (PLAN.md §58). Everything else is plain text: the file is as private as where it's kept. PDFs and other files
+   left out and counted. What's left of the food log goes in locked too, also when it isn't locked here (PLAN.md §59). Everything else is plain text: the file is as private as where it's kept. PDFs and other files
    only in the .zip, when asked; attached files (Attachments/*.enc) are encrypted already. */
 import { isPrivate, isSealed, makeCodec } from "../../shared/private.ts";
 import { isSynced, kindOf, setFrontmatter } from "../../shared/vault.ts";
@@ -20,14 +20,14 @@ export const EXPORT_TOP = "Knowledge Hub";
 
 /** The food log leaves the vault's encryption here, so it goes out locked like a note. */
 const toLock = (path: string, text: string) => (kindOf(path) === "food" && !isPrivate(text) ? setFrontmatter(text, { private: true }) : text);
-/** Such a day coming back: as the food log is kept here. */
+/** Such a day coming back: as it's kept here. */
 const asKept = (path: string, text: string) => (kindOf(path) === "food" && foodOpen() && isPrivate(text) && !isSealed(text) ? setFrontmatter(text, { private: undefined }) : text);
 
 export interface Exported { file: File; files: number; locked: number; left: string[] }
 
 /** Every file as it may leave this device: the locked ones sealed, and without those that can't be. */
 async function outgoing(): Promise<{ texts: { path: string; text: string }[]; locked: number; left: string[] }> {
-  if (notesLocked()) throw new Error("Open your locked notes first: they go in encrypted, and so does the food log.");
+  if (notesLocked()) throw new Error("Open your locked notes first: they go in encrypted.");
   const sketches = lockedSketches();
   const codec = makeCodec(getPassphrase, (p) => sketches.has(p));
   const texts: { path: string; text: string }[] = [];

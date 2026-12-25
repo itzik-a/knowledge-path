@@ -77,10 +77,9 @@ async function typePin(c: Ctx, pin: string, within = "body") {
   await c.p.type(pin); await sleep(150);
   return true;
 }
-/** Turning it on, up to choosing the PIN; the food log left as it is. */
+/** Turning it on, up to choosing the PIN. */
 async function notelockTo(c: Ctx) {
   await sheet({ kind: "noteLock" })(c);
-  await c.p.eval(`document.querySelector("dialog[open] [role=switch]")?.click()`); await sleep(150);
   if (!(await c.p.tapText("Go on", "dialog[open]"))) return c.fail("No Go on");
   await sleep(250);
   await c.p.eval(`document.querySelector("dialog[open] input[type=password]").focus()`);
@@ -343,8 +342,6 @@ export const SCREENS: Screen[] = [
     if (!(await p.eval(`!!document.querySelector("li.hl-flash")`))) fail("The highlight isn't marked on the page");
   } },
   { id: "books-kindle", name: "Books, from the Kindle bookmarklet (a preview)", hash: "#books/kindle", steps: async ({ p }) => { await p.eval(`__audit.booksPreview()`); await sleep(600); } },
-  { id: "nutrition", name: "Nutrition (today)", hash: "#nutrition", bottom: true },
-  { id: "nutrition-week", name: "Nutrition (7 days)", hash: "#nutrition", steps: async ({ p, fail }) => { if (!(await p.tapText("7 days"))) fail("No 7 days switch"); await sleep(500); } },
   { id: "review", name: "Flashcards", hash: "#review", core: true },
   // ── writing (PLAN.md §41) ──
   { id: "writing", name: "Writing: this week (week 4)", hash: "#writing" },
@@ -1498,6 +1495,16 @@ export const SCREENS: Screen[] = [
     await c.p.eval(`[...document.querySelectorAll("dialog[open] button")].find((b) => /Save the backup/.test(b.innerText)).scrollIntoView({ block: "center" })`); await sleep(300);
     if (!/\d+ files, \d+ of them locked/.test(await c.p.eval<string>(`document.querySelector("dialog[open]").innerText`))) c.fail("It doesn't say how many are locked in it");
   } },
+  { id: "settings-old-food", name: "Settings → Backup and more, the old food log deleted", hash: "#home", steps: async (c) => {
+    await sheet({ kind: "data", section: "more" })(c); await sleep(300);
+    const said = () => c.p.eval<boolean>(`/still in your vault/.test(document.body.innerText)`);
+    if (!(await said())) return c.fail("It doesn't say the food log's files are still there");
+    if (!(await c.p.tapText("Delete them", "dialog[open]"))) return c.fail("No Delete them");
+    await sleep(400);
+    if (!(await c.p.tapText("Delete it"))) return c.fail("It didn't ask first");
+    await sleep(500);
+    if (await said()) c.fail("The line stayed after deleting");
+  } },
   // ── the PIN lock (PLAN.md §58) ──
   { id: "note-pin", name: "A locked note, locked with the PIN", hash: doc("Notes/Locked thoughts.md"), core: true, steps: async (c) => {
     await pinLock(c, true);
@@ -1554,7 +1561,6 @@ export const SCREENS: Screen[] = [
     await pinLock(c, true); await sleep(300);
     if (await c.p.eval<boolean>(`/Private things/.test(document.body.innerText)`)) c.fail("A locked note's text shows in the list");
   } },
-  { id: "nutrition-pin", name: "Nutrition, the food log locked with the notes", hash: "#nutrition", steps: async (c) => { await pinLock(c, true); await sleep(500); } },
   { id: "sh-capture-pin", name: "A new locked note while they're locked", hash: "#home", steps: async (c) => {
     await pinLock(c, true);
     await sheet({ kind: "capture", init: { text: "A thought to lock" } })(c);
@@ -1702,8 +1708,6 @@ export const SCREENS: Screen[] = [
   { id: "sh-period", name: "Period", hash: doc("Resources/Citizens.md"), steps: sheet({ kind: "period", path: "Resources/Citizens.md" }) },
   { id: "link-period", name: "A saved link with a period", hash: doc("Resources/Citizens.md") },
   { id: "sh-remind", name: "Reminder", hash: doc("Notes/Remind me.md"), steps: sheet({ kind: "remind", path: "Notes/Remind me.md" }) },
-  { id: "sh-food-add", name: "Add food", hash: "#nutrition", steps: ({ today, ...c }) => sheet({ kind: "foodAdd", date: today })({ today, ...c }) },
-  { id: "sh-food-me", name: "Targets & supplements", hash: "#nutrition", steps: sheet({ kind: "foodMe" }) },
   { id: "sh-claude-key", name: "Claude key", hash: "#home", steps: sheet({ kind: "claudeKey" }) },
   { id: "sh-mentions", name: "Find links in this note", hash: doc("Notes/Long note.md"), steps: sheet({ kind: "mentions", path: "Notes/Long note.md" }) },
   { id: "sh-recipe-ask", name: "Ask Claude for a recipe", hash: "#recipes", steps: sheet({ kind: "recipeAsk" }) },

@@ -22,6 +22,7 @@ import { openSheet } from "../lib/sheets";
 import { showToast } from "../lib/toast";
 import { removeSuggestions, suggestionCount } from "../state/actions";
 import { clearAll } from "../state/db";
+import { deleteFoodLog, foodFiles } from "../state/foodlog";
 import { allRecords, readFile, useIndex, useVault } from "../state/store";
 import { useSyncStatus, type SyncStatus } from "../state/sync";
 import { IconBook, IconCloud, IconCloudOff, IconListen, IconBack, IconBell, IconDownload, IconGrip, IconHome, IconLaptop, IconNext, IconRefresh, IconSearch, IconSliders, IconSpark } from "./Icons";
@@ -358,6 +359,7 @@ function CaptureSection() {
 function MoreSection() {
   useVault();
   const n = suggestionCount();
+  const food = foodFiles().length;
   return (
     <section className="dlg-section" aria-labelledby="more-title">
       <h3 id="more-title">Backup and more</h3>
@@ -366,6 +368,14 @@ function MoreSection() {
         <div className="row-between">
           <span className="small">{n} starter suggestions you haven't touched</span>
           <button type="button" className="btn ghost sm" onClick={() => void removeSuggestions()}>Delete them</button>
+        </div>
+      )}
+      {food > 0 && (
+        <div className="row-between">
+          <span className="small">The food log is gone from the app, but {food === 1 ? "one file" : `${food} files`} of it {food === 1 ? "is" : "are"} still in your vault.</span>
+          <button type="button" className="btn ghost sm" onClick={async () => {
+            if (await confirmAsk({ title: "Delete the old food log?", body: "What you logged, your targets and your own foods go from every device. The sync service can bring them back for 90 days.", ok: "Delete it" })) deleteFoodLog();
+          }}>Delete them</button>
         </div>
       )}
       <JsonBackup />

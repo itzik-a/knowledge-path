@@ -6,7 +6,7 @@ import { openSheet } from "../lib/sheets";
 import { useSettings } from "../state/settings";
 import { Field, How, Select, Sheet, closeSheet } from "./ui";
 
-const USES = "Ask questions about everything in the vault, Explain on a selected passage, flashcards Claude writes from a page, Ask Claude for a recipe, in Nutrition the estimate of a meal described in words and looking up a food's label (a photo, or the web), and turning handwriting in sketches into text";
+const USES = "Ask questions about everything in the vault, Explain on a selected passage, flashcards Claude writes from a page, Ask Claude for a recipe, and turning handwriting in sketches into text";
 
 export function ClaudeKeySheet({ onClose }: { onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -34,7 +34,6 @@ export function ClaudeKeySheet({ onClose }: { onClose: () => void }) {
 const GROUPS: { title: string; ids: ClaudeFeature[] }[] = [
   { title: "Reading and asking", ids: ["ask", "note", "explain", "summary", "cards", "words"] },
   { title: "Making things", ids: ["profile", "explore", "roadmap", "recipe", "recipePage"] },
-  { title: "Food", ids: ["estimate", "food"] },
   { title: "Tools", ids: ["handwriting", "clip"] },
 ];
 

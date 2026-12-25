@@ -65,7 +65,7 @@ function shown(kind: NodeKind, s: GraphShow): boolean {
     case "habit": case "recipe": case "trip": case "path": return s.other;
     case "tag": return s.tags;
     case "missing": return s.missing;
-    case "food": return false; // the food log is private (locked) and links nothing
+    case "food": return false; // what's left of the food log: private
   }
 }
 

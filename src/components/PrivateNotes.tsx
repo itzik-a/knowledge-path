@@ -13,7 +13,7 @@ import { useImagesVersion } from "../state/images";
 import { kindOf } from "../../shared/vault.ts";
 import { useIndex } from "../state/store";
 import { IconLock } from "./Icons";
-import { FoodLockLine, NoteLockSettings, NotePin } from "./NoteLock";
+import { NoteLockSettings, NotePin } from "./NoteLock";
 import { Sheet } from "./ui";
 
 /** `then`: a note to make private once the passphrase is set. */
@@ -65,7 +65,6 @@ export function PrivateForm({ then }: { then?: string }) {
         )}
         <LockedFiles />
         <LeftOpen />
-        <FoodLockLine />
         {pinLock === "open" ? <NoteLockSettings /> : (
           <div className="row-between">
             <span className="small">A PIN or Face ID can keep them locked on this device too.</span>

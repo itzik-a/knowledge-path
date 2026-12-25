@@ -10,11 +10,10 @@ import {
 import { openSheet } from "../lib/sheets";
 import { showToast } from "../lib/toast";
 import { lastBackup } from "../state/backup";
-import { foodLocked, foodOpen, openFoodLog } from "../state/foodlog";
 import { dropHeld, lockNotes, setPrivate, turnOffNoteLock, turnOnNoteLock, unlockByFace, unlockByPassphrase, unlockByPin, useNotesGate } from "../state/privacy";
 import { useVault } from "../state/store";
 import { IconLock } from "./Icons";
-import { Sheet, Switch } from "./ui";
+import { Sheet } from "./ui";
 
 const msg = (e: unknown) => (e as Error)?.message || String(e);
 /** What this device calls it (a Mac has Touch ID, an iPhone nearly always Face ID, an iPad one or the other). */
@@ -139,7 +138,7 @@ function ChoosePin({ pass, ok, intro, onDone, onPin }: { pass?: string; ok: stri
   );
 }
 
-/** Turning the PIN lock on: a backup first, the food log, the passphrase, the PIN, then Face ID. */
+/** Turning the PIN lock on: a backup first, the passphrase, the PIN, then Face ID. */
 export function NoteLockSheet({ pass: typed, then, onClose: close }: { pass?: string; then?: string; onClose: () => void }) {
   useVault();
   /** a new PIN for a forgotten one: the lock is on, and the notes are open */
@@ -148,11 +147,8 @@ export function NoteLockSheet({ pass: typed, then, onClose: close }: { pass?: st
   const [pass, setPass] = useState(typed ?? "");
   const onClose = () => { close(); if (then) void setPrivate(then, true); };
   const [pin, setPin] = useState("");
-  const food = foodLocked();
-  const [openFood, setOpenFood] = useState(true);
   const last = lastBackup();
   const fresh = Date.now() - last < 86_400_000;
-  const askFood = food.files > 0 && !foodOpen();
   return (
     <Sheet title="PIN lock" onClose={onClose}>
       {step === "before" && (
@@ -163,12 +159,6 @@ export function NoteLockSheet({ pass: typed, then, onClose: close }: { pass?: st
             <span className="small"><b>Make a backup first.</b> {last ? `The last one: ${ago(last)}.` : "There's none yet."}</span>
             {!fresh && <button type="button" className="btn sm" onClick={() => openSheet({ kind: "data", section: "backup" })}>Back up</button>}
           </div>
-          {askFood && (
-            <>
-              <label className="row-between small"><span>Leave the food log out of it</span><Switch on={openFood} onChange={setOpenFood} label="Leave the food log out of it" /></label>
-              <p className="muted small">It's encrypted like a locked note now, so logging lunch would need the PIN. Left out, it's encrypted like the rest of your vault, on all your devices; exports still lock it.</p>
-            </>
-          )}
           <div className="dlg-actions"><button type="button" className="btn primary" onClick={() => setStep("pass")}>{fresh ? "Go on" : "Go on without a new backup"}</button></div>
         </>
       )}
@@ -181,7 +171,7 @@ export function NoteLockSheet({ pass: typed, then, onClose: close }: { pass?: st
       )}
       {step === "pin" && (
         <>
-          <ChoosePin pass={pass} ok={again ? "Set the new PIN" : "Turn it on"} intro={again ? "Your locked notes are open. Choose a new PIN for this device." : undefined} onDone={(p) => { if (askFood && openFood && !again) openFoodLog(false); setPass(""); setPin(p); setStep("done"); }} />
+          <ChoosePin pass={pass} ok={again ? "Set the new PIN" : "Turn it on"} intro={again ? "Your locked notes are open. Choose a new PIN for this device." : undefined} onDone={(p) => { setPass(""); setPin(p); setStep("done"); }} />
           {!typed && <button type="button" className="text-btn small" onClick={() => setStep("pass")}>Change the passphrase I typed</button>}
         </>
       )}
@@ -274,21 +264,6 @@ export function NoteLockSettings() {
           <button className="btn danger" type="submit" disabled={!validPin(old) || busy}>{busy ? "Turning it off…" : "Turn the PIN lock off"}</button>
         </form>
       )}
-    </div>
-  );
-}
-
-/** The food log's second encryption, where it still has one. */
-export function FoodLockLine() {
-  useVault();
-  const f = foodLocked();
-  if (!f.files || foodOpen()) return null;
-  return (
-    <div className="row-between">
-      <span className="small">Your food log is encrypted like a locked note too, inside your encrypted vault.</span>
-      <button type="button" className="btn ghost sm" disabled={!!f.sealed} onClick={async () => {
-        if (await confirmAsk({ title: "Encrypt the food log like the rest of your vault?", body: "It then needs no passphrase or PIN of its own, on any of your devices. The sync service still sees only encrypted text, and exports still lock it.", ok: "Do that", danger: false })) openFoodLog();
-      }}>Leave it out</button>
     </div>
   );
 }

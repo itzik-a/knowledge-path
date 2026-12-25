@@ -1,5 +1,5 @@
 /* Claude from this device (PLAN.md §16, §21): one key per device for every feature that asks Claude (Ask the vault,
-   /ask in a note, Explain, link summaries, profiles, Explore, roadmaps, flashcards, recipes, Nutrition's estimate and food lookup,
+   /ask in a note, Explain, link summaries, profiles, Explore, roadmaps, flashcards, recipes,
    handwriting), kept on this device only (sealed, src/lib/secrets.ts), never in the vault, so what's sent goes from here
    to Anthropic and nowhere else (the enricher never calls Claude). The SDK is loaded the first time
    it's used. Which model each feature uses is one choice for all devices (`claudeModels` in `.hub/settings.json`, only
@@ -36,7 +36,7 @@ export const MODELS: { id: string; label: string; name: string; hint: string }[]
   { id: SONNET, label: "Sonnet", name: "Claude Sonnet", hint: "better answers, about 20× Haiku" },
   { id: OPUS, label: "Opus", name: "Claude Opus", hint: "the most capable, about 2× Sonnet" },
 ];
-export type ClaudeFeature = "ask" | "note" | "explain" | "summary" | "profile" | "explore" | "roadmap" | "cards" | "recipe" | "recipePage" | "estimate" | "food" | "handwriting" | "words" | "clip" | "trips" | "link" | "fetch" | "coach";
+export type ClaudeFeature = "ask" | "note" | "explain" | "summary" | "profile" | "explore" | "roadmap" | "cards" | "recipe" | "recipePage" | "handwriting" | "words" | "clip" | "trips" | "link" | "fetch" | "coach";
 export const FEATURES: { id: ClaudeFeature; label: string }[] = [
   { id: "ask", label: "Ask the vault" },
   { id: "note", label: "Ask about a note" },
@@ -50,8 +50,6 @@ export const FEATURES: { id: ClaudeFeature; label: string }[] = [
   { id: "cards", label: "Flashcards" },
   { id: "recipe", label: "Recipes" },
   { id: "recipePage", label: "Recipe from a page" },
-  { id: "estimate", label: "Meal estimate" },
-  { id: "food", label: "Food lookup" },
   { id: "handwriting", label: "Handwriting" },
   { id: "words", label: "Words" },
   { id: "clip", label: "Clipboard" },
@@ -60,7 +58,7 @@ export const FEATURES: { id: ClaudeFeature; label: string }[] = [
 ];
 const DEFAULT_MODEL: Record<ClaudeFeature, string> = {
   ask: SONNET, note: SONNET, cards: HAIKU, explain: SONNET, summary: HAIKU, profile: OPUS, explore: OPUS, roadmap: OPUS,
-  recipe: SONNET, recipePage: HAIKU, estimate: HAIKU, food: SONNET, handwriting: HAIKU, words: HAIKU, clip: HAIKU, trips: SONNET,
+  recipe: SONNET, recipePage: HAIKU, handwriting: HAIKU, words: HAIKU, clip: HAIKU, trips: SONNET,
   link: SONNET, fetch: HAIKU, coach: SONNET,
 };
 

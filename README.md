@@ -4,7 +4,7 @@ My knowledge hub: topics of interest, the material I collect for each (articles,
 
 - Installable web app for iPhone and Mac: https://minervault-hub.pages.dev/
 - The data is Markdown files (the vault), which also open in Obsidian through Export as Markdown. They sync through my own service, [hub-sync](https://github.com/itzik-a/hub-sync) on Cloudflare (PLAN.md §43): it keeps only sealed files (encrypted on each device with a key my passphrase opens), sends changes to open devices within seconds, keeps versions for 90 days and signs in with passkeys. The app fills in saved links and recipes, fetches books and reads the feed's sources itself, reading pages through the service.
-- Claude is asked from each device with its own key (Vault & settings → Claude): Ask the vault, /ask, Explain, link summaries, profiles, Explore, flashcards, recipes, Nutrition, handwriting.
+- Claude is asked from each device with its own key (Vault & settings → Claude): Ask the vault, /ask, Explain, link summaries, profiles, Explore, flashcards, recipes, handwriting.
 - Reminders (fasts, habits, the session timer, and your own on any note) come by Web Push from a small Cloudflare Worker in its own private repo, `itzik-a/push-worker` (its README has the one-time setup); then Vault & settings → Reminders on each device.
 
 ## The Mac app

@@ -270,7 +270,7 @@ export function buildIndex(docs: Map<string, Doc>): Index {
   const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => { const a = m.get(k); if (a) { if (!a.includes(v)) a.push(v); } else m.set(k, [v]); };
 
   for (const d of docs.values()) {
-    // the food log is locked and has its own page: its links and tags don't show it anywhere else
+    // what's left of the food log (PLAN.md §59) is private: its links and tags don't show it anywhere
     if (d.kind === "hub" || d.kind === "food") continue;
     for (const l of d.links) {
       const p = resolve(ix, l.target, d.path);

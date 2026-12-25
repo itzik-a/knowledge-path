@@ -22,7 +22,6 @@ import { closeSheetReq, currentSheet, openSheet } from "../lib/sheets";
 import { showToast } from "../lib/toast";
 import { sheetHolds } from "../lib/unsaved";
 import { loadAll, type FileRec } from "./db";
-import { sweepFoodLog } from "./foodlog";
 import { allRecords, allSaved, flush, getRecord, isLocked, markDirty, readFile, renameFile, replaceTexts, saveAgain, sealOnDisk, taken, writeFile } from "./store";
 import { lockedSketches, sketchesOf } from "./sketches";
 import { syncNow, whenIdle } from "./sync";
@@ -222,7 +221,6 @@ async function openNotes(pass: string) {
   opened();
   if (plain.length) await saveAgain(plain);
   forgetAttachments();
-  sweepFoodLog();
   void syncNow();
 }
 export const unlockByPin = async (pin: string) => openNotes(await passByPin(pin));

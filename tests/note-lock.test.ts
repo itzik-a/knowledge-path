@@ -265,18 +265,19 @@ describe("changing and turning off", () => {
   });
 });
 
-describe("the food log", () => {
-  const day = "Nutrition/2026/2026-12-25.md";
-  it("changes only when asked, then needs no PIN, and Undo locks it again", async () => {
-    const { s, privacy } = await start(...FILES(), rec({ path: day, content: "---\nprivate: true\n---\n## Lunch\n- 100 g tofu\n", baseSha: "f.1" }));
+describe("what's left of the food log", () => {
+  it("goes only when asked, and Undo brings it back", async () => {
+    const day = "Nutrition/2026/2026-12-25.md", me = "Nutrition/Me.md", foods = ".hub/nutrition/foods.json";
+    const locked = (path: string, sha: string) => rec({ path, content: "---\nprivate: true\n---\n## Lunch\n- 100 g tofu\n", baseSha: sha });
+    const { s, privacy } = await start(...FILES(), locked(day, "f.1"), locked(me, "f.2"), rec({ path: foods, content: "{}", baseSha: "f.3" }));
     const food = await import("../src/state/foodlog");
-    expect(food.sweepFoodLog()).toEqual([]);
-    expect(food.foodLocked()).toEqual({ files: 1, sealed: 0 });
-    food.openFoodLog();
-    expect(s.readFile(day)).toBe("## Lunch\n- 100 g tofu\n");
-    expect(food.blankFood()).toBe("");
     await privacy.turnOnNoteLock(PASS, PIN);
-    const b = await open();
-    expect(b.s.readFile(day)).toContain("tofu");
+    expect(food.foodFiles().sort()).toEqual([foods, day, me].sort());
+    const undo = food.deleteFoodLog();
+    expect(food.foodFiles()).toEqual([]);
+    expect(s.readFile("Notes/Locked 0a1b2c3d.md")).toContain("SECRET");
+    undo();
+    expect(s.readFile(day)).toContain("tofu");
+    expect(food.foodFiles()).toHaveLength(3);
   });
 });

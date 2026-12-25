@@ -1,40 +1,20 @@
-/* The food log's encryption (PLAN.md §58). Its files (Nutrition/) were made locked, like a locked note: encrypted with the
-   passphrase inside a vault that's already encrypted. `openFoodLog` ends that, on every device, once I ask for it, so
-   logging lunch needs no PIN. Plain exports keep the food log locked either way (src/state/exportmd.ts). */
-import { isPrivate, isSealed } from "../../shared/private.ts";
-import { kindOf, setFrontmatter } from "../../shared/vault.ts";
+/* What's left of the food log (removed 2026-12-25, PLAN.md §59): its files, if there are any, stay in the vault
+   (Nutrition/, and .hub/nutrition/), out of the notes, search and what Claude may read, until I delete them.
+   Plain exports lock them either way (src/state/exportmd.ts). */
+import { kindOf } from "../../shared/vault.ts";
 import { showToast } from "../lib/toast";
-import { readSettings, writeSetting } from "./settings";
-import { allRecords, readFile, unstamped, writeFiles } from "./store";
+import { readSettings } from "./settings";
+import { allRecords, removeFiles } from "./store";
 
-const LOCKED = setFrontmatter("", { private: true });
-/** The setting (synced): the food log is kept with the vault's encryption alone. */
-const OPEN = "foodOpen";
-export const foodOpen = (s = readSettings()) => s[OPEN] === true;
-/** What a new day (or Me.md) starts from. */
-export const blankFood = () => (foodOpen() ? "" : LOCKED);
-const unlocked = (text: string) => setFrontmatter(text, { private: undefined });
+/** A setting from when it was used: its files are kept with the vault's encryption alone, not locked like a note. */
+export const foodOpen = () => readSettings().foodOpen === true;
 
-const foodFiles = () => allRecords().filter((r) => !r.deleted && kindOf(r.path) === "food");
-/** The log's files locked like a note, and how many of those can't be read here now. */
-export function foodLocked(): { files: number; sealed: number } {
-  const all = foodFiles().filter((r) => isPrivate(r.content));
-  return { files: all.length, sealed: all.filter((r) => isSealed(r.content)).length };
-}
-/** Take the second encryption off what can be read here. After `openFoodLog`, also for a day that a device with an
-    older version made since. */
-export function sweepFoodLog(): string[] {
-  if (!foodOpen()) return [];
-  const todo = foodFiles().filter((r) => isPrivate(r.content) && !isSealed(r.content));
-  if (todo.length) unstamped(() => writeFiles(todo.map((r) => ({ path: r.path, content: unlocked(r.content) }))));
-  return todo.map((r) => r.path);
-}
-/** From now on the food log is only as encrypted as the rest of the vault, on every device. */
-export function openFoodLog(toast = true) {
-  writeSetting(OPEN, true);
-  const done = sweepFoodLog();
-  if (toast) showToast("The food log is encrypted like the rest of your vault", { label: "Undo", run: () => {
-    writeSetting(OPEN, undefined);
-    unstamped(() => writeFiles(done.flatMap((path) => { const c = readFile(path); return c == null ? [] : [{ path, content: setFrontmatter(c, { private: true }) }]; })));
-  } });
+/** Its files still in the vault. */
+export const foodFiles = () => allRecords().filter((r) => !r.deleted && (kindOf(r.path) === "food" || r.path.startsWith(".hub/nutrition/"))).map((r) => r.path);
+
+/** All of them; the returned function (the toast's Undo) puts them back. */
+export function deleteFoodLog(): () => void {
+  const undo = removeFiles(foodFiles());
+  showToast("The old food log is deleted", { label: "Undo", run: undo });
+  return undo;
 }

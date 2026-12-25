@@ -2,7 +2,7 @@
    from this device with its own Claude key, the model for "Roadmaps" (Opus 5.5 by default, effort high), with web
    search so new titles are real, as a job (src/state/claudeJobs.ts) the page can be left during. The answers and the
    draft go to `.hub/roadmap/<topic>.json`, so every device shows the draft until it's made into the path or thrown away. */
-import { lastJson } from "../../shared/food-lookup.ts";
+import { lastJson } from "../../shared/last-json.ts";
 import {
   makeRoadmap, prefsOf, roadmapContext, roadmapPath, roadmapPrompt, tidyDraft, ROADMAP_SYSTEM, type RoadmapFile, type RoadmapPrefs,
 } from "../../shared/roadmap.ts";

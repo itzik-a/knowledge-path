@@ -450,7 +450,7 @@ Status 2026-11-29: 48 built (the note's format, the merge, the page and the shee
 - Manga in the same way (`Manga.md`, chapters instead of episodes; AniList has manga too).
 - Rewatches (a `×2` part on a Watched line).
 
-## 15. Nutrition (planned and built 2026-11-29)
+## 15. Nutrition (planned and built 2026-11-29, removed 2026-12-25: §59)
 
 Log what I eat, a whole meal or a part of one ("100 g tofu"), and see what it adds up to: calories and protein against my target, and every vitamin and mineral against the recommended daily intake. The log is plain Markdown, one note per day, **locked** (encrypted like locked notes).
 
@@ -1662,3 +1662,14 @@ Asked by the user, who asked what locking a note adds when the whole vault is en
 228. **Face ID and Touch ID** in the browser and the Home Screen app: a passkey's PRF output. Touch ID in the Mac app is not built (its window has no passkeys).
 
 **Found while testing**: an interrupted turning on left a note that had been deleted, and not synced yet, readable; the new PIN after a forgotten one was never asked for. Both fixed. **Not tried yet**: Face ID on a real iPhone or iPad, Touch ID on a real Mac (tested with Chrome's made-up passkey device), and the lock in the Mac app itself. An older readable copy can stay in the browser's own database files until it tidies them.
+
+## 59. No more food log (2026-12-25)
+
+**Asked by the user**: remove the nutrition and food tracking; it isn't used.
+
+- **Removed**: the Nutrition page, its Home card and sidebar link, a recipe's Nutrition per serving card, the launcher's "ate 2 eggs", the food database (USDA, 1.8 MB) and the script that made it, the targets, Open Food Facts, Claude's meal estimate and label lookup with their model choices, and the food log's own question when the PIN lock is turned on.
+- **Kept**: recipes, the shopping list, and fasting in Habits. `Nutrition/` files stay their own kind: never in the notes, search, the graph or what Claude may read, and locked in exports.
+- **What was logged** stays in the vault until I delete it: Vault & settings → Backup and more says how many files there are, with Delete them (asked first, with Undo; it goes from every device).
+
+### Milestone (229)
+229. **The removal**, `deleteFoodLog` (`src/state/foodlog.ts`), `lastJson` moved to `shared/last-json.ts` (roadmaps and trips use it); audit screen `settings-old-food`.

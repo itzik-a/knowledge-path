@@ -1,6 +1,6 @@
 /* Claude's "How do I get there?" (PLAN.md §34): from this device with its own key only, after a tap; Claude searches
    the web for the lines and fares. The prompt and reading its answer are shared/trip-legs.ts. */
-import { lastJson } from "../../shared/food-lookup.ts";
+import { lastJson } from "../../shared/last-json.ts";
 import { LEGS_SYSTEM, legsPrompt, readLegs, type AnsweredLeg, type LegAsk } from "../../shared/trip-legs.ts";
 import { HAIKU, claudeClient, claudeError, modelFor, recordSpend } from "../lib/claude";
 

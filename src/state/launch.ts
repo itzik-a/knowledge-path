@@ -51,7 +51,6 @@ const PAGES: { id: string; title: string; icon: string; href?: string; keys?: st
   { id: "trips", title: "Trips", icon: "trip", href: "#trips", keys: "travel holiday vacation plan" },
   { id: "shopping", title: "Shopping list", icon: "cart", href: "#shopping", keys: "groceries buy" },
   { id: "books", title: "Books", icon: "chapter", href: "#books", keys: "reading kindle apple books shelf" },
-  { id: "nutrition", title: "Nutrition", icon: "nutrition", href: "#nutrition", keys: "food log protein calories" },
   { id: "review", title: "Flashcards", icon: "cards", href: "#review", keys: "cards review study" },
   { id: "reminders", title: "Reminders", icon: "bell", href: "#reminders" },
   { id: "ask", title: "Ask the vault", icon: "spark", href: "#ask", keys: "claude question" },
@@ -69,7 +68,6 @@ const MAKE: Record<Verb, { title: (arg: string) => string; icon: string; sub?: (
   person: { title: (a) => `New person “${a}”`, icon: "person" },
   recipe: { title: (a) => `New recipe “${a}”`, icon: "recipe" },
   reminder: { title: (a) => `Set a reminder: ${a}`, icon: "bell" },
-  food: { title: () => "Log food", icon: "nutrition", sub: (a) => a },
   link: { title: (a) => `Save link: ${titleFromUrl(a)}`, icon: "link", sub: (a) => a },
 };
 
@@ -271,7 +269,7 @@ function wordItem(r: WordReq): LaunchItem {
 
 function makeItem(verb: Verb, arg: string): LaunchItem {
   const m = MAKE[verb];
-  return { id: "new:" + verb, icon: m.icon, title: m.title(arg), sub: m.sub?.(arg), arg, verb: verb === "food" || verb === "reminder" || verb === "recipe" ? "Open" : "Save" };
+  return { id: "new:" + verb, icon: m.icon, title: m.title(arg), sub: m.sub?.(arg), arg, verb: verb === "reminder" || verb === "recipe" ? "Open" : "Save" };
 }
 
 /** Nothing typed: the link to save, what's going on, then what I use most. */
@@ -466,7 +464,6 @@ function make(verb: Verb, arg: string, ctx: LaunchCtx, nav: (h: string) => void,
     case "person": { nav(docHref(createPerson(text))); return { ok: true }; }
     case "recipe": sheet({ kind: "capture", init: { mode: "recipe", title: text } }); return { ok: true };
     case "reminder": sheet({ kind: "capture", init: { mode: "reminder", title: text } }); return { ok: true };
-    case "food": nav(`#nutrition/${todayISO()}`); sheet({ kind: "foodAdd", date: todayISO(), text }); return { ok: true };
     case "link": {
       if (!isHttpUrl(text)) throw new Error("That doesn't look like a web address (it should start with https://).");
       const path = createResource({ title: titleFromUrl(text), url: text, type: guessType(text) ?? "article", topics: [], status: "saved", provisional: true });

@@ -12,7 +12,7 @@ import { shoppingLeft } from "./Shopping";
 import { SHOPPING_PATH } from "../../shared/shopping.ts";
 import { RecipeRow } from "../components/recipes";
 import { addDays } from "../lib/dates";
-import { IconBell, IconCards, IconCart, IconChevronDown, IconHabit, IconPin, IconRecipe, IconJournal, IconNutrition, IconQuote } from "../components/Icons";
+import { IconBell, IconCards, IconCart, IconChevronDown, IconHabit, IconPin, IconRecipe, IconJournal, IconQuote } from "../components/Icons";
 import { RemindList, useHomeReminders } from "./NoteReminders";
 import { Markdown } from "../components/Markdown";
 import { useLocalState } from "../components/ui";
@@ -47,7 +47,6 @@ import { useCoursePosition, useWritingPrefs } from "../state/writing";
 const TrainHomeCard = lazyPart(() => import("../workout/HomeCard"));
 // Finance's card too (src/finance/HomeCard.tsx): its amounts stay hidden until tapped
 const FinanceHomeCard = lazyPart(() => import("../finance/HomeCard"));
-const NutritionHomeCard = lazyPart(() => import("../components/nutrition/cards").then((m) => ({ default: m.NutritionHomeCard })));
 
 /** The same highlight all day, a different one tomorrow. */
 function dailyPick<T>(list: T[], day: string): T | undefined {
@@ -236,12 +235,6 @@ export function Home() {
     recentNotes: recentNotes.length > 0 && (
       <HomeCard id="recentNotes" fold={fold} title="Recent notes" link={<a className="link" href="#notes">All</a>}>
         <ul className="item-list">{recentNotes.map((d) => <DocRow key={d.path} d={d} ix={ix} showTopics={false} />)}</ul>
-      </HomeCard>
-    ),
-    nutrition: (
-      <HomeCard id="nutrition" fold={fold} title={<span className="habit-card-title"><IconNutrition width={18} height={18} /> Nutrition</span>}
-        link={<a className="link" href="#nutrition">Open</a>}>
-        <Boundary quiet><Suspense fallback={null}><NutritionHomeCard /></Suspense></Boundary>
       </HomeCard>
     ),
     train: (

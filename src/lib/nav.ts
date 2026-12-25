@@ -2,14 +2,14 @@
    three never drift apart. Which places are tabs is per device (src/state/tabs.ts). */
 import type { ComponentType, SVGProps } from "react";
 import { kindOf } from "../../shared/vault.ts";
-import { IconBell, IconBook, IconCards, IconCart, IconGraph, IconHabit, IconHome, IconInbox, IconLibrary, IconNotes, IconNutrition, IconPath, IconPeople, IconRecipe, IconSpark, IconTopics, IconTrip, IconWriting } from "../components/Icons";
+import { IconBell, IconBook, IconCards, IconCart, IconGraph, IconHabit, IconHome, IconInbox, IconLibrary, IconNotes, IconPath, IconPeople, IconRecipe, IconSpark, IconTopics, IconTrip, IconWriting } from "../components/Icons";
 import { IconWorkouts } from "../workout/components/Icons";
 import { IconOverview } from "../finance/components/Icons";
 import type { Route } from "./route";
 
 export type DestId =
   | "home" | "topics" | "library" | "notes" | "paths" | "people" | "writing" | "ask" | "inbox"
-  | "graph" | "review" | "reminders" | "habits" | "recipes" | "trips" | "shopping" | "nutrition" | "books"
+  | "graph" | "review" | "reminders" | "habits" | "recipes" | "trips" | "shopping" | "books"
   | "train" | "finance";
 
 export interface Dest {
@@ -40,7 +40,6 @@ export const DESTS: Dest[] = [
   { id: "recipes", label: "Recipes", href: "#recipes", Icon: IconRecipe, group: "more" },
   { id: "trips", label: "Trips", href: "#trips", Icon: IconTrip, group: "more" },
   { id: "shopping", label: "Shopping list", short: "Shopping", href: "#shopping", Icon: IconCart, group: "more" },
-  { id: "nutrition", label: "Nutrition", href: "#nutrition", Icon: IconNutrition, group: "more" },
   { id: "books", label: "Books", href: "#books", Icon: IconBook, group: "more" },
   { id: "train", label: "Training", href: "#train", Icon: IconWorkouts, group: "area" },
   { id: "finance", label: "Finance", href: "#finance", Icon: IconOverview, group: "area" },

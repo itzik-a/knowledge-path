@@ -9,8 +9,7 @@
      vault changed, mine dirty          → three-way merge (base, mine, vault); if lines clash, the vault's copy
                                           keeps the name and mine is saved beside it as "… (conflict <date>).md"
                                           (a sketch merges by strokes: what either side drew or erased; .hub/cards.json card by card;
-                                          the feed's .hub/feed/settings.json source / topic by source / topic and marks.json entry by entry;
-                                          .hub/nutrition/foods.json name by name)
+                                          the feed's .hub/feed/settings.json source / topic by source / topic and marks.json entry by entry)
      vault changed, I removed it        → the vault's edit wins (the file comes back)
      gone from the vault, mine clean    → remove here
      gone from the vault, mine dirty    → push mine again
@@ -31,7 +30,6 @@ import { diff3Merge } from "node-diff3";
 import { isCardsPath, mergeCards } from "../../shared/cards.ts";
 import { isSeenPath, mergeSeen } from "../../shared/bookimport.ts";
 import { PLACES_PATH, mergePlaces } from "../../shared/epubs.ts";
-import { isFoodsPath, mergeFoods } from "../../shared/foods-file.ts";
 import { isFeedDataPath, isFeedMarksPath, isFeedSettingsPath, mergeFeedData, mergeFeedMarks, mergeFeedSettings } from "../../shared/feed.ts";
 import { isWorkoutPath, mergeWorkoutFile } from "../workout/lib/files";
 import { mergeLogLines } from "../../shared/habits.ts";
@@ -194,7 +192,6 @@ async function run(remote: Remote, local: LocalStore, prev: SyncState, opts: Opt
       : isFeedSettingsPath(path) ? mergeFeedSettings(r.base ?? "", r.content, theirs)
       : isFeedMarksPath(path) ? mergeFeedMarks(r.base ?? "", r.content, theirs)
       : isFeedDataPath(path) ? mergeFeedData(path, r.content, theirs)
-      : isFoodsPath(path) ? mergeFoods(r.base ?? "", r.content, theirs)
       : isSeenPath(path) ? mergeSeen(r.base ?? "", r.content, theirs)
       : path === PLACES_PATH ? mergePlaces(r.content, theirs)
       : isWorkoutPath(path) ? mergeWorkoutFile(path, r.base ?? "", r.content, theirs)

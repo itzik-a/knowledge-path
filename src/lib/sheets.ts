@@ -48,18 +48,7 @@ export type SheetReq =
   /** a locked file (a picture or text) full screen; `note`: the note it's in */
   | { kind: "file"; path: string; note?: string }
   | { kind: "image"; target: string; note?: string; alt?: boolean }
-  /** the food log (PLAN.md §15): add to a day's meal (`text`: lines to start with; `typed`: they're mine, on the way
-      back from another sheet) */
-  | { kind: "foodAdd"; date: string; meal?: string; text?: string; typed?: boolean }
-  /** a line of a day: its food, amount and nutrients */
-  | { kind: "foodLine"; date: string; line: number }
-  /** which food a name means (a recipe's ingredient, a line) */
-  | { kind: "foodPick"; name: string }
-  /** about me: targets and supplements */
-  | { kind: "foodMe" }
-  /** my own food from a label (`id`: edit it; `name`: a new one's name; `back`: the Add sheet to return to, which gets a line for it) */
-  | { kind: "myFood"; id?: string; name?: string; back?: { kind: "foodAdd"; date: string; meal?: string; text?: string; typed?: boolean } }
-  /** a Claude key for this device (Explain, recipes, the food log's estimate) */
+  /** a Claude key for this device (Explain, recipes…) */
   | { kind: "claudeKey" }
   /** links to write in a note: the other pages it names without linking (components/Mentions.tsx) */
   | { kind: "mentions"; path: string }
