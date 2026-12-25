@@ -163,6 +163,20 @@ async function editNote({ p, fail }: Ctx) {
   }
 }
 
+/** A finger along a note's row in the Notes list, `dx` px sideways (PLAN.md §60); the row's box before it. */
+const rowOf = (title: string) => `[...document.querySelectorAll(".nlist-row")].find((r) => r.querySelector(".nl-title").textContent === ${JSON.stringify(title)})`;
+async function swipeRow({ p, fail }: Ctx, title: string, dx: number, dy = 0) {
+  const r = await p.eval<{ l: number; r: number; y: number } | null>(`(() => { const e = ${rowOf(title)}; if (!e) return null; e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, y: b.top + b.height / 2 }; })()`);
+  if (!r) { fail(`No row for ${title}`); return; }
+  await sleep(250); // the scroll event of scrollIntoView, which closes an open row
+  const x0 = dx > 0 ? r.l + 40 : r.r - 30, n = 12;
+  await p.drag(Array.from({ length: n + 1 }, (_, i): [number, number] => [x0 + (dx * i) / n, r.y + (dy * i) / n]));
+  await sleep(500);
+}
+/** The row's three buttons showing, by a finger. */
+const openSwipe = (c: Ctx, title: string) => swipeRow(c, title, -170);
+const swipeOpen = (p: Ctx["p"]) => p.eval<string>(`[...document.querySelectorAll(".swipe-acts")].map((a) => [...a.querySelectorAll(".swipe-btn")].map((b) => b.textContent).join(" ")).join(" | ")`);
+
 const PICKABLE = ".main .item-row.picking, .main [role=checkbox], .main .entry .entry-toggle";
 async function selectTwo({ p, fail }: Ctx) {
   // Notes has Select in its list's ⋯ menu (PLAN.md §33)
@@ -240,6 +254,75 @@ export const SCREENS: Screen[] = [
     if (await isOpen(p)) fail("Picking a section didn't close the sheet");
     const titles = await p.eval<string[]>(`[...document.querySelectorAll(".nlist-row .nl-title")].map((e) => e.textContent)`);
     if (!titles.length) fail("Todo lists nothing (the fixture has notes with tasks)");
+  } },
+  { id: "swipe-left", name: "A note swiped left: Remind, More, Delete", hash: "#notes", on: ["phone", "tablet"], core: true, steps: async (c) => {
+    await swipeRow(c, "App ideas", -170);
+    if ((await swipeOpen(c.p)) !== "Remind More Delete") c.fail("Swiping left didn't show the three buttons: " + (await swipeOpen(c.p)));
+    // another row's swipe closes this one
+    await swipeRow(c, "Remind me", -170);
+    const n = await c.p.eval<number>(`document.querySelectorAll(".swipe-acts").length`);
+    if (n !== 1) c.fail(`${n} rows are open, not one`);
+  } },
+  { id: "swipe-right", name: "A note swiped right: Pin", hash: "#notes", on: ["phone", "tablet"], steps: async (c) => {
+    await swipeRow(c, "App ideas", 75);
+    if ((await swipeOpen(c.p)) !== "Pin") c.fail("Swiping right didn't show Pin: " + (await swipeOpen(c.p)));
+  } },
+  { id: "swipe-he", name: "A Hebrew note swiped: the same sides", hash: "#notes", on: ["phone"], steps: async (c) => {
+    await swipeRow(c, "מחשבות על הרגלים", -170);
+    if ((await swipeOpen(c.p)) !== "Remind More Delete") c.fail("The buttons of a Hebrew note are on the wrong side");
+  } },
+  { id: "swipe-pin", name: "A long swipe right pins at once", hash: "#notes", on: ["phone", "tablet"], steps: async (c) => {
+    await swipeRow(c, "App ideas", 370);
+    if (!/^pinned:/m.test(await c.p.eval<string>(`__audit.read("Notes/App ideas.md")`))) c.fail("A long swipe didn't pin the note");
+    if (await swipeOpen(c.p)) c.fail("The row stayed open after pinning");
+    if ((await c.p.eval<string>("location.hash")) !== "#notes") c.fail("The swipe opened the note");
+  } },
+  { id: "swipe-delete", name: "A long swipe left asks before deleting", hash: "#notes", on: ["phone"], steps: async (c) => {
+    await swipeRow(c, "App ideas", -330);
+    if (!(await c.p.eval<boolean>(`!!document.querySelector("dialog[open]")?.textContent.includes("Delete “App ideas”?")`))) c.fail("Deleting didn't ask first");
+  } },
+  { id: "swipe-more", name: "A swiped note's More menu", hash: "#notes", on: ["phone", "tablet"], steps: async (c) => {
+    await openSwipe(c, "App ideas");
+    if (!(await c.p.tapText("More", ".swipe-acts"))) return c.fail("No More button");
+    await sleep(400);
+    const items = await c.p.eval<string>(`[...document.querySelectorAll(".menu-list button")].map((b) => b.textContent).join(", ")`);
+    if (items !== "Lock, Move to folder…, Add a topic…, Select") c.fail("The More menu has: " + items);
+    // the whole list is on top, not clipped by the row
+    const covered = await c.p.eval<boolean>(`[...document.querySelectorAll(".menu-list button")].some((b) => { const r = b.getBoundingClientRect(); return !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })`);
+    if (covered) c.fail("The More menu is covered or cut");
+  } },
+  { id: "swipe-folder", name: "More → Move to folder", hash: "#notes", on: ["phone", "tablet"], steps: async (c) => {
+    await openSwipe(c, "App ideas");
+    await c.p.tapText("More", ".swipe-acts"); await sleep(300);
+    if (!(await c.p.tapText("Move to folder…", ".menu-list"))) return c.fail("No Move to folder");
+    await sleep(600);
+    if (!(await c.p.eval<boolean>(`!!document.querySelector("dialog[open]")?.textContent.includes("Move to a folder")`))) c.fail("The folder sheet didn't open");
+  } },
+  { id: "swipe-select", name: "More → Select picks the note", hash: "#notes", on: ["phone", "tablet"], steps: async (c) => {
+    await openSwipe(c, "App ideas");
+    await c.p.tapText("More", ".swipe-acts"); await sleep(300);
+    await c.p.tapText("Select", ".menu-list"); await sleep(400);
+    if (!(await c.p.eval<string>(`document.querySelector(".select-bar")?.textContent || ""`)).includes("1 selected")) c.fail("Select didn't start with the note picked");
+  } },
+  { id: "swipe-tap-out", name: "A tap elsewhere closes a swiped note and opens nothing", hash: "#notes", on: ["phone", "tablet"], steps: async (c) => {
+    const other = async (title: string) => { const at = await c.p.eval<[number, number]>(`(() => { const r = ${rowOf(title)}.getBoundingClientRect(); return [r.left + 60, r.top + 20]; })()`); await c.p.tapAt(at[0], at[1]); await sleep(500); };
+    await openSwipe(c, "App ideas");
+    await other("Remind me");
+    if (await swipeOpen(c.p)) c.fail("A tap on another note didn't close the row");
+    await openSwipe(c, "App ideas");
+    await other("App ideas");
+    if (await swipeOpen(c.p)) c.fail("A tap on the row itself didn't close it");
+    await openSwipe(c, "App ideas");
+    await c.p.key("Escape"); await sleep(400);
+    if (await swipeOpen(c.p)) c.fail("Esc didn't close the row");
+    if ((await c.p.eval<string>("location.hash")) !== "#notes") c.fail("Closing the row opened a note");
+    await other("App ideas");
+    if (!(await c.p.eval<string>("location.hash")).startsWith("#doc/")) c.fail("The next tap didn't open the note");
+  } },
+  { id: "swipe-scroll", name: "A slanted scroll opens nothing", hash: "#notes", on: ["phone"], steps: async (c) => {
+    await swipeRow(c, "App ideas", -90, -160);
+    if (await swipeOpen(c.p)) c.fail("A slanted scroll opened the row");
+    if ((await c.p.eval<string>("location.hash")) !== "#notes") c.fail("A scroll opened a note");
   } },
   { id: "notes-tag", name: "Notes → a tag", hash: "#notes", steps: async ({ p, fail }) => {
     if (!(await p.eval<boolean>(`!!document.querySelector(".notes-nav, .side-notes")`)) && !(await p.tap(".notes-pick"))) return fail("No sections column and no section button");

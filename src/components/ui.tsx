@@ -158,12 +158,16 @@ const TOP_BARS = ".topbar, .note-top";
     the page itself (a portal, `position: fixed`): CodeMirror's scroller is a stacking context (`z-index: 0`), so the
     list drawn there went under the note's sticky head and the format bar whatever its own z-index. */
 
-export function Menu({ label, items, up, icon, className, text, start }: {
+export function Menu({ label, items, up, icon, className, text, start, lift: onPage, button }: {
   label: string; items: (MenuItem | "-" | false | null | undefined)[]; up?: boolean; icon?: ReactNode; className?: string;
   /** a text button ("Newest first ▾", PLAN.md §35's filter menus) in place of the icon */
   text?: ReactNode;
   /** open from the button's start edge (a menu at the left of a row) */
   start?: boolean;
+  /** the list on the page itself (as in the editor): the button is in something that clips it */
+  lift?: boolean;
+  /** a button of the caller's own look */
+  button?: { className: string; face: ReactNode };
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -177,7 +181,7 @@ export function Menu({ label, items, up, icon, className, text, start }: {
     if (!open) { setFlip(null); setLifted(false); return; }
     const btn = ref.current;
     if (!btn) return;
-    const lift = !!btn.closest(".cm-editor") && !btn.closest("dialog");
+    const lift = (onPage || !!btn.closest(".cm-editor")) && !btn.closest("dialog");
     if (lift !== lifted) { setLifted(lift); return; } // measured again once the list is where it will be
     const el = list.current;
     if (!el) return;
@@ -221,7 +225,7 @@ export function Menu({ label, items, up, icon, className, text, start }: {
     window.addEventListener("scroll", place, true);
     window.addEventListener("resize", place);
     return () => { window.removeEventListener("scroll", place, true); window.removeEventListener("resize", place); };
-  }, [open, up, start, lifted]);
+  }, [open, up, start, lifted, onPage]);
   useEffect(() => {
     if (!open) return;
     const off = (e: Event) => {
@@ -243,7 +247,9 @@ export function Menu({ label, items, up, icon, className, text, start }: {
   const marks = shown.some((x) => x !== "-" && (x.checked != null || x.icon));
   return (
     <div className={`menu${className ? ` ${className}` : ""}`} ref={ref}>
-      {text != null
+      {button
+        ? <button type="button" className={button.className} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{button.face}</button>
+        : text != null
         ? <button type="button" className="menu-pick" title={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><span className="clamp1">{text}</span><IconChevronDown width={14} height={14} /></button>
         : <button type="button" className="icon-btn subtle" aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen((o) => !o)}>{icon}</button>}
       {open && portalIf(lifted,

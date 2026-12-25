@@ -31,7 +31,7 @@ export function BulkSheet({ mode, paths, onDone, onClose }: { mode: BulkMode; pa
     const add = mode === "topic-add";
     const ids = add ? ix.topicOrder : ix.topicOrder.filter((id) => paths.some((p) => (ix.topicsOf.get(p) ?? []).includes(id)));
     return (
-      <Sheet title={add ? `Add a topic to ${n}` : `Remove a topic from ${n}`} onClose={onClose}>
+      <Sheet title={add ? (n === 1 ? "Add a topic" : `Add a topic to ${n}`) : `Remove a topic from ${n}`} onClose={onClose}>
         {!add && <p className="muted small">Only the topics in their Topics property can be removed here; a link or tag in the text keeps an item in its topic.</p>}
         <div className="bulk-list">
           {ids.map((id) => {
@@ -75,7 +75,7 @@ export function BulkSheet({ mode, paths, onDone, onClose }: { mode: BulkMode; pa
   // folder
   const folders = noteFolders();
   return (
-    <Sheet title={`Move ${n} to a folder`} onClose={onClose}>
+    <Sheet title={n === 1 ? "Move to a folder" : `Move ${n} to a folder`} onClose={onClose}>
       <div className="bulk-list">
         {folders.map((f) => <button key={f || "/"} type="button" className="bulk-choice" onClick={() => finish(bulkMove(paths, f))}><span dir="auto">{f || "Top of the vault"}</span></button>)}
       </div>
@@ -83,7 +83,7 @@ export function BulkSheet({ mode, paths, onDone, onClose }: { mode: BulkMode; pa
         <Field label="A new folder">
           <input className="text-input" value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="Notes/Ideas" dir="auto" />
         </Field>
-        <div className="btn-row"><button type="submit" className="btn primary" disabled={!folder.trim()}>Move them there</button></div>
+        <div className="btn-row"><button type="submit" className="btn primary" disabled={!folder.trim()}>{n === 1 ? "Move it there" : "Move them there"}</button></div>
       </form>
     </Sheet>
   );

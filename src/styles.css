@@ -1289,6 +1289,32 @@ body:has(.notes-view.has-pane.has-nav) { --beside: 530px; }
 .nlist-rows .item-row.nlist-row[aria-current="page"] { position: relative; margin-inline: -10px; padding-inline: 14px 10px; border-start-start-radius: 0; border-end-start-radius: 0; border-start-end-radius: 6px; border-end-end-radius: 6px; background: var(--side-on); }
 .nlist-rows .item-row.nlist-row[aria-current="page"]::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 4px; background: var(--accent); }
 .nlist-rows > li:has(> [aria-current="page"]) + li, .nlist-rows > li:has(+ li > [aria-current="page"]) { border-color: transparent; }
+/* a row swiped sideways (components/SwipeRow.tsx, PLAN.md §60): its buttons are as wide as it has moved. The row goes
+   out over the page's own margin, to the screen's edge on a phone */
+.swipe { position: relative; touch-action: pan-y pinch-zoom; }
+.swipe.swiping { --bleed: 16px; margin-inline: calc(-1 * var(--bleed)); padding-inline: var(--bleed); overflow: hidden; }
+@media (min-width: 768px) { .swipe.swiping { --bleed: 10px; } }
+.item-list > li.swipe.swiping, .item-list > li.swipe.swiping + li { border-color: transparent; }
+.nlist-rows > .swipe.swiping > .item-row.nlist-row:active { opacity: 1; }
+.nlist-rows.item-list > .swipe[data-slide] > a.item-row.nlist-row { transition: transform .2s ease-out; }
+.swipe-acts { position: absolute; inset-block: 0; width: var(--swiped, 0); display: flex; overflow: hidden; }
+.swipe-acts.lead { left: 0; }
+.swipe-acts.trail { right: 0; }
+.swipe[data-slide] > .swipe-acts { transition: width .2s ease-out; }
+.swipe-act { flex: 1 1 0; min-width: 0; overflow: hidden; transition: flex-grow .15s ease-out; }
+.swipe[data-full] .swipe-act:not(.main-act) { flex-grow: 0; }
+.swipe-btn {
+  display: grid; place-content: center; justify-items: center; gap: 3px; height: 100%; padding: 0; border: 0; border-radius: 0;
+  font: 600 .74rem var(--font); white-space: nowrap; cursor: pointer;
+}
+.swipe-act > .swipe-btn { width: 100%; }
+.swipe-btn > span { line-height: 1.2; }
+.swipe-btn > span:first-child { line-height: 0; }
+.swipe-btn:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.swipe-btn.accent { background: var(--accent); color: var(--on-accent); }
+.swipe-btn.quiet { background: var(--surface-2); color: var(--ink); }
+.swipe-btn.mid { background: color-mix(in srgb, var(--ink) 16%, var(--surface)); color: var(--ink); }
+.swipe-btn.danger { background: var(--danger); color: var(--surface); }
 .note-col { display: grid; gap: 14px; align-content: start; min-width: 0; padding: 6px 40px 0; }
 .note-col > * { width: 100%; max-width: 760px; justify-self: center; min-width: 0; }
 .note-col > .back { display: none; } /* the list beside it is the way back */
