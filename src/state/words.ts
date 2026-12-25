@@ -70,13 +70,14 @@ export async function askInContext(word: string, sentence: string, book?: string
   try {
     const res = await client.messages.create({
       model,
-      max_tokens: 300,
+      max_tokens: 2000, // (thinking counts too, and with 300 could leave no room for the two lines)
       system: IN_CONTEXT_SYSTEM,
       output_config: { effort: "low" },
       messages: [{ role: "user", content: inContextPrompt(word, sentence, book) }],
     }, { signal });
     const usd = recordSpend(model, res.usage);
     if (res.stop_reason === "refusal") throw new Error("Claude declined this one");
+    if (res.stop_reason === "max_tokens") throw new Error("The answer was cut off; try again");
     const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
     if (!text) throw new Error("No answer came back; try again");
     return { text, usd, model };

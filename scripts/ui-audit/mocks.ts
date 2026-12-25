@@ -68,6 +68,7 @@ const HUB_ANSWERS: Record<string, unknown> = {
     { id: "k1", name: "Mac", created: NOW - 9 * DAY, used: NOW - 2 * DAY },
     { id: "k2", name: "iPhone", created: NOW - 9 * DAY, used: NOW - 5 * DAY },
   ] },
+  "/auth/pair/begin": { code: "K7XQ2-9MPRT", minutes: 10 },
   "/auth/capture": { set: true },
   "/auth/me": { id: "s1", name: "Mac", passkeys: 2 },
   "/v/keys": { wrapped: "mv1:audit" },

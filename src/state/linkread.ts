@@ -137,7 +137,8 @@ async function fetchAndSave(path: string, progress: (chars: number, note?: strin
   try {
     for (let turn = 0; turn < 3 && !page; turn++) {
       const res = await client.messages.create({
-        model, max_tokens: 400, system: FETCH_SYSTEM, output_config: { effort: "low" },
+        model, max_tokens: 2000, system: FETCH_SYSTEM, // (thinking counts too: with 400 it could stop before opening the page)
+        output_config: { effort: "low" },
         tools: [{ type: "web_fetch_20250910", name: "web_fetch", max_uses: 1, max_content_tokens: FETCH_MAX_TOKENS }],
         messages,
       }, { signal });

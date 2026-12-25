@@ -220,7 +220,15 @@ const recoveryListeners = new Set<() => void>();
 export function showRecoveryCode(code: string | null) { recoveryCode = code; recoveryListeners.forEach((f) => f()); }
 export const useNewRecoveryCode = () => useSyncExternalStore((f) => { recoveryListeners.add(f); return () => { recoveryListeners.delete(f); }; }, () => recoveryCode);
 
-export const pairCode = () => hubApi()<{ code: string; minutes: number }>("POST", "/auth/pair/begin", {});
+/** What a code signs in to: this app (null), or one of the others, which gets only its own data (hub-sync's `APPS`).
+    A code works on the page it was made for and nowhere else. */
+export type PairApp = "piano" | "language" | null;
+export const PAIR_APPS: { id: PairApp; label: string; where: string }[] = [
+  { id: null, label: "Knowledge Hub", where: "Vault & sync → Sync service" },
+  { id: "piano", label: "Piano Path", where: "its sync settings" },
+  { id: "language", label: "Language Path", where: "its sync settings" },
+];
+export const pairCode = (app: PairApp) => hubApi()<{ code: string; minutes: number }>("POST", "/auth/pair/begin", app ? { app } : {});
 export const newRecoveryCode = async () => (await hubApi()<{ recoveryCode: string }>("POST", "/auth/recovery", {})).recoveryCode;
 export interface SessionInfo { id: string; name: string; created: number; used: number; current: boolean }
 export const listSessions = async () => (await hubApi()<{ sessions: SessionInfo[] }>("GET", "/auth/sessions")).sessions;
@@ -229,11 +237,11 @@ export interface PasskeyInfo { id: string; name: string; created: number; used: 
 export const listPasskeys = async () => (await hubApi()<{ passkeys: PasskeyInfo[] }>("GET", "/auth/passkeys")).passkeys;
 export const removePasskey = (id: string) => hubApi()("DELETE", `/auth/passkeys/${encodeURIComponent(id)}`);
 /** Roll the whole vault back to `at` (hub-sync's point-in-time recovery; the setup code too). The service restarts,
-    so the request itself fails; whether it worked shows in the next sync. A refusal (a wrong code, a time too long
-    ago, too many tries) is an answer, and is told. */
+    so the request itself fails; whether it worked shows in the next sync. An answer from the service means it didn't
+    happen (a wrong code, a time too long ago, too many tries, or it couldn't), and is told. */
 export async function rollBackTo(at: number, setupCode: string): Promise<void> {
   try { await hubApi()("POST", "/auth/restore-to", { at, setupCode }); }
-  catch (e) { if (e instanceof HubError && e.status >= 400 && e.status < 500) throw e; }
+  catch (e) { if (e instanceof HubError && ((e as HubError & { data?: { error?: string } }).data?.error || (e.status >= 400 && e.status < 500))) throw e; }
 }
 
 /** Sign out here: the session ends on the service too; the device's copy of the vault stays. */

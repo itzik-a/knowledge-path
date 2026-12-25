@@ -9,8 +9,8 @@ import { showToast } from "../lib/toast";
 import { useHasPassphrase } from "../lib/passphrase";
 import {
   HUB_SYNC_URL, beginLogin, beginRegister, finishLogin, finishRegister, freshChallenge, hubApi, listPasskeys, listSessions, newRecoveryCode,
-  pairCode, passkeysWork, removePasskey, rollBackTo, serviceVault, showRecoveryCode, signInWithCode, signOutHere, signOutSession,
-  useHubConfig, useNewRecoveryCode, type Begun, type PasskeyInfo, type SessionInfo,
+  PAIR_APPS, pairCode, passkeysWork, removePasskey, rollBackTo, serviceVault, showRecoveryCode, signInWithCode, signOutHere, signOutSession,
+  useHubConfig, useNewRecoveryCode, type Begun, type PairApp, type PasskeyInfo, type SessionInfo,
 } from "../state/hubsync";
 import { joinVault } from "../state/join";
 import { syncNow, useSyncStatus } from "../state/sync";
@@ -221,11 +221,14 @@ function NotYetHere() {
   );
 }
 
+const pairFor = (app: PairApp) => { const a = PAIR_APPS.find((x) => x.id === app)!; return app ? `${a.label} and go to ${a.where}` : `${a.label} → ${a.where}`; };
+
 /** Signed in: devices (sessions), adding one, passkeys, the recovery code, signing out. */
 function Devices() {
   const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
   const [keys, setKeys] = useState<PasskeyInfo[] | null>(null);
-  const [pair, setPair] = useState<{ code: string; minutes: number } | null>(null);
+  // which app a code is for, then the code
+  const [pair, setPair] = useState<"choose" | { app: PairApp; code: string; minutes: number } | null>(null);
   const [adding, setAdding] = useState<Begun | null>(null);
   const [err, setErr] = useState("");
   const [n, setN] = useState(0);
@@ -260,14 +263,22 @@ function Devices() {
           ))}
         </ul>
       ) : !err && <p className="muted small">Loading…</p>}
-      {pair ? (
+      {pair === "choose" ? (
+        <div className="sub-form form-grid choices" role="group" aria-label="What the code is for">
+          <p className="small">What will you type the code in? It opens only that: a code for Piano Path or Language Path reaches that app's own data, never the vault.</p>
+          <div className="btn-row">
+            {PAIR_APPS.map((a) => <button key={a.label} type="button" className="btn sm" onClick={() => void run(async () => setPair({ app: a.id, ...(await pairCode(a.id)) }))}>{a.label}</button>)}
+            <button type="button" className="btn ghost sm" onClick={() => setPair(null)}>Cancel</button>
+          </div>
+        </div>
+      ) : pair ? (
         <div className="sub-form form-grid">
-          <p className="small">On the other device, open Vault & sync → Sync service and type this code. It works once, for {pair.minutes} minutes.</p>
+          <p className="small">On the other device, open {pairFor(pair.app)} and type this code. It works once, for {pair.minutes} minutes.</p>
           <p className="hub-code" aria-label="Code for the other device">{pair.code}</p>
           <div className="btn-row"><button type="button" className="btn ghost sm" onClick={() => { setPair(null); setN((x) => x + 1); }}>Done</button></div>
         </div>
       ) : (
-        <div className="btn-row"><button type="button" className="btn ghost sm" onClick={() => void run(async () => setPair(await pairCode()))}>Add a device with a code</button></div>
+        <div className="btn-row"><button type="button" className="btn ghost sm" onClick={() => { setErr(""); setPair("choose"); }}>Add a device with a code</button></div>
       )}
 
       <h4 className="hub-sub">Passkeys</h4>
@@ -294,7 +305,8 @@ function Devices() {
   );
 }
 
-/** The whole vault as it was at a time in the last 30 days (hub-sync's point-in-time recovery). */
+/** The whole vault as it was at a time in the last 30 days (hub-sync's point-in-time recovery). The sign-ins and the
+    other apps' data stay as they are now. */
 function RollBack() {
   const [open, setOpen] = useState(false);
   const [when, setWhen] = useState("");
@@ -308,7 +320,7 @@ function RollBack() {
     e.preventDefault();
     const at = new Date(when).getTime();
     if (!(at > 0)) return;
-    if (!(await confirmAsk({ title: `Roll the whole vault back to ${new Date(at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}?`, body: "Every note, on every device, goes back to how it was then: what was changed since goes back, what was made since goes. Changes not yet sent from a device are kept. For one note, use its Versions… instead.", ok: "Roll back" }))) return;
+    if (!(await confirmAsk({ title: `Roll the whole vault back to ${new Date(at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}?`, body: "Every note, on every device, goes back to how it was then: what was changed since goes back, what was made since goes. Changes not yet sent from a device are kept. Finance, Piano Path and Language Path, your devices and your passkeys stay as they are now. If you've changed your passphrase since, the vault opens with the old one again. For one note, use its Versions… instead.", ok: "Roll back" }))) return;
     setBusy(true); setErr("");
     try {
       await rollBackTo(at, code.trim());
@@ -319,11 +331,11 @@ function RollBack() {
   }
   return (
     <form className="sub-form form-grid" onSubmit={go}>
-      <p className="small">For when something went wrong everywhere. It needs the setup code (from hub-sync's setup).</p>
+      <p className="small">For when something went wrong everywhere: every note goes back to a time in the last 30 days. Finance, Piano Path and Language Path, your devices and your passkeys stay as they are. It needs the setup code (from hub-sync's setup).</p>
       <input className="text-input" type="datetime-local" aria-label="Roll back to" min={local(min)} max={local(new Date())} value={when} onChange={(e) => setWhen(e.target.value)} />
       <input className="text-input" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="Setup code" aria-label="Setup code" value={code} onChange={(e) => setCode(e.target.value)} />
       <div className="btn-row">
-        <button className="btn primary sm danger" type="submit" disabled={busy || !when || !code.trim()}>{busy ? "Rolling back…" : "Roll back"}</button>
+        <button className="btn danger-fill sm" type="submit" disabled={busy || !when || !code.trim()}>{busy ? "Rolling back…" : "Roll back"}</button>
         <button type="button" className="btn ghost sm" onClick={() => setOpen(false)}>Cancel</button>
       </div>
       {err && <p className="form-error" role="alert">{err}</p>}

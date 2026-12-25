@@ -8,7 +8,8 @@ vi.stubGlobal("localStorage", { getItem: (k: string) => mem.get(k) ?? null, setI
 vi.stubGlobal("window", { setTimeout, clearTimeout, addEventListener: noop, removeEventListener: noop, matchMedia: () => ({ matches: false }) });
 vi.stubGlobal("document", { addEventListener: noop, removeEventListener: noop, visibilityState: "visible" });
 let answer: () => Response = () => new Response("{}");
-vi.stubGlobal("fetch", async () => answer());
+let sent: unknown;
+vi.stubGlobal("fetch", async (_url: string, init?: RequestInit) => { sent = typeof init?.body === "string" ? JSON.parse(init.body) : undefined; return answer(); });
 const says = (status: number, error: string) => () => new Response(JSON.stringify({ error }), { status });
 
 let hub: typeof import("../src/state/hubsync.ts");
@@ -33,11 +34,27 @@ describe("rolling the vault back", () => {
       await expect(hub.rollBackTo(1, "XXXX")).rejects.toThrow("no");
     }
   });
-  it("the service restarting (no answer, or an error of its own) is it working", async () => {
+  it("the service restarting (no answer, or Cloudflare's error page) is it working", async () => {
     answer = () => { throw new TypeError("Failed to fetch"); };
     await hub.rollBackTo(1, "XXXX");
-    answer = says(500, "something went wrong");
+    answer = () => new Response("error code: 1101", { status: 500 });
     await hub.rollBackTo(1, "XXXX");
+  });
+  it("the service saying it couldn't isn't", async () => {
+    answer = says(500, "the vault couldn't be rolled back; nothing changed");
+    await expect(hub.rollBackTo(1, "XXXX")).rejects.toThrow("nothing changed");
+  });
+});
+
+describe("a pairing code", () => {
+  it("is asked for the app it's for, and one typed in the wrong place says so", async () => {
+    answer = () => new Response(JSON.stringify({ code: "AAAAA-BBBBB", minutes: 10 }));
+    await hub.pairCode("piano");
+    expect(sent).toEqual({ app: "piano" });
+    await hub.pairCode(null);
+    expect(sent).toEqual({});
+    answer = says(403, "that code is for one of the other apps");
+    await expect(hub.signInWithCode("AAAAA-BBBBB")).rejects.toThrow("one of the other apps");
   });
 });
 

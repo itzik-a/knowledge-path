@@ -995,6 +995,21 @@ export const SCREENS: Screen[] = [
     if (!/Use it on this device/.test(text)) c.fail("No Use it on this device");
     if (!/iPhone/.test(text)) c.fail("The devices aren't listed");
   } },
+  ...(["choose", "code", "roll-back"] as const).map((what): Screen => ({ id: `sh-settings-hub-${what}`, name: { choose: "A code for another device: what it's for", code: "A code for Piano Path", "roll-back": "Roll the whole vault back" }[what], hash: "#home", steps: async (c) => {
+    await c.p.eval(`__audit.hub({ url: "https://hub-sync.knowledge-hub-worker-ia.workers.dev", session: "audit", id: "s1", name: "Mac" })`);
+    await sheet({ kind: "data", section: "vault" })(c);
+    await sleep(800);
+    const press = (t: string) => c.p.eval<boolean>(`(() => { const b = [...document.querySelectorAll("dialog[open] button")].find((x) => x.textContent.trim() === ${JSON.stringify(t)}); b?.click(); return !!b; })()`);
+    if (!(await press(what === "roll-back" ? "Roll the whole vault back…" : "Add a device with a code"))) return c.fail("No button for it");
+    await sleep(300);
+    if (what === "code") { if (!(await press("Piano Path"))) return c.fail("No Piano Path to choose"); await sleep(500); }
+    // filled in, so its button is on (the time and the code are made up; nothing is sent)
+    if (what === "roll-back") await c.p.eval(`for (const [i, v] of [[0, "2026-12-20T10:00"], [1, "XXXX"]]) { const el = document.querySelectorAll("dialog[open] .sub-form input")[i]; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v); el.dispatchEvent(new Event("input", { bubbles: true })); }`);
+    await c.p.eval(`document.querySelector("dialog[open] .sub-form")?.scrollIntoView({ block: "center" })`);
+    await sleep(200);
+    const text = await c.p.eval<string>(`document.querySelector("dialog[open] .sub-form")?.innerText ?? ""`);
+    if (!{ choose: /never the vault/, code: /open Piano Path[^]*K7XQ2-9MPRT/, "roll-back": /stay as they are/ }[what].test(text)) c.fail(`It says: ${text}`);
+  } })),
   { id: "sh-topic", name: "New topic", hash: "#topics", steps: sheet({ kind: "topic" }) },
   { id: "sh-topic-edit", name: "Edit a topic", hash: "#topics/Longevity", steps: sheet({ kind: "topic", id: "Longevity" }) },
   { id: "sh-habit", name: "Edit a habit", hash: "#habits", steps: sheet({ kind: "habit", path: "Habits/Read.md" }) },
