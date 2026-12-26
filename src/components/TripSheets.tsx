@@ -5,11 +5,12 @@ import { centerOf, placeUrl, readMapLink, type LatLng } from "../../shared/geo.t
 import { cityCenter, placeAt, searchPlaces, type PlaceHit } from "../lib/photon";
 import { followMapLink, inMacApp } from "../lib/native";
 import {
-  addDaysISO, alertsOf, BOOKING_KINDS, bookingKind, dayDate, EVE_AT, isAlertFor, type BookingAlert, hasGeo, MODES, parseTrip, placeKind, PLACE_KINDS, shortDay,
+  addDaysISO, alertsOf, BOOKING_KINDS, bookingKind, dayDate, EVE_AT, isAlertFor, type BookingAlert, hasGeo, MODES, bookingLine, parseTrip, placeKind, PLACE_KINDS, shortDay,
   type Booking, type BookingKind, type PlaceKind,
 } from "../../shared/trips.ts";
 import { docHref, go } from "../lib/route";
-import { useIndex } from "../state/store";
+import { splitFrontmatter } from "../../shared/vault.ts";
+import { readFile, useIndex } from "../state/store";
 import {
   addTripBooking, addTripPlace, createTrip, editTripBooking, nameTripDay, removeTripBooking, removeTripPlace, saveTripPlace,
   lockTrip, setTripDetails, type AlertPick, type TripFields,
@@ -323,7 +324,13 @@ export function TripDaySheet({ path, day, onClose }: { path: string; day: number
 export function BookingSheet({ path, line, onClose }: { path: string; line?: number; onClose: () => void }) {
   const ix = useIndex();
   const d = ix.docs.get(path);
-  const b = line != null ? parseTrip(d?.body ?? "").bookings.find((x) => x.line === line) : undefined;
+  const [b] = useState(() => (line != null ? parseTrip(d?.body ?? "").bookings.find((x) => x.line === line) : undefined));
+  /** Where it is in the note now: another device may have added one above it while this was open. */
+  const lineNow = () => {
+    if (!b) return undefined;
+    const now = parseTrip(splitFrontmatter(readFile(path) ?? "").body).bookings;
+    return (now.find((x) => bookingLine(x) === bookingLine(b)) ?? now.find((x) => x.line === b.line && x.kind === b.kind))?.line;
+  };
   const [kind, setKind] = useState<BookingKind>(b?.kind ?? "flight");
   const [what, setWhat] = useState(b?.what ?? b?.place?.name ?? "");
   const [date, setDate] = useState(b?.date ?? d?.trip?.start ?? "");
@@ -368,7 +375,8 @@ export function BookingSheet({ path, line, onClose }: { path: string; line?: num
     const pick = date ? pickOf() : undefined;
     // the trip's first reference: offer to lock it (references are why a trip is worth locking)
     const firstRef = !!fields.ref && !d!.private && !parseTrip(d!.body).bookings.some((x) => x.ref);
-    if (b) editTripBooking(path, b.line, fields, pick); else addTripBooking(path, fields, pick);
+    const at = lineNow();
+    if (at != null) editTripBooking(path, at, fields, pick); else addTripBooking(path, fields, pick);
     closeSheet(form.current);
     if (firstRef) {
       void confirmAsk({ title: "Lock this trip?", body: "Booking references are better kept encrypted: locked, the trip's text goes to the vault sealed with your passphrase, and opens in the app on your devices.", ok: "Lock" })
@@ -440,7 +448,7 @@ export function BookingSheet({ path, line, onClose }: { path: string; line?: num
         {err && <p className="form-error" role="alert">{err}</p>}
         <div className="btn-row">
           <button className="btn primary" type="submit">{b ? "Save" : "Add"}</button>
-          {b && <button type="button" className="btn ghost danger-text" onClick={() => { removeTripBooking(path, b.line); closeSheet(form.current); }}>Remove</button>}
+          {b && <button type="button" className="btn ghost danger-text" onClick={() => { const at = lineNow(); if (at != null) removeTripBooking(path, at); closeSheet(form.current); }}>Remove</button>}
         </div>
       </form>
     </Sheet>

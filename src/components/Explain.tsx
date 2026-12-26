@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { EXPLAIN_MODES, type ExplainInput, type ExplainMode } from "../../shared/explain.ts";
 import { modelName, useClaudeKey } from "../lib/claude";
 import { openSheet } from "../lib/sheets";
+import { usd } from "../lib/format";
 import { explainHere, highlightWithExplanation, keepExplanation } from "../state/explain";
 import { IconQuote, IconSpark } from "./Icons";
 import { Markdown } from "./Markdown";
@@ -47,7 +48,6 @@ type State =
   | { kind: "done"; answer: string; usd: number; model: string }
   | { kind: "error"; message: string };
 
-const money = (usd: number) => `$${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2)}`;
 
 export function ExplainSheet({ target, onClose }: { target: ExplainTarget; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -115,7 +115,7 @@ export function ExplainSheet({ target, onClose }: { target: ExplainTarget; onClo
               <button type="button" className="btn primary sm" onClick={() => { keepExplanation(target.path, asked, st.answer); closeSheet(box.current); }}>Keep in notes</button>
               {target.highlight && <button type="button" className="btn sm" onClick={() => { highlightWithExplanation(target.path, target.quote, st.answer); closeSheet(box.current); }}><IconQuote /> Highlight with this</button>}
             </div>
-            <p className="muted small">{modelName(st.model)} from this device · {money(st.usd)}</p>
+            <p className="muted small">{modelName(st.model)} from this device · {usd(st.usd)}</p>
           </>
         )}
       </div>

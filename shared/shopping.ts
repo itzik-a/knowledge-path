@@ -89,8 +89,13 @@ export function parseShopping(body: string): ShopItem[] {
   return out;
 }
 
-/** "onions" and "onion" are the same thing to buy. */
-const keyOf = (rest: string) => rest.toLowerCase().replace(/\([^)]*\)/g, "").replace(/,.*$/, "").replace(/\s+/g, " ").trim().replace(/(?<=[a-z]{3})(es|s)$/, "");
+/** "onions" and "onion", "berries" and "berry" are the same thing to buy: a word's plural and singular come out the same
+    ("apples" and "apple" are both "appl"). */
+const keyOf = (rest: string) => rest.toLowerCase().replace(/\([^)]*\)/g, "").replace(/,.*$/, "").replace(/\s+/g, " ").trim()
+  .replace(/(?<=[a-z]{2}[a-rt-z])s$/, "").replace(/(?<=[a-z]{3})e$/, "").replace(/(?<=[a-z]{2})i$/, "y");
+
+/** What's typed to add, one item each: lines, or split at commas (not the one in "1,5 kg" or inside brackets). */
+export const splitItems = (text: string) => text.split(/\n|(?<!\d),(?![^(]*\))|,(?!\d)(?![^(]*\))/).map((x) => x.trim()).filter(Boolean);
 
 export interface NewItem {
   text: string;

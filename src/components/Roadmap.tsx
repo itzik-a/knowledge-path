@@ -10,6 +10,7 @@ import { ago } from "../lib/dates";
 import { modelName, useClaudeKey, useModelFor } from "../lib/claude";
 import { docHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
+import { usd } from "../lib/format";
 import { stopJob, useJob, wordsSoFar } from "../state/claudeJobs";
 import { askRoadmap, discardDraft, makeTheRoadmap, readRoadmap, roadmapJob, tickPathStep, useRoadmap } from "../state/roadmap";
 import { useIndex } from "../state/store";
@@ -18,7 +19,6 @@ import { LineIcon } from "./LineIcons";
 import { IconExternal, IconPath, IconSpark } from "./Icons";
 import { Field, Seg, Sheet, closeSheet } from "./ui";
 
-const money = (usd: number) => `$${usd < 0.01 ? usd.toFixed(3) : usd.toFixed(2)}`;
 
 // ── the questions ─────────────────────────────────────────────
 
@@ -135,7 +135,7 @@ function DraftReview({ topic, draft, ix, onAgain }: { topic: string; draft: Road
     draft.stages[i].steps.forEach((_, k) => { if (on) n.add(stepKey(i, k)); else n.delete(stepKey(i, k)); });
     return n;
   });
-  const meta = [modelName(draft.model), draft.searches ? `${draft.searches} ${draft.searches === 1 ? "search" : "searches"}` : "", draft.usd != null ? money(draft.usd) : "", ago(Date.parse(draft.at))].filter(Boolean).join(" · ");
+  const meta = [modelName(draft.model), draft.searches ? `${draft.searches} ${draft.searches === 1 ? "search" : "searches"}` : "", draft.usd != null ? usd(draft.usd) : "", ago(Date.parse(draft.at))].filter(Boolean).join(" · ");
   return (
     <div className="roadmap-draft">
       <div className="roadmap-draft-head">

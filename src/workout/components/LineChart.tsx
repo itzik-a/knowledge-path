@@ -12,7 +12,9 @@ function niceStep(x: number) {
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
 }
 
-export function LineChart({ points, format, tick, title, height = 210 }: {
+const height = 210;
+
+export function LineChart({ points, format, tick, title }: {
   points: ChartPoint[];
   /** value as shown in the tooltip and end label */
   format: (v: number) => string;
@@ -20,7 +22,6 @@ export function LineChart({ points, format, tick, title, height = 210 }: {
   tick?: (v: number) => string;
   /** accessible name */
   title: string;
-  height?: number;
 }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(600);

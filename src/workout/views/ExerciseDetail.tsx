@@ -15,6 +15,7 @@ import { formatDose, formatSeconds, variationDose } from "../lib/format";
 import { groupSets, setsLine } from "./Player";
 import { MoveAnim, movesOf } from "../components/MoveAnim";
 import { useAppState, type SetLog } from "../state/store";
+import { getIndex } from "../../state/store";
 
 export function ExerciseDetail({ ex }: { ex: Exercise }) {
   const { sessions, customExercises } = useAppState();
@@ -151,6 +152,7 @@ function MyNotes({ id }: { id: string }) {
   const { exerciseNotes } = useAppState();
   const n = exerciseNotes[id];
   const path = exerciseNotePath(id);
+  const locked = !!path && !!getIndex().docs.get(path)?.sealed;
   const [url, setUrl] = useState("");
   const [label, setLabel] = useState("");
   const [err, setErr] = useState("");
@@ -169,10 +171,11 @@ function MyNotes({ id }: { id: string }) {
   return (
     <section className="card" aria-labelledby="notes-title">
       <h2 id="notes-title">My notes &amp; links</h2>
-      {n?.note && path ? <Markdown body={n.note} from={path} className="prose exercise-note" />
+      {locked ? <p className="muted small">This note is locked. Open it to read it and add links.</p>
+        : n?.note && path ? <Markdown body={n.note} from={path} className="prose exercise-note" />
         : <p className="muted small">Anything to remember: setup, what to feel, the next goal.</p>}
       <a className="link-row" href={docHref(path ?? "")} onClick={(e) => { if (!path) { e.preventDefault(); location.hash = docHref(ensureExerciseNote(id)); } }}>
-        {n?.note ? "Edit the note" : "Write a note"} <IconChevronRight />
+        {locked ? "Open the note" : n?.note ? "Edit the note" : "Write a note"} <IconChevronRight />
       </a>
       {n?.links?.length ? (
         <ul className="links">
@@ -184,11 +187,11 @@ function MyNotes({ id }: { id: string }) {
           ))}
         </ul>
       ) : null}
-      <form className="link-form" onSubmit={add}>
+      {!locked && <form className="link-form" onSubmit={add}>
         <input className="text-input" type="text" inputMode="url" placeholder="Paste a link (video, tutorial)" aria-label="Link" value={url} onChange={(e) => setUrl(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
         <input className="text-input" placeholder="Label (optional)" aria-label="Link label" value={label} onChange={(e) => setLabel(e.target.value)} />
         <button type="submit" className="btn sm" disabled={!url.trim()}>Add link</button>
-      </form>
+      </form>}
       {err && <p className="form-error" role="alert">{err}</p>}
     </section>
   );

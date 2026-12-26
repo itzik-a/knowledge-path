@@ -82,10 +82,10 @@ export function NumberInput({ value, onChange, min = 0, max = 9999, decimal, lab
   );
 }
 
-/** − value + with a label above. */
 /** Rest steps: 5 s up to 30 s (Tabata's 10 s), then 15 s. */
 export const restStep = (value: number, dir: 1 | -1) => (dir < 0 ? (value <= 30 ? 5 : 15) : value < 30 ? 5 : 15);
 
+/** − value + with a label above. */
 export function Stepper({ label, value, onChange, min = 0, max = 999, step = 1, unit, decimal }: {
   label: string; value: number; onChange: (n: number) => void;
   min?: number; max?: number; unit?: string; decimal?: boolean;
@@ -167,18 +167,6 @@ export function Select<T extends string>({ label, value, options, onChange }: {
       </span>
     </label>
   );
-}
-
-/** True while a media query matches. */
-export function useMedia(query: string) {
-  const [m, setM] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const on = () => setM(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, [query]);
-  return m;
 }
 
 /** Progress ring; sized by CSS (the SVG scales to its box). */

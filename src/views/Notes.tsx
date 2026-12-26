@@ -5,7 +5,7 @@ import type { Doc } from "../../shared/index.ts";
 import type { Section } from "../../shared/notelist.ts";
 import { journalPath, todayISO } from "../../shared/vault.ts";
 import { DocRow, NoteRow } from "../components/bits";
-import { IconBack, IconNext, IconPin, IconPlus } from "../components/Icons";
+import { IconBack, IconNext, IconPin } from "../components/Icons";
 import { SelectBar, SelectButton, useSelection, type Selection } from "../components/Select";
 import { useQuickActs } from "../components/quickacts";
 import { Seg } from "../components/ui";
@@ -22,7 +22,6 @@ export function Notes({ sub, nav, pane }: { sub?: string; nav: boolean; pane: bo
 }
 
 type NotesTab = "notes" | "journal" | "graph";
-const TAB_TITLE: Record<NotesTab, string> = { notes: "Notes", journal: "Journal", graph: "Graph" };
 
 /** A new note from the Notes list goes where it's looking: a tag's section gives it the tag, written in the text as Bear
     does (a blank line to write on, then the tag), a folder's the folder. */
@@ -32,16 +31,14 @@ export function newNoteIn(section?: Section): string {
   return createNote({ title: "Untitled" });
 }
 
-export function NotesHead({ tab, sel, newNote }: { tab: NotesTab; sel?: Selection; newNote?: Section }) {
+export function NotesHead({ tab, sel }: { tab: Exclude<NotesTab, "notes">; sel?: Selection }) {
   return (
     <>
       <div className="page-head row-head">
-        <div><h1 className="display">{TAB_TITLE[tab]}</h1></div>
+        <div><h1 className="display">{tab === "journal" ? "Journal" : "Graph"}</h1></div>
         <div className="head-actions">
           {sel && <SelectButton sel={sel} />}
-          {(tab === "notes" || tab === "journal") && !sel?.on && (tab === "notes"
-            ? <button type="button" className="btn sm" onClick={() => go(docHref(newNoteIn(newNote)))}><IconPlus /> Note</button>
-            : <a className="btn sm" href={docHref(journalPath(todayISO()))}>Today</a>)}
+          {tab === "journal" && !sel?.on && <a className="btn sm" href={docHref(journalPath(todayISO()))}>Today</a>}
         </div>
       </div>
       <Seg<NotesTab> label="Notes, journal or graph" value={tab} onChange={(t) => go(t === "notes" ? "#notes" : `#notes/${t}`)}

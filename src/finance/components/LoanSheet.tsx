@@ -3,7 +3,7 @@
    are made on a loan's page (they apply to every prime loan). */
 import { useRef, useState, type FormEvent } from "react";
 import { addMonths, monthLabel, monthOf, thisMonth, todayStr } from "../lib/dates";
-import { latestPrime, primeAt, schedule } from "../lib/loan";
+import { latestPrime, loanAddFrom, primeAt, schedule } from "../lib/loan";
 import { fmt, pct } from "../lib/money";
 import { addLoan, deleteLoanBalance, deletePrime, editLoan, liveCategories, setLoanBalance, setPrime, type LoanInput } from "../state/actions";
 import { useAppState } from "../state/store";
@@ -53,7 +53,7 @@ export function LoanSheet({ loan, onClose, onSaved }: { loan?: Loan; onClose: ()
     const input: LoanInput = {
       name: f.name.trim() || "Loan", currency: f.currency, principal: f.principal, first: f.first, months: f.months,
       rate: f.rate, ratePct: f.rate === "prime" ? margin : rateNum, categoryId: f.categoryId,
-      addFrom: f.addPast || !past ? monthOf(f.first) : thisMonth(), note: f.note.trim() || undefined,
+      addFrom: loanAddFrom(f.first, f.addPast, todayStr(), loan), note: f.note.trim() || undefined,
     };
     let id = loan?.id;
     if (loan) editLoan(loan.id, (l) => { Object.assign(l, input); if (!input.note) delete l.note; });
@@ -125,7 +125,7 @@ export function LoanSheet({ loan, onClose, onSaved }: { loan?: Loan; onClose: ()
         {past && (
           <label className="switch-row">
             <Switch on={f.addPast} onChange={(on) => set("addPast", on)} label="Add earlier payments to Cash flow" />
-            <span>Add the payments before {monthLabel(thisMonth())} to Cash flow</span>
+            <span>Add the payments before {monthLabel(loanAddFrom(f.first, false, todayStr(), loan))} to Cash flow</span>
           </label>
         )}
         <Field label="Category" id="ln-cat" hint="The payments are added to Cash flow on their day, as this kind of expense.">

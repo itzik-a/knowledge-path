@@ -117,7 +117,7 @@ export const SLASH: SlashCommand[] = [
     run: (v, from, to) => { v.dispatch({ changes: { from, to } }); openSheet({ kind: "shortcuts" }); } },
   { names: ["ask", "claude"], title: "Ask Claude", hint: "a question about this note, answered in it", group: "Claude",
     run: (v, from, to, c) => { v.dispatch({ changes: { from, to } }); if (c.path) openSheet({ kind: "ask", path: c.path }); } },
-  { names: ["dictate", "voice", "mic"], title: "Dictate", hint: "speak; tap the mic or Done to stop", group: "Insert",
+  { names: ["dictate", "voice", "mic"], title: "Dictate", hint: "speak; /dictate again stops it", group: "Insert",
     run: (v, from, to) => { v.dispatch({ changes: { from, to } }); toggleDictation(v); } },
 ];
 

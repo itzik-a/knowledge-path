@@ -13,7 +13,8 @@ import { allFolds, isFolded, setFolded } from "../../lib/fold";
 const HEADING = /^\s{0,3}(#{1,6})(?:[ \t]+|$)/;
 const restoring = Annotation.define<boolean>();
 
-const inCode = (n: SyntaxNode | null) => {
+/** In a code block, or HTML (its text isn't Markdown). */
+export const inCode = (n: SyntaxNode | null) => {
   for (let x = n; x; x = x.parent) if (x.name === "FencedCode" || x.name === "CodeBlock" || x.name === "HTMLBlock" || x.name === "CommentBlock") return true;
   return false;
 };

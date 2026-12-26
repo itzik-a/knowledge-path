@@ -1,5 +1,5 @@
 /* Categories: rename, change the emoji, add, remove (items keep showing a removed category's name). */
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { addCategory, deleteCategory, editCategory, liveCategories } from "../state/actions";
 import { useAppState } from "../state/store";
 import type { Category, TxnKind } from "../types";
@@ -42,6 +42,7 @@ export function CategoriesSheet({ onClose }: { onClose: () => void }) {
 function CatRow({ c }: { c: Category }) {
   const [name, setName] = useState(c.name);
   const [emoji, setEmoji] = useState(c.emoji);
+  useEffect(() => { setName(c.name); setEmoji(c.emoji); }, [c.name, c.emoji]); // changed on another device
   const save = () => {
     const e = firstGrapheme(emoji) || c.emoji;
     if (name.trim() && (name.trim() !== c.name || e !== c.emoji)) editCategory(c.id, (x) => { x.name = name.trim(); x.emoji = e; });

@@ -42,7 +42,9 @@ export default function TripMap({ path, trip, show, onShow, tall }: { path: stri
   const [failed, setFailed] = useState(false);
   const pins = useMemo(() => pinsOf(trip, show), [trip, show]);
   const located = useMemo(() => [...trip.places, ...trip.days.flatMap((d) => d.places)].filter(hasGeo).length, [trip]);
-  const sig = pins.map((p) => `${p.key}:${p.at.lat},${p.at.lng}:${p.n ?? ""}:${p.place?.done ? 1 : 0}`).join("|");
+  const where = `${show}|${pins.map((p) => `${p.key}:${p.at.lat},${p.at.lng}`).join("|")}`;
+  const sig = pins.map((p) => `${p.key}:${p.at.lat},${p.at.lng}:${p.n ?? ""}:${p.place?.done ? 1 : 0}:${p.place?.kind ?? ""}:${p.place?.name ?? p.stay?.place?.name ?? ""}`).join("|");
+  const fitted = useRef("");
 
   // the map, once
   useEffect(() => {
@@ -109,7 +111,9 @@ export default function TripMap({ path, trip, show, onShow, tall }: { path: stri
     };
     lines();
     m.on("style.load", lines);
-    if (pins.length) {
+    // the view only moves when the places do, not when one is ticked or renamed
+    if (pins.length && fitted.current !== where) {
+      fitted.current = where;
       const b = new maplibregl.LngLatBounds();
       for (const p of pins) b.extend([p.at.lng, p.at.lat]);
       m.fitBounds(b, { padding: 48, maxZoom: 15, duration: 0 });
@@ -117,8 +121,8 @@ export default function TripMap({ path, trip, show, onShow, tall }: { path: stri
     return () => { m.off("style.load", lines); };
   }, [sig, ready, show]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // the selected pin is redrawn with the list: keep it only while it's still there
-  useEffect(() => { if (sel && !pins.some((p) => p.key === sel.key)) setSel(null); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the selected pin as it is now; gone with its place
+  useEffect(() => { if (sel) setSel(pins.find((p) => p.key === sel.key) ?? null); }, [pins]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const p = sel?.place;
   return (

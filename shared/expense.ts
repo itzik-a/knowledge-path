@@ -13,6 +13,15 @@ const CUR = (s: string): ExpenseCurrency | undefined => {
   return undefined;
 };
 
+/** An amount as typed: "1,234.50", "12 345", "₪1,000", "12,50" and "1.234,50" (a comma before the last one or two digits
+    is the decimal point). NaN when it isn't one. */
+export function typedAmount(raw: string): number {
+  const t = raw.replace(/[^\d.,-]/g, "");
+  const dec = /^(.*),(\d{1,2})$/.exec(t);
+  const s = dec ? `${dec[1].replace(/[.,]/g, "")}.${dec[2]}` : t.replace(/,/g, "");
+  return /\d/.test(s) ? Number(s) : NaN;
+}
+
 /** "spent 45 coffee", "paid $12.50 for lunch", "expense 120 ils electricity", "₪45 coffee", "45₪ coffee". */
 export function expenseQuery(q: string): ExpenseQuery | null {
   let s = q.trim();
@@ -22,7 +31,7 @@ export function expenseQuery(q: string): ExpenseQuery | null {
   let currency: ExpenseCurrency | undefined;
   const pre = /^(₪|\$|ils|nis|usd)\s*/i.exec(s);
   if (pre) { currency = CUR(pre[1]); s = s.slice(pre[0].length); }
-  const num = /^(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?(?![\d.])/.exec(s);
+  const num = /^(\d{1,3}(?:,\d{3})+|\d+)(?:[.,](\d{1,2}))?(?![\d.]|,\d)/.exec(s);
   if (!num) return null;
   const amount = Number(num[1].replace(/,/g, "") + (num[2] ? "." + num[2] : ""));
   if (!(amount > 0)) return null;

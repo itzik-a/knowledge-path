@@ -97,24 +97,24 @@ export const useReminderState = () => useSyncExternalStore((l) => { ls.add(l); r
 // ── the sync ──────────────────────────────────────────────────
 
 let running: Promise<void> | null = null;
-let again = false;
+let again: { fresh?: boolean } | null = null;
 let devicesAt = 0;
 /** what the Worker was last brought to: "id|device:hash", so an unchanged schedule costs no request */
 let lastSig = "";
 
 /** Bring the Worker's schedule in line with this device's view. `fresh`: read the devices list again. */
 export function syncReminders(opts: { fresh?: boolean } = {}): Promise<void> {
-  if (running) { again = true; return running; }
+  if (running) { again = { fresh: opts.fresh || again?.fresh }; return running; }
   running = (async () => {
-    let c = getPushConfig();
-    if (!c?.device) {
-      // off here: still list the other devices for the settings page
-      const devices = c ? await listDevices(c).catch(() => undefined) : undefined;
-      setState({ mine: [], devices, error: undefined });
-      return;
-    }
-    setState({ busy: true });
     try {
+      let c = getPushConfig();
+      if (!c?.device) {
+        // off here: still list the other devices for the settings page
+        const devices = c ? await listDevices(c).catch(() => undefined) : undefined;
+        setState({ mine: [], devices, error: undefined });
+        return;
+      }
+      setState({ busy: true });
       const now = Date.now();
       let devices = state.devices && !opts.fresh && now - devicesAt < 30 * 60_000 ? state.devices : await listDevices(c);
       const signed = await checkSignUp(devices);
@@ -162,7 +162,7 @@ export function syncReminders(opts: { fresh?: boolean } = {}): Promise<void> {
     } finally {
       setState({ busy: false });
       running = null;
-      if (again) { again = false; void syncReminders(); }
+      if (again) { const o = again; again = null; void syncReminders(o); }
     }
   })();
   return running;

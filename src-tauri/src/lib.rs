@@ -816,9 +816,10 @@ async fn apple_books() -> Result<serde_json::Value, String> {
   }).await.map_err(|e| e.to_string())?
 }
 
-/// Kindle's web reader, where its library and notebook can be read with my Amazon login (kept in this window's
-/// cookies). The main window runs the reading script in it (`kindle_run`); the script sends what it found back
-/// with `kindle_data`, the only command that page may call (capabilities/kindle.json).
+// Kindle's web reader, where its library and notebook can be read with my Amazon login (kept in this window's
+// cookies). The main window runs the reading script in it (`kindle_run`); the script sends what it found back
+// with `kindle_data`, the only command that page may call (capabilities/kindle.json).
+
 /// Kindle's web reader hosts: the same list as capabilities/kindle.json (a prefix check let read.amazon.<anything> in).
 const KINDLE_HOSTS: &[&str] = &[
   "read.amazon.com", "read.amazon.co.uk", "read.amazon.de", "read.amazon.ca", "read.amazon.com.au",

@@ -48,6 +48,7 @@ function ExploreMap({ t, ix }: { t: Topic; ix: Index }) {
   const job = useJob(exploreJob(t.id));
   const pending = !!job && !job.error;
   const [ask, setAsk] = useState("");
+  const [asked, setAsked] = useSessionState(`kp.explore.asked.${t.id}`, ""); // the last question sent, for Try again
   const [asking, setAsking] = useState(false);
   const [open, setOpen] = useState(false);
   const key = useClaudeKey();
@@ -55,7 +56,7 @@ function ExploreMap({ t, ix }: { t: Topic; ix: Index }) {
 
   function send(e?: FormEvent) {
     e?.preventDefault();
-    if (askExplore(t.id, ask)) { setAsk(""); setAsking(false); }
+    if (askExplore(t.id, ask)) { setAsked(ask); setAsk(""); setAsking(false); }
   }
 
   const have = new Set([...ix.docs.values()].filter((d) => d.kind === "resource").map((d) => d.title.toLowerCase()));
@@ -68,7 +69,7 @@ function ExploreMap({ t, ix }: { t: Topic; ix: Index }) {
         <div className="explore-held">
           <p className="small" dir="auto">Claude couldn't answer: {job.error}</p>
           <div className="btn-row">
-            <button type="button" className="btn primary sm" onClick={() => askExplore(t.id, ask)}><IconSpark /> Try again</button>
+            <button type="button" className="btn primary sm" onClick={() => askExplore(t.id, asked)}><IconSpark /> Try again</button>
             <button type="button" className="btn ghost sm" onClick={() => stopJob(job.key)}>Dismiss</button>
           </div>
         </div>
@@ -149,7 +150,7 @@ function ExploreMap({ t, ix }: { t: Topic; ix: Index }) {
                       return (
                         <li key={s.name}>
                           <span className="grow"><b dir="auto">{s.name}</b> <span className="muted small" dir="auto">{s.why}</span></span>
-                          {!exists && <button type="button" className="btn ghost sm" onClick={() => openSheet({ kind: "topic", parent: t.id })}>Add</button>}
+                          {!exists && <button type="button" className="btn ghost sm" onClick={() => openSheet({ kind: "topic", parent: t.id, name: s.name })}>Add</button>}
                         </li>
                       );
                     })}

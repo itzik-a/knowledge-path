@@ -132,9 +132,9 @@ export function IconButton({ name, open, onToggle }: { name: IconName; open: boo
 }
 
 /** A grid of icons to pick one (the topic and habit sheets). */
-export function IconPicker({ value, picks, onPick, label = "Icon" }: { value: IconName; picks: IconName[]; onPick: (n: IconName) => void; label?: string }) {
+export function IconPicker({ value, picks, onPick }: { value: IconName; picks: IconName[]; onPick: (n: IconName) => void }) {
   return (
-    <div className="icon-grid" role="radiogroup" aria-label={label}>
+    <div className="icon-grid" role="radiogroup" aria-label="Icon">
       {picks.map((n) => (
         <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={n} title={n} onClick={() => onPick(n)}>
           <LineIcon name={n} size={20} />

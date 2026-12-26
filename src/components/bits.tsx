@@ -3,6 +3,7 @@ import { lifeText } from "../../shared/people.ts";
 import { PageImage } from "./PageImage";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { ancestry, type Doc, type Index, type Topic } from "../../shared/index.ts";
+import { STATUS_LABEL } from "../lib/status";
 import { currentStage, parseStages, parseSteps, type ResourceType, type Status } from "../../shared/vault.ts";
 import { shortDate, whenText } from "../lib/dates";
 import { docHref, tagHref, topicHref } from "../lib/route";
@@ -18,7 +19,6 @@ import { LineIcon } from "./LineIcons";
 
 export const TYPE_LABEL: Record<ResourceType, string> = { article: "Article", video: "Video", book: "Book", podcast: "Podcast", paper: "Paper", course: "Course", site: "Website", other: "Other" };
 export const TYPE_ICON: Record<ResourceType, IconName> = { article: "file", video: "video", book: "book", podcast: "headphones", paper: "file", course: "cap", site: "globe", other: "clip" };
-export const STATUS_LABEL: Record<Status, string> = { saved: "Saved", next: "Up next", "in-progress": "In progress", done: "Done" };
 
 /** A topic's line icon (PLAN.md §39): its `icon:` (a name, or an emoji mapped to one), else #. */
 export const topicIcon = (t?: Topic): IconName => iconOf(t?.icon) ?? "hash";
@@ -306,9 +306,8 @@ export function DocRow({ d, ix, showTopics, sel, note, acts }: { d: Doc; ix: Ind
   return d.kind === "resource" ? <ResourceRow d={d} ix={ix} showTopics={showTopics} sel={sel} note={note} acts={acts} /> : <NoteRow d={d} ix={ix} showTopics={showTopics} sel={sel} note={note} acts={acts} />;
 }
 
-export function Breadcrumb({ ix, id, self = false }: { ix: Index; id: string; self?: boolean }) {
-  const chain = ancestry(ix, id);
-  const shown = self ? chain : chain.slice(0, -1);
+export function Breadcrumb({ ix, id }: { ix: Index; id: string }) {
+  const shown = ancestry(ix, id).slice(0, -1);
   if (!shown.length) return <a className="eyebrow crumb" href="#topics">Topics</a>;
   return (
     <nav className="crumbs eyebrow" aria-label="Topic path">

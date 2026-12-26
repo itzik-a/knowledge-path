@@ -672,35 +672,42 @@ export function setPacked(body: string, line: number, done: boolean): string {
   return lines.join("\n");
 }
 
-export function removeLine(body: string, line: number): string {
+export function removeLine(body: string, line: number, withNotes = false): string {
   const lines = body.split("\n");
   if (line < 0 || line >= lines.length) return body;
-  lines.splice(line, 1);
+  lines.splice(line, 1 + (withNotes ? under(lines, line) : 0));
   return lines.join("\n");
 }
 
 // ── Bookings in the note ──────────────────────────────────────
 
-export function addBooking(body: string, b: BookingFields): string {
+/** The lines indented under a line of a list: its own notes, moved and removed with it. */
+function under(lines: string[], line: number): number {
+  let n = 0;
+  while (line + 1 + n < lines.length && /^\s+\S/.test(lines[line + 1 + n])) n++;
+  return n;
+}
+
+export function addBooking(body: string, b: BookingFields, notes: string[] = []): string {
   const r = ensureSection(body.split("\n"), "bookings", "Bookings");
   const t = parseTrip(r.lines.join("\n"));
   const line = bookingLine(b);
   // in time order among those with a date
   const after = t.bookings.find((x) => bookingAt(x) && bookingAt(b) && bookingAt(x) > bookingAt(b));
-  if (after) { const out = [...r.lines]; out.splice(after.line, 0, line); return out.join("\n"); }
-  return appendTo(r.lines, r.s, [line]).join("\n");
+  if (after) { const out = [...r.lines]; out.splice(after.line, 0, line, ...notes); return out.join("\n"); }
+  return appendTo(r.lines, r.s, [line, ...notes]).join("\n");
 }
 
 export function updateBooking(body: string, line: number, b: BookingFields): string {
   const t = parseTrip(body);
   if (!t.bookings.some((x) => x.line === line)) return body;
   const lines = body.split("\n");
-  lines.splice(line, 1);
-  return addBooking(lines.join("\n"), b);
+  const [, ...notes] = lines.splice(line, 1 + under(lines, line));
+  return addBooking(lines.join("\n"), b, notes);
 }
 
 export function removeBooking(body: string, line: number): string {
-  return parseTrip(body).bookings.some((x) => x.line === line) ? removeLine(body, line) : body;
+  return parseTrip(body).bookings.some((x) => x.line === line) ? removeLine(body, line, true) : body;
 }
 
 // ── Booking reminders (frontmatter) ───────────────────────────
@@ -833,22 +840,24 @@ export interface TripSummary {
   /** days with at least one stop */
   planned: number;
   bookings: number;
-  /** the first booking starting today or later (a stay already begun isn't next) */
-  next?: Pick<Booking, "kind" | "icon" | "date" | "time" | "what"> & { place?: string };
+  /** the bookings with a date, earliest first (`nextBooking`) */
+  dated: (Pick<Booking, "kind" | "icon" | "date" | "time" | "what"> & { place?: string })[];
   packing: number;
   packed: number;
 }
 
-export function summarizeTrip(body: string, today?: string): TripSummary {
+/** The first booking starting today or later (a stay already begun isn't next). */
+export const nextBooking = (s: TripSummary | undefined, today: string) => s?.dated.find((b) => b.date! >= today);
+
+export function summarizeTrip(body: string): TripSummary {
   const t = parseTrip(body);
   const all = [...t.places, ...t.days.flatMap((d) => d.places)];
   const dated = t.bookings.filter((b) => b.date).sort((a, b) => bookingAt(a).localeCompare(bookingAt(b)));
-  const nb = today ? dated.find((b) => b.date! >= today) : undefined;
   return {
     places: all.length, visited: all.filter((p) => p.done).length,
     days: t.days.length, planned: t.days.filter((d) => d.places.length).length,
     bookings: t.bookings.length,
-    next: nb && { kind: nb.kind, icon: nb.icon, date: nb.date, time: nb.time, what: nb.what, place: nb.place?.name },
+    dated: dated.map((b) => ({ kind: b.kind, icon: b.icon, date: b.date, time: b.time, what: b.what, place: b.place?.name })),
     packing: t.packing.length, packed: t.packing.filter((p) => p.done).length,
   };
 }

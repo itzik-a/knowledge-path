@@ -8,7 +8,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { syntaxTree } from "@codemirror/language";
 import { StateEffect, StateField, type EditorState, type Range } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, type DecorationSet } from "@codemirror/view";
-import type { SyntaxNode } from "@lezer/common";
+import { inCode } from "./folding";
+import { imageEmbeds, sameImage } from "../../../shared/images.ts";
 import { Markdown } from "../Markdown";
 
 const setFocus = StateEffect.define<boolean>();
@@ -22,12 +23,12 @@ class Block extends WidgetType {
   readonly kind: string;
   constructor(text: string, path: string | undefined, kind: string) { super(); this.text = text; this.path = path; this.kind = kind; }
   eq(o: Block) { return o.text === this.text && o.path === this.path; }
-  toDOM() {
+  toDOM(view: EditorView) {
     const el = document.createElement("div");
     el.className = `cm-lp-block cm-lp-block-${this.kind}`;
     el.contentEditable = "false";
     const root = createRoot(el);
-    root.render(createElement(Markdown, { body: this.text, from: this.path }));
+    root.render(createElement(Markdown, { body: this.text, from: this.path, before: (target) => imageEmbeds(view.state.sliceDoc(0, view.posAtDOM(el))).filter((e) => sameImage(e.target, target)).length }));
     roots.set(el, root);
     return el;
   }
@@ -42,10 +43,6 @@ class Block extends WidgetType {
 }
 const roots = new WeakMap<HTMLElement, Root>();
 
-const inCode = (n: SyntaxNode | null) => {
-  for (let x = n; x; x = x.parent) if (x.name === "FencedCode" || x.name === "CodeBlock" || x.name === "HTMLBlock" || x.name === "CommentBlock") return true;
-  return false;
-};
 
 /** A line that's only an embed or an image. */
 const EMBED_LINE = /^\s*(?:!\[\[[^\]\n]+\]\]|!\[[^\]\n]*\]\([^)\n]+\))\s*$/;

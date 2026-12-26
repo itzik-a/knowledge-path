@@ -5,6 +5,13 @@ import { isHttpUrl } from "../../../shared/vault.ts";
 import { openSheet } from "../../lib/sheets";
 import { showToast } from "../../lib/toast";
 
+/** Whether an address's brackets pair up: one that doesn't would end the Markdown link early. */
+function paired(url: string): boolean {
+  let n = 0;
+  for (const c of url) { if (c === "(") n++; else if (c === ")" && --n < 0) return false; }
+  return n === 0;
+}
+
 export const pasteLinks = EditorView.domEventHandlers({
   paste(e, view) {
     const text = e.clipboardData?.getData("text/plain")?.trim();
@@ -14,7 +21,7 @@ export const pasteLinks = EditorView.domEventHandlers({
       const sel = view.state.sliceDoc(r.from, r.to);
       if (isHttpUrl(sel.trim())) return false;
       e.preventDefault();
-      const insert = `[${sel}](${text})`;
+      const insert = `[${sel}](${paired(text) ? text : text.replace(/\(/g, "%28").replace(/\)/g, "%29")})`;
       view.dispatch({ changes: { from: r.from, to: r.to, insert }, selection: { anchor: r.from + insert.length }, userEvent: "input.paste" });
       return true;
     }

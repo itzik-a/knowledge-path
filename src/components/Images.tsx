@@ -3,18 +3,20 @@
    Remove) and a corner handle dragged to any width (PLAN.md §56) when it's in a note, and the full-screen viewer (sheet { kind: "image" }): pinch, double-tap or ⌘+ to
    zoom, Share or save, Copy, Delete, and the alt text under it. */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type RefObject } from "react";
-import { baseName, draggedWidth, IMAGE_MIN, IMAGE_SIZES, imageEmbeds } from "../../shared/images.ts";
+import { baseName, draggedWidth, IMAGE_MIN, IMAGE_SIZES, imageEmbeds, sameImage } from "../../shared/images.ts";
 import { splitFrontmatter } from "../../shared/vault.ts";
 import { readFile, useVault } from "../state/store";
 import { confirmAsk } from "../lib/confirm";
 import { openSheet } from "../lib/sheets";
 import { showToast } from "../lib/toast";
+import { mb } from "../lib/format";
 import { pickFiles } from "../state/attachments";
 import { copyImage, imageDims, imagePath, imagesReport, removeImageFiles, removeImageFromNote, replaceImage, saveImageCopy, setImageOpts, useImage, useImagesVersion, type ImagesReport } from "../state/images";
 import { IconClose, IconCopy, IconDownload, IconImage, IconMore } from "./Icons";
 import { Menu } from "./ui";
 
-export interface ImageRef { target: string; alt?: string; width?: number; note?: string }
+/** `nth`: which embed of this picture in the note it is (0 the first), worked out when it's acted on. */
+export interface ImageRef { target: string; alt?: string; width?: number; note?: string; nth?: () => number }
 
 /** How wide a picture shows: its own width at most (never blown up), and the embed's width when it has one. */
 function boxStyle(path: string | undefined, width?: number): CSSProperties {
@@ -27,9 +29,9 @@ function boxStyle(path: string | undefined, width?: number): CSSProperties {
 const sizeOf = (w?: number) => (!w ? "full" : w === IMAGE_SIZES.small ? "small" : w === IMAGE_SIZES.medium ? "medium" : "other");
 
 export function imageMenu(r: ImageRef, open: () => void) {
-  const { target, note } = r;
+  const { target, note, nth = () => 0 } = r;
   const cur = sizeOf(r.width);
-  const size = (label: string, w: number | undefined, key: string) => ({ label, checked: cur === key, run: () => { if (note) setImageOpts(note, target, { width: w }); } });
+  const size = (label: string, w: number | undefined, key: string) => ({ label, checked: cur === key, run: () => { if (note) setImageOpts(note, target, { width: w }, nth()); } });
   return [
     { label: "Open", run: open },
     ...(note ? [
@@ -38,9 +40,9 @@ export function imageMenu(r: ImageRef, open: () => void) {
       size("Medium", IMAGE_SIZES.medium, "medium"),
       size("Full width", undefined, "full"),
       "-" as const,
-      { label: r.alt ? "Change the alt text…" : "Alt text…", run: () => openSheet({ kind: "image", target, note, alt: true }) },
-      { label: "Replace…", run: async () => { const [f] = await pickFiles("image/*"); if (f) await replaceImage(note, target, f); } },
-      { label: "Remove", danger: true, run: () => void removeImageFromNote(note, target) },
+      { label: r.alt ? "Change the alt text…" : "Alt text…", run: () => openSheet({ kind: "image", target, note, alt: true, nth: nth() }) },
+      { label: "Replace…", run: async () => { const n = nth(); const [f] = await pickFiles("image/*"); if (f) await replaceImage(note, target, f, n); } },
+      { label: "Remove", danger: true, run: () => void removeImageFromNote(note, target, nth()) },
     ] : []),
   ];
 }
@@ -48,7 +50,7 @@ export function imageMenu(r: ImageRef, open: () => void) {
 export function ImageEmbed(r: ImageRef) {
   const s = useImage(r.target);
   const path = s.kind === "ready" || s.kind === "error" ? s.path : imagePath(r.target);
-  const open = () => openSheet({ kind: "image", target: r.target, note: r.note });
+  const open = () => openSheet({ kind: "image", target: r.target, note: r.note, nth: r.nth?.() });
   const box = useRef<HTMLSpanElement>(null);
   // the width while the handle is dragged; kept until the note says it, so it doesn't jump back in between
   const [drag, setDrag] = useState<{ width?: number } | null>(null);
@@ -66,7 +68,7 @@ export function ImageEmbed(r: ImageRef) {
         </button>
       )}
       {r.note && s.kind === "ready" && <span className="img-more"><Menu label="Picture" icon={<IconMore />} items={imageMenu(r, open)} /></span>}
-      {r.note && s.kind === "ready" && <SizeHandle box={box} natural={path ? imageDims(path)?.[0] : undefined} onDrag={setDrag} onDone={(w) => { if (w !== r.width) setImageOpts(r.note!, r.target, { width: w }); setTimeout(() => setDrag(null), 400); }} />}
+      {r.note && s.kind === "ready" && <SizeHandle box={box} natural={path ? imageDims(path)?.[0] : undefined} onDrag={setDrag} onDone={(w) => { if (w !== r.width) setImageOpts(r.note!, r.target, { width: w }, r.nth?.()); setTimeout(() => setDrag(null), 400); }} />}
     </span>
   );
 }
@@ -110,7 +112,7 @@ function SizeHandle({ box, natural, onDrag, onDone }: { box: RefObject<HTMLSpanE
 }
 
 /** The picture full screen. */
-export function ImageViewer({ target, note, alt: focusAlt, onClose }: { target: string; note?: string; alt?: boolean; onClose: () => void }) {
+export function ImageViewer({ target, note, nth = 0, alt: focusAlt, onClose }: { target: string; note?: string; nth?: number; alt?: boolean; onClose: () => void }) {
   const dlg = useRef<HTMLDialogElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const s = useImage(target);
@@ -118,10 +120,10 @@ export function ImageViewer({ target, note, alt: focusAlt, onClose }: { target: 
   const [zoom, setZoom] = useState(1);
   const anchor = useRef<{ fx: number; fy: number; x: number; y: number } | null>(null);
   useEffect(() => { dlg.current?.showModal(); }, []);
-  const embedAlt = useEmbedAlt(note, target);
+  const embedAlt = useEmbedAlt(note, target, nth);
   const [alt, setAlt] = useState(embedAlt ?? "");
   useEffect(() => { setAlt(embedAlt ?? ""); }, [embedAlt]);
-  const saveAlt = () => { if (note && alt.trim() !== (embedAlt ?? "")) setImageOpts(note, target, { alt: alt.trim() || undefined }); };
+  const saveAlt = () => { if (note && alt.trim() !== (embedAlt ?? "")) setImageOpts(note, target, { alt: alt.trim() || undefined }, nth); };
 
   // zoom about a point: the same spot of the picture stays under it
   const zoomTo = (z: number, x?: number, y?: number) => {
@@ -172,7 +174,7 @@ export function ImageViewer({ target, note, alt: focusAlt, onClose }: { target: 
     if (!note) return;
     if (!(await confirmAsk({ title: "Remove this picture?", body: "It's taken out of this note (and deleted from the vault when no other note shows it). You can undo for a few seconds after.", ok: "Remove" }))) return;
     dlg.current?.close();
-    void removeImageFromNote(note, target);
+    void removeImageFromNote(note, target, nth);
   };
   const keys = (e: React.KeyboardEvent) => {
     if ((e.target as HTMLElement).tagName === "INPUT") return;
@@ -213,13 +215,12 @@ export function ImageViewer({ target, note, alt: focusAlt, onClose }: { target: 
 }
 
 /** The alt text the note's embed of this picture has now (follows the vault, so it's current after a change). */
-function useEmbedAlt(note: string | undefined, target: string): string | undefined {
+function useEmbedAlt(note: string | undefined, target: string, nth: number): string | undefined {
   useVault();
   if (!note) return undefined;
   const c = readFile(note);
   if (c == null) return undefined;
-  const t = baseName(target).toLowerCase();
-  return imageEmbeds(splitFrontmatter(c).body).find((e) => baseName(e.target).toLowerCase() === t)?.alt;
+  return imageEmbeds(splitFrontmatter(c).body).filter((e) => sameImage(e.target, target))[nth]?.alt;
 }
 
 /** Vault & settings → Vault & sync → Pictures: how many, what's kept here, what waits to go, and pictures no note
@@ -257,5 +258,3 @@ export function ImagesSection() {
     </section>
   );
 }
-
-const mb = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`);

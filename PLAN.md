@@ -1714,3 +1714,27 @@ Asked by the user, who asked what locking a note adds when the whole vault is en
 
 ### Milestone (234)
 234. **The fixes**: `replaceParagraph`, `reorderDraft`, `roundStamp`, `feedbackAt`, `localStamp`, `restartLive`, `src/lib/patient.ts`; `tests/{essay,coach,export,hub-client,patient}.test.ts`.
+
+## 63. The rest of the app read for bugs and dead code (2026-12-26)
+
+**Asked by the user**, after §62: check the rest of Knowledge Path too; then fix everything found.
+
+- **What was saved could be lost**:
+  - A link added to an exercise replaced its locked note, on a device that didn't have the passphrase (the PIN lock already refused it). Such a note is no longer written at all, and changing an exercise's links leaves the rest of its Links section alone.
+  - An EPUB added to a book already on the shelf took away its author, cover and language.
+  - Editing a loan added without its earlier payments took the ones added since out of Cash flow.
+  - A text box still being typed in a sketch could be lost on Done; a sketch changed on another device while it was open here was overwritten.
+  - A finished workout's RPE and note were lost on leaving its summary.
+- **Links after a rename**: a link written with its folder, or to a subtopic of a renamed topic, could open another page of the same name, or none. Every link now opens after a rename, a move or a new topic what it opened before.
+- **Did the wrong thing**: a question from ⌘K joined the conversation that was open, with its topic and locked notes; reminders turned on in their settings came only after a reload; "Top of the vault" made a folder called Untitled; Esc in a title kept what was typed; Explore's Try again forgot the question; dictation on the Mac went on after leaving the note; the Mac app links inside settings did nothing.
+- **Coming twice**: a new feed source brought its backlog on its second run; a link in the service's inbox could be filed again.
+- **Amounts**: "8-10 oz" and "1/2 inch" in recipes, "12,50" in an expense, "5 in to cm" in the launcher, "2 apples" and "1 apple" on the shopping list.
+- **Smaller ones**, about thirty: ⌘B on bold text takes the marks off; the second copy of a picture in a note is the one that changes; ⌘V in a sketch pastes what was copied last; the next booking of a trip after midnight; the second paragraph of a highlight's comment; hints and labels that were wrong.
+- **Dead code**: about twenty properties nothing passed, Training's old theme setting, stale comments. File sizes, Claude's prices, saving a copy of a file and "is this screen wide" were each written two to six times, now once.
+
+**Loan payments the old bug had already taken out don't come back by themselves**: nothing in the file says whether the app or I removed them. From now on it does (`dropped`).
+
+**Not tried**: a real iPhone, iPad, Apple Pencil or watch.
+
+### Milestone (235)
+235. **The fixes**: `keepLinks`, `writeNamed`, `withLinks`, `loanAddFrom`, `typedAmount`, `splitItems`, `nextBooking`, `src/lib/{format,media,status}.ts`; `tests/{rename,workout,finance-loan,finance-auto,finance-sync,epub-add,inbox,jobs,recipes,shopping,calc,expense,sketch,trips,linkread,editor,preview,reminders-sync,bulk,drills}.test.ts`.

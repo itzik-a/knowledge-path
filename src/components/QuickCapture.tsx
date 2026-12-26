@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { isHttpUrl, STATUSES, titleFromUrl, type Status } from "../../shared/vault.ts";
 import { mac, sendCapture, type TopicOption } from "../lib/native";
-import { STATUS_LABEL } from "./bits";
+import { STATUS_LABEL } from "../lib/status";
 import { Seg, Select } from "./ui";
 
 type Mode = "link" | "note";

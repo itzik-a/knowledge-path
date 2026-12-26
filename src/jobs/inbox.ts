@@ -10,6 +10,11 @@ interface Item { id: string; at: number; url?: string; title?: string; text?: st
 
 let busy: Promise<void> | null = null;
 
+/** Filed here but still on the service (taking it off failed): only taken off the next time, not filed again. */
+const FILED = "knowledgePath.inboxFiled";
+const filedBefore = (): string[] => { try { const v: unknown = JSON.parse(localStorage.getItem(FILED) ?? "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; } };
+function setFiled(ids: string[]) { try { if (ids.length) localStorage.setItem(FILED, JSON.stringify(ids)); else localStorage.removeItem(FILED); } catch { /* private window */ } }
+
 export function fileInbox(): Promise<void> {
   if (!hubActive()) return Promise.resolve();
   busy ??= (async () => {
@@ -17,12 +22,18 @@ export function fileInbox(): Promise<void> {
       const api = hubApi();
       const { items } = await api<{ items: Item[] }>("GET", "/inbox");
       let n = 0;
+      const filed = new Set(filedBefore().filter((id) => items.some((it) => it.id === id)));
+      setFiled([...filed]);
       for (const it of items) {
+        if (filed.has(it.id)) { await api("DELETE", `/inbox/${encodeURIComponent(it.id)}`); setFiled([...filed].filter((x) => x !== it.id)); filed.delete(it.id); continue; }
         const host = it.url ? (() => { try { return new URL(it.url!).hostname.replace(/^www\./, ""); } catch { return undefined; } })() : undefined;
         const quote = it.text ? it.text.split("\n").map((l) => `> ${l}`).join("\n") : undefined;
         createResource({ title: it.title || host || "Shared link", url: it.url, type: (it.url && guessType(it.url)) || "article", topics: [], notes: quote, provisional: !it.title });
-        await api("DELETE", `/inbox/${encodeURIComponent(it.id)}`);
         n++;
+        setFiled([...filed.add(it.id)]);
+        await api("DELETE", `/inbox/${encodeURIComponent(it.id)}`);
+        filed.delete(it.id);
+        setFiled([...filed]);
       }
       if (n) showToast(n === 1 ? "A shared link is in the Inbox" : `${n} shared links are in the Inbox`);
     } catch { /* offline or signed out: next sync */ }

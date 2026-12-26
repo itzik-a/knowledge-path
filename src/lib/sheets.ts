@@ -5,7 +5,7 @@ import type { CaptureInit } from "../components/CaptureSheet";
 
 export type SheetReq =
   | { kind: "capture"; init: CaptureInit }
-  | { kind: "topic"; id?: string; parent?: string }
+  | { kind: "topic"; id?: string; parent?: string; name?: string; description?: string }
   /** `title`: a new one's name, typed in the + sheet */
   | { kind: "habit"; path?: string; topics?: string[]; title?: string }
   | { kind: "search"; word?: unknown }
@@ -47,7 +47,7 @@ export type SheetReq =
   | { kind: "epub"; path: string; chapter?: number; find?: string }
   /** a locked file (a picture or text) full screen; `note`: the note it's in */
   | { kind: "file"; path: string; note?: string }
-  | { kind: "image"; target: string; note?: string; alt?: boolean }
+  | { kind: "image"; target: string; note?: string; alt?: boolean; nth?: number }
   /** a Claude key for this device (Explain, recipes…) */
   | { kind: "claudeKey" }
   /** links to write in a note: the other pages it names without linking (components/Mentions.tsx) */

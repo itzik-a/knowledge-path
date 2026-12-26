@@ -30,8 +30,8 @@ interface Draft {
 type Every = "month" | "month2" | "year";
 const everyOf = (r?: Recurring): Every => !r ? "month" : r.every === "year" ? "year" : monthsApart(r) === 2 ? "month2" : "month";
 
-export function TxnSheet({ txn, recurring, newRecurring, defaultKind = "expense", onClose }: {
-  txn?: Txn; recurring?: Recurring; newRecurring?: boolean; defaultKind?: TxnKind; onClose: () => void;
+export function TxnSheet({ txn, recurring, newRecurring, onClose }: {
+  txn?: Txn; recurring?: Recurring; newRecurring?: boolean; onClose: () => void;
 }) {
   const s = useAppState();
   const cats = liveCategories(s);
@@ -40,7 +40,7 @@ export function TxnSheet({ txn, recurring, newRecurring, defaultKind = "expense"
   const firstCat = (k: TxnKind) => cats.find((c) => c.kind === k)?.id ?? "";
   const [d, setD] = useState<Draft>(() => {
     const src = txn ?? recurring;
-    const kind = src?.kind ?? defaultKind;
+    const kind = src?.kind ?? "expense";
     return {
       kind, amount: txn?.plan?.total ?? src?.amount ?? NaN, currency: src?.currency ?? s.settings.display, categoryId: src?.categoryId ?? firstCat(kind),
       sourceId: src?.sourceId, note: src?.note ?? "",

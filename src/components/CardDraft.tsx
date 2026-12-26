@@ -7,13 +7,13 @@ import { parseCardLine } from "../../shared/cards.ts";
 import { currentStage, parseStages } from "../../shared/vault.ts";
 import { modelName, useClaudeKey } from "../lib/claude";
 import { openSheet } from "../lib/sheets";
+import { usd } from "../lib/format";
 import { addCardsToPage } from "../state/cards";
 import { draftCards, type Drafted } from "../state/makecards";
 import { readFile, useIndex } from "../state/store";
 import { IconSpark } from "./Icons";
 import { Sheet, Switch, closeSheet } from "./ui";
 
-const money = (usd: number) => `$${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2)}`;
 
 interface Row extends Drafted { on: boolean; q?: string; a?: string; cloze?: string }
 type State =
@@ -125,7 +125,7 @@ export function CardDraftSheet({ path, stage: startStage, onClose }: { path: str
                 <button type="button" className="btn primary sm" data-save disabled={!keep.length} onClick={add}>Add {keep.length} {keep.length === 1 ? "card" : "cards"} to the page</button>
               </div>
             )}
-            <p className="muted small">{modelName(st.model)} from this device · {money(st.usd)} · Cloze words are marked ==like this==.</p>
+            <p className="muted small">{modelName(st.model)} from this device · {usd(st.usd)} · Cloze words are marked ==like this==.</p>
           </>
         )}
       </div>

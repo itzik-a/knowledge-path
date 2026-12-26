@@ -187,6 +187,24 @@ describe("a loan's payments", { timeout: 60_000 }, () => {
   });
 });
 
+describe("a loan's month that comes back", { timeout: 60_000 }, () => {
+  it("has its payment again, unless it was removed by hand", async () => {
+    const mem = new Map<string, string>();
+    at("2027-03-10T09:00:00");
+    const a = await load(mem);
+    await a.lock.setUp("1234");
+    const lid = a.act.addLoan({ name: "Flat", principal: 120_000, currency: "ILS", rate: "fixed", ratePct: 4, months: 120, first: "2026-12-05", addFrom: "2026-12", categoryId: "c-loan" });
+    const live = () => a.store.getState().txns.filter((t) => t.loanId === lid && !t.deletedAt).map((t) => t.date).sort();
+    expect(live()).toEqual(["2026-12-05", "2027-01-05", "2027-02-05", "2027-03-05"]);
+    a.act.deleteTxn(`l_${lid}_2027-01`);
+    a.act.editLoan(lid, (l) => { l.addFrom = "2027-03"; });
+    expect(live()).toEqual(["2027-03-05"]);
+    a.act.editLoan(lid, (l) => { l.addFrom = "2026-12"; });
+    expect(live()).toEqual(["2026-12-05", "2027-02-05", "2027-03-05"]);
+    await close(a);
+  });
+});
+
 describe("the day's dollar rate", { timeout: 60_000 }, () => {
   it("fetched before the first sync, it takes nothing set on the other device with it", async () => {
     const { iphone, mac } = await twoDevices(noop);

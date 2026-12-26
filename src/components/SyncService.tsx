@@ -21,10 +21,10 @@ import { DeviceStorage } from "./Storage";
 
 const msg = (e: unknown) => (e as Error)?.message || String(e);
 
-/** The service's section, under "Your vault". */
 /** The app's own address: the only one the service answers, and the one passkeys belong to. */
 export const HUB_HOME = "https://minervault-hub.pages.dev";
 
+/** The service's section, under "Your vault". */
 export function SyncServiceSection() {
   const cfg = useHubConfig();
   const recovery = useNewRecoveryCode();

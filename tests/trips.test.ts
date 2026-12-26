@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addBooking, addDay, addPacking, addPlace, bookingLine, dayTitle, fillDays, minutesIn, movePlace, parseBookingText, parsePlaceText,
   parseTrip, placeLine, removeBooking, removeDay, removePlace, renumberDays, setDayTitle, setLeg, setPacked,
-  summarizeTrip, tripDates, tripOf, tripPhase, updateBooking, updatePlace, NEW_TRIP_BODY,
+  nextBooking, summarizeTrip, tripDates, tripOf, tripPhase, updateBooking, updatePlace, NEW_TRIP_BODY,
 } from "../shared/trips.ts";
 import { kindOf } from "../shared/vault.ts";
 
@@ -56,9 +56,10 @@ describe("reading a trip", () => {
     expect(t.intro).toBe("A long weekend.");
   });
   it("sums it up", () => {
-    expect(summarizeTrip(NOTE, "2026-04-01")).toMatchObject({ places: 4, visited: 1, days: 2, planned: 1, bookings: 2, packing: 2, packed: 1, next: { kind: "flight", date: "2026-05-02" } });
-    expect(summarizeTrip(NOTE, "2026-05-02").next).toMatchObject({ kind: "flight" });
-    expect(summarizeTrip(NOTE, "2026-05-04").next).toBeUndefined();
+    expect(summarizeTrip(NOTE)).toMatchObject({ places: 4, visited: 1, days: 2, planned: 1, bookings: 2, packing: 2, packed: 1 });
+    expect(nextBooking(summarizeTrip(NOTE), "2026-04-01")).toMatchObject({ kind: "flight", date: "2026-05-02" });
+    expect(nextBooking(summarizeTrip(NOTE), "2026-05-02")).toMatchObject({ kind: "flight" });
+    expect(nextBooking(summarizeTrip(NOTE), "2026-05-04")).toBeUndefined();
   });
   it("skips code and reads wiki links and plain names", () => {
     expect(parseTrip("## Places\n```\n- not a place\n```\n- [[Sintra]] tag:do").places.map((p) => [p.name, p.wiki, p.kind])).toEqual([["Sintra", true, "do"]]);
@@ -260,5 +261,16 @@ describe("the trip's facts", () => {
     expect(tripDates(tripOf({ start: "2026-05-02", end: "2026-05-06" }))).toBe("2–6 May 2026");
     expect(tripDates(tripOf({ start: "2026-04-30", end: "2026-05-03" }))).toBe("30 Apr – 3 May 2026");
     expect(tripDates(tripOf({ start: "2026-12-28", end: "2027-01-02" }))).toBe("28 Dec 2026 – 2 Jan 2027");
+  });
+});
+
+describe("a booking with notes under it", () => {
+  const body = "## Bookings\n\n- ✈️ 2026-05-02 06:10: LY 1\n  seat 12A\n- 🏨 2026-05-03: Hotel\n";
+  it("is moved and removed with them", () => {
+    const b = parseTrip(body).bookings;
+    expect(removeBooking(body, b[0].line)).toBe("## Bookings\n\n- 🏨 2026-05-03: Hotel\n");
+    const moved = updateBooking(body, b[0].line, { ...b[0], date: "2026-05-09" });
+    expect(moved.indexOf("Hotel")).toBeLessThan(moved.indexOf("LY 1"));
+    expect(moved).toMatch(/LY 1.*\n {2}seat 12A\n/);
   });
 });

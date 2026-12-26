@@ -214,7 +214,8 @@ export const namesOf = (d: Doc): MentionName[] => [d.title, ...d.aliases].filter
 export function linkNameOf(ix: Index, path: string): string {
   const d = ix.docs.get(path);
   if (d && resolve(ix, d.title) === path) return d.title;
-  return basename(path).replace(/\.md$/i, "");
+  const name = basename(path).replace(/\.md$/i, "");
+  return d && resolve(ix, name) !== path ? path.replace(/\.md$/i, "") : name;
 }
 
 /** Every page a file links to (resolved), to leave out of its mentions. */

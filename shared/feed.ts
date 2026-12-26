@@ -10,6 +10,8 @@
    - .hub/feed/feed.json and .hub/feed/collector.json (vault, written by the collector): entries, source health
      and runs; what it has seen. Nothing from them is in the knowledge base until it's kept. */
 
+import { cutAt } from "./vault.ts";
+
 export const FEED_SETTINGS_PATH = ".hub/feed/settings.json";
 export const FEED_MARKS_PATH = ".hub/feed/marks.json";
 
@@ -330,7 +332,7 @@ export function excerptOf(snippet: string, title: string): string {
   const s = snippet.replace(/\s+/g, " ").trim();
   if (!s || s.toLowerCase() === title.toLowerCase().trim()) return "";
   if (s.length <= 280) return s;
-  const cut = s.slice(0, 280);
+  const cut = cutAt(s, 280);
   const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "), cut.lastIndexOf("! "));
   return end > 120 ? cut.slice(0, end + 1) : `${cut.replace(/\s+\S*$/, "")}…`;
 }

@@ -7,7 +7,8 @@ import { kbBarBottom, listenDockTop, onKbBar, onListenDock } from "../lib/kbbar"
 import { useNarrow } from "../lib/narrow";
 import { resolve, topicIdOf, type Doc, type Index } from "../../shared/index.ts";
 import { currentStage, extractTags, journalDate, onlyTags, journalPath, kindOf, parseHighlights, parseStages, parseSteps, STATUSES, todayISO, type Highlight, type Status, type Step } from "../../shared/vault.ts";
-import { DocDates, DocRow, PersonAvatar, Progress, QuoteText, STATUS_LABEL, TYPE_ICON, TYPE_LABEL, TopicPicker } from "../components/bits";
+import { STATUS_LABEL } from "../lib/status";
+import { DocDates, DocRow, PersonAvatar, Progress, QuoteText, TYPE_ICON, TYPE_LABEL, TopicPicker } from "../components/bits";
 import { IconCheck, IconPlus, IconSpark, IconRecipe, IconBack, IconEdit, IconExternal, IconLock, IconMore, IconPin, IconUnlock, IconNext, IconQuote, IconRead, IconSketch, IconGraph, IconCards, IconPaperclip, IconSearch, IconListen, IconTrash } from "../components/Icons";
 import { Markdown } from "../components/Markdown";
 import { NoteBody } from "../components/NoteBody";
@@ -37,7 +38,8 @@ import { uploadNow } from "../state/sync";
 import { isCard, readCards, setCard } from "../state/cards";
 import { highlightKey } from "../../shared/bookimport.ts";
 import { takeHighlight } from "../lib/hljump";
-import { mb, usePdfState, type PdfState } from "../state/pdfs";
+import { mb } from "../lib/format";
+import { usePdfState, type PdfState } from "../state/pdfs";
 import { pickEpubFor } from "../state/epubs";
 import { chapterOf, epubOf } from "../../shared/epubs.ts";
 import { PageImage } from "../components/PageImage";
@@ -172,18 +174,12 @@ function Topics({ ix, d }: { ix: Index; d: Doc }) {
 
 const attachItem = (note: string) => ({ label: "Attach a file", run: () => attachTo(note) });
 
-/** Lock / unlock (private: true). On a new, empty note (or a journal day not written yet) it's locked before a word is typed. */
-function PrivateButton({ path, on }: { path: string; on: boolean }) {
-  const toggle = async () => {
-    if (on) {
-      if (await confirmAsk({ title: "Unlock this note?", body: "Its text, title and pictures are readable again on every device signed in to your vault, without the passphrase. The sync service still sees only encrypted text.", ok: "Unlock" })) void setPrivate(path, false);
-    } else if (!getPassphrase()) openSheet({ kind: "private", then: path });
-    else void setPrivate(path, true);
-  };
-  const label = on ? "Locked: readable only with your passphrase. Unlock" : "Lock: readable only with your passphrase";
+/** The top bar's padlock, while a note is locked. */
+function UnlockButton({ path }: { path: string }) {
+  const label = "Locked: readable only with your passphrase. Unlock";
   return (
-    <button type="button" className={`icon-btn subtle${on ? " on" : ""}`} aria-pressed={on} aria-label={label} title={label} onClick={() => void toggle()}>
-      {on ? <IconLock /> : <IconUnlock />}
+    <button type="button" className="icon-btn subtle on" aria-pressed aria-label={label} title={label} onClick={() => void togglePrivate(path, true)}>
+      <IconLock />
     </button>
   );
 }
@@ -256,14 +252,10 @@ function NoteTop({ title, left, tools, watch }: { title: string; left: ReactNode
   );
 }
 
-function useEditing(empty: boolean) {
-  return useState(empty);
-}
-
 /** Edit / Done as an icon (a study path's steps): a pencil while reading, a check while editing; once it's scrolled out
     of sight, the same button floats at the bottom of the screen; ⌘E does it from the keyboard. */
-function EditToggle({ editing, set, write }: { editing: boolean; set: (f: (x: boolean) => boolean) => void; write?: boolean }) {
-  const label = editing ? "Done" : write ? "Write" : "Edit";
+function EditToggle({ editing, set }: { editing: boolean; set: (f: (x: boolean) => boolean) => void }) {
+  const label = editing ? "Done" : "Edit";
   const btn = useRef<HTMLButtonElement>(null);
   const [away, setAway] = useState(false);
   useEffect(() => {
@@ -513,9 +505,8 @@ function ResourcePage({ d, ix }: { d: Doc; ix: Index }) {
   );
 }
 
-/** Select a passage, press Highlight: `onHighlight` gets it, with the block id (^p12) of the paragraph it starts in.
-    With `explain`, an Explain button beside it (not for rsarchive.org text, which never goes to Claude). */
-/** Selecting text in a reading view: Highlight and Claude buttons; with `words`, one word selected opens the word
+/** Selecting text in a reading view: Highlight and Claude buttons. `onHighlight` gets the passage, with the block id
+    (^p12) of the paragraph it starts in; `explain`: the Claude button (never on rsarchive.org text); with `words`, one word selected opens the word
     drawer instead (PLAN.md §45; Claude in it only when `words.claude`, never on rsarchive.org text). */
 function useHighlighter(onHighlight: ((quote: string, block?: string) => void) | null, explain?: Omit<ExplainTarget, "quote" | "around">, words?: { claude: boolean; book?: string }) {
   const box = useRef<HTMLDivElement>(null);
@@ -770,7 +761,9 @@ function HighlightForm({ quote = "", comment = "", onSave, onCancel, onRemove }:
 export function TitleInput({ d }: { d: Doc }) {
   const [v, setV] = useState(d.title);
   useEffect(() => setV(d.title), [d.title]);
+  const drop = useRef(false); // Esc: leaving the field doesn't rename
   const commit = () => {
+    if (drop.current) { drop.current = false; setV(d.title); return; }
     if (v.trim() && v.trim() !== d.title) { const next = retitle(d.path, v); if (next !== d.path) history.replaceState(history.state, "", docHref(next)); window.dispatchEvent(new HashChangeEvent("hashchange")); }
     else setV(d.title);
   };
@@ -787,7 +780,7 @@ export function TitleInput({ d }: { d: Doc }) {
   return (
     <textarea ref={ref} rows={1} className={`title-input display${v.length > 48 ? " long" : ""}`} dir="auto" value={v} aria-label="Title" readOnly={d.sealed}
       onChange={(e) => setV(e.target.value.replace(/\s*[\r\n]+\s*/g, " "))} onBlur={commit}
-      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } if (e.key === "Escape") { setV(d.title); e.currentTarget.blur(); } }} />
+      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } if (e.key === "Escape") { drop.current = true; e.currentTarget.blur(); } }} />
   );
 }
 
@@ -798,7 +791,7 @@ function NotePage({ d, ix }: { d: Doc; ix: Index }) {
   const listen = useListenItem({ body: d.body, listenKey: d.path, title: d.title, href: docHref(d.path) }, !d.sealed && !!d.body.trim());
   const tools = (
     <>
-      {d.private && !d.sealed && <PrivateButton path={d.path} on />}
+      {d.private && !d.sealed && <UnlockButton path={d.path} />}
       <FormatToggle off={!!d.sealed} />
       <InfoButton path={d.path} body={d.sealed ? "" : d.body} created={d.created} updated={d.updated} links={<>
         <LinkedFrom ix={ix} path={d.path} />
@@ -860,7 +853,7 @@ function PersonPage({ d, ix }: { d: Doc; ix: Index }) {
   const listen = useListenItem({ body: d.body, listenKey: d.path, title: d.title, href: docHref(d.path) }, !d.sealed && !!d.body.trim());
   const tools = (
     <>
-      {d.private && !d.sealed && <PrivateButton path={d.path} on />}
+      {d.private && !d.sealed && <UnlockButton path={d.path} />}
       <FormatToggle off={!!d.sealed} />
       <InfoButton path={d.path} body={d.sealed ? "" : d.body} created={d.created} updated={d.updated} links={<>
         <LinkedFrom ix={ix} path={d.path} title="Mentioned in" skip={(x) => listed.has(x.path)} />
@@ -984,7 +977,8 @@ function SourcesCard({ d, ix }: { d: Doc; ix: Index }) {
 
 /** Saved links by year (oldest first, no year last), then title. */
 function byYear(ix: Index, paths: string[]): Doc[] {
-  const year = (x: Doc) => { const m = /-?\d{1,4}/.exec(x.resource?.year ?? ""); return m ? Number(m[0]) : Infinity; };
+  // "380 BC" and "-380" come before "1950"
+  const year = (x: Doc) => { const y = x.resource?.year ?? "", m = /-?\d{1,4}/.exec(y); return !m ? Infinity : /\b(?:BCE?|B\.C\.)|לפנה/i.test(y) ? -Math.abs(Number(m[0])) : Number(m[0]); };
   return paths.map((p) => ix.docs.get(p)).filter((x): x is Doc => !!x).sort((a, b) => year(a) - year(b) || a.title.localeCompare(b.title));
 }
 
@@ -1005,7 +999,7 @@ function JournalPage({ path, d, ix }: { path: string; d?: Doc; ix: Index }) {
         {date !== today && <a className="btn ghost sm" href={docHref(journalPath(today))}>Today</a>}
         <a className="icon-btn subtle" href={docHref(journalPath(addDays(date, 1)))} aria-label="Day after" title="Day after"><IconNext /></a>
       </div>
-      {d?.private && !sealed && <PrivateButton path={path} on />}
+      {d?.private && !sealed && <UnlockButton path={path} />}
       <FormatToggle off={sealed} />
       <InfoButton path={path} body={sealed ? "" : body} created={d?.created} updated={d?.updated} links={d && <LinkedFrom ix={ix} path={path} />} />
       <Menu label="More" icon={<IconMore />} items={noteMenu({ d, path, sealed, listen, panes, wide: !narrow,
@@ -1063,7 +1057,7 @@ function HabitsThatDay({ ix, date }: { ix: Index; date: string }) {
 function PathPage({ d, ix }: { d: Doc; ix: Index }) {
   const steps = parseSteps(d.body);
   const done = steps.filter((s) => s.done).length;
-  const [editing, setEditing] = useEditing(steps.length <= 1 && !steps[0]?.text);
+  const [editing, setEditing] = useState(steps.length <= 1 && !steps[0]?.text);
   const pct = steps.length ? Math.round((done / steps.length) * 100) : 0;
   const desc = typeof d.fm.description === "string" ? d.fm.description : undefined;
   const { intro, stages } = parseStages(d.body);

@@ -60,7 +60,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import {
   boundsOf, boxPath, grainMarkup, paperRow, TEXT_FONT, TEXT_LH, textLayout, HIGHLIGHT, HIGHLIGHT_OPACITY, INK, inLasso, layered, moveStroke, PAPER_GAPS, PAPER_KINDS, paperMarkup, parseSketch,
-  PEN_COLORS, rotateStroke, samePaper, scaleStroke, SKETCH_WIDTH, trimmedHeight, type Paper, type PaperKind, type Stroke, type StrokeInk,
+  PEN_COLORS, rotateStroke, samePaper, scaleStroke, serializeSketch, SKETCH_WIDTH, trimmedHeight, type Paper, type PaperKind, type Stroke, type StrokeInk,
 } from "../../shared/sketch.ts";
 import { confirmAsk } from "../lib/confirm";
 import { showToast } from "../lib/toast";
@@ -507,25 +507,28 @@ export function SketchSheet({ path: opened, note, onClose }: { path?: string; no
     el.style.width = `${Math.max(ed.size * 4, textWidth(body, ed.size) + ed.size) * scale}px`;
     el.style.height = `${body.split("\n").length * TEXT_LH * ed.size * scale + 4}px`;
   }
-  /** Put what was typed on the page (nothing typed: no text box, or the one being edited goes). */
-  function commitText() {
+  /** Put what was typed on the page (nothing typed: no text box, or the one being edited goes). Returns the page's strokes
+      with it: `strokes` has them only after the next render. */
+  function commitText(): Stroke[] {
     const ed = editRef.current, el = textEl.current;
-    if (!ed || !el) return;
+    if (!ed || !el) return strokes;
     editRef.current = null;
     setEditing(null);
     const body = el.value.replace(/\s+$/, "").replace(/\r/g, "");
     el.value = "";
     el.blur();
     const without = ed.replacing ? strokes.filter((s) => s !== ed.replacing) : strokes;
-    if (!body.trim()) { if (ed.replacing) change(without); return; }
-    if (ed.replacing?.text?.body === body) return;
+    if (!body.trim()) { if (ed.replacing) change(without); return without; }
+    if (ed.replacing?.text?.body === body) return strokes;
     const rtl = textDir(body) === "rtl";
     const w = Math.min(textWidth(body, ed.size) + 2, SKETCH_WIDTH - ed.x);
     const h = body.split("\n").length * TEXT_LH * ed.size;
     const item: Stroke = { d: boxPath(ed.x, ed.y, ed.x + w, ed.y + h), fill: ed.color, text: { body, size: ed.size, ...(rtl ? { rtl: true } : {}) } };
     const at = ed.replacing ? strokes.indexOf(ed.replacing) : -1;
-    change(at >= 0 ? strokes.map((s, i) => (i === at ? item : s)) : [...without, item]);
+    const next = at >= 0 ? strokes.map((s, i) => (i === at ? item : s)) : [...without, item];
+    change(next);
     growIfNear(ed.y + h);
+    return next;
   }
 
   /** Put an image on the page: in the middle of what's on screen, at most 700 units wide and 900 tall. */
@@ -547,18 +550,21 @@ export function SketchSheet({ path: opened, note, onClose }: { path?: string; no
     }
   }
   const imageInput = useRef<HTMLInputElement>(null);
-  // a pasted image (⌘V with an image on the clipboard) or one dropped on the page
+  // ⌘V: an image on the clipboard, else what the lasso copied (copying it cleared the clipboard's image, copySelected)
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       if ((e.target as Element | null)?.closest?.("textarea, input")) return;
       const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith("image/"));
       if (f) { e.preventDefault(); void addImageRef.current(f); }
+      else if (clipboard.length) { e.preventDefault(); pasteRef.current(); }
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
   }, []);
   const addImageRef = useRef(addImage);
   addImageRef.current = addImage;
+  const pasteRef = useRef(() => {});
+  pasteRef.current = () => paste();
 
   function pick(t: Tool) {
     if (editRef.current) commitText();
@@ -596,6 +602,8 @@ export function SketchSheet({ path: opened, note, onClose }: { path?: string; no
     if (!sel.size) return;
     clipboard = selected;
     setClipCount(clipboard.length);
+    // the system's clipboard gets the text boxes' text: an image copied before it isn't what ⌘V pastes any more
+    void navigator.clipboard?.writeText(selected.map((s) => s.text?.body).filter(Boolean).join("\n") || "Sketch").catch(() => {});
     if (cut) deleteSelected(); else showToast(`Copied ${selected.length === 1 ? "1 item" : `${selected.length} items`}`);
   }
   /** Put copies on the page a little down and to the right of `items`, kept on the page, and select them. */
@@ -1057,11 +1065,14 @@ export function SketchSheet({ path: opened, note, onClose }: { path?: string; no
   }, [showStats]);
 
   // ── leaving ──
+  // text still being typed is taken in first: a tap on Done with the Pencil or a finger doesn't leave its field
   async function cancel() {
+    commitText();
     if (dirty.current && !(await confirmAsk({ title: "Discard this drawing?", body: "What you drew since opening it isn't saved.", ok: "Discard" }))) return;
     dlg.current?.close();
   }
   async function done() {
+    const strokes = commitText();
     if (!dirty.current) { dlg.current?.close(); return; }
     if (!strokes.length) {
       if (path && (await confirmAsk({ title: "Delete this sketch?", body: "The page is empty. Delete the sketch and take it out of the note?", ok: "Delete" }))) {
@@ -1070,15 +1081,24 @@ export function SketchSheet({ path: opened, note, onClose }: { path?: string; no
       } else if (!path) dlg.current?.close();
       return;
     }
-    saveSketch({ width: SKETCH_WIDTH, height: trimmedHeight(strokes, 240, 40, paperRow(paper)), strokes, paper }, { path, note });
+    save(strokes);
     dlg.current?.close();
     uploadNow();
   }
   /** ⌘S: save and keep drawing (the app then sends it to the vault, src/state/sync.ts). */
   function saveHere() {
+    const strokes = commitText();
     if (!dirty.current || !strokes.length) return;
-    setPath(saveSketch({ width: SKETCH_WIDTH, height: trimmedHeight(strokes, 240, 40, paperRow(paper)), strokes, paper }, { path, note }));
+    setPath(save(strokes));
     dirty.current = false;
+  }
+  /** Write the page; what another device drew on it since it was opened stays (`known`: the file as this sheet last read or wrote it). */
+  const known = useRef(opened ? readFile(opened) : undefined);
+  function save(strokes: Stroke[]): string {
+    const s = { width: SKETCH_WIDTH, height: trimmedHeight(strokes, 240, 40, paperRow(paper)), strokes, paper };
+    const at = saveSketch(s, { path, note, base: known.current });
+    known.current = serializeSketch(s);
+    return at;
   }
   async function remove() {
     if (!path || !(await confirmAsk({ title: "Delete this sketch?", body: "It's taken out of the note and deleted from the vault. You can undo for a few seconds after.", ok: "Delete" }))) return;
@@ -1089,13 +1109,12 @@ export function SketchSheet({ path: opened, note, onClose }: { path?: string; no
   // ⌘Z / ⇧⌘Z on the Mac, ⌘S saves; Delete removes the selection
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if ((e.target as Element | null)?.closest?.("textarea, input")) return; // typing
-      if ((e.key === "Backspace" || e.key === "Delete") && sel.size) { e.preventDefault(); deleteSelected(); return; }
       const cmd = e.metaKey || e.ctrlKey, key = e.key.toLowerCase();
       if (cmd && key === "s" && !e.shiftKey && !e.altKey) { saveHere(); return; }
+      if ((e.target as Element | null)?.closest?.("textarea, input")) return; // typing
+      if ((e.key === "Backspace" || e.key === "Delete") && sel.size) { e.preventDefault(); deleteSelected(); return; }
       if (cmd && (key === "c" || key === "x") && sel.size) { e.preventDefault(); copySelected(key === "x"); return; }
       if (cmd && key === "d" && sel.size) { e.preventDefault(); duplicateSelected(); return; }
-      if (cmd && key === "v" && clipboard.length) { e.preventDefault(); paste(); return; }
       if ((e.metaKey || e.ctrlKey) && (e.key === "=" || e.key === "+" || e.key === "-" || e.key === "0")) {
         e.preventDefault();
         zoomStep(e.key === "0" ? 0 : e.key === "-" ? -1 : 1);

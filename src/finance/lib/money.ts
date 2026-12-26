@@ -1,4 +1,5 @@
 /* Money: formatting, converting between ₪ and $, and reading typed amounts. */
+import { typedAmount } from "../../../shared/expense.ts";
 import type { Currency, Settings } from "../types";
 
 export const SYMBOL: Record<Currency, string> = { ILS: "₪", USD: "$" };
@@ -34,12 +35,8 @@ export function convert(amount: number, from: Currency, to: Currency, s: Pick<Se
   return from === "USD" ? amount * s.usdIls : amount / s.usdIls;
 }
 
-/** "12,345.6", "12 345", "₪1,000" → 12345.6; empty or junk → NaN */
-export function parseAmount(raw: string): number {
-  const t = raw.replace(/[₪$\s,]/g, "").replace(/[^\d.\-]/g, "");
-  if (!t || t === "." || t === "-") return NaN;
-  return Number(t);
-}
+/** "12,345.6", "12 345", "₪1,000", "12,50" → a number; empty or junk → NaN */
+export const parseAmount = typedAmount;
 
 /** A number for an input box (no separators, no trailing .00). */
 export const inputValue = (n: number | undefined) => (n == null || Number.isNaN(n) ? "" : String(Math.round(n * 100) / 100));

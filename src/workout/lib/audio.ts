@@ -14,7 +14,7 @@ export function unlockAudio() {
   try {
     mixWithOtherAudio();
     ctx ??= new AudioContext();
-    if (ctx.state === "suspended") void ctx.resume();
+    if (ctx.state !== "running") void ctx.resume(); // "suspended", or iOS's "interrupted" (a call, Siri)
     // A silent buffer played inside the tap fully unlocks output on iOS.
     const b = ctx.createBufferSource();
     b.buffer = ctx.createBuffer(1, 1, 22050);

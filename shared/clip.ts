@@ -46,7 +46,7 @@ export const CLIP_SYSTEM = `You help with a piece of text the user copied. Answe
 
 /** The user's message for a command. */
 export function clipPrompt(r: ClipReq, text: string): string {
-  const t = text.length > CLIP_MAX ? text.slice(0, CLIP_MAX) + "\n[…cut]" : text;
+  const t = text.length > CLIP_MAX ? cutAt(text, CLIP_MAX) + "\n[…cut]" : text;
   const block = `<copied>\n${t}\n</copied>`;
   switch (r.cmd) {
     case "fix": return `${block}\n\nFix the spelling, grammar and punctuation of the copied text. Change as little as you can: keep its wording, tone, language and formatting. Give the corrected text only.`;

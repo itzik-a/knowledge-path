@@ -331,11 +331,11 @@ function Shell() {
       <ConfirmDialog />
       <NotesGate />
       {sheet?.kind === "capture" && <CaptureSheet key={sharedKey(sheet.init)} init={sheet.init} onClose={onCaptureClose} />}
-      {sheet?.kind === "topic" && <TopicSheet id={sheet.id} parent={sheet.parent} onClose={closeSheetReq} />}
+      {sheet?.kind === "topic" && <TopicSheet id={sheet.id} parent={sheet.parent} name={sheet.name} description={sheet.description} onClose={closeSheetReq} />}
       {sheet?.kind === "habit" && <HabitSheet key={sheet.path ?? "new"} path={sheet.path} topics={sheet.topics} title={sheet.title} onClose={closeSheetReq} />}
       {/* a row may open another sheet as the dialog closes: close only the search */}
       {sheet?.kind === "search" && <SearchDialog key={sheet.word ? JSON.stringify(sheet.word) : "search"} word={sheet.word as WordStart | undefined} onClose={() => { if (currentSheet()?.kind === "search") closeSheetReq(); }} />}
-      {sheet?.kind === "data" && <DataSheet onClose={closeSheetReq} section={sheet.section} />}
+      {sheet?.kind === "data" && <DataSheet key={sheet.section ?? ""} onClose={closeSheetReq} section={sheet.section} />}
       {sheet?.kind === "private" && <PrivateSheet then={sheet.then} onClose={closeSheetReq} />}
       {sheet?.kind === "noteLock" && <NoteLockSheet pass={sheet.pass} then={sheet.then} onClose={closeSheetReq} />}
       {sheet?.kind === "shortcuts" && <Boundary quiet onClose={closeSheetReq}><Suspense fallback={null}><ShortcutsSheet onClose={closeSheetReq} section={sheet.section} /></Suspense></Boundary>}
@@ -369,7 +369,7 @@ function Shell() {
           {sheet?.kind === "pdf" && <PdfReader key={sheet.file ?? sheet.path} path={sheet.path} page={sheet.page} file={sheet.file} onClose={closeSheetReq} />}
           {sheet?.kind === "epub" && <EpubReader key={`${sheet.path}#${sheet.chapter ?? ""}#${sheet.find ?? ""}`} path={sheet.path} chapter={sheet.chapter} find={sheet.find} onClose={closeSheetReq} />}
           {sheet?.kind === "file" && <FileViewer key={sheet.path} path={sheet.path} note={sheet.note} onClose={closeSheetReq} />}
-          {sheet?.kind === "image" && <ImageViewer key={sheet.target} target={sheet.target} note={sheet.note} alt={sheet.alt} onClose={closeSheetReq} />}
+          {sheet?.kind === "image" && <ImageViewer key={`${sheet.target}#${sheet.nth ?? 0}`} target={sheet.target} note={sheet.note} nth={sheet.nth} alt={sheet.alt} onClose={closeSheetReq} />}
           {sheet?.kind === "sketch" && <SketchSheet key={sheet.path ?? "new"} path={sheet.path} note={sheet.note} onClose={closeSheetReq} />}
         </Suspense>
       </Boundary>

@@ -1,6 +1,7 @@
 /* A person's profile written by Claude (PLAN.md §12, §21): asked from the device with its own key (src/state/people.ts),
    the model for "People's profiles" (Opus 5.5 by default). The prompt, what the library tells it (titles only, never a
    locked note) and the user message live here; shared/people.ts puts the result into the note. DOM- and Node-free. */
+import { cutAt } from "./vault.ts";
 import type { Index } from "./index.ts";
 
 export const PROFILE_SYSTEM = `You write deep-dive profiles of people for one curious adult's personal knowledge library (Obsidian-style Markdown notes). They read these to understand a person properly: who they were, what they thought, what they wrote, how it compares, and what holds up.
@@ -42,4 +43,4 @@ export const PROFILE_NOTE_CHARS = 20_000;
 
 /** The user message: the library, the note as it is, and the ask. */
 export const profilePrompt = (name: string, note: string, library: string) =>
-  `<library>\n${esc(library)}\n</library>\n\n<note title="${esc(name)}">\n${esc(note.slice(0, PROFILE_NOTE_CHARS))}\n</note>\n\nWrite the profile of ${esc(name)}.`;
+  `<library>\n${esc(library)}\n</library>\n\n<note title="${esc(name)}">\n${esc(cutAt(note, PROFILE_NOTE_CHARS))}\n</note>\n\nWrite the profile of ${esc(name)}.`;

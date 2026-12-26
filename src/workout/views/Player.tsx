@@ -419,8 +419,10 @@ function NextTime({ run, sets, custom }: { run: Run; sets: SetLog[]; custom: Exe
 }
 
 function Summary({ run, custom }: { run: Run; custom: Exercise[] }) {
-  const [rpe, setRpe] = useState<number | undefined>();
-  const [note, setNote] = useState("");
+  // kept with the run, so a reload before Save loses neither
+  const { rpe, note = "" } = run;
+  const setRpe = (n: number | undefined) => mutateRun((r) => { r.rpe = n; });
+  const setNote = (t: string) => mutateRun((r) => { r.note = t; });
   const sets = loggedSets(run);
   const done = sets.filter((x) => !x.skipped).length;
   const skipped = sets.filter((x) => x.skipped).length;

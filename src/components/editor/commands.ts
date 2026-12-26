@@ -8,10 +8,22 @@ import { startCompletion } from "@codemirror/autocomplete";
 
 type Cmd = (v: EditorView) => boolean;
 
-/** Wrap each selection in `mark` (an empty one gets the pair with the cursor inside); the selection stays on the text. */
-export const wrap = (mark: string, end = mark): Cmd => (view) => {
+/** Wrap each selection in `mark` (an empty one gets the pair with the cursor inside); the selection stays on the text. Again
+    (`toggle`: the keys and buttons), it takes the marks off. */
+export const wrap = (mark: string, end = mark, toggle = true): Cmd => (view) => {
+  const doc = view.state.doc;
   view.dispatch(view.state.changeByRange((r) => {
     const text = view.state.sliceDoc(r.from, r.to);
+    if (toggle && !r.empty && mark === end) {
+      // the marks are inside the selection, or just outside it
+      if (text.length > 2 * mark.length && marked(text.slice(0, text.length / 2), text.slice(text.length / 2), mark, true)) {
+        const inner = text.slice(mark.length, -mark.length);
+        return { changes: { from: r.from, to: r.to, insert: inner }, range: EditorSelection.range(r.from, r.from + inner.length) };
+      }
+      if (marked(doc.sliceString(Math.max(0, r.from - 3), r.from), doc.sliceString(r.to, r.to + 3), mark)) {
+        return { changes: [{ from: r.from - mark.length, to: r.from }, { from: r.to, to: r.to + mark.length }], range: EditorSelection.range(r.from - mark.length, r.to - mark.length) };
+      }
+    }
     return { changes: { from: r.from, to: r.to, insert: mark + text + end }, range: EditorSelection.range(r.from + mark.length, r.to + mark.length) };
   }));
   return true;
@@ -28,7 +40,16 @@ export const linkSel: Cmd = (v) => {
   return true;
 };
 
-const TASK = /^(\s*)([-*+]) \[([ xX])\] /;
+/** Is this mark around the text: `before` ends with it and `after` starts with it (`inside`: the other way round)? One `*`
+    is italic, two bold, three both. */
+function marked(before: string, after: string, mark: string, inside = false): boolean {
+  if (inside) [before, after] = [[...before].reverse().join(""), [...after].reverse().join("")];
+  if (mark !== "*" && mark !== "**") return before.endsWith(mark) && after.startsWith(mark);
+  const n = Math.min(/\**$/.exec(before)![0].length, /^\**/.exec(after)![0].length);
+  return mark === "*" ? n % 2 === 1 : n >= 2;
+}
+
+const TASK = /^(\s*)([-*+]|\d+[.)]) \[([ xX])\] /;
 const ITEM = /^(\s*)([-*+]|\d+[.)]) /;
 
 /** Each selected line: a task ticks or unticks, a list item or plain line becomes a task. */
@@ -49,6 +70,17 @@ export const toggleTask: Cmd = (view) => {
     }
   }
   view.dispatch({ changes });
+  return true;
+};
+
+/** The line as a bullet: a numbered one's number gives way to it. */
+export const bulletLine: Cmd = (view) => {
+  const line = view.state.doc.lineAt(view.state.selection.main.head);
+  const m = /^(\s*)([-*+] |\d+[.)] )?/.exec(line.text)!;
+  if (m[2] && !/\d/.test(m[2])) return true;
+  const from = line.from + m[1].length;
+  const changes = view.state.changes({ from, to: line.from + m[0].length, insert: "- " });
+  view.dispatch({ changes, selection: view.state.selection.map(changes, 1) });
   return true;
 };
 
@@ -103,7 +135,7 @@ const PAIRS: Record<string, [string, string]> = { "*": ["*", "*"], _: ["_", "_"]
 export const wrapOnType: Extension = EditorView.inputHandler.of((view, _from, _to, text) => {
   const p = PAIRS[text];
   if (!p || view.state.selection.ranges.every((r) => r.empty)) return false;
-  return wrap(p[0], p[1])(view);
+  return wrap(p[0], p[1], false)(view);
 });
 
 export const keys: KeyBinding[] = [
@@ -123,9 +155,9 @@ export const keys: KeyBinding[] = [
 
 function setHeading(view: EditorView, level: number) {
   const line = view.state.doc.lineAt(view.state.selection.main.head);
-  const rest = line.text.replace(/^#{1,6} /, "");
-  const next = (level ? "#".repeat(level) + " " : "") + rest;
-  view.dispatch({ changes: { from: line.from, to: line.to, insert: next }, selection: { anchor: line.from + next.length } });
+  const was = /^(?:#{1,6} )?/.exec(line.text)![0].length;
+  const changes = view.state.changes({ from: line.from, to: line.from + was, insert: level ? "#".repeat(level) + " " : "" });
+  view.dispatch({ changes, selection: view.state.selection.map(changes, 1) }); // the cursor stays where it was in the text
   return true;
 }
 
@@ -148,6 +180,6 @@ export const EDITOR_KEYS: { keys: string; what: string }[] = [
   { keys: "* _ = ~ `", what: "Typed over selected text: wraps it (* twice: bold)" },
   { keys: "/", what: "Slash commands" },
   { keys: "[[", what: "Link a note or topic" },
-  { keys: "⌘-click", what: "Open a link (live preview; a plain click edits it)" },
+  { keys: "Click", what: "Open a link or tag (live preview; with the cursor in it, it's text to edit)" },
   { keys: "#", what: "A tag" },
 ];

@@ -14,10 +14,10 @@ import { docHref, uri, wasPressed } from "../lib/route";
 import { search } from "../lib/search";
 import { openSheet } from "../lib/sheets";
 import { showToast } from "../lib/toast";
+import { usd } from "../lib/format";
 import { addAskToNote, askVault, deleteThread, loadThreads, newThreadId, saveAskNote, saveThread, type AskThread, type AskTurn } from "../state/vaultask";
 import { useIndex } from "../state/store";
 
-const money = (usd: number) => `$${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2)}`;
 const fresh = (topic?: string | null): AskThread => ({ id: newThreadId(), at: "", scope: { locked: false, topic: topic || undefined }, turns: [] });
 
 /** Where a citation goes: the page at the passage, or the web page. */
@@ -50,15 +50,15 @@ export function Ask({ params }: { params: URLSearchParams }) {
   const suggestions = useMemo(() => suggestedQuestions(ix, todayISO(), scope), [ix, scope]);
   const count = useMemo(() => [...ix.docs.values()].filter((d) => askable(d, { locked: false })).length, [ix]);
 
-  async function ask(question: string) {
+  /** `base`: the thread it's asked in, when that isn't the one on screen yet (a question from ⌘K or a link). */
+  async function ask(question: string, base = thread) {
     const text = question.trim();
-    if (!key || !text || run) return;
+    if (!key || !text || (run && abort.current && !abort.current.signal.aborted)) return;
     const ac = new AbortController();
     abort.current = ac;
     setErr(null);
     setQ("");
     setRun({ q: text, text: "", steps: [] });
-    const base = thread;
     try {
       const turn = await askVault(text, base.turns, base.scope, web, {
         onText: (t) => { if (!ac.signal.aborted) setRun((r) => r && { ...r, text: t }); },
@@ -87,10 +87,12 @@ export function Ask({ params }: { params: URLSearchParams }) {
     if (!pq || asked.current === pq || !key) return;
     asked.current = pq;
     history.replaceState(history.state, "", `#ask${pt ? `?topic=${uri(pt)}` : ""}`);
-    if (thread.turns.length) setThread(fresh(pt));
+    // a new thread for it; an answer still being written stops, as with New question
+    const base = thread.turns.length || run ? fresh(pt) : { ...thread, scope: { ...thread.scope, ...(pt ? { topic: pt } : {}) } };
+    if (run) stop();
+    if (base.id !== thread.id) setThread(base);
     if (!wasPressed(pq)) { setQ(pq); input.current?.focus(); return; }
-    // after the thread above is in place
-    setTimeout(() => void ask(pq), 0);
+    void ask(pq, base);
   }, [params.toString(), key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (thread.turns.length || run) end.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [thread.turns.length, !!run]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -256,7 +258,7 @@ function TurnView({ t, onChange }: { t: AskTurn; onChange: (t: AskTurn) => void 
         </ol>
       )}
       <div className="ask-foot">
-        <span className="muted small">{modelName(t.model)} · {money(t.usd)}{t.web ? " · with the web" : ""}</span>
+        <span className="muted small">{modelName(t.model)} · {usd(t.usd)}{t.web ? " · with the web" : ""}</span>
         <span className="grow" />
         {saved
           ? <a className="btn ghost sm" href={docHref(saved)}>Saved as a note</a>

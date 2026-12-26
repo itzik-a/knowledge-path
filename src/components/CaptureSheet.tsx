@@ -3,10 +3,11 @@
    Without a topic, it lands in the Inbox. Opened by the + button, ⌘N, or #capture?url=…&title=…&text=…
    (the iOS Shortcut and the bookmarklet). What's typed is kept as a draft on this device until it's saved or discarded
    (src/lib/draft.ts, PLAN.md §55). */
-import { attachFiles, mb, pickFiles } from "../state/attachments";
+import { mb } from "../lib/format";
+import { attachFiles, pickFiles } from "../state/attachments";
 import { PeopleNames } from "./people";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { guessType, isHttpUrl, RESOURCE_TYPES, splitFrontmatter, titleFromUrl, todayISO, type ResourceType, type Status } from "../../shared/vault.ts";
+import { addToNotes, guessType, isHttpUrl, RESOURCE_TYPES, splitFrontmatter, titleFromUrl, todayISO, type ResourceType, type Status } from "../../shared/vault.ts";
 import { noteParts } from "../../shared/launch.ts";
 import { fillTemplate } from "../../shared/templates.ts";
 import { templateText, templatesOf } from "../state/templates";
@@ -113,17 +114,20 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
       book already on the shelf for an EPUB) to read it from. */
   async function pickPdf(f: File) {
     let path: string;
+    const pages = new Set(getIndex().docs.keys());
     if (isEpubFile(f)) {
       try { path = await addEpub(f, { topics, status }); }
       catch (e) { setErr(e instanceof EpubError ? e.message : `Couldn't add it: ${(e as Error).message}`); return; }
     } else {
       if (f.type && f.type !== "application/pdf" && !/\.pdf$/i.test(f.name)) { setErr("That isn't a PDF or an EPUB."); return; }
       path = await addPdf(f, { topics, status });
+    }
+    // what was typed before the file was chosen goes with it (a book already on the shelf keeps its title and author)
+    if (!pages.has(path)) {
       if (author.trim()) patchResource(path, { author: author.trim() });
       if (title.trim()) path = retitle(path, title);
     }
-    // what was typed before the file was chosen goes with it
-    if (note.trim()) setBodyOf(path, [splitFrontmatter(readFile(path) ?? "").body.trim(), note.trim()].filter(Boolean).join("\n\n") + "\n");
+    if (note.trim()) setBodyOf(path, addToNotes(splitFrontmatter(readFile(path) ?? "").body, note));
     closeSheet(form.current);
     go(docHref(path));
   }
@@ -151,7 +155,7 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
       const pasted = recipeText.trim() ? parseRecipeText(recipeText) : null;
       const name = title.trim() || pasted?.title || (u ? titleFromUrl(u) : "");
       if (!name) { setErr("Give it a name, a link, or paste the recipe."); return; }
-      const path = createRecipe({ title: name, topics, source: u || undefined, provisional: !!u && !title.trim() && !pasted?.title, body: pasted ? recipeBody(pasted) : undefined });
+      const path = createRecipe({ title: name, topics, source: u || undefined, provisional: !!u && !title.trim() && !pasted?.title, body: pasted || note.trim() ? recipeBody({ ...pasted, notes: [pasted?.notes, note.trim()].filter(Boolean).join("\n\n") }) : undefined });
       if (u) showToast("Saved: the recipe is filled in from the page after the next sync");
       closeSheet(form.current);
       go(docHref(path));

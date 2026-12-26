@@ -164,3 +164,12 @@ describe("currency", () => {
     expect(currencyAnswer({ amount: 10, from: "XXX", to: "GBP" }, RATES)).toBeNull();
   });
 });
+
+describe("inches, written in", () => {
+  it("are told apart from the word before the unit", () => {
+    expect(unitAnswer("5 in to cm")?.title).toBe("12.7 cm");
+    expect(unitAnswer("10 in in cm")?.title).toBe("25.4 cm");
+    expect(unitAnswer("5 km in mi")?.title).toMatch(/mi/);
+    expect(unitAnswer("5 km in the morning")).toBeNull();
+  });
+});

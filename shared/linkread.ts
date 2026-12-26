@@ -6,7 +6,7 @@
    own key only (src/state/linkread.ts); never an rsarchive.org link. The prompts, the article file and reading the
    fetch tool's result live here. DOM- and Node-free. */
 import { articleText } from "./summary.ts";
-import { HUB, basename } from "./vault.ts";
+import { basename, cutAt, HUB, uniquePath } from "./vault.ts";
 
 /** Saved text shorter than this counts as nothing saved (a cookie banner, a "please enable JavaScript"). */
 export const ARTICLE_MIN_CHARS = 200;
@@ -25,9 +25,10 @@ export function usableArticle(file: string | undefined | null): string {
   return t.length >= ARTICLE_MIN_CHARS ? t : "";
 }
 
-/** Where a link's article goes: the file it already names, else `.hub/articles/<the link's name>.md`. */
-export const articlePathFor = (path: string, current?: unknown) =>
-  typeof current === "string" && current.startsWith(`${HUB}/articles/`) ? current : `${HUB}/articles/${basename(path)}.md`;
+/** Where a page's article goes: the file it already names, else `.hub/articles/<the page's name>.md`, or "… 2.md" when
+    that's `taken` (a recipe and a link can have one name, and an article keeps its own when its link is renamed). */
+export const articlePathFor = (path: string, current?: unknown, taken: (p: string) => boolean = () => false) =>
+  typeof current === "string" && current.startsWith(`${HUB}/articles/`) ? current : uniquePath(`${HUB}/articles`, basename(path), taken);
 
 /** The article file, in the enricher's format: `# Title`, `Source: <url>`, then the text. */
 export function articleFile(title: string, url: string, text: string): string {
@@ -55,9 +56,9 @@ export interface LinkAskInput { title: string; url: string; article?: string; no
 /** The user message: the page's text (or its URL to open), my notes on it, and the question. */
 export function linkAskPrompt(p: LinkAskInput, question: string): string {
   const page = p.article
-    ? `<page title="${esc(p.title)}" url="${esc(p.url)}">\n${esc(p.article.slice(0, LINK_ASK_CHARS))}\n</page>`
+    ? `<page title="${esc(p.title)}" url="${esc(p.url)}">\n${esc(cutAt(p.article, LINK_ASK_CHARS))}\n</page>`
     : `The page's text wasn't saved. Its title is "${esc(p.title)}". Open it with web_fetch: ${p.url}`;
-  const notes = p.notes?.trim() ? `\n\n<notes>\n${esc(p.notes.trim().slice(0, 8000))}\n</notes>` : "";
+  const notes = p.notes?.trim() ? `\n\n<notes>\n${esc(cutAt(p.notes.trim(), 8000))}\n</notes>` : "";
   return `${page}${notes}\n\nTheir question: ${esc(question.trim())}`;
 }
 

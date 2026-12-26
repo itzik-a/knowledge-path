@@ -1,6 +1,6 @@
 // Finance: the loan schedule (from Finance Path's scripts/, hand calculations).
 import { expect, test } from "vitest";
-import { balanceOn, paymentDate, primeAt, schedule } from "../src/finance/lib/loan.ts";
+import { balanceOn, loanAddFrom, paymentDate, primeAt, schedule } from "../src/finance/lib/loan.ts";
 
 test("Finance: the loan schedule", () => {
   function near(name: string, got: number, want: number, tol = 0.02) {
@@ -61,4 +61,14 @@ test("Finance: the loan schedule", () => {
   same("borrowed, before first payment", balanceOn(L, a, "2026-01-09"), 100_000);
   near("after 2 payments", balanceOn(L, a, "2026-02-15"), a[1].balance);
 
+});
+
+test("Finance: the first month of a loan's payments in Cash flow", () => {
+  const today = "2026-12-26", was = { first: "2026-01-10", addFrom: "2026-09" };
+  expect(loanAddFrom("2026-01-10", false, today), "a new loan, without the earlier ones").toBe("2026-12");
+  expect(loanAddFrom("2026-01-10", true, today)).toBe("2026-01");
+  expect(loanAddFrom("2027-02-01", false, today), "it hasn't started").toBe("2027-02");
+  expect(loanAddFrom("2026-01-10", false, today, was), "an edit keeps the payments added since").toBe("2026-09");
+  expect(loanAddFrom("2026-01-10", true, today, was)).toBe("2026-01");
+  expect(loanAddFrom("2026-01-10", false, today, { first: "2026-01-10", addFrom: "2026-01" }), "switched off").toBe("2026-12");
 });

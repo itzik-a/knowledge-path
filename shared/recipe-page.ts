@@ -3,6 +3,8 @@
    asks from the device with its own key (src/state/recipePage.ts), the model for "Recipe from a page" (Haiku 5.5 by
    default), which copies the recipe as written. DOM- and Node-free. */
 
+import { cutAt } from "./vault.ts";
+
 export const RECIPE_PAGE_SYSTEM = `You copy a recipe out of a web page into a person's recipe collection.
 
 Return the recipe exactly as the page gives it, in the page's own language (Hebrew stays Hebrew), never translated, converted or improved:
@@ -25,4 +27,4 @@ export const NO_RECIPE_DATA = "no recipe data on the page";
 const esc = (s: string) => s.replace(/[<>]/g, (c) => (c === "<" ? "‹" : "›"));
 
 export const recipePagePrompt = (p: { url: string; title?: string; text: string }) =>
-  `<page url="${esc(p.url)}" title="${esc(p.title ?? "")}">\n${esc(p.text.slice(0, RECIPE_PAGE_CHARS))}\n</page>`;
+  `<page url="${esc(p.url)}" title="${esc(p.title ?? "")}">\n${esc(cutAt(p.text, RECIPE_PAGE_CHARS))}\n</page>`;

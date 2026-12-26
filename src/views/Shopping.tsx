@@ -1,7 +1,7 @@
 /* #shopping: the shopping list (Shopping list.md), by aisle. Tap to tick off; ticked ones sink to the bottom of
    their aisle until cleared. Add anything by typing; recipes add their ingredients from their page. */
 import { useMemo, useState, type FormEvent } from "react";
-import { AISLES, parseShopping, SHOPPING_PATH, type ShopItem } from "../../shared/shopping.ts";
+import { AISLES, parseShopping, SHOPPING_PATH, splitItems, type ShopItem } from "../../shared/shopping.ts";
 import { IconBack, IconCheck, IconClose, IconPlus } from "../components/Icons";
 import { NoteBody } from "../components/NoteBody";
 import { back } from "../lib/route";
@@ -27,7 +27,7 @@ export function Shopping() {
 
   const add = (e: FormEvent) => {
     e.preventDefault();
-    const lines = text.split(/\n|,(?![^(]*\))/).map((x) => x.trim()).filter(Boolean);
+    const lines = splitItems(text);
     if (!lines.length) return;
     addToShopping(lines.map((t) => ({ text: t })), undefined, true);
     setText("");

@@ -1,7 +1,8 @@
 /* Private notes: the passphrase form (in Vault & settings, and as its own sheet when a note is made private
    before this device has one), and what a private note shows while this device can't read it. */
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { filesReport, mb, removeUnused, useFilesVersion, type FilesReport } from "../state/attachments";
+import { mb } from "../lib/format";
+import { filesReport, removeUnused, useFilesVersion, type FilesReport } from "../state/attachments";
 import { showToast } from "../lib/toast";
 import { confirmAsk } from "../lib/confirm";
 import { useNoteLock } from "../lib/notelock";

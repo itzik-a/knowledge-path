@@ -1,5 +1,6 @@
 /* #trips: trips under way, coming up, ideas, and past ones folded; and one trip's page (#doc/Trips/<name>.md, PLAN.md
    §34): its bookings, the places not on a day yet, the days with their stops and legs, and packing. */
+import { splitItems } from "../../shared/shopping.ts";
 import { versionsItem } from "../components/versionsItem";
 import { Suspense, useMemo, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import { lazyPart } from "../lib/lazy";
@@ -343,7 +344,7 @@ function PackingTab({ d, trip }: { d: Doc; trip: Trip }) {
   const [v, setV] = useState("");
   const add = (e: FormEvent) => {
     e.preventDefault();
-    const items = v.split(",").map((x) => x.trim()).filter(Boolean);
+    const items = splitItems(v);
     if (items.length) addTripPacking(d.path, items);
     setV("");
   };

@@ -38,17 +38,13 @@ function useListenMark(t: ListenTarget, on = true) {
 }
 
 /** Read `root` aloud; while it's this page being read, the button pauses and plays it. */
-export function ListenButton({ root, body, listenKey, title, href, className = "icon-btn subtle", label = "Listen", withLabel, disabled }: ListenTarget & {
-  className?: string; label?: string;
-  /** show the word beside the icon (a button, not an icon button) */
-  withLabel?: boolean; disabled?: boolean;
-}) {
-  const { mine, playing } = useListenMark({ root, body, listenKey, title, href });
+export function ListenButton({ label = "Listen", ...t }: ListenTarget & { label?: string }) {
+  const { mine, playing } = useListenMark(t);
   if (!canListen()) return null;
   const text = playing ? "Pause reading" : mine ? "Go on reading" : label;
   return (
-    <button type="button" className={`${className}${mine ? " on" : ""}`} aria-pressed={playing} aria-label={text} title={text} onClick={() => startOrToggle({ root, body, listenKey, title, href }, mine)} disabled={disabled}>
-      {playing ? <IconPause /> : <IconListen />}{withLabel && <span>{mine ? (playing ? "Pause" : "Play") : label}</span>}
+    <button type="button" className={`icon-btn subtle${mine ? " on" : ""}`} aria-pressed={playing} aria-label={text} title={text} onClick={() => startOrToggle(t, mine)}>
+      {playing ? <IconPause /> : <IconListen />}
     </button>
   );
 }

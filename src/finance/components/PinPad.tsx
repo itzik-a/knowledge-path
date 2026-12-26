@@ -17,7 +17,7 @@ function PinInput({ value, onChange, label, autoFocus, invalid }: { value: strin
 }
 
 /** Ask for the PIN. `compact` is the Home card's version (no heading). */
-export function PinPad({ compact, onOpened }: { compact?: boolean; onOpened?: () => void }) {
+export function PinPad({ compact }: { compact?: boolean }) {
   const [pin, setPin] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -28,7 +28,7 @@ export function PinPad({ compact, onOpened }: { compact?: boolean; onOpened?: ()
     if (busy || !validPin(p)) return;
     tried.current = p;
     setBusy(true); setErr("");
-    try { await unlock(p); onOpened?.(); }
+    try { await unlock(p); }
     catch (x) {
       setPin("");
       setErr(x instanceof WrongPin && x.left === 0 ? "Too many wrong PINs: Finance was forgotten on this device." : (x as Error).message);

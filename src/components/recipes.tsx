@@ -236,12 +236,12 @@ export function CookedLog({ d, cooked }: { d: Doc; cooked: { date: string; note?
   );
 }
 
-export function NoteForm({ initial = "", onSave, onCancel, placeholder = "How did it come out? What did you change?" }: { initial?: string; onSave: (note: string) => void; onCancel: () => void; placeholder?: string }) {
+export function NoteForm({ initial = "", onSave, onCancel }: { initial?: string; onSave: (note: string) => void; onCancel: () => void }) {
   const [v, setV] = useState(initial);
   const save = (e: FormEvent) => { e.preventDefault(); onSave(v.trim()); };
   return (
     <form className="inline-form grow" onSubmit={save}>
-      <input className="text-input" dir="auto" autoFocus value={v} placeholder={placeholder} onChange={(e) => setV(e.target.value)} aria-label="Note" />
+      <input className="text-input" dir="auto" autoFocus value={v} placeholder="How did it come out? What did you change?" onChange={(e) => setV(e.target.value)} aria-label="Note" />
       <button type="submit" className="btn primary sm">Save</button>
       <button type="button" className="btn ghost sm" onClick={onCancel}>Cancel</button>
     </form>

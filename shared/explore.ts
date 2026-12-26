@@ -3,7 +3,7 @@
    statuses; locked notes left out altogether) and the user message live here; the answer is `ExploreResult`
    (shared/vault.ts) in `.hub/explore/<topic>.json`. DOM- and Node-free. */
 import { itemsIn, type Index } from "./index.ts";
-import { roadmapState } from "./vault.ts";
+import { cutAt, roadmapState } from "./vault.ts";
 
 export const EXPLORE_SYSTEM = `You are a knowledgeable, honest study guide for one curious adult who keeps a personal knowledge library. They are learning a topic for its own sake, not for an exam.
 
@@ -44,7 +44,7 @@ export function exploreContext(index: Index, id: string): string {
   return [
     `Topic: ${chain.join(" › ")}`,
     t.description ? `Description: ${t.description}` : "",
-    overview ? `Their overview:\n${overview.slice(0, 4000)}` : "",
+    overview ? `Their overview:\n${cutAt(overview, 4000)}` : "",
     t.children.length ? `Its subtopics: ${t.children.map((c) => index.topics.get(c)!.name).join(", ")}` : "",
     res.length ? `Saved (${res.length}):\n${res.join("\n")}` : "Nothing saved yet.",
     notes.length ? `Notes and study paths:\n${notes.join("\n")}` : "",

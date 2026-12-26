@@ -2,6 +2,8 @@
    (src/state/ask.ts). The answer goes into the note as a callout where the cursor was, plain Markdown that Obsidian
    shows too. The prompt and the callout live here. DOM- and Node-free. */
 
+import { cutAt } from "./vault.ts";
+
 const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
 const quoted = (text: string) => text.trim().split("\n").map((l) => (l.trim() ? `> ${l}` : ">")).join("\n");
 const esc = (s: string) => s.replace(/[<>]/g, (c) => (c === "<" ? "‹" : "›"));
@@ -31,4 +33,4 @@ export const ASK_NOTE_CHARS = 60_000;
 
 /** The user message: the note (cut to ASK_NOTE_CHARS) and the question. */
 export const askPrompt = (note: { title: string; text: string }, question: string) =>
-  `<note title="${esc(note.title)}">\n${esc(note.text.slice(0, ASK_NOTE_CHARS))}\n</note>\n\nTheir question: ${esc(question.trim())}`;
+  `<note title="${esc(note.title)}">\n${esc(cutAt(note.text, ASK_NOTE_CHARS))}\n</note>\n\nTheir question: ${esc(question.trim())}`;

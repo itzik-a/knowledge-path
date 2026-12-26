@@ -24,16 +24,7 @@ export function useLocalState<T>(key: string, initial: T) {
   return [v, setV] as const;
 }
 
-export function useMedia(q: string) {
-  const [on, setOn] = useState(() => window.matchMedia(q).matches);
-  useEffect(() => {
-    const m = window.matchMedia(q);
-    const f = () => setOn(m.matches);
-    m.addEventListener("change", f);
-    return () => m.removeEventListener("change", f);
-  }, [q]);
-  return on;
-}
+export { useMedia } from "../lib/media";
 
 export function Seg<T extends string | number>({ value, options, onChange, label, className }: { value: T; options: { id: T; label: ReactNode }[]; onChange: (v: T) => void; label: string; className?: string }) {
   return (
@@ -68,9 +59,9 @@ export function Stepper({ value, onChange, min, max, step, label, unit, format }
 }
 
 /** A labelled field. */
-export function Field({ label, hint, children, id }: { label: string; hint?: ReactNode; children: ReactNode; id?: string }) {
+export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
-    <label className="field" htmlFor={id}>
+    <label className="field">
       <span className="field-label">{label}</span>
       {children}
       {hint && <span className="muted small">{hint}</span>}
@@ -78,10 +69,10 @@ export function Field({ label, hint, children, id }: { label: string; hint?: Rea
   );
 }
 
-export function Select<T extends string>({ value, onChange, options, id, label }: { value: T; onChange: (v: T) => void; options: { id: T; label: string }[]; id?: string; label?: string }) {
+export function Select<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { id: T; label: string }[]; label?: string }) {
   return (
     <span className="select-box">
-      <select id={id} aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
         {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
       </select>
       <IconChevronDown />
@@ -101,7 +92,7 @@ export function How({ children, label = "How it works" }: { children: ReactNode;
 
 /** A modal sheet (bottom sheet on phones, centred dialog on wider screens). A form in it marked `data-unsaved` is never
     lost by closing: Done becomes Cancel and Save, and leaving any other way asks (src/lib/unsaved.ts). */
-export function Sheet({ title, onClose, children, actions, wide }: { title: string; onClose: () => void; children: ReactNode; actions?: ReactNode; wide?: boolean }) {
+export function Sheet({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const watch = useRef<SheetWatch | null>(null);
   const [unsaved, setUnsaved] = useState<Unsaved | null>(null);
@@ -128,12 +119,12 @@ export function Sheet({ title, onClose, children, actions, wide }: { title: stri
         <div className="dlg-grip" aria-hidden="true" />
         <div className="card-head">
           <h2 id="sheet-title">{title}</h2>
-          {actions ?? (unsaved === "save" ? (
+          {unsaved === "save" ? (
             <span className="sheet-acts">
               <button type="button" className="btn ghost sm" onClick={leave}>Cancel</button>
               <button type="button" className="btn primary sm" onClick={() => watch.current?.save()}>Save</button>
             </span>
-          ) : <button type="button" className="btn ghost sm" onClick={leave}>Done</button>)}
+          ) : <button type="button" className="btn ghost sm" onClick={leave}>Done</button>}
         </div>
         {children}
       </div>

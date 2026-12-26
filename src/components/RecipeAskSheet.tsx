@@ -7,6 +7,7 @@ import { writtenRecipe, type WrittenRecipe } from "../../shared/recipe-ask.ts";
 import { fmtMinutes } from "../../shared/recipes.ts";
 import { modelName, useClaudeKey, useModelFor } from "../lib/claude";
 import { openSheet } from "../lib/sheets";
+import { usd } from "../lib/format";
 import { askRecipe, recipeNames, saveAskedRecipe } from "../state/recipeAsk";
 import { TopicPicker } from "./bits";
 import { IconSpark } from "./Icons";
@@ -20,7 +21,6 @@ type State =
   | { kind: "error"; message: string };
 
 const SERVINGS = [0, 1, 2, 4, 6] as const;
-const money = (usd: number) => `$${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2)}`;
 
 export function RecipeAskSheet({ text: startText, topics: startTopics, onClose }: { text?: string; topics?: string[]; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -90,7 +90,7 @@ export function RecipeAskSheet({ text: startText, topics: startTopics, onClose }
             <button type="button" className="btn" onClick={() => void run(ideas)}><IconSpark /> Another idea</button>
             <button type="button" className="btn ghost" onClick={() => setSt({ kind: "form" })}>Change what I asked</button>
           </div>
-          <p className="muted small">{modelName(st.model)} from this device · {money(st.usd)}. Check amounts and times before you cook it.</p>
+          <p className="muted small">{modelName(st.model)} from this device · {usd(st.usd)}. Check amounts and times before you cook it.</p>
         </div>
       </Sheet>
     );

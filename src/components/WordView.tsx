@@ -1,5 +1,5 @@
 /* A word looked up (PLAN.md §27), in ⌘K and the Mac app's launcher: Wiktionary's entries by language (mine first,
-   the rest folded), Claude's on request (⌘↩) or at once for English → another language, each sense a card to keep
+   the rest folded), Claude's on request (⌘↩), each sense a card to keep
    in that language's note. ↑ ↓ choose, ↩ saves, Tab edits the card first, ⌘Z undoes a save, Esc goes back. No
    store here: the launcher window has none, so saving and asking Claude go through `host`. */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -44,7 +44,7 @@ export function WordView({ start, host, onBack }: { start: WordStart; host: Word
 
   useEffect(() => { root.current?.focus(); }, []);
 
-  // Wiktionary for each word shown; Claude at once when translating English into a language Wiktionary didn't find
+  // Wiktionary for each word shown (Claude only when asked)
   useEffect(() => {
     const ac = new AbortController();
     setWik({ state: "loading" }); setCl({ state: "idle" }); setSel(0); setEdit(null); setOther(false); setAll(new Set());

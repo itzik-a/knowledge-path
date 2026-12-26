@@ -87,7 +87,7 @@ export function imageEmbeds(body: string): ImageEmbed[] {
 }
 
 /** The same image, written as a target: its name, or its path ("x.jpg" and "Images/x.jpg" are one image). */
-const sameImage = (a: string, b: string) => a === b || baseName(a).toLowerCase() === baseName(b).toLowerCase();
+export const sameImage = (a: string, b: string) => a === b || baseName(a).toLowerCase() === baseName(b).toLowerCase();
 
 /** The body with the `nth` embed of this image changed (its alt text, its width; `undefined` removes one). */
 export function changeImage(body: string, target: string, o: ImageOpts, nth = 0): string {

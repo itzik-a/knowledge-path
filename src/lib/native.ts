@@ -204,32 +204,16 @@ export async function clipAsk(req: ClipReq, text: string, onText: (soFar: string
 
 // ── the floating scratch note (PLAN.md §28): it holds no vault either ─────────
 
-/** Ask the main window and wait for the answer sent back to the scratch window (null after `ms`). */
-async function askMain<A extends { id: string }>(send: string, reply: string, payload: Record<string, unknown>, ms: number): Promise<A | null> {
-  const { listen, emitTo } = await mac();
-  const id = Math.random().toString(36).slice(2);
-  return new Promise<A | null>((resolve) => {
-    let off: Unlisten | undefined;
-    const timer = setTimeout(() => { off?.(); resolve(null); }, ms);
-    void listen<A>(reply, (r) => {
-      if (r.id !== id) return;
-      clearTimeout(timer);
-      off?.();
-      resolve(r);
-    }).then((u) => { off = u; void emitTo("main", send, { ...payload, id }); });
-  });
-}
-
-export const scratchLoad = () => askMain<{ id: string; text: string; locked?: boolean }>("kp:scratch-load", "kp:scratch-loaded", {}, 2500);
+export const scratchLoad = () => request<{ id: string; text: string; locked?: boolean }>("kp:scratch-load", "kp:scratch-loaded", {}, 2500);
 /** What's typed, with the text it was typed on from (`base`: what the window had when it last agreed with the note).
     The answer: the note's text once it's on disk, which has what came into it from elsewhere too; null when there's
     none (the main window is loading, or runs a version from before 2026-12-25, which saves without a word). */
 export const scratchSave = (text: string, base: string) =>
-  askMain<{ id: string; ok: boolean; text: string }>("kp:scratch-save", "kp:scratch-saved", { text, base }, 1500);
+  request<{ id: string; ok: boolean; text: string }>("kp:scratch-save", "kp:scratch-saved", { text, base }, 1500);
 export const scratchToNote = async (text: string, base: string) =>
-  (await askMain<{ id: string; ok: boolean; text: string }>("kp:scratch-note", "kp:scratch-noted", { text, base }, 4000))
+  (await request<{ id: string; ok: boolean; text: string }>("kp:scratch-note", "kp:scratch-noted", { text, base }, 4000))
   ?? { id: "", ok: false, text: "The app's window didn't answer" };
-export const scratchUndo = async () => !!(await askMain<{ id: string; ok: boolean }>("kp:scratch-undo", "kp:scratch-undone", {}, 3000))?.ok;
+export const scratchUndo = async () => !!(await request<{ id: string; ok: boolean }>("kp:scratch-undo", "kp:scratch-undone", {}, 3000))?.ok;
 export const scratchHide = async () => (await mac()).invoke("scratch_hide");
 /** From the launcher: show the scratch note (false: an app built before it). */
 export const scratchShow = async () => { try { await (await mac()).invoke("scratch_show"); return true; } catch { return false; } };

@@ -284,7 +284,7 @@ function SearchSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Follow a news search" onClose={onClose}>
       <form className="form-grid" data-unsaved="save" onSubmit={submit}>
-        <p className="muted small">Google News headlines for a phrase. Only the headline can be read (Google's links don't open the article), so these summaries are short. Quotes and OR work: <code>"gene therapy" OR senolytics</code>.</p>
+        <p className="muted small">Google News headlines for a phrase. Only the headline can be read (Google's links don't open the article), so these entries have no summary. Quotes and OR work: <code>"gene therapy" OR senolytics</code>.</p>
         <label className="field"><span className="field-label">Search phrase</span><input className="text-input" value={query} onChange={(e) => setQuery(e.target.value)} dir="auto" data-autofocus /></label>
         <Seg<Edition> label="Edition" value={edition} options={EDITIONS} onChange={setEdition} />
         <div className="field"><span className="field-label">Usually about</span><FeedTopicChips value={topicIds} onChange={setTopicIds} /></div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addItems, aisleOf, clearDone, parseShopping } from "../shared/shopping.ts";
+import { addItems, aisleOf, clearDone, parseShopping, splitItems } from "../shared/shopping.ts";
 import { kindOf } from "../shared/vault.ts";
 
 describe("the shopping list", () => {
@@ -64,5 +64,18 @@ describe("the shopping list", () => {
     const b = "## Produce\n- [x] 2 onions\n- [ ] parsley\n\n## Dairy & eggs\n- [x] 6 eggs\n\n## Pantry\n- [ ] rice\n";
     expect(clearDone(b)).toBe("## Produce\n- [ ] parsley\n\n## Pantry\n- [ ] rice\n");
     expect(clearDone("## Produce\n- [x] a\n")).toBe("\n");
+  });
+});
+
+describe("one and many, and a comma in a number", () => {
+  it("adds up a word's plural and singular", () => {
+    for (const [one, many] of [["apple", "apples"], ["orange", "oranges"], ["olive", "olives"], ["tomato", "tomatoes"], ["berry", "berries"], ["cookie", "cookies"], ["peach", "peaches"]]) {
+      const body = addItems(addItems("", [{ text: `1 ${one}` }]), [{ text: `2 ${many}` }]);
+      expect(parseShopping(body).map((x) => x.text), many).toEqual([`3 ${many}`]);
+    }
+    expect(parseShopping(addItems(addItems("", [{ text: "2 pears" }]), [{ text: "2 peas" }]))).toHaveLength(2);
+  });
+  it("splits what's typed at commas, not inside a number or brackets", () => {
+    expect(splitItems("1,5 kg flour, milk,3 eggs\nrice (white, long)")).toEqual(["1,5 kg flour", "milk", "3 eggs", "rice (white, long)"]);
   });
 });

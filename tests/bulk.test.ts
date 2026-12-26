@@ -34,6 +34,13 @@ beforeEach(async () => {
   ]);
 });
 
+describe("moving to the top of the vault", () => {
+  it("makes no folder", () => {
+    expect(b.bulkMove(["Notes/Idea.md"], "")).toBe(1);
+    expect(s.readFile("Idea.md")).toContain("About");
+  });
+});
+
 describe("bulk actions", () => {
   it("sets the status of saved links, skipping notes and ones already there, with one Undo", () => {
     expect(b.bulkStatus(["Resources/SPQR.md", "Resources/1491.md", "Notes/Idea.md"], "next")).toBe(1);

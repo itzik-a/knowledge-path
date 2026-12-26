@@ -14,7 +14,8 @@ import { clipAsk, finRequest, isPanel, scratchShow, launchPreview, launchQuery, 
 import { ExpenseView, type ExpenseHost } from "./ExpenseView";
 import { ClipView, type ClipHost, type ClipStart } from "./ClipView";
 import type { ClipReq } from "../../shared/clip.ts";
-import { canPreview, PreviewPane, useMedia, usePreviewPref } from "./LaunchPreview";
+import { canPreview, PreviewPane, usePreviewPref } from "./LaunchPreview";
+import { useMedia } from "../lib/media";
 import type { LaunchPreview } from "../../shared/launch.ts";
 import type { ExpenseQuery } from "../../shared/expense.ts";
 import type { LaunchResult } from "../../shared/launch.ts";

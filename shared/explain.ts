@@ -2,6 +2,7 @@
    the device, with its own Claude key. DOM- and Node-free. Never for rsarchive.org
    text (its robots.txt). */
 
+import { cutAt } from "./vault.ts";
 import { noImages } from "./ask.ts";
 
 export type ExplainMode = "explain" | "define" | "context" | "ask";
@@ -43,8 +44,8 @@ export function explainPrompt(x: ExplainInput): string {
   const task = x.mode === "ask" ? `Their question about it: ${esc(x.question?.trim() || "What does this mean?")}` : TASK[x.mode];
   return [
     `From “${esc(x.title)}”.`,
-    `<passage>\n${esc(x.quote.slice(0, 4000))}\n</passage>`,
-    x.around?.trim() ? `<around>\n${esc(x.around.slice(0, 6000))}\n</around>` : "",
+    `<passage>\n${esc(cutAt(x.quote, 4000))}\n</passage>`,
+    x.around?.trim() ? `<around>\n${esc(cutAt(x.around, 6000))}\n</around>` : "",
     task,
   ].filter(Boolean).join("\n\n");
 }
@@ -52,7 +53,7 @@ export function explainPrompt(x: ExplainInput): string {
 /** The callout's title line: the mode or my question, and the start of the passage. */
 export function explainTitle(x: Pick<ExplainInput, "mode" | "question" | "quote">): string {
   const q = x.quote.replace(/\s+/g, " ").trim();
-  const short = q.length > 70 ? q.slice(0, 68).trimEnd() + "…" : q;
+  const short = q.length > 70 ? cutAt(q, 68).trimEnd() + "…" : q;
   if (x.mode === "ask" && x.question?.trim()) return `${x.question.replace(/\s+/g, " ").trim()} (“${short}”)`;
   const label = EXPLAIN_MODES.find((m) => m.id === x.mode)?.label ?? "Explain";
   return `${label}: “${short}”`;

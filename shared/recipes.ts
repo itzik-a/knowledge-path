@@ -653,15 +653,30 @@ export function toMetric(q: Qty, unit: UnitId | undefined, name: string): { qty:
 const round5 = (n: number) => Math.round(n / 5) * 5;
 const num = (s: string) => Number(s.replace(",", "."));
 
-/** Temperatures, pan sizes and ounces inside text, in metric: "350°F" → "175°C", "9x13-inch" → "23×33 cm", "(14 oz)" → "(400 g)". */
+// an amount in text ("1/2", "1 1/2", "1½", "2.5"), alone or as a range ("8-10", "1 to 2")
+const AMT = `(?<![\\d.,/⁄])(\\d+\\s*${FC}|\\d+[\\s-]+\\d+\\s*[/⁄]\\s*\\d+|\\d+\\s*[/⁄]\\s*\\d+|${FC}|\\d+(?:[.,]\\d+)?)`;
+const AMTS = `${AMT}(?:\\s*(?:-|–|—|to)\\s*${AMT.replace(/^\(\?<![^)]*\)/, "")})?`;
+const FAHRENHEIT = /(\d{2,3})(?:\s*(?:°|º|degrees?)?\s*F?\s*(?:-|–|—|to)\s*(\d{2,3}))?\s*(?:°|º|degrees?)\s*(?:F|Fahrenheit)\b|(\d{3})(?:\s*(?:-|–|—|to)\s*(\d{3}))?\s*F\b/g;
+const INCHES = new RegExp(`${AMTS}(?:\\s*(?:x|×|by)\\s*(\\d+(?:[.,]\\d+)?))?(?:\\s*-\\s*|\\s+)?(?:inch(?:es)?\\b|in\\.(?=\\s|$|[,)])|(?<=[\\d½¼¾⅓⅔])["”])`, "g");
+const OUNCES = new RegExp(`${AMTS}\\s*-?\\s*(fl\\.?\\s*oz|fluid ounces?|oz|ounces?)\\b`, "gi");
+const POUNDS = new RegExp(`${AMTS}\\s*-?\\s*(?:lbs?|pounds?)\\b`, "gi");
+const amt = (s: string) => readNumber(s)?.n ?? num(s);
+/** An amount or a range, converted: "8-10" → "225–285". */
+const each = (a: string, b: string | undefined, f: (n: number) => string) => (b && f(amt(a)) !== f(amt(b)) ? `${f(amt(a))}–${f(amt(b))}` : f(amt(b ?? a)));
+
+/** Temperatures, pan sizes and ounces inside text, in metric: "350°F" → "175°C", "9x13-inch" → "23×33 cm", "(14 oz)" → "(400 g)",
+    "1/2 inch" → "1.3 cm", "8-10 oz" → "225–285 g". */
 export function convertText(text: string): string {
+  const cm = (n: number) => { const c = n * 2.54; return c < 2 ? String(Math.round(c * 10) / 10) : String(Math.round(c)); };
   return text
-    .replace(/(\d{2,3})\s*(?:°|º|degrees?)\s*(?:F|Fahrenheit)\b|(\d{3})\s*F\b/g, (_m, a: string, b: string) => `${round5(((+(a ?? b)) - 32) * 5 / 9)}°C`)
-    .replace(/(\d+(?:[.,]\d+)?)(?:\s*(?:x|×|by)\s*(\d+(?:[.,]\d+)?))?(?:\s*-\s*|\s+)?(?:inch(?:es)?\b|in\.(?=\s|$|[,)])|(?<=\d)["”])/g,
-      (_m, a: string, b?: string) => `${Math.round(num(a) * 2.54)}${b ? `×${Math.round(num(b) * 2.54)}` : ""} cm`)
-    .replace(/(\d+(?:[.,]\d+)?)\s*-?\s*(fl\.?\s*oz|fluid ounces?|oz|ounces?)\b/gi, (_m, a: string, u: string) =>
-      /^f/i.test(u) ? `${fmtMetric(num(a) * 29.57)} ml` : `${fmtMetric(num(a) * 28.35)} g`)
-    .replace(/(\d+(?:[.,]\d+)?)\s*-?\s*(?:lbs?|pounds?)\b/gi, (_m, a: string) => { const g = num(a) * 453.6; return g >= 1000 ? `${fmtDecimal(g / 1000)} kg` : `${fmtMetric(g)} g`; });
+    .replace(FAHRENHEIT, (_m, a?: string, b?: string, c?: string, d?: string) => `${each(a ?? c!, b ?? d, (f) => String(round5((f - 32) * 5 / 9)))}°C`)
+    .replace(INCHES, (_m, a: string, b: string | undefined, by?: string) => `${each(a, b, cm)}${by ? `×${cm(num(by))}` : ""} cm`)
+    .replace(OUNCES, (_m, a: string, b: string | undefined, u: string) =>
+      /^f/i.test(u) ? `${each(a, b, (n) => fmtMetric(n * 29.57))} ml` : `${each(a, b, (n) => fmtMetric(n * 28.35))} g`)
+    .replace(POUNDS, (_m, a: string, b?: string) => {
+      const g = (n: number) => n * 453.6;
+      return g(amt(b ?? a)) >= 1000 ? `${each(a, b, (n) => fmtDecimal(g(n) / 1000))} kg` : `${each(a, b, (n) => fmtMetric(g(n)))} g`;
+    });
 }
 
 // ── Times in steps ────────────────────────────────────────────
@@ -726,7 +741,7 @@ export const recipeTags = (fm: Record<string, unknown>) => strList(fm.tags).map(
 // ── Pasted text ───────────────────────────────────────────────
 
 const BULLET = /^\s*(?:[-*+•·▪▢□☐◦‣⁃]\s*|\[[ xX]\]\s*|-\s*\[[ xX]\]\s*)/;
-const NUMBERED = /^\s*(?:step\s*|שלב\s*)?\d{1,2}\s*[.):\-–]\s*/i;
+const NUMBERED = /^\s*(?:(?:step\s*|שלב\s*)\d{1,2}\s*[.):\-–]?|\d{1,2}\s*[.):](?!\d)|\d{1,2}\s*[-–](?!\s*\d))\s*/i;
 const stripBullet = (s: string) => s.replace(BULLET, "").trim();
 
 /** A heading on a line of its own in pasted text ("Ingredients", "**Method:**", "## אופן ההכנה"), or null. */
@@ -782,7 +797,7 @@ export function parseRecipeText(text: string): RecipeParts & { title?: string } 
     let phase: "pre" | "ingredients" | "steps" = "pre";
     for (const l of pre) {
       const t = l.trim();
-      const isIng = !!t && t.length <= 90 && !!parseIngredient(stripBullet(t)).qty && !/[.!?]$/.test(t);
+      const isIng = !!t && t.length <= 90 && !NUMBERED.test(t) && !!parseIngredient(stripBullet(t)).qty && !/[.!?]$/.test(t);
       if (phase !== "steps" && isIng) { phase = "ingredients"; ing.push(stripBullet(t)); continue; }
       if (phase === "ingredients" && t && BULLET.test(l) && !NUMBERED.test(t)) { ing.push(stripBullet(t)); continue; }
       if (phase === "ingredients" && t) phase = "steps";

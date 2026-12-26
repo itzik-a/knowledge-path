@@ -406,14 +406,30 @@ export function parseHighlights(body: string): Highlight[] {
     const q: string[] = [];
     while (i < sec[1] && lines[i].startsWith(">")) { q.push(lines[i].replace(/^>\s?/, "")); i++; }
     const c: string[] = [];
-    while (i < sec[1] && lines[i].trim() && !lines[i].startsWith(">")) { c.push(lines[i]); i++; }
+    while (i < sec[1] && lines[i].trim() && !lines[i].startsWith(">")) { c.push(lines[i].replace(/^\\(?=[>#])/, "")); i++; }
     out.push({ quote: q.join("\n").trim(), comment: c.join("\n").trim() || undefined, start, end: i });
   }
   return out;
 }
 
+// a comment ends at an empty line, a quote or a heading, so its own empty lines go and such a line gets a "\" (Markdown's own)
+const NOT_COMMENT = /^(?=>|#{1,6}(?:\s|$))/;
 const hlBlock = (quote: string, comment?: string) =>
-  [...quote.trim().split("\n").map((l) => `> ${l}`.trimEnd()), ...(comment?.trim() ? comment.trim().split("\n") : [])];
+  [...quote.trim().split("\n").map((l) => `> ${l}`.trimEnd()), ...(comment?.trim() ? comment.trim().split("\n").filter((l) => l.trim()).map((l) => l.replace(NOT_COMMENT, "\\")) : [])];
+
+/** Take lines out (or put others in their place) without leaving a double gap there; the rest stays as it's written. */
+export function cutLines(lines: string[], at: number, count: number, ...put: string[]) {
+  lines.splice(at, count, ...put);
+  if (!put.length) while (at > 0 && at < lines.length && !lines[at - 1].trim() && !lines[at].trim()) lines.splice(at, 1);
+}
+
+/** Text added to a page's notes: at the end of them, before its Highlights and Cards. */
+export function addToNotes(body: string, text: string): string {
+  const lines = body.split("\n");
+  const at = lines.findIndex((l) => /^##\s+(?:highlights|cards)\s*$/i.test(l.trim()));
+  const [mine, rest] = at < 0 ? [body, ""] : [lines.slice(0, at).join("\n"), lines.slice(at).join("\n")];
+  return [mine.trimEnd(), text.trim(), rest.trimEnd()].filter((x) => x.trim()).join("\n\n") + "\n";
+}
 
 /** Add a highlight at the end of the Highlights section (made at the end of the body if missing). */
 export function addHighlight(body: string, quote: string, comment?: string): string {
@@ -435,8 +451,8 @@ export function addHighlight(body: string, quote: string, comment?: string): str
 export function replaceHighlight(body: string, h: Highlight, quote: string | null, comment?: string): string {
   const lines = body.split("\n");
   const block = quote == null ? [] : hlBlock(quote, comment);
-  lines.splice(h.start, h.end - h.start, ...block);
-  return lines.join("\n").replace(/\n{3,}/g, "\n\n");
+  cutLines(lines, h.start, h.end - h.start, ...block);
+  return lines.join("\n");
 }
 
 // ── Study paths and checklists ────────────────────────────────
@@ -494,7 +510,6 @@ export function roadmapState(body: string): { stages: Stage[]; cur: number; next
   return { stages, cur, next: cur >= 0 ? stages[cur].steps.find((s) => !s.done) : undefined, done: all.filter((s) => s.done).length, total: all.length };
 }
 
-/** Tick or untick the checkbox on a body line. */
 /** Tick or untick the task on `line`. With `sink` (Apple Notes style), the item moves with its sub-items to where the
    unticked items end: a ticked one becomes the first ticked item, an unticked one the last unticked item. "Its list" is the run of task items at
    the same indent around it (a blank line, a plain item or anything less indented ends it). */
@@ -562,17 +577,14 @@ export function excerpt(body: string, max = 160): string {
   return s.length > max ? s.slice(0, max - 1).trimEnd() + "…" : s;
 }
 
-/** Re-point every [[Old]] / [[Old|alias]] / [[Old#h]] link in a text to New. `newName` can decide link by link: it gets the
-    target as written (with its folder, if any) and whether it's in the `topics:` property, and null leaves the link alone. */
-export function renameLinks(text: string, oldName: string, newName: string | ((target: string, inTopics: boolean) => string | null)): string {
-  const esc = oldName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const [from, to] = topicsLines(text);
-  // a function: "$" in a name is just "$"
-  return text.replace(new RegExp(`(!?\\[\\[)((?:[^\\[\\]|#\\n]*/)?${esc})((?:#[^\\]|\\n]*)?(?:\\|[^\\]\\n]*)?\\]\\])`, "gi"),
-    (m, open: string, target: string, rest: string, at: number) => {
-      const name = typeof newName === "string" ? newName : newName(target, at >= from && at < to);
-      return name == null ? m : open + name + rest;
-    });
+/** Change the targets of a text's [[links]] (a heading and an alias stay): `f` gets each target as written (with its folder,
+    if any), whether it's in the `topics:` property and whether the link has an alias; null leaves the link alone. */
+export function mapLinks(text: string, f: (target: string, inTopics: () => boolean, alias: boolean) => string | null): string {
+  let at: [number, number] | undefined;
+  return text.replace(/(!?\[\[)([^[\]|#\n]+)((?:#[^\]|\n]*)?(\|[^\]\n]*)?\]\])/g, (m, open: string, target: string, rest: string, alias: string | undefined, i: number) => {
+    const name = f(target, () => { at ??= topicsLines(text); return i >= at[0] && i < at[1]; }, !!alias);
+    return name == null ? m : open + name + rest;
+  });
 }
 
 /** Where a file's `topics:` property starts and ends (0, 0 without one): its links name topics, never other files. */

@@ -1,8 +1,7 @@
 /* App settings for every device, synced as app data in `.hub/settings.json` (one key a line, so two devices' changes merge).
    Only values that differ from the default are written. Keys: `accent` (src/state/appearance.ts), `sinkChecked`
    (false: ticked tasks stay where they are), `home` ({ order, hidden }: Home's cards, src/views/Home.tsx) and
-   `summaries` ("ask": Claude summarises a saved link only when I tap Summarise; read by the enricher too) and
-   `claudeModels` ({ explain?, recipe?, estimate? }: the model each device-key feature uses, src/lib/claude.ts) and
+   `claudeModels` ({ explain?, recipe?, ... }: the model each Claude feature uses, src/lib/claude.ts) and
    `sketchPaper` ({ kind, gap }: the paper a new sketch starts on; none = plain) and `sketchColors` (pinned ink
    colours in the drawing sheet, "#rrggbb", at most 6) and `reminders` ({ cardsAt: "09:00", cardsMin: 1 }: when
    flashcard reminders come and how many cards are worth one, PLAN.md §17) and `webSearch` (the launcher's default web search
@@ -49,8 +48,6 @@ export const sinkCheckedOn = (s = readSettings()) => s.sinkChecked !== false;
 export const useSinkChecked = () => sinkCheckedOn(useSettings());
 export const setSinkChecked = (on: boolean) =>
   changeSetting("sinkChecked", on ? undefined : false, on ? "Ticked items move to the bottom" : "Ticked items stay in place");
-
-// Claude summaries of saved links: for every new link, or only when I ask (the enricher reads the same key)
 
 // the paper a new sketch starts on
 export function sketchPaperOf(s = readSettings()): Paper | undefined {

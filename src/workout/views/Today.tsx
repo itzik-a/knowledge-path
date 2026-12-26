@@ -183,11 +183,10 @@ function RotationStrip({ s, plan }: { s: AppState; plan: TodayPlan }) {
   if (order.length < 2) return null;
   return (
     <ol className="rot-strip" aria-label="Rotation">
-      {order.flatMap((id, i) => {
-        const w = liveWorkout(s, id);
-        if (!w) return [];
+      {order.map((id, i) => ({ id, i })).filter(({ id }) => liveWorkout(s, id)).flatMap(({ id, i }, n) => {
+        const w = liveWorkout(s, id)!;
         const pill = <li key={`${i}-${id}`} className={i === next ? "next" : undefined}>{w.name || "Untitled"}</li>;
-        return i ? [<li key={`a${i}`} className="rot-arrow" aria-hidden="true">→</li>, pill] : [pill];
+        return n ? [<li key={`a${i}`} className="rot-arrow" aria-hidden="true">→</li>, pill] : [pill];
       })}
     </ol>
   );

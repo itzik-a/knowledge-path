@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { exportBackup, importBackup, readBackup } from "../lib/backup";
 import { getState } from "../state/store";
 import { connectGist, forgetGist, GistError, TOKEN_URL, useGist, watchAddress } from "../state/gist";
-import { startWatchSync, useWatchStatus } from "../state/watchSync";
+import { sendWatchNow, startWatchSync, useWatchStatus } from "../state/watchSync";
 import { confirmAsk } from "../../lib/confirm";
 import { IconExternal } from "../components/Icons";
 
@@ -17,7 +17,7 @@ function TokenForm() {
   const [err, setErr] = useState("");
   const connect = async (t: string) => {
     setBusy(true); setErr("");
-    try { await connectGist(t); setToken(""); startWatchSync(); } catch (x) { setErr(x instanceof GistError ? x.message : String(x)); } finally { setBusy(false); }
+    try { await connectGist(t); setToken(""); startWatchSync(); void sendWatchNow(true); } catch (x) { setErr(x instanceof GistError ? x.message : String(x)); } finally { setBusy(false); }
   };
   const submit = (e: FormEvent) => { e.preventDefault(); if (token.trim()) void connect(token); };
   return (
@@ -111,7 +111,7 @@ function WatchCard() {
           )}
           <p className="muted small">
             Gist token on this device{gist.owner ? <> ({gist.owner})</> : null}.{" "}
-            <button type="button" className="text-btn" onClick={() => { void confirmAsk({ title: "Forget the gist token on this device?", body: "This device stops updating the watch's files; others with the token still do.", ok: "Forget", danger: true }).then((ok) => { if (ok) forgetGist(); }); }}>Forget it</button>
+            <button type="button" className="text-btn" onClick={() => { void confirmAsk({ title: "Forget the gist token on this device?", body: "This device stops updating the watch's files; others with the token still do.", ok: "Forget", danger: true }).then((ok) => { if (ok) { forgetGist(); void sendWatchNow(); } }); }}>Forget it</button>
           </p>
         </>
       )}

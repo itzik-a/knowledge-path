@@ -5,7 +5,7 @@
      balance ← balance + c × (1 − deposit fee)
      c = monthly × (1 + raise)^(whole years since the start), until the source's last month
 
-   Index 0 is now (the latest balance); index m is m months ahead. Pure functions (`npm run check` tests them against hand calculations: scripts/check-compound.ts). */
+   Index 0 is now (the latest balance); index m is m months ahead. Pure functions (tests/finance-compound.test.ts checks them against hand calculations). */
 import type { Source } from "../types.ts";
 import { addMonths, thisMonth } from "./dates.ts";
 

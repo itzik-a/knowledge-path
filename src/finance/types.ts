@@ -122,6 +122,8 @@ export interface Txn {
   /** a loan's monthly payment (id = `l_<loan id>_<YYYY-MM>`), made from the loan's schedule; `interest` is its interest part */
   loanId?: string;
   interest?: number;
+  /** removed because its loan no longer had that month, not by hand: it comes back when the loan has it again */
+  dropped?: true;
   /** one monthly payment of a purchase split into payments (id = `p_<plan id>_<part>`); `total` is the full price */
   plan?: { id: string; part: number; parts: number; total: number };
   example?: boolean;

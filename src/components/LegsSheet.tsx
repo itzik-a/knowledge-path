@@ -6,6 +6,8 @@ import { dayDate, hasGeo, parseTrip, shortDay, type Place } from "../../shared/t
 import type { AnsweredLeg } from "../../shared/trip-legs.ts";
 import { modelName, useClaudeKey, useModelFor } from "../lib/claude";
 import { openSheet } from "../lib/sheets";
+import { showToast } from "../lib/toast";
+import { usd } from "../lib/format";
 import { useIndex } from "../state/store";
 import { setTripLegs } from "../state/trips";
 import { askLegs } from "../state/tripLegs";
@@ -14,10 +16,9 @@ import { Sheet, closeSheet } from "./ui";
 type State =
   | { kind: "idle" }
   | { kind: "running"; step?: string }
-  | { kind: "done"; legs: (AnsweredLeg & { on: boolean })[]; usd: number; model: string }
+  | { kind: "done"; legs: (AnsweredLeg & { on: boolean })[]; stops: Place[]; usd: number; model: string }
   | { kind: "error"; message: string };
 
-const money = (usd: number) => `$${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2)}`;
 
 export function LegsSheet({ path, day: n, from, onClose }: { path: string; day: number; from?: number; onClose: () => void }) {
   const ix = useIndex();
@@ -56,13 +57,13 @@ export function LegsSheet({ path, day: n, from, onClose }: { path: string; day: 
       }, (step) => { if (!ac.signal.aborted) setSt({ kind: "running", step }); }, ac.signal);
       if (ac.signal.aborted) return;
       const legs = r.legs.filter((l) => todo.includes(l.from)).map((l) => ({ ...l, on: !stops[l.from].leg || from != null }));
-      setSt(legs.length ? { kind: "done", legs, usd: r.usd, model: r.model } : { kind: "error", message: "Claude's answer didn't cover these legs; try again" });
+      setSt(legs.length ? { kind: "done", legs, stops, usd: r.usd, model: r.model } : { kind: "error", message: "Claude's answer didn't cover these legs; try again" });
     } catch (e) {
       if (!ac.signal.aborted) setSt({ kind: "error", message: (e as Error).message });
     }
   };
   const stop = () => { abort.current?.abort(); setSt({ kind: "idle" }); };
-  const pair = (i: number) => <><span dir="auto">{stops[i].name}</span> → <span dir="auto">{stops[i + 1].name}</span></>;
+  const pair = (i: number, of = stops) => <><span dir="auto">{of[i].name}</span> → <span dir="auto">{of[i + 1].name}</span></>;
 
   if (!key) {
     return (
@@ -76,11 +77,16 @@ export function LegsSheet({ path, day: n, from, onClose }: { path: string; day: 
   }
 
   if (st.kind === "done") {
+    // the stops it was asked about: the day may have changed since (another device), so each leg goes to its own stop, if
+    // the next one is still the same
+    const asked = st.stops;
+    const stopNow = (i: number) => stops.find((p, k) => p.key === asked[i].key && stops[k + 1]?.key === asked[i + 1].key);
     const chosen = st.legs.filter((l) => l.on);
     const set = (i: number, patch: Partial<AnsweredLeg & { on: boolean }>) => setSt({ ...st, legs: st.legs.map((l, k) => (k === i ? { ...l, ...patch } : l)) });
     const save = () => {
-      const legs = chosen.filter((l) => l.text.trim()).map((l) => ({ p: stops[l.from] as Place, text: l.text.trim() }));
+      const legs = chosen.filter((l) => l.text.trim()).flatMap((l) => { const p = stopNow(l.from); return p ? [{ p, text: l.text.trim() }] : []; });
       if (legs.length) setTripLegs(path, legs);
+      else if (chosen.length) { showToast("These stops aren't in this order any more: ask again"); return; }
       closeSheet(box.current);
     };
     return (
@@ -91,15 +97,15 @@ export function LegsSheet({ path, day: n, from, onClose }: { path: string; day: 
               <li key={l.from}>
                 <label className="legs-pick">
                   <input type="checkbox" checked={l.on} onChange={(e) => set(i, { on: e.target.checked })} />
-                  <span className="small">{pair(l.from)}</span>
+                  <span className="small">{pair(l.from, asked)}</span>
                 </label>
-                <input className="text-input" dir="auto" aria-label={`The way from ${stops[l.from].name}`} value={l.text} onChange={(e) => set(i, { text: e.target.value, on: true })} />
+                <input className="text-input" dir="auto" aria-label={`The way from ${asked[l.from].name}`} value={l.text} onChange={(e) => set(i, { text: e.target.value, on: true })} />
                 {l.tip && <p className="muted small" dir="auto">{l.tip}</p>}
-                {stops[l.from].leg && <p className="muted small" dir="auto">Now: {stops[l.from].leg!.text}</p>}
+                {stopNow(l.from)?.leg && <p className="muted small" dir="auto">Now: {stopNow(l.from)!.leg!.text}</p>}
               </li>
             ))}
           </ul>
-          <p className="muted small">By Claude {modelName(st.model).replace(/^Claude /, "")} from the web, {money(st.usd)}: check times and fares before you go.</p>
+          <p className="muted small">By Claude {modelName(st.model).replace(/^Claude /, "")} from the web, {usd(st.usd)}: check times and fares before you go.</p>
           <div className="btn-row">
             <button type="button" className="btn primary" data-save disabled={!chosen.length} onClick={save}>{chosen.length === 1 ? "Save the leg" : `Save ${chosen.length} legs`}</button>
             <button type="button" className="btn" onClick={ask}>Ask again</button>

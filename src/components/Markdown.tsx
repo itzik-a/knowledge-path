@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { FileEmbed } from "./Attachments";
 import { ImageEmbed } from "./Images";
 import { linkTarget, resolve } from "../../shared/index.ts";
+import { sameImage } from "../../shared/images.ts";
 import { isLockedName } from "../../shared/private.ts";
 import { renderMarkdown, sectionOf } from "../lib/markdown";
 import { linkInfoOf } from "../lib/linkinfo";
@@ -14,8 +15,9 @@ import { findSketch } from "../state/sketches";
 import { createNote } from "../state/actions";
 import { readFile, useIndex } from "../state/store";
 
-/** `answer`: Claude's text, whose pictures from the web are never loaded. */
-export function Markdown({ body, from, onToggle, className, empty, answer }: { body: string; from?: string; onToggle?: (line: number) => void; className?: string; empty?: string; answer?: boolean }) {
+/** `answer`: Claude's text, whose pictures from the web are never loaded. `before`: how many times the note shows a
+    picture before this part of it (the editor draws a note's blocks one by one). */
+export function Markdown({ body, from, className, answer, before }: { body: string; before?: (target: string) => number; from?: string; className?: string; answer?: boolean }) {
   const ix = useIndex();
   const box = useRef<HTMLDivElement>(null);
   const html = useMemo(() => renderMarkdown(body, {
@@ -43,13 +45,12 @@ export function Markdown({ body, from, onToggle, className, empty, answer }: { b
     const pics = [...(box.current?.querySelectorAll<HTMLElement>("[data-image]") ?? [])];
     setImages((cur) => (cur.length || pics.length ? pics : cur));
   }, [html]);
-  if (!body.trim()) return empty ? <p className="muted small">{empty}</p> : null;
+  if (!body.trim()) return null;
 
   function onClick(e: MouseEvent<HTMLDivElement>) {
     const el = e.target as HTMLElement;
     if (el instanceof HTMLInputElement && el.classList.contains("task-box")) {
-      if (!onToggle) { e.preventDefault(); return; }
-      onToggle(Number(el.dataset.line));
+      e.preventDefault(); // a task is ticked in the editor, not here
       return;
     }
     const sk = el.closest<HTMLElement>("[data-sketch]");
@@ -66,13 +67,17 @@ export function Markdown({ body, from, onToggle, className, empty, answer }: { b
     }
   }
 
+  // a picture shown twice: which one this is (those inside an embedded note are that note's)
+  const nth = (i: number) => (before?.(images[i].dataset.image!) ?? 0)
+    + images.slice(0, i).filter((x) => sameImage(x.dataset.image!, images[i].dataset.image!) && !x.closest(".note-embed")).length;
+
   return (
     <>
       <div ref={box} className={`prose ${className ?? ""}`} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
       {files.map((el, i) => createPortal(
         <FileEmbed path={el.dataset.file!} alt={el.dataset.alt} width={el.dataset.width ? Number(el.dataset.width) : undefined} note={from} />, el, `${i}:${el.dataset.file}`))}
       {images.map((el, i) => createPortal(
-        <ImageEmbed target={el.dataset.image!} alt={el.dataset.alt} width={el.dataset.width ? Number(el.dataset.width) : undefined} note={from} />,
+        <ImageEmbed target={el.dataset.image!} alt={el.dataset.alt} width={el.dataset.width ? Number(el.dataset.width) : undefined} note={el.closest(".note-embed") ? undefined : from} nth={() => nth(i)} />,
         el, `${i}:${el.dataset.image}:${el.dataset.width ?? ""}:${el.dataset.alt ?? ""}`))}
     </>
   );

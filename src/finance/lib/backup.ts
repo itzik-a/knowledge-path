@@ -26,24 +26,6 @@ export async function buildBackup(k: BackupKey): Promise<File> {
   return new File([JSON.stringify(env)], backupName(), { type: "application/json" });
 }
 
-/** Save the file: the share sheet on a touch device (Save to Files), a download elsewhere. */
-export async function saveBackup(file: File): Promise<"shared" | "downloaded" | "cancelled"> {
-  const touch = window.matchMedia("(pointer: coarse)").matches;
-  if (touch && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); return "shared"; }
-    catch (e) { if ((e as Error).name === "AbortError") return "cancelled"; }
-  }
-  const url = URL.createObjectURL(file);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = file.name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return "downloaded";
-}
-
 export interface BackupInfo { state: AppState; exportedAt?: string; sources: number; txns: number; encrypted: boolean }
 
 const NOT_OURS = "That file isn't a Finance Path backup.";

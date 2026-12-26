@@ -1,7 +1,7 @@
 /* #finance/settings: the PIN, sync through the sync service, display and projection settings, the encrypted backup, examples.
    (Finance Path's Data & settings sheet, as a page; its theme and style pickers are the hub's own now.) */
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { buildBackup, importBackup, keyForPassphrase, openLocked, readBackup, saveBackup, type BackupInfo } from "../lib/backup";
+import { buildBackup, importBackup, keyForPassphrase, openLocked, readBackup, type BackupInfo } from "../lib/backup";
 import { WrongKey, type Envelope } from "../lib/crypto";
 import { ago } from "../lib/dates";
 import { refreshRate } from "../lib/fx";
@@ -13,6 +13,7 @@ import { getState, useAppState } from "../state/store";
 import { deviceKey, useSyncStatus } from "../state/sync";
 import { refreshMarket, testQuotesKey, useMarket } from "../state/market";
 import { valueWay } from "../lib/market";
+import { saveFile } from "../../lib/handover";
 import type { Currency } from "../types";
 import { IconLock } from "../components/Icons";
 import { ChangePin } from "../components/PinPad";
@@ -192,7 +193,7 @@ function BackupSection() {
     try {
       const k = await deviceKey();
       if (!k) { setChoosing(true); setReady(null); return; }
-      saved(await saveBackup(await buildBackup(k)), "It opens with your sync passphrase (the one in use today).");
+      saved(await saveFile(await buildBackup(k)), "It opens with your sync passphrase (the one in use today).");
     } catch (x) { setNote((x as Error).message); }
   }
 
@@ -237,7 +238,7 @@ function BackupSection() {
       {ready && (
         <div className="form-grid sub-form">
           <p className="small"><IconLock /> Encrypted. Save the file somewhere private; it opens with the passphrase you just chose.</p>
-          <button type="button" className="btn primary" onClick={() => void saveBackup(ready).then((r) => {
+          <button type="button" className="btn primary" onClick={() => void saveFile(ready).then((r) => {
             if (r !== "cancelled") { setReady(null); setChoosing(false); }
             saved(r, "It opens with the passphrase you chose for it.");
           })}>Save backup file</button>

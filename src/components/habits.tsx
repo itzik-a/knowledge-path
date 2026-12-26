@@ -109,14 +109,14 @@ export function toggleDay(d: Doc, date: string, ask: () => void, today = todayIS
   else logHabit(d.path, date);
 }
 
-export function HabitCheck({ d, date, onAsk, size = "md" }: { d: Doc; date: string; onAsk: () => void; size?: "md" | "sm" }) {
+export function HabitCheck({ d, date, onAsk }: { d: Doc; date: string; onAsk: () => void }) {
   const done = !!d.log?.some((e) => e.date === date);
   const today = todayISO();
   return (
-    <button type="button" className={`habit-check${done ? " on" : ""}${size === "sm" ? " sm" : ""}`} aria-pressed={done}
+    <button type="button" className={`habit-check${done ? " on" : ""}`} aria-pressed={done}
       aria-label={done ? `${d.title}: logged ${dayLabel(date, today)}. Tap to remove` : `Log ${d.title} ${dayLabel(date, today)}`}
       onClick={() => toggleDay(d, date, onAsk, today)}>
-      <IconCheck width={size === "sm" ? 16 : 20} height={size === "sm" ? 16 : 20} />
+      <IconCheck width={20} height={20} />
     </button>
   );
 }

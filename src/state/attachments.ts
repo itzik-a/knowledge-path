@@ -19,6 +19,8 @@ import { notesLocked } from "../lib/notelock";
 import { getPassphrase } from "../lib/passphrase";
 import { openSheet } from "../lib/sheets";
 import { showToast } from "../lib/toast";
+import { handOver } from "../lib/handover";
+import { mb } from "../lib/format";
 import { allBlobs, deleteBlob, getBlob, putBlob, type BlobRec } from "./db";
 import { allRecords, readFile, removeFiles, writeFile } from "./store";
 import { deleteVaultFile, fetchVaultFile, vaultConnected, onSynced, otherFiles, putVaultFile, syncNow } from "./sync";
@@ -195,7 +197,6 @@ export function useAttachment(path: string): FileState {
 
 // ── adding, sending, removing ─────────────────────────────────
 
-export const mb = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`);
 
 /** Ask for files with the system's picker (call it from a tap). */
 export function pickFiles(accept?: string): Promise<File[]> {
@@ -285,8 +286,10 @@ export function uploadAttachments(): Promise<void> {
       for (const b of await allBlobs()) {
         if (b.uploaded || !isAttachmentPath(b.path)) continue;
         try {
+          if (!(await getBlob(b.path))) continue; // taken away meanwhile
           const sha = await putVaultFile(b.path, b.blob);
-          await putBlob({ ...b, uploaded: true, sha });
+          if (await getBlob(b.path)) await putBlob({ ...b, uploaded: true, sha });
+          else await deleteVaultFile(b.path).catch(() => {}); // while it was being sent
         } catch (e) {
           showToast(`Couldn't send a locked file to the vault: ${(e as Error).message}. It's kept here and tried again later.`);
           break;
@@ -396,18 +399,7 @@ export function useFilesVersion(): number {
 
 /** Hand a decrypted copy over (the share sheet on a touch screen, a download on the Mac). Call from a tap. */
 export function saveCopy(f: Opened) {
-  const file = new File([f.blob], f.meta.name, { type: f.blob.type });
-  const touch = matchMedia("(pointer: coarse)").matches;
-  if (touch && navigator.canShare?.({ files: [file] })) {
-    navigator.share({ files: [file] }).catch(() => {});
-    return;
-  }
-  const a = document.createElement("a");
-  a.href = f.url;
-  a.download = f.meta.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  void handOver(new File([f.blob], f.meta.name, { type: f.blob.type })).catch(() => {});
 }
 
 export function startAttachments() {

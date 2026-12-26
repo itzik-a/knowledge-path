@@ -18,6 +18,7 @@ import { registerImages } from "../lib/attach";
 import { prepareImage, imageSize } from "../lib/imageprep";
 import { insertInEditor, openEditors } from "../lib/insert";
 import { showToast } from "../lib/toast";
+import { handOver } from "../lib/handover";
 import { attachFiles, attachmentUsed, lockedCopy, openAttachment, pickFiles, removeAttachments, uploadAttachments } from "./attachments";
 import { EpubError, bookPageFor } from "./epubs";
 import { allBlobs, deleteBlob, getBlob, getMeta, putBlob, setMeta, type BlobRec } from "./db";
@@ -271,6 +272,7 @@ export function uploadImages(): Promise<void> {
         try {
           const sha = await putVaultFile(b.path, b.blob);
           if (await getBlob(b.path)) await putBlob({ ...b, uploaded: true, sha });
+          else await deleteVaultFile(b.path).catch(() => {}); // while it was being sent
         } catch (e) {
           showToast(`Couldn't send a picture to the vault: ${(e as Error).message}. It's kept here and tried again later.`);
           break;
@@ -344,7 +346,6 @@ export async function removeImageFromNote(note: string, target: string, nth = 0)
     shows it. */
 export async function replaceImage(note: string, target: string, file: File, nth = 0) {
   const old = imagePath(target);
-  const before = readFile(note);
   const p = await prepareImage(file).catch(() => null);
   if (!p) { showToast("That couldn't be read as a picture"); return; }
   const at = new Date();
@@ -354,7 +355,7 @@ export async function replaceImage(note: string, target: string, file: File, nth
   await putBlob({ path, blob: p.blob, size: p.blob.size, uploaded: false, added: Date.now() });
   rememberDims(path, p.width, p.height);
   urls.set(path, Promise.resolve(URL.createObjectURL(p.blob)));
-  editBody(note, (b) => swapImage(b, target, baseName(path), nth));
+  const before = editBody(note, (b) => swapImage(b, target, baseName(path), nth)); // as it is now, not before the wait
   const undoOld = old && !usedElsewhere(old, new Set()) ? await removeImageFiles([old]) : () => {};
   notify();
   void uploadImages();
@@ -523,17 +524,7 @@ export function useImagesVersion(): number {
 export async function saveImageCopy(path: string) {
   const blob = await bytesOf(path);
   const file = new File([blob], baseName(path), { type: blob.type });
-  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
-    navigator.share({ files: [file] }).catch(() => {});
-    return;
-  }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(file);
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  await handOver(file).catch(() => {});
 }
 
 /** Put the picture on the clipboard (as a PNG, the type every browser takes). Call from a tap. */

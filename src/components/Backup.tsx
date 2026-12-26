@@ -8,7 +8,7 @@ import { handOver } from "../lib/handover";
 import { showToast } from "../lib/toast";
 import { backupMade, lastBackup, makeBackup, openBackup, restoreBackup, type Opened } from "../state/backup";
 import { exportJson, exportMarkdown, openJson, type Exported } from "../state/exportmd";
-import { mb } from "../state/pdfs";
+import { mb } from "../lib/format";
 import { NeedsNotes } from "./NoteLock";
 import { Switch } from "./ui";
 import { useNoteLock } from "../lib/notelock";

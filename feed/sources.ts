@@ -1,4 +1,5 @@
 /* Finding a source's feed, and reading new items out of it (RSS 2.0, Atom, RSS 1.0 / RDF, YouTube, Google News). */
+import { cutAt } from "../shared/vault.ts";
 import { XMLParser } from "fast-xml-parser";
 import type { Edition, FeedItem, Source } from "../shared/feed.ts";
 import { canonicalUrl, getText, hash, isHttpUrl, stripHtml } from "../enricher/net.ts";
@@ -160,7 +161,7 @@ export async function readFeed(s: Source, feedUrl: string): Promise<FeedItem[]> 
       kind: isYouTube ? "video" : isGoogleNews ? "headline" : "article",
       url,
       title,
-      snippet: snippet.slice(0, 5000),
+      snippet: cutAt(snippet, 5000),
       publishedAt: Number.isFinite(when) ? Math.min(when, now) : now,
       image: imageOf(it, descHtml + contentHtml),
       hints: s.topics ?? [],

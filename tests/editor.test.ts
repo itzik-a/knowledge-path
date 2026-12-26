@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EditorSelection, EditorState, type TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import { cycleHeading, moveItem, toggleTask, wrap } from "../src/components/editor/commands.ts";
+import { bulletLine, cycleHeading, keys, moveItem, toggleTask, wrap } from "../src/components/editor/commands.ts";
 
 /** A fake view over `doc` with the cursor at "|" (or a selection between two "|"). */
 function fake(doc: string) {
@@ -20,6 +20,7 @@ describe("editor commands", () => {
     expect(apply(toggleTask, "  - [x] eggs|")).toBe("  - [ ] eggs|");
     expect(apply(toggleTask, "- bread|")).toBe("- [ ] bread|");
     expect(apply(toggleTask, "1. bread|")).toBe("- [ ] bread|");
+    expect(apply(toggleTask, "1. [ ] bread|")).toBe("1. [x] bread|");
     expect(apply(toggleTask, "salt|")).toBe("- [ ] salt|");
   });
   it("cycleHeading goes # → ## → ### → text", () => {
@@ -50,5 +51,35 @@ describe("outline and word count", async () => {
   });
   it("counts words in English and Hebrew, not link targets or URLs", () => {
     expect(countWords("Hello **world**, שלום עולם! See [[Kant|him]] at https://x.org/a-b")).toBe(7);
+  });
+});
+
+describe("marks and headings, a second time", () => {
+  const twice = (mark: string, doc: string) => { const v = fake(doc); wrap(mark)(v); wrap(mark)(v); return v.state.doc.toString(); };
+  it("the same key takes the marks off", () => {
+    for (const m of ["**", "*", "==", "~~", "`"]) expect(twice(m, "a |word| b")).toBe("a word b");
+    expect(apply(wrap("**"), "a |**word**| b")).toBe("a word| b");
+    expect(apply(wrap("*"), "a **|word|** b")).toBe("a ***word|*** b"); // italic as well as bold
+    expect(apply(wrap("**"), "a ***|word|*** b")).toBe("a *word|* b");
+    expect(apply(wrap("**"), "a *|word|* b")).toBe("a ***word|*** b");
+  });
+  it("⌘⌥2 leaves the cursor where it is in the text", () => {
+    const run = (key: string, doc: string) => apply(keys.find((k) => k.key === key)!.run as (v: EditorView) => boolean, doc);
+    expect(run("Mod-Alt-2", "A lo|ng title")).toBe("## A lo|ng title");
+    expect(run("Mod-Alt-0", "## A lo|ng title")).toBe("A lo|ng title");
+    expect(run("Mod-Alt-1", "|")).toBe("# |");
+  });
+  it("Bullet list takes a numbered line's number", () => {
+    expect(apply(bulletLine, "  2. milk|")).toBe("  - milk|");
+    expect(apply(bulletLine, "|")).toBe("- |");
+    expect(apply(bulletLine, "- milk|")).toBe("- milk|");
+  });
+});
+
+describe("a link whose address has brackets", async () => {
+  const { LINK } = await import("../src/components/editor/livePreview.ts");
+  it("is read whole", () => {
+    expect(LINK.exec("[Stoicism](https://en.wikipedia.org/wiki/Stoicism_(philosophy) \"preview\")")?.slice(1)).toEqual(["Stoicism", "https://en.wikipedia.org/wiki/Stoicism_(philosophy)", "preview"]);
+    expect(LINK.exec("[a](https://x.y/z)")?.[2]).toBe("https://x.y/z");
   });
 });

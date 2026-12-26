@@ -19,7 +19,7 @@
    section whose lines are `Question::Answer` (the Obsidian Spaced Repetition plugin's format; `:::` too) or a
    sentence with ==cloze== words. These count without being asked for: one with no record yet is new, and its
    record (the schedule) is made at its first review. A Q&A card's key is the hash of `Q::` and its question. */
-import { parseHighlights, type Highlight } from "./vault.ts";
+import { cutLines, parseHighlights, type Highlight } from "./vault.ts";
 import type { Index } from "./index.ts";
 
 export const CARDS_PATH = ".hub/cards.json";
@@ -226,8 +226,8 @@ export function removePageCard(body: string, key: string): string {
   if (parsePageCards(out).length) return out;
   const sec = cardSection(lines);
   if (sec && lines.slice(sec[0], sec[1]).every((l) => !l.trim())) {
-    lines.splice(sec[0] - 1, sec[1] - sec[0] + 1);
-    return lines.join("\n").replace(/\n{3,}/g, "\n\n").replace(/^\n+/, "");
+    cutLines(lines, sec[0] - 1, sec[1] - sec[0] + 1);
+    return lines.join("\n").replace(/^\n+/, "");
   }
   return out;
 }

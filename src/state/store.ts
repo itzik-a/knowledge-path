@@ -2,11 +2,11 @@
    Every change made here goes through writeFile / removeFile / renameFile, which mark the file dirty
    for the next sync. Sync itself uses applyRemote() / settle(). */
 import { useSyncExternalStore } from "react";
-import { buildIndex, linkOpens, parseDoc, type Doc, type Index } from "../../shared/index.ts";
+import { buildIndex, keepLinks, parseDoc, type Doc, type Index } from "../../shared/index.ts";
 import { SEED } from "../../shared/seed.ts";
-import { isPrivate, isSealed, isSealedFile } from "../../shared/private.ts";
+import { isPrivate, isPrivateFile, isSealed, isSealedFile } from "../../shared/private.ts";
 import { notesLocked } from "../lib/notelock";
-import { basename, renameLinks, touchUpdated, whole, withUpdated } from "../../shared/vault.ts";
+import { basename, touchUpdated, whole, withUpdated } from "../../shared/vault.ts";
 import { stampOf } from "../../shared/habits.ts";
 import { loadAll, reopen, saveFiles, type FileRec } from "./db";
 
@@ -157,7 +157,6 @@ const local = () => localListeners.forEach((l) => l());
 const inVault = (r: FileRec) => !!r.baseSha || r.sent != null;
 
 let lazyTimer = 0;
-/** Create or change a file. `lazy` (typing in the editor): the index catches up a moment later. */
 /** The local time as an `updated:` stamp. */
 const nowStamp = () => stampOf(new Date());
 let stamping = true;
@@ -167,11 +166,13 @@ export function noStamps() { stamping = false; }
 export function unstamped<T>(f: () => T): T { const was = stamping; stamping = false; try { return f(); } finally { stamping = was; } }
 const stamped = (path: string, before: string | undefined, after: string, now: string) => (stamping ? withUpdated(path, before, after, now) : after);
 
-/** A page's text put over a locked note this device holds only encrypted, while the PIN lock is on: from an editor that was
-    open when the notes locked (what it had is saved already), or an Undo. It would lose the note. */
+/** A page's text put over a locked note this device holds only encrypted. It would lose the note: from an editor that was
+    open when the notes locked (what it had is saved already) or an Undo while the PIN lock is on, and, on a device without
+    the passphrase, something added to a body it can't read (the text is still marked as locked). */
 const overLocked = (r: FileRec | undefined, content: string) =>
-  !!r && !r.deleted && notesLocked() && isSealedFile(r.path, r.content) && !isSealedFile(r.path, content);
+  !!r && !r.deleted && isSealedFile(r.path, r.content) && !isSealedFile(r.path, content) && (notesLocked() || isPrivateFile(r.path, content));
 
+/** Create or change a file. `lazy` (typing in the editor): the index catches up a moment later. */
 export function writeFile(path: string, content: string, opts: { lazy?: boolean } = {}) {
   const r = files.get(path);
   if ((r && !r.deleted && r.content === content) || overLocked(r, content)) return;
@@ -187,15 +188,15 @@ export function writeFile(path: string, content: string, opts: { lazy?: boolean 
   local();
 }
 
-/** Change several files at once (one rebuild). */
-export function writeFiles(changes: { path: string; content: string }[]) {
+/** Change several files at once (one rebuild). `whole`: they're whole files (a backup's), so one held only encrypted is replaced too. */
+export function writeFiles(changes: { path: string; content: string }[], whole = false) {
   const now = Date.now();
   const touched: string[] = [];
   const stamp = nowStamp();
   for (const change of changes) {
     const { path } = change;
     const r = files.get(path);
-    if ((r && !r.deleted && r.content === change.content) || overLocked(r, change.content)) continue;
+    if ((r && !r.deleted && r.content === change.content) || (!whole && overLocked(r, change.content))) continue;
     const content = stamped(path, r && !r.deleted ? r.content : undefined, change.content, stamp);
     files.set(path, r ? { ...r, content, deleted: undefined, dirty: true, mtime: now, rev: r.rev + 1 } : { path, content, dirty: true, mtime: now, rev: 1 });
     touched.push(path);
@@ -242,31 +243,46 @@ export function removeFiles(paths: string[]): () => void {
   };
 }
 
-/** Rename (or move) a file and re-point the [[links]] that open it, in every file. A link to another file with the same
-    name (a note and a topic both called Cooking) is left alone. */
+/** Re-point the [[links]] that open something else since `before`, in every file: each opens what it opened then, where
+    that is now (`moved`: old path → new). `names`: what changed its name or place; only links with one of these names are
+    looked at. Returns the files changed; the index isn't made again here. */
+function repoint(before: Index, moved: Map<string, string>, names: Iterable<string>): string[] {
+  const want = new Set([...names].map((n) => n.toLowerCase()));
+  const back = new Map([...moved].map(([a, b]) => [b, a]));
+  const touched: string[] = [];
+  for (const f of files.values()) {
+    if (f.deleted || !f.path.endsWith(".md") || !f.content.includes("[[")) continue;
+    const next = keepLinks(f.content, { ix: before, path: back.get(f.path) ?? f.path }, { ix: snap.index, path: f.path }, moved, want);
+    if (next !== f.content) { files.set(f.path, { ...f, content: next, dirty: true, rev: f.rev + 1 }); touched.push(f.path); }
+  }
+  return touched;
+}
+
+/** Make a file whose name other files may have (a topic: src/state/actions.ts), with every link still opening what it did. */
+export function writeNamed(path: string, content: string) {
+  const before = snap.index;
+  writeFile(path, content);
+  const touched = repoint(before, new Map(), [basename(path)]);
+  if (!touched.length) return;
+  persist(touched);
+  rebuild();
+  local();
+}
+
+/** Rename (or move) a file, a topic with its subtopics, and re-point the [[links]] that open them, in every file. A link to
+    another file with the same name (a note and a topic both called Cooking) is left alone. */
 export function renameFile(from: string, to: string): boolean {
   const r = files.get(from);
   if (!r || r.deleted || from === to || (exists(to) && from.toLowerCase() !== to.toLowerCase())) return false;
   const content = !stamping || from.startsWith("Topics/") ? r.content : touchUpdated(to, r.content, nowStamp());
-  const oldName = basename(from), newName = basename(to);
-  const ix = snap.index; // as it was: what each link opened before the rename
-  // another file has the new name already: links then need the path to open this one
-  const others = (ix.byName.get(newName.toLowerCase()) ?? []).some((p) => p !== from && basename(p).toLowerCase() === newName.toLowerCase());
-  const linkName = others ? to.replace(/\.md$/i, "") : newName;
+  const before = snap.index; // as it was: what each link opened
+  const moved = new Map([[from, to]]);
   // remove the old path (kept as a removal if it was synced)
   if (inVault(r)) files.set(from, { ...r, deleted: true, dirty: true, rev: r.rev + 1 });
   else files.delete(from);
   const prev = files.get(to);
   files.set(to, prev ? { ...prev, content, deleted: undefined, dirty: true, mtime: Date.now(), rev: prev.rev + 1 } : { path: to, content, dirty: true, mtime: Date.now(), rev: 1 });
   const touched = [from, to];
-  if (oldName !== newName) {
-    for (const f of files.values()) {
-      if (f.deleted || !f.path.endsWith(".md")) continue;
-      const at = f.path === to ? from : f.path;
-      const next = renameLinks(f.content, oldName, (target, inTopics) => (linkOpens(ix, target, at, inTopics) !== from ? null : inTopics ? newName : linkName));
-      if (next !== f.content) { files.set(f.path, { ...f, content: next, dirty: true, rev: f.rev + 1 }); touched.push(f.path); }
-    }
-  }
   // a topic's subtopic folder moves with it
   if (from.startsWith("Topics/")) {
     const oldDir = from.replace(/\.md$/, "") + "/", newDir = to.replace(/\.md$/, "") + "/";
@@ -276,10 +292,13 @@ export function renameFile(from: string, to: string): boolean {
       if (inVault(f)) files.set(f.path, { ...f, deleted: true, dirty: true, rev: f.rev + 1 }); else files.delete(f.path);
       files.set(np, { path: np, content: f.content, dirty: true, mtime: f.mtime, rev: 1 });
       touched.push(f.path, np);
+      moved.set(f.path, np);
     }
   }
-  persist(touched);
   rebuild();
+  const linked = repoint(before, moved, [...moved].flat().map(basename));
+  persist([...touched, ...linked]);
+  if (linked.length) rebuild();
   local();
   return true;
 }

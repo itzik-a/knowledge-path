@@ -16,3 +16,10 @@ describe("the launcher's preview", () => {
     expect(p?.html).toBe("");
   });
 });
+
+describe("a saved link's status in the preview", () => {
+  it("is called what it's called in the library", () => {
+    const ix = buildIndex(new Map([["Resources/A.md", parseDoc("Resources/A.md", "---\ntype: article\nstatus: next\nsite: Aeon\n---\n")]]));
+    expect(previewOf(ix, "doc:Resources/A.md")?.meta).toBe("Aeon · Up next");
+  });
+});

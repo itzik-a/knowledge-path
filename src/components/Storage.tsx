@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { confirmAsk } from "../lib/confirm";
 import { showToast } from "../lib/toast";
 import { allBlobs, deleteBlob } from "../state/db";
-import { mb } from "../state/pdfs";
+import { mb } from "../lib/format";
 
 export function DeviceStorage() {
   const [n, setN] = useState(0);

@@ -437,7 +437,7 @@ describe("sync", () => {
   it("two devices change Training before syncing: the library and the saved workouts merge item by item", async () => {
     const w = (id: string, name: string, updatedAt: number) => ({ id, name, blocks: [], updatedAt });
     const ses = (id: string, date: string, startedAt: number) => ({ id, workoutId: "a", date, startedAt, sets: [] });
-    const lib = (o: Record<string, unknown>) => writeLibrary({ v: 1, following: [], settings: { restDefault: 60, beeps: true, theme: "system", equipment: [] }, routines: [], customExercises: [], workouts: [], updatedAt: 1, ...o } as never);
+    const lib = (o: Record<string, unknown>) => writeLibrary({ v: 1, following: [], settings: { restDefault: 60, beeps: true, equipment: [] }, routines: [], customExercises: [], workouts: [], updatedAt: 1, ...o } as never);
     const yp = sessionsPath("2026");
     gh.push({ [LIBRARY_PATH]: lib({ workouts: [w("a", "Legs", 1), w("b", "Core", 1)] }), [yp]: writeYear({ year: "2026", sessions: [ses("s1", "2026-11-20", 1), ses("s2", "2026-11-21", 2)], deleted: [] }) });
     const x = await device(); await x.sync(gh);

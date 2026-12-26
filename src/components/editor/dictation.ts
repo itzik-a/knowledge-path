@@ -1,7 +1,6 @@
 /* Dictation into the editor with the browser's speech recognition (Safari on iPhone, iPad and the Mac; Chrome):
-   the mic button on the keyboard bar, or /dictate. Words go in at the cursor as they're recognised (final results
-   only, so nothing jumps); Hebrew when the line has Hebrew, else the device's language. One session at a time;
-   tap again (or Done) to stop. Without speech recognition the button isn't shown. */
+   /dictate. Words go in at the cursor as they're recognised (final results only, so nothing jumps); Hebrew when the
+   line has Hebrew, else the device's language. One session at a time: /dictate again, or leaving the editor, stops it. */
 import type { EditorView } from "@codemirror/view";
 import { showToast } from "../../lib/toast";
 
@@ -13,8 +12,6 @@ const Ctor = (): RecCtor | undefined => (globalThis as unknown as { SpeechRecogn
   ?? (globalThis as unknown as { webkitSpeechRecognition?: RecCtor }).webkitSpeechRecognition;
 
 let rec: Rec | null = null;
-const subs = new Set<() => void>();
-const emit = () => subs.forEach((f) => f());
 
 export function stopDictation() { rec?.stop(); }
 
@@ -39,8 +36,7 @@ export function toggleDictation(view: EditorView) {
     }
   };
   r.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") showToast(e.error === "not-allowed" ? "Allow the microphone to dictate" : `Dictation stopped: ${e.error}`); };
-  r.onend = () => { if (rec === r) { rec = null; emit(); } };
+  r.onend = () => { if (rec === r) rec = null; };
   rec = r;
-  emit();
-  try { r.start(); } catch { rec = null; emit(); }
+  try { r.start(); } catch { rec = null; }
 }

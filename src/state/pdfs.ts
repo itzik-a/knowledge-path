@@ -9,6 +9,7 @@ import type { Status } from "../../shared/vault.ts";
 import { isPdfPath, pdfOf, pdfLink, pdfPathFor } from "../../shared/pdfs.ts";
 import { epubOf, isEpubPath } from "../../shared/epubs.ts";
 import { ACTION_MS, showToast } from "../lib/toast";
+import { mb } from "../lib/format";
 import { createResource, patchResource } from "./actions";
 import { allBlobs, deleteBlob, getBlob, putBlob, type BlobRec } from "./db";
 import { getIndex } from "./store";
@@ -18,7 +19,6 @@ import { deleteVaultFile, fetchVaultFile, vaultConnected, onSynced, otherFiles, 
 /** The biggest PDF the vault takes (the sync service's file storage). */
 export const pdfLimit = () => HUB_FILE_LIMIT;
 
-export const mb = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`);
 
 /** Add a PDF: keep it here, make its page (a saved link in Resources/), and send it to the vault if it fits. */
 export async function addPdf(file: File, o: { topics?: string[]; status?: Status } = {}): Promise<string> {
@@ -48,7 +48,9 @@ export function uploadPending(): Promise<void> {
         if (b.local && b.size > pdfLimit()) continue; // too big for the vault: stays here
         if (!referenced(b.path)) continue; // its page was deleted before it went
         try {
+          if (!(await getBlob(b.path))) continue; // taken away meanwhile
           await putVaultFile(b.path, b.blob);
+          if (!(await getBlob(b.path))) { await deleteVaultFile(b.path).catch(() => {}); continue; } // while it was being sent
           await putBlob({ ...b, uploaded: true, local: false });
           if (b.local) for (const d of getIndex().docs.values()) {
             if (pdfOf(d.fm) === b.path && d.fm.pdfLocal) patchResource(d.path, { pdfLocal: undefined });

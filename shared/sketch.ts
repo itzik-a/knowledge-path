@@ -30,6 +30,8 @@
    href="data:image/jpeg;base64,…"/>`, made small on the device, so they sync as text and Obsidian shows them.
    Drawn first, under everything. */
 
+import { cutLines } from "./vault.ts";
+
 export const SKETCH_FOLDER = "Sketches";
 export const SKETCH_WIDTH = 1000;
 export const SKETCH_MARK = "knowledge-path";
@@ -317,11 +319,15 @@ export function sketchEmbeds(body: string): string[] {
 export function removeEmbed(body: string, name: string): string {
   const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const re = new RegExp(`!\\[\\[(?:[^\\]\\n]*/)?${esc}(?:[|#][^\\]\\n]*)?\\]\\]`, "gi");
-  return body
-    .split("\n")
-    .map((l) => { const next = l.replace(re, ""); return next === l ? l : next.trimEnd(); })
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n");
+  const lines = body.split("\n");
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const next = lines[i].replace(re, "");
+    if (next === lines[i]) continue;
+    if (next.trim()) lines[i] = next.trimEnd();
+    else if (i === lines.length - 1) lines[i] = "";
+    else cutLines(lines, i, 1);
+  }
+  return lines.join("\n");
 }
 
 /** Add an embed at the end of a body, on its own paragraph. */

@@ -1,7 +1,7 @@
 /* Sketch files in vault terms: find the one an embed names, save a drawing (new or changed) and put its
    embed in the note, delete one (and its embed), and the sketches that go with a deleted note. */
 import { isPrivate, isSealed } from "../../shared/private.ts";
-import { appendEmbed, isSketchPath, removeEmbed, serializeSketch, SKETCH_FOLDER, sketchEmbeds, sketchName, type Sketch } from "../../shared/sketch.ts";
+import { appendEmbed, isSketchPath, mergeSketch, removeEmbed, serializeSketch, SKETCH_FOLDER, sketchEmbeds, sketchName, type Sketch } from "../../shared/sketch.ts";
 import { setBody, splitFrontmatter } from "../../shared/vault.ts";
 import { insertInEditor } from "../lib/insert";
 import { showToast } from "../lib/toast";
@@ -28,10 +28,15 @@ function newSketchPath(): string {
 }
 
 /** Save a drawing. A new one gets a file and an embed in the note: at the cursor if the note is open in
-    the editor, else at the end (creating the note, e.g. today's journal entry, if it doesn't exist yet). */
-export function saveSketch(s: Sketch, opts: { path?: string; note?: string }): string {
+    the editor, else at the end (creating the note, e.g. today's journal entry, if it doesn't exist yet). `base`: the file
+    as the drawing was opened or last saved; what another device drew on it since is kept. */
+export function saveSketch(s: Sketch, opts: { path?: string; note?: string; base?: string }): string {
   const svg = serializeSketch(s);
-  if (opts.path) { writeFile(opts.path, svg); return opts.path; }
+  if (opts.path) {
+    const now = readFile(opts.path);
+    writeFile(opts.path, (now != null && opts.base != null && now !== opts.base && now !== svg && mergeSketch(opts.base, svg, now)) || svg);
+    return opts.path;
+  }
   const path = newSketchPath();
   const embed = `![[${nameOf(path)}]]`;
   const note = opts.note;

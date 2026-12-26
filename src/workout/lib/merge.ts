@@ -1,4 +1,4 @@
-/* Merge two copies of the app state (this device and the gist, or a backup file).
+/* Merge two copies of the app state (this device and the synced file, or a backup file).
    - workouts, routines, custom exercises: per item, the copy edited last wins
      (deletes are soft, `deletedAt` + `updatedAt`, so they win the same way)
    - sessions: union by id, minus deleted ones; a delete only wins over a session

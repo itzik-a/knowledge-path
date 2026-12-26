@@ -309,13 +309,15 @@ export function readAmount(s: string): { n: number; rest: string } | null {
 /** "1 cup", "1 day", but "2 cups", "0.5 cups", "1.5 days". */
 const labelFor = (u: Unit, shown: string) => (u.one && /^[−-]?1$/.test(shown) ? u.one : u.label);
 
-const TO = /\s+(?:in|to|into|as|=|->|→)\s+/i;
+const TO = /\s+(?:in|to|into|as|=|->|→)(?=\s)/gi, TO_ONE = new RegExp(TO.source + "\\s", "i");
 
 /** "5 km in mi", "350f to c", "2 cups flour in g", "70 kg" (to the other system). */
 export function unitAnswer(q: string): Answer | null {
   const s = q.trim().replace(/\s*=\s*$/, "");
-  const parts = s.split(TO);
-  if (parts.length > 2) return null;
+  // the last "in" / "to" with a unit after it: in "5 in to cm" and "10 in in cm" the first is inches
+  const into = [...s.matchAll(TO)].reverse().find((m) => unitIs(s.slice(m.index + m[0].length)));
+  if (!into && TO_ONE.test(s)) return null;
+  const parts = into ? [s.slice(0, into.index), s.slice(into.index + into[0].length)] : [s];
   const a = readAmount(parts[0].trim());
   if (!a) return null;
   const u = unitAt(a.rest.trim().replace(/^(?:degrees?|deg)\s+(?=[cf]\b|celsius|fahrenheit)/i, "°"));

@@ -104,6 +104,26 @@ describe("the schedule on the Worker", () => {
     expect(readPayload(new TextDecoder().decode(await openPush(fromB64url(forIpad.payload), ipad)))!.title).toBe("🧘 Meditate");
   });
 
+  it("turned on after a start with them off, it sends its reminders at once", async () => {
+    mem.set("knowledgePath.push", JSON.stringify({ url: URL_, key: "k3y" }));
+    worker.devices = [];
+    vi.resetModules();
+    const s2 = await import("../src/state/store.ts");
+    s2.memoryOnly();
+    s2.noStamps();
+    await s2.init();
+    s2.writeFile("Habits/Meditate.md", '---\nicon: 🧘\nremind: "20:30"\n---\n## Log\n\n- 2026-12-02\n');
+    const r2 = await import("../src/state/reminders.ts"), p = await import("../src/lib/push.ts");
+    await r2.syncReminders(); // off: only the other devices are listed
+    vi.stubGlobal("Notification", { permission: "granted", requestPermission: async () => "granted" });
+    const sub = { endpoint: ENDPOINT, options: { applicationServerKey: null }, toJSON: () => ({ keys: { p256dh: me.p256dh, auth: me.auth } }), unsubscribe: async () => true };
+    const reg = { pushManager: { getSubscription: async () => sub, subscribe: async () => sub } };
+    vi.stubGlobal("navigator", { onLine: true, userAgent: "", platform: "", maxTouchPoints: 0, serviceWorker: { ready: Promise.resolve(reg), getRegistration: async () => reg } });
+    await p.turnOn("iPhone");
+    await r2.resyncReminders();
+    expect(worker.reminders.size).toBe(14);
+  });
+
   it("an unchanged schedule sends nothing; a tick removes that day's reminder only", async () => {
     await r.syncReminders();
     const posts = worker.posts, before = held("me").length;

@@ -27,9 +27,10 @@ import { folding } from "./editor/folding";
 import { blocks } from "./editor/blocks";
 import { listenMark } from "./editor/listenMark";
 import { createNote } from "../state/actions";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getIndex } from "../state/store";
 import { linkInfoOf } from "../lib/linkinfo";
+import { stopDictation } from "./editor/dictation";
 import { slashSource } from "./editor/slash";
 import { keys, wrapOnType } from "./editor/commands";
 import { pasteLinks } from "./editor/paste";
@@ -152,15 +153,13 @@ export function openEditorFind(el: HTMLElement): boolean {
   return openSearchPanel(view);
 }
 
-export function Editor({ value, fileNow, onChange, placeholder, autoFocus, onBlur, label, onInsertReady, onGotoReady, onWhereReady, path, toolbarExtra, formatBar }: {
+export function Editor({ value, fileNow, onChange, placeholder, autoFocus, label, onInsertReady, onGotoReady, onWhereReady, path, formatBar }: {
   value: string;
   /** the file's text as it is now: `value` runs a little behind typing (undefined: no file yet) */
   fileNow: () => string | undefined;
-  onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; onBlur?: () => void; label?: string;
+  onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; label?: string;
   /** the file being edited, for commands that need it (/sketch, templates' {{title}}) */
   path?: string;
-  /** more buttons for the keyboard bar */
-  toolbarExtra?: ReactNode;
   /** with a mouse, Bear's format bar under the note (shown or hidden by the note's BIU button, lib/formatbar.ts) */
   formatBar?: boolean;
   /** Gets a function that puts text on its own line at the cursor (null when the editor goes away). */
@@ -183,8 +182,8 @@ export function Editor({ value, fileNow, onChange, placeholder, autoFocus, onBlu
   const [menu, setMenu] = useState<Menu | null>(null);
   const [file] = useState(() => fileText(value));
   const preview = useRef(new Compartment());
-  const cb = useRef({ onChange, onBlur, fileNow });
-  cb.current = { onChange, onBlur, fileNow };
+  const cb = useRef({ onChange, fileNow });
+  cb.current = { onChange, fileNow };
 
   useEffect(() => {
     const v = new EditorView({
@@ -222,7 +221,6 @@ export function Editor({ value, fileNow, onChange, placeholder, autoFocus, onBlu
             }
             if (u.focusChanged) setFocused(u.view.hasFocus);
             if (touch) setMenu((m) => { const n = menuOf(u.state); return sameMenu(m, n) ? m : n; });
-            if (u.focusChanged && !u.view.hasFocus) cb.current.onBlur?.();
           }),
         ],
       }),
@@ -262,7 +260,7 @@ export function Editor({ value, fileNow, onChange, placeholder, autoFocus, onBlu
       const y = Math.max(0, 90 - v.documentTop);
       return v.state.doc.lineAt(v.lineBlockAtHeight(y).from).number - 1;
     });
-    return () => { onInsertReady?.(null); onGotoReady?.(null); onWhereReady?.(null); v.destroy(); view.current = null; };
+    return () => { stopDictation(); onInsertReady?.(null); onGotoReady?.(null); onWhereReady?.(null); v.destroy(); view.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -285,7 +283,7 @@ export function Editor({ value, fileNow, onChange, placeholder, autoFocus, onBlu
   return (
     <>
       <div className="editor" ref={host} />
-      {touch && focused && view.current && <Toolbar view={view.current} path={path} extra={toolbarExtra} menu={menu} />}
+      {touch && focused && view.current && <Toolbar view={view.current} path={path} menu={menu} />}
       {!touch && formatBar && fmtOn && ready && view.current && <FormatBar view={view.current} path={path} />}
     </>
   );

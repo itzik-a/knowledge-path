@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type DragEvent, type PointerEvent as React
 import type { Exercise, Mode } from "../data/catalog";
 import { FilterBar, GroupedList, rowMeta, useFilteredExercises } from "../components/ExerciseBrowser";
 import { IconBack, IconCheck, IconChevronRight, IconClose, IconGrip, IconPlay, IconPlus } from "../components/Icons";
-import { Menu, Seg, Select, Stepper, restStep, useMedia, type MenuItem } from "../components/ui";
+import { Menu, Seg, Select, Stepper, restStep, type MenuItem } from "../components/ui";
+import { useMedia } from "../../lib/media";
 import { NO_FILTERS } from "../lib/filter";
 import { showToast } from "../lib/toast";
 import { useDragSort } from "../lib/useDragSort";

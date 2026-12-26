@@ -3,6 +3,8 @@
    enricher saved (`.hub/articles/`), else what the link already has (its title and the page's description), at
    most SUMMARY_CHARS. Never an rsarchive.org link (its robots.txt asks for reference use only). It suggests topics and tags the link is missing, chips to tap (it never files anything itself). DOM- and Node-free. */
 
+import { cutAt } from "./vault.ts";
+
 export const SUMMARY_CHARS = 12_000;
 
 export const SUMMARY_SYSTEM = `You file saved links in one person's personal knowledge library.
@@ -40,7 +42,7 @@ export function summaryPrompt(topics: { id: string; name: string; description?: 
     + `<filed>${(ctx.filed ?? []).join(", ") || "(none)"}</filed>\n`
     + `<tags>${tags.map((t) => `#${t}`).join(" ") || "(none)"}</tags>\n`
     + `<has-tags>${(ctx.hasTags ?? []).map((t) => `#${t}`).join(" ") || "(none)"}</has-tags>\n\n`
-    + `<page url="${esc(p.url)}" site="${esc(p.site ?? "")}" title="${esc(p.title)}" author="${esc(p.author ?? "")}">\n${esc(p.text.slice(0, SUMMARY_CHARS))}\n</page>`;
+    + `<page url="${esc(p.url)}" site="${esc(p.site ?? "")}" title="${esc(p.title)}" author="${esc(p.author ?? "")}">\n${esc(cutAt(p.text, SUMMARY_CHARS))}\n</page>`;
 }
 
 /** Claude's suggestions, kept to what's real and missing: topic ids from the library the link isn't filed under,

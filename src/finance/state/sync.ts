@@ -113,8 +113,9 @@ async function readHub(): Promise<AppState | null> {
   const r = await extraGet(NAME, hubLast?.ver);
   let text: string;
   if (r.body === undefined && hubLast && r.ver === hubLast.ver) text = hubLast.text;
-  else if (!r.body) { hubLast = { ver: r.ver, text: "" }; return null; }
+  else if (!r.body) { hubLast = { ver: r.ver, text: "" }; hubFound = false; return null; }
   else {
+    hubFound = true; // the form asks for its passphrase, not for a new one
     const env = readEnvelope(r.body);
     if (!env) throw new Locked("The data on the sync service isn't Finance's encrypted data.");
     if (env.salt !== cfg!.salt) throw new Locked("Finance's data on the sync service was encrypted with another passphrase (it was changed on another device). Enter the passphrase again.");
@@ -162,7 +163,7 @@ async function doSync() {
         const remote = await readHub();
         if (g !== gen || !isStateOpen()) return; // Finance locked meanwhile: its state isn't in memory, never write it
         const local = getState();
-        const merged = remote ? (takeRemote ? remote : merge(local, remote)) : local;
+        const merged = remote ? (takeRemote ? joined(local, remote) : merge(local, remote)) : local;
         if (remote) takeRemote = false;
         if (serialize(merged) !== serialize(local)) { replaceState(merged); applyRecurring(); }
         const now = getState();
@@ -236,6 +237,11 @@ let hubFound = false;
 /** The next sync takes the synced data as it is instead of merging: this device had only examples when it connected
     to data that was there already (so they don't join the real data everywhere). */
 let takeRemote = false;
+/** That data, with what was made here meanwhile that isn't an example: my own categories and loans. */
+function joined(local: AppState, remote: AppState): AppState {
+  const mine = <T extends { example?: boolean }>(xs: T[]) => xs.filter((x) => !x.example);
+  return { ...merge({ ...local, sources: mine(local.sources), snapshots: mine(local.snapshots), txns: mine(local.txns), recurring: mine(local.recurring) }, remote), settings: remote.settings };
+}
 
 /** Sync through the sync service (this device is signed in to it): step one. `found`: another device's
     data is there, opened with its passphrase next; else the passphrase chosen next encrypts this device's. */

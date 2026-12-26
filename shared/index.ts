@@ -3,8 +3,8 @@
    file is only parsed again when its text changed (parseDoc is cached by the caller). */
 import { periodOf, type Period } from "./periods.ts";
 import {
-  basename, dirname, excerpt, extractLinks, extractTags, firstLine, FOLDER, journalDate, kindOf, refTarget, resourceOf,
-  slug, splitFrontmatter, strList, todayISO, type Kind, type Link, type Resource,
+  basename, dirname, excerpt, extractLinks, extractTags, firstLine, FOLDER, journalDate, kindOf, mapLinks, refTarget, resourceOf,
+  slug, splitFrontmatter, strList, type Kind, type Link, type Resource,
 } from "./vault.ts";
 import { habitOf, parseLog, parseStamp, type Habit, type LogEntry } from "./habits.ts";
 import { parseRecipe, recipeOf, summarize, type Recipe, type RecipeSummary } from "./recipes.ts";
@@ -129,7 +129,7 @@ export function parseDoc(path: string, content: string, mtime = 0): Doc {
     recipe: kind === "recipe" ? recipeOf(fm) : undefined,
     cooking: kind === "recipe" ? summarize(recipeOf(fm), body) : undefined,
     trip: kind === "trip" ? tripOf(fm) : undefined,
-    tripSum: kind === "trip" ? summarizeTrip(body, todayISO()) : undefined,
+    tripSum: kind === "trip" ? summarizeTrip(body) : undefined,
     chapter: kind === "chapter" ? chapterOf(fm) : undefined,
     person: kind === "person" ? personOf(fm) : undefined,
     aliases: kind === "hub" ? [] : aliasesOf(fm),
@@ -139,7 +139,6 @@ export function parseDoc(path: string, content: string, mtime = 0): Doc {
 
 export const topicIdOf = (path: string) => path.slice(FOLDER.topics.length + 1).replace(/\.md$/i, "");
 
-/** Resolve a [[link]] target to a path, the way Obsidian does: by file name, or by path when it has a folder. */
 /** A link's target as a vault path without ".md": `./` and `../` (Obsidian's relative links) worked out from the
     linking file's folder (without one, dropped), empty and `.` parts dropped, so it's never a path the vault can't
     hold. */
@@ -157,6 +156,7 @@ export function linkTarget(target: string, from?: string): string {
   return out.join("/");
 }
 
+/** Resolve a [[link]] target to a path, the way Obsidian does: by file name, or by path when it has a folder. */
 export function resolve(ix: Pick<Index, "byName" | "docs">, target: string, from?: string): string | undefined {
   const t = linkTarget(target, from);
   if (!t) return undefined;
@@ -187,13 +187,48 @@ function topicKeys(topics: Map<string, Topic>, order: string[]): Map<string, str
   }
   return keys;
 }
-const topicIn = (keys: Map<string, string>, ref: string) => keys.get(ref.toLowerCase()) ?? keys.get(basename(ref).toLowerCase());
+/** The topic a reference names: its id, its name, its file's path as Obsidian writes it (`Topics/…`), or the name at the end
+    of a path that isn't there any more (its parent was renamed elsewhere) when only one topic has it. */
+function topicIn(keys: Map<string, string>, ref: string): string | undefined {
+  const r = ref.toLowerCase();
+  const exact = keys.get(r) ?? keys.get(r.replace(/^topics\//, ""));
+  if (exact || !r.includes("/")) return exact;
+  const last = basename(r);
+  const same = new Set([...keys.values()].filter((id) => basename(id).toLowerCase() === last));
+  return same.size > 1 ? undefined : keys.get(last) ?? [...same][0];
+}
 
 /** The file a [[link]] written in `from` opens. In a `topics:` property (`inTopics`) that's the topic of that name, even
     when a note has the name too. */
 export function linkOpens(ix: Index, target: string, from: string, inTopics = false): string | undefined {
   const id = inTopics ? topicIn(topicKeys(ix.topics, ix.topicOrder), target) : undefined;
   return id ? ix.topics.get(id)!.path : resolve(ix, target, from);
+}
+
+/** What a [[link]] to `path` says: its name, or its path when another file has the name too. In a `topics:` property that's
+    the topic's name or its id. */
+function linkTo(ix: Index, path: string, inTopics: boolean): string {
+  const name = basename(path);
+  if (inTopics) { const id = topicIdOf(path); return topicKeys(ix.topics, ix.topicOrder).get(name.toLowerCase()) === id && [...ix.topics.values()].filter((t) => t.name.toLowerCase() === name.toLowerCase()).length < 2 ? name : id; }
+  return (ix.byName.get(name.toLowerCase()) ?? []).some((p) => p !== path && basename(p).toLowerCase() === name.toLowerCase()) ? path.replace(/\.md$/i, "") : name;
+}
+
+/** A file's text after files were renamed, moved or made: every [[link]] opens what it opened before (`was`: the index and
+    the file's own path then; `now`: the same today; `moved`: old path → new). Only links named as one of `names` (lower
+    case) are looked at. */
+export function keepLinks(text: string, was: { ix: Index; path: string }, now: { ix: Index; path: string }, moved: Map<string, string>, names: Set<string>): string {
+  return mapLinks(text, (target, inTopics, alias) => {
+    const last = basename(linkTarget(target, was.path)).toLowerCase();
+    if (!names.has(last)) return null;
+    const topical = inTopics();
+    const opened = linkOpens(was.ix, target, was.path, topical);
+    if (!opened) return null;
+    const to = moved.get(opened) ?? opened;
+    // it still says the file's name and not the folder it left, and still opens it
+    if (last === basename(to).toLowerCase() && !(to !== opened && target.includes("/")) && linkOpens(now.ix, target, now.path, topical) === to) return null;
+    const next = linkTo(now.ix, to, topical);
+    return topical && !alias && next.includes("/") ? `${next}|${basename(to)}` : next;
+  });
 }
 
 export function buildIndex(docs: Map<string, Doc>): Index {

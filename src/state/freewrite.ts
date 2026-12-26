@@ -33,5 +33,5 @@ arm();
 
 export const useFreewrite = () => useSyncExternalStore((l) => { ls.add(l); return () => { ls.delete(l); }; }, () => now);
 /** From a tap: iOS lets the bell ring later only then. */
-export function startFreewrite(path: string, ms = FREEWRITE_MS) { primeBell(); set({ path, ends: Date.now() + ms }); }
+export function startFreewrite(path: string) { primeBell(); set({ path, ends: Date.now() + FREEWRITE_MS }); }
 export const stopFreewrite = () => set(null);

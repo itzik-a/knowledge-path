@@ -5,7 +5,8 @@ import type { Index } from "../../shared/index.ts";
 
 export type LinkInfo = { image?: string; site?: string };
 
-const key = (url: string) => url.trim().replace(/^https?:\/\/(www\.)?/i, "").replace(/[/#?]+$/, "").toLowerCase();
+// only the host in lower case: "youtu.be/aB1" and "youtu.be/Ab1" are two videos
+const key = (url: string) => url.trim().replace(/^https?:\/\/(www\.)?/i, "").replace(/[/#?]+$/, "").replace(/^[^/?#]+/, (h) => h.toLowerCase());
 const cache = new WeakMap<Index, Map<string, LinkInfo>>();
 
 export function linkInfoOf(ix: Index, url: string): LinkInfo | undefined {

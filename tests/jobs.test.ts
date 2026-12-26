@@ -88,6 +88,19 @@ describe("a feed run on the device", () => {
     expect((await collect(data, settings, now + 60_000)).added).toBe(0);
   });
 
+  it("a new source's backlog doesn't come in on its second run", async () => {
+    const now = Date.now();
+    const words = ["amber", "basalt", "cobalt", "dune", "ember", "fjord", "garnet", "heron", "island", "jasper", "kelp", "lagoon", "marble", "nectar", "onyx", "prairie", "quartz", "raven", "saffron", "tundra", "umber", "velvet", "willow", "xenon", "yarrow", "zephyr"];
+    const rss = `<?xml version="1.0"?><rss version="2.0"><channel><title>T</title>${words.map((w, i) => `<item><title>${w} ${words[(i * 7 + 3) % 26]} ${words[(i * 11 + 5) % 26]}</title><link>https://news.example/${w}</link><pubDate>${new Date(now - (i + 1) * 60_000).toUTCString()}</pubDate></item>`).join("")}</channel></rss>`;
+    setPageFetch(async (url) => ({ url, status: 200, type: "application/rss+xml", data: new TextEncoder().encode(rss) }));
+    const settings = parseFeedSettings(JSON.stringify({ sources: [{ id: "s1", kind: "search", name: "Words", query: "words", enabled: true, updatedAt: 1 }], topics: [], keepDays: 3 }));
+    const data = { feed: parseFeed(undefined), state: normalizeState(undefined) };
+    const first = (await collect(data, settings, now)).added;
+    expect(first).toBeGreaterThan(0);
+    expect(first).toBeLessThan(26);
+    expect((await collect(data, settings, now + 60_000)).added).toBe(0);
+  });
+
   it("keeps the later run's feed when two devices ran it", () => {
     const a = JSON.stringify({ updatedAt: 5 }), b = JSON.stringify({ updatedAt: 9 });
     expect(mergeFeedData(FEED_DATA_PATH, a, b)).toBe(b);

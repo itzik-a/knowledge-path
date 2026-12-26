@@ -3,7 +3,7 @@
    ↩ adds, ⌘Z undoes, Esc goes back. No store here: the launcher window has none, so everything goes through `host`
    (src/finance/quick.ts in the window that has Finance). */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { guessCategory, type ExpenseQuery } from "../../shared/expense.ts";
+import { guessCategory, typedAmount, type ExpenseQuery } from "../../shared/expense.ts";
 import type { LaunchResult } from "../../shared/launch.ts";
 import type { QuickExpense, QuickState } from "../finance/quick";
 import { IconBack } from "./Icons";
@@ -69,7 +69,7 @@ export function ExpenseView({ start, host, onBack, onDone, onTyped, shown }: {
   const guess = useMemo(() => guessCategory(note, cats, st?.past ?? []), [note, cats, st]);
   const cat = picked && cats.some((c) => c.id === picked) ? picked : guess;
   const d = dayOf(day);
-  const n = Number(amount.replace(/,/g, ""));
+  const n = typedAmount(amount);
 
   async function submitPin(p: string) {
     if (busy || !p) return;

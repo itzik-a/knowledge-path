@@ -430,10 +430,10 @@ function run(item: LaunchItem, action: string | undefined, ctx: LaunchCtx, nav: 
       return ok();
     }
     case "word": {
-      // a word's card, from the word view (the view itself opens in ⌘K and the launcher, never here)
       // a launcher from before the word view (the Mac app's launcher window keeps the code it started with) hands the
       // look-up over: open it here, in ⌘K
       if (rest === "look") { sheet({ kind: "search", word: JSON.parse(item.arg ?? "{}") as unknown }); return ok(); }
+      // a word's card, from the word view (the view itself opens in ⌘K and the launcher)
       if (rest !== "save") return { ok: false, text: "Nothing to do" };
       const a = JSON.parse(item.arg ?? "{}") as { code?: string; front?: string; back?: string };
       const r = saveWordCard(a.code ?? "", a.front ?? "", a.back ?? "");

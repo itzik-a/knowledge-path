@@ -1,6 +1,6 @@
 /* The preview pane beside the launcher's and ⌘K's rows (PLAN.md §28): the chosen row's page, or what a command
    does. ⌘P hides or shows it (per device). No store here: the launcher window has none, so the HTML comes ready. */
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { LaunchItem, LaunchPreview } from "../../shared/launch.ts";
 import { LaunchIconView } from "./LaunchRow";
 import { LineIcon } from "./LineIcons";
@@ -15,14 +15,6 @@ export function usePreviewPref(): [boolean, () => void] {
     return !v;
   }), []);
   return [on, toggle];
-}
-
-/** Whether `query` matches now (and again when it changes). */
-export function useMedia(query: string): boolean {
-  return useSyncExternalStore(
-    (l) => { const m = matchMedia(query); m.addEventListener("change", l); return () => m.removeEventListener("change", l); },
-    () => matchMedia(query).matches,
-  );
 }
 
 export const canPreview = (it?: LaunchItem) => !!it && (it.id.startsWith("doc:") || it.id.startsWith("topic:"));

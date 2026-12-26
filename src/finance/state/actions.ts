@@ -122,7 +122,7 @@ export const deleteSnapshot = (id: string) => softDelete("snapshots", id, "the b
 
 // ── transactions ──────────────────────────────────────────────
 
-export type TxnInput = Omit<Txn, "id" | "updatedAt" | "example" | "deletedAt" | "recurringId" | "plan" | "loanId" | "interest">;
+export type TxnInput = Omit<Txn, "id" | "updatedAt" | "example" | "deletedAt" | "recurringId" | "plan" | "loanId" | "interest" | "dropped">;
 
 export function addTxn(t: TxnInput) {
   const id = uid();
@@ -381,7 +381,8 @@ export function deletePrime(from: string) {
 
 /** Keep each loan's payments in Cash flow in step with its schedule: every payment due by today, from the loan's
     `addFrom` month, is an expense with the id `l_<loan id>_<YYYY-MM>` (so two devices write the same ones), updated
-    when the schedule changes (a new prime rate, a statement, an edit) and removed when it no longer has that month.
+    when the schedule changes (a new prime rate, a statement, an edit) and removed when it no longer has that month
+    (`dropped`: it's back when the schedule has it again).
     They're stamped 0: every device works them out again after each merge, and a payment removed from Cash flow by hand
     stays removed, also when another device adds it before it has synced. Called with applyRecurring() and after loan
     changes. */
@@ -400,7 +401,8 @@ export function applyLoans(today = todayStr()) {
   const same = (a: Txn, b: Txn) => a.date === b.date && a.amount === b.amount && a.currency === b.currency && a.categoryId === b.categoryId && a.note === b.note && a.interest === b.interest;
   const have = new Map(s.txns.filter((t) => t.loanId).map((t) => [t.id, t]));
   const gone = (t: Txn) => !!t.loanId && !t.deletedAt && !want.has(t.id) && !later.has(t.id);
-  const changes = [...want.values()].some((t) => !have.has(t.id) || (!have.get(t.id)!.deletedAt && !same(have.get(t.id)!, t)))
+  const put = (was: Txn | undefined, t: Txn) => !was || (was.deletedAt ? !!was.dropped : !same(was, t));
+  const changes = [...want.values()].some((t) => put(have.get(t.id), t))
     || [...have.values()].some(gone);
   if (!changes) return;
   update((d) => {
@@ -408,9 +410,9 @@ export function applyLoans(today = todayStr()) {
     for (const [id, t] of want) {
       const at = d.txns.findIndex((x) => x.id === id);
       if (at < 0) d.txns.push(t);
-      else if (!d.txns[at].deletedAt && !same(d.txns[at], t)) d.txns[at] = t;
+      else if (put(d.txns[at], t)) d.txns[at] = t;
     }
-    for (const t of d.txns) if (gone(t)) { t.deletedAt = now; t.updatedAt = now; }
+    for (const t of d.txns) if (gone(t)) { t.deletedAt = now; t.updatedAt = now; t.dropped = true; }
   });
 }
 
@@ -432,10 +434,10 @@ export function setRate(usdIls: number, fromService = false) {
 
 const LISTS: ListKey[] = ["sources", "snapshots", "txns", "categories", "recurring"];
 
-/** Nothing of mine yet: every account, balance, transaction and recurring one is an example or deleted (the
-    categories are shared seeds). Connecting such a device to synced data takes that data as it is. */
+/** Nothing of mine yet: every account, balance, transaction and recurring one is an example or deleted (a loan's payments
+    come with it). Connecting such a device to synced data takes that data as it is, with my own categories and loans. */
 export const onlyExamples = (s: AppState) =>
-  (["sources", "snapshots", "txns", "recurring"] as ListKey[]).every((k) => (s[k] as Item[]).every((x) => x.example || x.deletedAt));
+  (["sources", "snapshots", "txns", "recurring"] as ListKey[]).every((k) => (s[k] as Item[]).every((x) => x.example || x.deletedAt || (x as Partial<Txn>).loanId));
 
 export const hasExamples = (s: AppState) => LISTS.some((k) => (s[k] as Item[]).some((x) => x.example && !x.deletedAt));
 

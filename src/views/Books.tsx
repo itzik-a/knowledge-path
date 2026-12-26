@@ -39,8 +39,8 @@ export function bookFrom(d: Doc): string | undefined {
 /** A book that came from Kindle or Apple Books (its id key is set), not one saved by hand or from a study path. */
 export const isSyncedBook = (d: Doc) => bookFrom(d) != null;
 
-export function BookCover({ d, className }: { d: Doc; className?: string }) {
-  const cls = `shelf-cover book-cover${className ? " " + className : ""}`;
+export function BookCover({ d }: { d: Doc }) {
+  const cls = "shelf-cover book-cover";
   const src = d.resource?.image;
   if (src) return <PageImage className={cls} src={src} loading="lazy" />;
   return <span className={`${cls} none`} aria-hidden="true">{[...d.title.trim()][0]?.toUpperCase() ?? "?"}</span>;

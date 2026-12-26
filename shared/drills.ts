@@ -35,8 +35,8 @@ export function drillBody(kind: DrillKind, n = 0): string {
 }
 
 const filled = (s: string) => s.split("\n").map((l) => l.replace(/^\s*(?:[-*+]|\d+[.)])\s*/, "").trim()).filter(Boolean).length;
-/** A placeholder line the template wrote counts as empty. */
-const own = (s: string) => (/^(Paste a paragraph you wrote\.|The passage's points, a few words each\.|Put the passage away and write it from the notes\.|Paste it here only after\.|It comes here when you compare\.|Link the insight note you will explain\.)$/.test(s.trim()) ? "" : s);
+/** The text without the placeholder lines the template wrote. */
+const own = (s: string) => s.split("\n").filter((l) => !/^(Paste a paragraph you wrote\.|The passage's points, a few words each\.|Put the passage away and write it from the notes\.|Paste it here only after\.|It comes here when you compare\.|Link the insight note you will explain\.)$/.test(l.trim())).join("\n").trim();
 
 // ── Franklin's passage (PLAN.md §57) ─────────────────────────
 /** The passage a Franklin drill imitates, kept out of the note so it can be hidden: `.hub/writing/passages/<id>.md`

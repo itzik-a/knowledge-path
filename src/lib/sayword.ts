@@ -3,6 +3,7 @@
    switched on (PLAN.md §29, src/lib/cloudTts.ts) it's the language's Google voice, and the device's when that fails. */
 import { speechLang } from "../../shared/words.ts";
 import { googleOn, playCloud, stopCloud } from "./cloudTts";
+import { getListen, pauseListen } from "./listen";
 
 const hasSpeech = () => typeof window !== "undefined" && "speechSynthesis" in window;
 export const canSay = () => hasSpeech() || googleOn();
@@ -24,8 +25,8 @@ function sayOnDevice(text: string, lang: string) {
 export function sayWord(text: string, code: string) {
   if (!text.trim()) return;
   const lang = speechLang(code);
-  if (hasSpeech()) window.speechSynthesis.cancel();
-  stopCloud();
+  if (getListen()?.playing) pauseListen(); // Listen shows it's paused, instead of playing in silence
+  else { if (hasSpeech()) window.speechSynthesis.cancel(); stopCloud(); }
   if (!googleOn()) return sayOnDevice(text, lang);
   playCloud(text, lang, 0.9).catch(() => sayOnDevice(text, lang));
 }

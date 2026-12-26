@@ -394,6 +394,8 @@ function follow(el: HTMLElement, host: PreviewHost): boolean {
   if (t.dataset.lpTarget != null) { host.openLink(t.dataset.lpTarget); return true; }
   if (t.dataset.lpTag != null) { host.openTag(t.dataset.lpTag); return true; }
   if (/^https?:\/\//i.test(t.dataset.lpHref!)) { window.open(t.dataset.lpHref, "_blank", "noopener"); return true; }
+  // the mail or phone app, through a real link (src/lib/externalLinks.ts sees those)
+  if (/^(?:mailto|tel):/i.test(t.dataset.lpHref!)) { const a = document.createElement("a"); a.href = t.dataset.lpHref!; document.body.append(a); a.click(); a.remove(); return true; }
   return false;
 }
 
@@ -467,7 +469,8 @@ function openHeadingMenu(view: EditorView, badge: HTMLElement) {
 }
 const menus = new WeakMap<EditorView, () => void>();
 
-const LINK = /^\[((?:\\.|[^\]\\])*)\]\(\s*(<[^>]*>|[^\s)]+)(?:\s+"([^"]*)")?\s*\)$/;
+// an address can have brackets of its own when they pair up: …/Stoicism_(disambiguation)
+export const LINK = /^\[((?:\\.|[^\]\\])*)\]\(\s*(<[^>]*>|(?:[^\s()]|\((?:[^\s()]|\([^\s()]*\))*\))+)(?:\s+"([^"]*)")?\s*\)$/;
 const unescapeText = (t: string) => t.replace(/\\([\[\]\\])/g, "$1");
 const escapeText = (t: string) => t.replace(/\s*\n\s*/g, " ").replace(/([\[\]\\])/g, "\\$1");
 

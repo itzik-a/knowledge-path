@@ -95,7 +95,8 @@ export function AmountInput({ value, onChange, currency, id, autoFocus, invalid,
   const [text, setText] = useState(() => inputValue(value));
   const last = useRef(value);
   useEffect(() => {
-    if (value !== last.current) { last.current = value; if (parseAmount(text) !== value) setText(inputValue(value)); }
+    // Object.is: nothing yet is NaN, and "." on the way to ".5" mustn't be cleared
+    if (!Object.is(value, last.current)) { last.current = value; if (!Object.is(parseAmount(text), value)) setText(inputValue(value)); }
   }, [value, text]);
   return (
     <div className={`amount-box${invalid ? " invalid" : ""}`}>
@@ -121,10 +122,10 @@ export function PercentInput({ value, onChange, id }: { value: number; onChange:
   );
 }
 
-export function Select<T extends string>({ value, onChange, options, id, label }: { value: T; onChange: (v: T) => void; options: { id: T; label: string }[]; id?: string; label?: string }) {
+export function Select<T extends string>({ value, onChange, options, id }: { value: T; onChange: (v: T) => void; options: { id: T; label: string }[]; id?: string }) {
   return (
     <span className="select-box">
-      <select id={id} aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value as T)}>
         {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
       </select>
       <IconChevronDown />

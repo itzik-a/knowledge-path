@@ -1,5 +1,6 @@
 // Training (src/workout/): its state kept in vault files, against the store kept in memory.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { isSealed } from "../shared/private.ts";
 import { splitFrontmatter } from "../shared/vault.ts";
 import { LIBRARY_PATH, mergeLibrary, mergeYear, parseLibrary, parseYear, sessionsPath, writeLibrary, writeYear } from "../src/workout/lib/files.ts";
 import { exerciseNoteBody, parseExerciseNote } from "../src/workout/lib/notes.ts";
@@ -33,7 +34,7 @@ const session = (id: string, date: string, startedAt: number) => ({ id, workoutI
 
 describe("Training's files", () => {
   it("writes one item a line and reads it back", () => {
-    const lib = { v: 1 as const, updatedAt: 3, following: ["r"], settings: { restDefault: 60, beeps: true, theme: "system" as const, equipment: [] },
+    const lib = { v: 1 as const, updatedAt: 3, following: ["r"], settings: { restDefault: 60, beeps: true, equipment: [] },
       workouts: [{ id: "a", name: "Legs", blocks: [], updatedAt: 1 }, { id: "b", name: "Core", blocks: [], updatedAt: 2 }], routines: [], customExercises: [] };
     const text = writeLibrary(lib);
     expect(text.split("\n").filter((l) => l.includes('"id":"a"'))).toHaveLength(1);
@@ -121,6 +122,27 @@ describe("Training's store in the vault", () => {
     a.removeExerciseLink("plank", 0);
     expect(s.readFile("Training/Exercises/Planks.md")).toMatch(/Breathe\.\n$/);
     expect(s.allRecords().filter((r) => !r.deleted && r.path.startsWith("Training/")).map((r) => r.path)).toEqual(["Training/Exercises/Planks.md"]);
+  });
+
+  it("a link added or removed leaves the rest of the note as it is written", () => {
+    const own = "Squeeze.\n\n## Links\n\nThe good ones:\n\n- [Form](https://a.example/1) from Dana\n- a book, no address\n- https://a.example/2\n\n## Later\n\nSlower\n";
+    s.writeFile("Training/Exercises/Plank.md", `---\nexercise: plank\n---\n${own}`);
+    a.addExerciseLink("plank", "https://a.example/3", "New");
+    const added = own.replace("/2\n", "/2\n- [New](https://a.example/3)\n");
+    expect(splitFrontmatter(s.readFile("Training/Exercises/Plank.md")!).body).toBe(added);
+    a.removeExerciseLink("plank", 0);
+    expect(splitFrontmatter(s.readFile("Training/Exercises/Plank.md")!).body).toBe(added.replace("- [Form](https://a.example/1) from Dana\n", ""));
+  });
+
+  it("a note this device holds only encrypted is never written over", () => {
+    const sealed = "---\nexercise: plank\nprivate: true\n---\n%%🔐γ AAAABBBB 🔐%%\n";
+    s.writeFile("Training/Exercises/Plank.md", sealed);
+    expect(isSealed(s.readFile("Training/Exercises/Plank.md")!)).toBe(true);
+    a.addExerciseLink("plank", "https://a.example/3", "New");
+    expect(s.readFile("Training/Exercises/Plank.md")).toBe(sealed);
+    // nor by anything else that adds to a body it can't read
+    s.writeFile("Training/Exercises/Plank.md", "---\nexercise: plank\nprivate: true\n---\nadded\n");
+    expect(s.readFile("Training/Exercises/Plank.md")).toBe(sealed);
   });
 
   it("an exercise note can be started empty, then found by its id", () => {

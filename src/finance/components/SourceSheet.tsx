@@ -27,7 +27,13 @@ export function SourceSheet({ source, onClose, onSaved }: { source?: Source; onC
     if (!nameOk || !monthlyOk) return;
     const clean: SourceInput = { ...f, name: f.name.trim(), note: f.note?.trim() || undefined, contribUntil: f.contribUntil || undefined, excluded: f.excluded || undefined };
     let id = source?.id;
-    if (source) editSource(source.id, (s) => { Object.assign(s, clean); if (!clean.excluded) delete s.excluded; });
+    if (source) editSource(source.id, (s) => {
+      // only what was changed here: its price or grants may be newer than when this opened
+      for (const k of Object.keys(clean) as (keyof SourceInput)[]) {
+        if (Object.is(clean[k], source[k])) continue;
+        if (clean[k] === undefined) delete s[k]; else Object.assign(s, { [k]: clean[k] });
+      }
+    });
     else id = addSource(clean, Number.isNaN(balance) ? undefined : balance);
     onSaved?.(id!);
     closeSheet(form.current);

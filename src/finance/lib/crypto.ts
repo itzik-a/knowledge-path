@@ -1,7 +1,7 @@
-/* Encryption for the gist: AES-GCM (256-bit) with a key from the passphrase (PBKDF2-SHA256).
-   The gist holds an Envelope: the salt and round count (so every device derives the same key), a fresh
+/* Encryption for the synced file and the backups: AES-GCM (256-bit) with a key from the passphrase (PBKDF2-SHA256).
+   The file is an Envelope: the salt and round count (so every device derives the same key), a fresh
    random IV per write, and the ciphertext. The passphrase is never stored or sent; each device keeps the
-   derived key (localStorage, next to the GitHub token). Wrong passphrase = decrypt fails (GCM's tag check). */
+   derived key (localStorage). Wrong passphrase = decrypt fails (GCM's tag check). */
 
 export const ITERATIONS = 600_000;
 const AAD = new TextEncoder().encode("finance-path:v1");
@@ -57,7 +57,7 @@ export async function decrypt(key: CryptoKey, env: Envelope): Promise<string> {
   } catch { throw new WrongKey(); }
 }
 
-/** An Envelope from the gist file's text, or null if it isn't one. */
+/** An Envelope from a file's text, or null if it isn't one. */
 export function readEnvelope(text: string): Envelope | null {
   try {
     const x = JSON.parse(text) as Partial<Envelope>;

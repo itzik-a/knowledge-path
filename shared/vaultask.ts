@@ -290,11 +290,11 @@ export function runTopic(c: AskCtx, i: AskInput): ToolOut {
     for (const d of items.sort((a, b) => a.title.localeCompare(b.title))) {
       const about = d.resource?.summary ?? (d.excerpt || "");
       const who = d.resource?.author ? `, ${d.resource.author}` : "";
-      lines.push(`- ${titleOf(d)} (${kindLabel(d)}${who}; ${d.path})${about ? `: ${about.slice(0, 220)}` : ""}`);
+      lines.push(`- ${titleOf(d)} (${kindLabel(d)}${who}; ${d.path})${about ? `: ${cutAt(about, 220)}` : ""}`);
     }
   }
   const text = lines.length ? `${t.name}${t.description ? `: ${t.description}` : ""}\n\n${lines.join("\n")}` : `${t.name} holds nothing I can read here.`;
-  return { content: [{ type: "text", text: text.slice(0, 20000) }], step };
+  return { content: [{ type: "text", text: cutAt(text, 20000) }], step };
 }
 
 export function runBacklinks(c: AskCtx, i: AskInput): ToolOut {
@@ -399,7 +399,7 @@ export function answerForNote(a: AskAnswer, linkName: (path: string) => string):
   }).join("")).trim();
   const sources = a.sources.map((s) => {
     const where = s.web ? `[${s.title.replace(/[[\]]/g, "")}](${s.ref})` : `[[${linkName(s.ref)}]]`;
-    const q = s.quotes[0] ? `: “${s.quotes[0].replace(/\s+/g, " ").slice(0, 200)}${s.quotes[0].length > 200 ? "…" : ""}”` : "";
+    const q = s.quotes[0] ? `: “${cutAt(s.quotes[0].replace(/\s+/g, " "), 200)}${s.quotes[0].length > 200 ? "…" : ""}”` : "";
     return `[^${s.n}]: ${where}${noImages(q)}`;
   }).join("\n");
   return { body, sources };

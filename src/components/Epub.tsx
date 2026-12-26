@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { hubActive } from "../state/hubsync";
 import { dropEpub, makeEpub, saveEpub, shown, useEpubAsked, useEpubFile, useEpubFor, useEpubs, type EpubJob } from "../state/epubjobs";
 import { IconDownload } from "./Icons";
+import { mb } from "../lib/format";
 
 /** Starts one. Hidden while one of this link is being made or waits to be saved (EpubStatus shows it), and on a device
     that isn't on the sync service, which makes them. */
@@ -17,7 +18,6 @@ export function EpubButton({ url, className = "btn ghost sm", label = "EPUB" }: 
   );
 }
 
-const mb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const progress = (j: EpubJob) =>
   j.state === "waiting" ? "waiting for its turn" : j.total ? `${j.what === "images" ? "picture" : "chapter"} ${j.done} of ${j.total}` : "finding its pages";
 

@@ -317,3 +317,27 @@ describe("shopping", () => {
     expect(ingredientsToBuy(plain)).toHaveLength(2);
   });
 });
+
+describe("fractions and ranges in metric", () => {
+  it("converts the whole amount, not its last number", () => {
+    const c = (a: string, b: string) => expect(convertText(a)).toBe(b);
+    c("roll it 1/2 inch thick", "roll it 1.3 cm thick");
+    c("a 1 1/2-inch piece of ginger", "a 4 cm piece of ginger");
+    c("½-inch cubes", "1.3 cm cubes");
+    c("add 8-10 oz of pasta", "add 225–285 g of pasta");
+    c("1–2 lb of beef", "455–905 g of beef");
+    c("1/2 lb butter", "225 g butter");
+    c("Bake at 350-375°F", "Bake at 175–190°C");
+    c("between 350°F and 375°F", "between 175°C and 190°C");
+    c("a 9x13-inch pan", "a 23×33 cm pan");
+    c("serves 4, 12 oz each", "serves 4, 340 g each");
+  });
+});
+
+describe("pasted text without headings", () => {
+  it("numbered steps are steps, and a range of amounts isn't a number", () => {
+    const r = parseRecipeText("Garlic rice\n2 cups rice\n2-3 cloves garlic\n\n1. Rinse 2 cups rice\n2. Fry the garlic\n3) Boil");
+    expect(r.ingredients).toEqual(["2 cups rice", "2-3 cloves garlic"]);
+    expect(r.steps).toEqual(["Rinse 2 cups rice", "Fry the garlic", "Boil"]);
+  });
+});

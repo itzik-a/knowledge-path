@@ -1,6 +1,7 @@
 /* Actions on several selected items at once (the select bar's menu), each with one Undo for the lot. */
 import { basename, dirname, FOLDER, kindOf, parseStages, refTarget, safeName, setFrontmatter, splitFrontmatter, strList, todayISO, uniquePath, type Status } from "../../shared/vault.ts";
 import { stampOf } from "../../shared/habits.ts";
+import { linkNameOf } from "../../shared/mentions.ts";
 import { isPrivate } from "../../shared/private.ts";
 import { showToast } from "../lib/toast";
 import { getPassphrase } from "../lib/passphrase";
@@ -100,7 +101,7 @@ export function noteFolders(): string[] {
 
 /** Move notes into a folder (their links follow, as with a rename); Undo moves them back. */
 export function bulkMove(paths: string[], folder: string) {
-  const dir = folder.split("/").map((s) => safeName(s)).filter(Boolean).join("/");
+  const dir = folder.split("/").filter((s) => s.trim()).map((s) => safeName(s)).join("/"); // "" is the top of the vault
   const moves: [string, string][] = [];
   for (const from of paths) {
     if (kindOf(from) !== "note" || dirname(from) === dir) continue;
@@ -115,8 +116,8 @@ export function bulkMove(paths: string[], folder: string) {
   return moves.length;
 }
 
-/** A link to each item, by file name: what [[ ]] needs. */
-const linkOf = (path: string) => `[[${basename(path)}]]`;
+/** A link to each item, as the editor writes one (with its folder when another file has the name). */
+const linkOf = (path: string) => `[[${linkNameOf(getIndex(), path)}]]`;
 
 /** Make a new study path from the items (one step each, in the order given), or add them to an existing one.
     Returns the path's file. */

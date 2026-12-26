@@ -274,3 +274,9 @@ describe("images", () => {
     expect(parseSketch(text.replace(png, "https://example.com/x.png"))!.strokes.some((s) => s.image)).toBe(false);
   });
 });
+
+describe("an embed taken out", () => {
+  it("leaves the note's other gaps", () => {
+    expect(removeEmbed("One\n\n\n\nTwo\n\n![[Sketch 1.svg]]\n\nThree\n", "Sketch 1.svg")).toBe("One\n\n\n\nTwo\n\nThree\n");
+  });
+});

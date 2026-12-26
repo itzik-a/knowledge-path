@@ -2,7 +2,8 @@
 import { useMemo, useState } from "react";
 import { byRecentlyUpdated, subtree, type Doc } from "../../shared/index.ts";
 import { RESOURCE_TYPES, STATUSES, type ResourceType, type Status } from "../../shared/vault.ts";
-import { ResourceRow, STATUS_LABEL, TYPE_LABEL } from "../components/bits";
+import { STATUS_LABEL } from "../lib/status";
+import { ResourceRow, TYPE_LABEL } from "../components/bits";
 import { IconBook, IconClose, IconInbox, IconPlus, IconSearch } from "../components/Icons";
 import { useQuickActs } from "../components/quickacts";
 import { SelectBar, SelectButton, useSelection } from "../components/Select";

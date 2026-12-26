@@ -36,8 +36,8 @@ export interface Reminder {
 export interface HabitIn { path: string; title: string; habit: Habit; log: LogEntry[] }
 export interface SitIn { path: string; title: string; started: number; ends: number; minutes: number }
 
-/** A page with a reminder: `title` and `body` as the notification shows them (the same on every device). */
-/** `id` keeps apart reminders of one page that aren't its own `remind:` (a trip's bookings); else the path. */
+/** A page with a reminder: `title` and `body` as the notification shows them (the same on every device).
+    `id` keeps apart reminders of one page that aren't its own `remind:` (a trip's bookings); else the path. */
 export interface NoteIn { path: string; id?: string; title: string; body?: string; remind: NoteRemind }
 
 export interface ReminderInput {

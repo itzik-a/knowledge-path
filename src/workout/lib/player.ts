@@ -48,6 +48,9 @@ export interface Run {
   reps?: number;
   done?: boolean;
   endedAt?: number;
+  /** the summary's effort and note, until it's saved */
+  rpe?: number;
+  note?: string;
 }
 
 export const SWITCH_SIDES_S = 5;

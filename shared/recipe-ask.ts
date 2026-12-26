@@ -1,6 +1,7 @@
 /* A recipe written by Claude from what I describe (ingredients I have, a dish, or both): what's sent and how the
    answer becomes a recipe file. Asked only from the device, with its own Claude key (Claude Sonnet 5.5; never through
    the vault's Action). DOM- and Node-free; the app's src/state/recipeAsk.ts makes the call. */
+import { cutAt } from "./vault.ts";
 import { recipeBody } from "./recipes.ts";
 
 export interface RecipeAsk {
@@ -49,7 +50,7 @@ const esc = (s: string) => s.replace(/[<>]/g, (c) => (c === "<" ? "‹" : "›")
 export function recipeAskPrompt(a: RecipeAsk): string {
   const have = (a.have ?? []).map((t) => t.trim()).filter(Boolean).slice(0, 80);
   return [
-    `<request>\n${esc(a.text.trim().slice(0, 3000))}\n</request>`,
+    `<request>\n${esc(cutAt(a.text.trim(), 3000))}\n</request>`,
     a.servings ? `Make it for ${a.servings}.` : "",
     a.onlyThese ? "Use only the ingredients they listed, plus pantry basics." : "",
     a.notLike?.length ? `Make something different from what you suggested already: ${a.notLike.map(esc).join("; ")}.` : "",
@@ -61,7 +62,7 @@ const clean = (xs: string[]) => xs.map((x) => x.trim().replace(/^(?:[-*•]|\d+[
 
 /** The answer as a recipe file's parts: its title, its body, and the frontmatter beyond the usual. */
 export function writtenRecipe(r: WrittenRecipe, asked: string, model = "Claude Sonnet"): { title: string; body: string; more: Record<string, unknown> } {
-  const by = `Written by ${model} from: “${asked.trim().replace(/\s+/g, " ").slice(0, 200)}”`;
+  const by = `Written by ${model} from: “${cutAt(asked.trim().replace(/\s+/g, " "), 200)}”`;
   const notes = [r.notes?.trim(), by].filter(Boolean).join("\n\n");
   const n = r.servings?.trim();
   const tags = [...new Set(r.tags.map((t) => t.trim().replace(/^#/, "").replace(/\s+/g, "-").toLowerCase()).filter(Boolean))];

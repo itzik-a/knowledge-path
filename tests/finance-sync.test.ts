@@ -133,10 +133,12 @@ describe("Finance on the sync service", { timeout: 60_000 }, () => {
     await lock.setUp("1357");
     const acts = await import("../src/finance/state/actions.ts");
     expect(acts.hasExamples(store.getState())).toBe(true);
+    acts.addCategory({ name: "Piano", kind: "expense", emoji: "🎹" });
     await sync.connectService();
     await sync.unlock(PASS);
     expect(notes()).toContain("Falafel");
     expect(acts.hasExamples(store.getState())).toBe(false);
+    expect(store.getState().categories.some((c) => c.name === "Piano")).toBe(true); // mine, made before connecting
   });
 
   it("drops a GitHub gist connection, and the token a moved one kept", async () => {

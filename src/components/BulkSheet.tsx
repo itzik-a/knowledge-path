@@ -5,7 +5,8 @@ import { STATUSES, type Status } from "../../shared/vault.ts";
 import { bulkMove, bulkStatus, bulkToPath, bulkTopic, noteFolders } from "../state/bulk";
 import { useIndex } from "../state/store";
 import { docHref, go } from "../lib/route";
-import { STATUS_LABEL, TopicMark } from "./bits";
+import { STATUS_LABEL } from "../lib/status";
+import { TopicMark } from "./bits";
 import { Field, Sheet } from "./ui";
 
 export type BulkMode = "status" | "topic-add" | "topic-remove" | "path" | "folder";

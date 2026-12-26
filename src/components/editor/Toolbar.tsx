@@ -2,8 +2,7 @@
    outdent / indent, undo / redo, the pen, find and Ask Claude (no mic: the keyboard's own works in a Home Screen app, the browser's speech recognition there
    may never start; no Done: Safari's own bar under it hides the
    keyboard, and no web page can remove that bar). Only on a touch screen and while the editor
-   has focus; it follows the keyboard with the visual viewport. Buttons keep the editor's focus (no blur on press).
-   Extra buttons (dictation) come in through `extra`. */
+   has focus; it follows the keyboard with the visual viewport. Buttons keep the editor's focus (no blur on press). */
 import { addImageOrFileTo } from "../../lib/attach";
 import { acceptCompletion, completionStatus, currentCompletions, selectedCompletionIndex, setSelectedCompletion, startCompletion } from "@codemirror/autocomplete";
 import type { EditorState } from "@codemirror/state";
@@ -15,7 +14,7 @@ import { openSearchPanel } from "@codemirror/search";
 import { stopDictation } from "./dictation";
 import { keyboardUp, listenDockTop, onListenDock, setKbBarBottom } from "../../lib/kbbar";
 import { IconSpark, IconSearch, IconCheckbox, IconIndent, IconKeyboardDown, IconList, IconOutdent, IconRedo, IconSketch, IconUndo, IconImage } from "../Icons";
-import { cycleHeading, indentLess, indentMore, linkSel, redo, toggleTask, undo, wrap } from "./commands";
+import { bulletLine, cycleHeading, indentLess, indentMore, linkSel, redo, toggleTask, undo, wrap } from "./commands";
 
 /** The completion menu open in the editor (slash commands, [[ notes, # tags), for the bar to show. */
 export interface Menu { items: { label: string; detail?: string }[]; selected: number }
@@ -101,7 +100,7 @@ function type(view: EditorView, text: string, after = "", complete = false) {
 /** The gap between the floating bar and the keyboard or the tab bar (styles.css .kb-bar --kb-gap). */
 export const KB_GAP = 8;
 
-export function Toolbar({ view, path, extra, menu }: { view: EditorView; path?: string; extra?: ReactNode; menu?: Menu | null }) {
+export function Toolbar({ view, path, menu }: { view: EditorView; path?: string; menu?: Menu | null }) {
   const bottom = useViewportBottom();
   const bar = useRef<HTMLDivElement>(null);
   // the bar's height (taller with the menu open), measured after each render; when it changes the cursor is
@@ -113,7 +112,7 @@ export function Toolbar({ view, path, extra, menu }: { view: EditorView; path?: 
     setH(n);
     view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "nearest", yMargin: n + KB_GAP + 16 }) });
   });
-  // leaving the editor (Safari's own keyboard bar hides the keyboard) ends dictation too
+  // hiding the keyboard (Safari's own bar does) ends dictation too
   useEffect(() => () => stopDictation(), []);
   // tell the floating Done where the bar's bottom is (lib/kbbar.ts), and that it's gone when it goes
   useLayoutEffect(() => { setKbBarBottom(bottom == null ? null : bottom - KB_GAP); }, [bottom]);
@@ -142,7 +141,7 @@ export function Toolbar({ view, path, extra, menu }: { view: EditorView; path?: 
       <div className="kb-row">
       <div className="kb-scroll">
         {b("Checkbox", toggleTask, <IconCheckbox />)}
-        {b("Bullet list", (v) => { const l = v.state.doc.lineAt(v.state.selection.main.head); if (!/^\s*[-*+] /.test(l.text)) v.dispatch({ changes: { from: l.from, insert: "- " } }); }, <IconList />)}
+        {b("Bullet list", bulletLine, <IconList />)}
         {b("Heading (tap again for smaller)", cycleHeading, <span className="kb-txt">H</span>)}
         {b("Bold", wrap("**"), <span className="kb-txt b">B</span>)}
         {b("Italic", wrap("*"), <span className="kb-txt i">I</span>)}
@@ -157,7 +156,6 @@ export function Toolbar({ view, path, extra, menu }: { view: EditorView; path?: 
         {path && b("Sketch", () => openSheet({ kind: "sketch", note: path }), <IconSketch />)}
         {b("Find and replace", openSearchPanel, <IconSearch />)}
         {path && b("Ask Claude about this note", () => openSheet({ kind: "ask", path }), <IconSpark />)}
-        {extra}
       </div>
       <button type="button" className="kb-btn kb-hide" aria-label="Hide the keyboard" title="Hide the keyboard"
         onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => view.contentDOM.blur()}><IconKeyboardDown /></button>

@@ -113,15 +113,14 @@ export function firstFromScreen(ranges: Range[], topClear: number): number {
 // ---------- opening it ----------
 
 export const FIND_EVENT = "kp-find";
-export interface FindRequest { q?: string }
 
-/** Open find on the page: in the note editor CodeMirror's own panel, else the find bar (with `q` filled in). */
-export async function openFind(q?: string) {
+/** Open find on the page: in the note editor CodeMirror's own panel, else the find bar. */
+export async function openFind() {
   const cm = document.querySelector<HTMLElement>("main .cm-editor");
-  if (cm && q == null) {
+  if (cm) {
     // the editor is on screen, so its part is already loaded
     const { openEditorFind } = await import("../components/Editor");
     if (openEditorFind(cm)) return;
   }
-  window.dispatchEvent(new CustomEvent<FindRequest>(FIND_EVENT, { detail: { q } }));
+  window.dispatchEvent(new Event(FIND_EVENT));
 }

@@ -9,16 +9,17 @@ import { Field, Select, Sheet, closeSheet } from "./ui";
 import { IconButton, IconPicker } from "./LineIcons";
 import { iconOf, TOPIC_PICKS } from "../../shared/icons.ts";
 
-export function TopicSheet({ id, parent, onClose }: { id?: string; parent?: string; onClose: () => void }) {
+/** `name`, `description`: filled in for a new one (a subtopic Explore suggests). */
+export function TopicSheet({ id, parent, name: named, description, onClose }: { id?: string; parent?: string; name?: string; description?: string; onClose: () => void }) {
   const ix = useIndex();
   const t = id ? ix.topics.get(id) : undefined;
-  const [name, setName] = useState(t?.name ?? "");
+  const [name, setName] = useState(t?.name ?? named ?? "");
   const [under, setUnder] = useState<string>(t?.parent ?? parent ?? "");
   const own = t ? ix.docs.get(t.path)?.fm : undefined;
   const [icon, setIcon] = useState(typeof own?.icon === "string" ? own.icon : "");
   const used = new Set([...ix.topics.values()].filter((x) => !x.parent && x.id !== id).map((x) => x.color));
   const color = t?.color ?? ([1, 2, 3, 4, 5, 6, 7, 8].find((c) => !used.has(c)) ?? 1);
-  const [desc, setDesc] = useState(t?.description ?? "");
+  const [desc, setDesc] = useState(t?.description ?? description ?? "");
   const [picking, setPicking] = useState(false);
   const [err, setErr] = useState("");
   const form = useRef<HTMLFormElement>(null);

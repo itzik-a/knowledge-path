@@ -114,7 +114,7 @@ function GraphSettings({ ix, prefs, set, reset, local, onClose }: { ix: Index; p
   ];
   const topTopics = ix.topicOrder.map((id) => ix.topics.get(id)!).filter((t) => !t.parent);
   const legend: { key: string; label: string; c: number | "accent" | undefined }[] = prefs.color === "kind"
-    ? (Object.keys(KIND_NAME) as NodeKind[]).filter((k) => k === "note" || (k === "missing" ? show.missing : k === "tag" ? show.tags : show[kindSwitch(k)]))
+    ? (Object.keys(KIND_NAME) as NodeKind[]).filter((k) => k !== "food").filter((k) => k === "note" || (k === "missing" ? show.missing : k === "tag" ? show.tags : show[kindSwitch(k)]))
       .map((k) => ({ key: k, label: KIND_NAME[k], c: KIND_COLOR[k] }))
     : [...topTopics.map((t) => ({ key: t.id, label: t.name, c: t.color })), ...(show.tags ? [{ key: "#", label: "Tags", c: "accent" as const }] : []), { key: "-", label: "No topic", c: undefined }];
   const d = prefs.display, f = prefs.forces;

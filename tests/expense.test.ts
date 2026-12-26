@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expenseQuery, guessCategory } from "../shared/expense.ts";
+import { expenseQuery, guessCategory, typedAmount } from "../shared/expense.ts";
 
 describe("expenseQuery", () => {
   it("reads a verb, an amount, a currency and what it was for", () => {
@@ -58,5 +58,13 @@ describe("guessCategory", () => {
   });
   it("ignores a past category that's gone", () => {
     expect(guessCategory("coffee", CATS, [{ note: "coffee", categoryId: "c-deleted" }])).toBe("c-eating");
+  });
+});
+
+describe("a decimal comma", () => {
+  it("is part of the amount", () => {
+    expect(expenseQuery("spent 12,50 coffee")).toMatchObject({ amount: 12.5, note: "coffee" });
+    expect(expenseQuery("spent 1,250 rent")).toMatchObject({ amount: 1250, note: "rent" });
+    expect([..."12,50|1,234|1,234.50|1.234,50|₪1 000|.5|-7|.|".split("|")].map(typedAmount)).toEqual([12.5, 1234, 1234.5, 1234.5, 1000, 0.5, -7, NaN, NaN]);
   });
 });

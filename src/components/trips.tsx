@@ -3,7 +3,7 @@ import type { DragEvent, ReactNode } from "react";
 import type { Doc } from "../../shared/index.ts";
 import {
   bookingKind, daysBetween, placeKind, shortDay, tripDates, tripLength, tripPhase,
-  type Booking, type Place, type TripInfo, type TripSummary,
+  nextBooking, type Booking, type Place, type TripInfo, type TripSummary,
 } from "../../shared/trips.ts";
 import { todayISO } from "../../shared/vault.ts";
 import { docHref } from "../lib/route";
@@ -34,7 +34,7 @@ export function tripCounts(s?: TripSummary): string {
 
 /** "Tomorrow 06:10 · TLV → LIS", after the booking's icon (drawn as a line icon) */
 export function nextBookingText(s?: TripSummary, today = todayISO()): string {
-  const b = s?.next;
+  const b = nextBooking(s, today);
   if (!b?.date) return "";
   const n = daysBetween(today, b.date);
   const day = n === 0 ? "Today" : n === 1 ? "Tomorrow" : shortDay(b.date);
@@ -42,10 +42,10 @@ export function nextBookingText(s?: TripSummary, today = todayISO()): string {
 }
 
 /** The trip's next booking as a line: "Next:", its icon, when and what. */
-export function NextBooking({ s, today }: { s?: TripSummary; today?: string }) {
+export function NextBooking({ s, today = todayISO() }: { s?: TripSummary; today?: string }) {
   const text = nextBookingText(s, today);
   if (!text) return null;
-  return <p className="small trip-next" dir="auto">Next: <Glyph value={s!.next!.icon} size={14} className="inline-glyph" />{text}</p>;
+  return <p className="small trip-next" dir="auto">Next: <Glyph value={nextBooking(s, today)!.icon} size={14} className="inline-glyph" />{text}</p>;
 }
 
 export function TripRow({ d }: { d: Doc }) {
@@ -105,8 +105,7 @@ const when = (b: Booking) => {
   return `${a}–${b.endTime}`;
 };
 
-/** A booking: its kind, when, what, its ref (copied with a tap), price and link. */
-/** A booking: `alert` is its reminder, when it has one ("The evening before (Wed 23 Dec 18:00)"). */
+/** A booking: its kind, when, what, its ref (copied with a tap), price and link. `alert` is its reminder, when it has one ("The evening before (Wed 23 Dec 18:00)"). */
 export function BookingRow({ b, past, alert, onOpen }: { b: Booking; past?: boolean; alert?: string; onOpen?: () => void }) {
   const k = bookingKind(b.kind);
   const title = b.what || b.place?.name || k.label;

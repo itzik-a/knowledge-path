@@ -10,7 +10,7 @@ import { IconCheck } from "./Icons";
 import { hasImperial, stripMd, useMetric, useScale } from "./recipes";
 import { Sheet, closeSheet } from "./ui";
 
-const usuallyHave = (name: string) => aisleOf(name) === "Spices" || /^(water|ice|מים|קרח)\b/.test(name);
+const usuallyHave = (name: string) => aisleOf(name) === "Spices" || /^(water|ice|מים|קרח)(?!\p{L})/u.test(name);
 
 export function ShoppingSheet({ path, onClose }: { path: string; onClose: () => void }) {
   const ix = useIndex();

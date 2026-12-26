@@ -49,3 +49,9 @@ it("replaces a section", () => {
   expect(withSection("## A\nold", "A", "new")).toBe("## A\n\nnew\n");
   expect(withSection("x", "A", "new")).toBe("x");
 });
+
+describe("a placeholder left above my own words", () => {
+  it("isn't counted", () => {
+    expect(drillMeasure("cut", "## Before\n\nPaste a paragraph you wrote.\n\nOne two three four.\n\n## After\n\nOne two.\n").text).toBe("4 → 2 words: 50% cut");
+  });
+});

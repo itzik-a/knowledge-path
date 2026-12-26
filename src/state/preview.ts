@@ -6,17 +6,18 @@ import { resolve, type Index } from "../../shared/index.ts";
 import type { LaunchPreview } from "../../shared/launch.ts";
 import { lifeText } from "../../shared/people.ts";
 import { isLockedName } from "../../shared/private.ts";
+import { cutAt } from "../../shared/vault.ts";
+import { STATUS_LABEL } from "../lib/status";
 import { renderMarkdown } from "../lib/markdown";
 import { shortDate } from "../lib/dates";
 
 export const PREVIEW_CHARS = 4000;
 
-const STATUS: Record<string, string> = { saved: "To read", reading: "Reading", done: "Done", dropped: "Dropped" };
-
+/** The first PREVIEW_CHARS, at a paragraph when one ends in the second half. */
 function cut(body: string): string {
   if (body.length <= PREVIEW_CHARS) return body;
   const end = body.lastIndexOf("\n\n", PREVIEW_CHARS);
-  return body.slice(0, end > PREVIEW_CHARS / 2 ? end : PREVIEW_CHARS) + "\n\n…";
+  return cutAt(body, end > PREVIEW_CHARS / 2 ? end : PREVIEW_CHARS) + "\n\n…";
 }
 
 function render(ix: Index, body: string, from: string): string {
@@ -51,7 +52,7 @@ export function previewOf(ix: Index, id: string): LaunchPreview | null {
     const parts = [r.summary ? `> ${r.summary.replace(/\n+/g, "\n> ")}` : "", d.body.trim()].filter(Boolean).join("\n\n");
     return {
       title: d.title,
-      meta: [r.author, r.site, STATUS[r.status] ?? r.status].filter(Boolean).join(" · "),
+      meta: [r.author, r.site, STATUS_LABEL[r.status] ?? r.status].filter(Boolean).join(" · "),
       html: render(ix, parts, d.path),
       image: r.image && /^https:\/\//.test(r.image) ? r.image : undefined,
     };

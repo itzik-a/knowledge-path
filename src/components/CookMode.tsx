@@ -37,7 +37,7 @@ export function CookMode({ path, onClose }: { path: string; onClose: () => void 
   const [step, setStep] = useState(Math.min(saved?.step ?? 0, Math.max(0, steps.length - 1)));
   const [ing, setIng] = useState<Set<number>>(() => new Set(saved?.ing ?? []));
   const wide = useMedia("(min-width: 900px)");
-  const [pane, setPane] = useState<"ingredients" | "steps">(saved || !ingCount ? "steps" : "ingredients");
+  const [pane, setPane] = useState<"ingredients" | "steps">(saved?.step || !ingCount ? "steps" : "ingredients");
   const [finishing, setFinishing] = useState(false);
   const [note, setNote] = useState("");
   const dlg = useRef<HTMLDialogElement>(null);
@@ -57,7 +57,8 @@ export function CookMode({ path, onClose }: { path: string; onClose: () => void 
   const prev = () => { if (finishing) setFinishing(false); else go(step - 1); };
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === " " && (e.target as Element | null)?.closest?.("button, a, label, [role=button]")) return; // it presses that
       if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); next(); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); prev(); }
     };
@@ -120,7 +121,7 @@ export function CookMode({ path, onClose }: { path: string; onClose: () => void 
             {imperial && <UnitsToggle />}
             <IngredientList groups={p.ingredients} factor={scale.factor} metric={metric} checked={ing}
               onToggle={(line) => setIng((s) => { const n = new Set(s); if (n.has(line)) n.delete(line); else n.add(line); return n; })} />
-            {!wide && steps.length > 0 && <button type="button" className="btn primary cook-start" onClick={() => setPane("steps")}>{saved || step > 0 ? "Back to the steps" : "Start cooking"} <IconNext /></button>}
+            {!wide && steps.length > 0 && <button type="button" className="btn primary cook-start" onClick={() => setPane("steps")}>{step > 0 ? "Back to the steps" : "Start cooking"} <IconNext /></button>}
           </section>
         )}
 

@@ -3,7 +3,7 @@ import { buildIndex, inbox, itemsIn, parseDoc, pinnedDocs, resolve, type Doc } f
 import { SEED } from "../shared/seed.ts";
 import {
   parseStages, currentStage, roadmapState, withUpdated, touchUpdated,
-  addHighlight, excerpt, extractLinks, extractTags, guessType, kindOf, parseHighlights, parseSteps, renameLinks, replaceHighlight,
+  addHighlight, excerpt, extractLinks, extractTags, guessType, kindOf, parseHighlights, parseSteps, mapLinks, replaceHighlight,
   onlyTags, safeName, setBody, setFrontmatter, splitFrontmatter, strList, titleFromUrl, toggleStep, uniquePath,
 } from "../shared/vault.ts";
 
@@ -47,8 +47,8 @@ describe("links and tags", () => {
     expect(extractTags("# Heading\n#stoicism and #philosophy/ethics, #123 http://x.com/#frag #שלום", { tags: ["Extra"] }).sort())
       .toEqual(["extra", "philosophy/ethics", "stoicism", "שלום"]);
   });
-  it("renames links", () => {
-    expect(renameLinks("[[Old]] [[old|x]] [[Folder/Old#h]] [[Older]]", "Old", "New")).toBe("[[New]] [[New|x]] [[New#h]] [[Older]]");
+  it("changes a link's target, and keeps its heading and alias", () => {
+    expect(mapLinks("[[Old]] ![[old|x]] [[Folder/Old#h]] [[Older]]", (t) => (/(^|\/)old$/i.test(t) ? "New" : null))).toBe("[[New]] ![[New|x]] [[New#h]] [[Older]]");
   });
 });
 
@@ -411,11 +411,11 @@ describe("isSynced and paths GitHub won't take", () => {
   });
 });
 
-describe("renameLinks with $ in the new name", () => {
-  it("writes the name as it is", async () => {
-    const { renameLinks } = await import("../shared/vault.ts");
-    expect(renameLinks("See [[Budget]] and [[Budget|my plan]].", "Budget", "Save $$ fast")).toBe("See [[Save $$ fast]] and [[Save $$ fast|my plan]].");
-    expect(renameLinks("See [[Budget#Rent]].", "Budget", "Price $1 deal")).toBe("See [[Price $1 deal#Rent]].");
+describe("mapLinks with $ in the new name", () => {
+  it("writes the name as it is", () => {
+    const renameLinks = (text: string, name: string) => mapLinks(text, () => name);
+    expect(renameLinks("See [[Budget]] and [[Budget|my plan]].", "Save $$ fast")).toBe("See [[Save $$ fast]] and [[Save $$ fast|my plan]].");
+    expect(renameLinks("See [[Budget#Rent]].", "Price $1 deal")).toBe("See [[Price $1 deal#Rent]].");
   });
 });
 
@@ -428,5 +428,18 @@ describe("excerpt", () => {
     const t0 = performance.now();
     for (const gap of ["\n".repeat(20_000), " \n".repeat(10_000), "- ".repeat(5_000), "|".repeat(5_000)]) excerpt(`a\n${gap}\nb`);
     expect(performance.now() - t0).toBeLessThan(1000);
+  });
+});
+
+describe("a highlight's comment", () => {
+  it("with empty lines, quotes and headings comes back whole, and the rest of the section stays", () => {
+    const comment = "First\n\n> not the quote\n## nor a heading\nLast";
+    const body = addHighlight(addHighlight("Text\n", "One", comment), "Two", "after");
+    expect(parseHighlights(body).map((h) => [h.quote, h.comment])).toEqual([["One", "First\n> not the quote\n## nor a heading\nLast"], ["Two", "after"]]);
+    expect(replaceHighlight(body, parseHighlights(body)[0], null)).toBe("Text\n\n## Highlights\n\n> Two\nafter\n");
+  });
+  it("taken out, gaps left on purpose elsewhere in the note stay", () => {
+    const body = "One\n\n\n\nTwo\n\n## Highlights\n\n> A\n\n> B\n";
+    expect(replaceHighlight(body, parseHighlights(body)[0], null)).toBe("One\n\n\n\nTwo\n\n## Highlights\n\n> B\n");
   });
 });

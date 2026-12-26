@@ -14,6 +14,8 @@ describe("the article file", () => {
     expect(articlePathFor("Resources/Why We Sleep.md")).toBe(".hub/articles/Why We Sleep.md");
     expect(articlePathFor("Resources/Why We Sleep.md", ".hub/articles/Old name.md")).toBe(".hub/articles/Old name.md");
     expect(articlePathFor("Resources/Why We Sleep.md", "Notes/elsewhere.md")).toBe(".hub/articles/Why We Sleep.md");
+    // a recipe of the same name has one there already
+    expect(articlePathFor("Resources/Why We Sleep.md", undefined, (p) => p === ".hub/articles/Why We Sleep.md")).toBe(".hub/articles/Why We Sleep 2.md");
   });
   it("counts too little text as nothing saved", () => {
     expect(usableArticle("# T\n\nSource: <https://x.y>\n\nPlease enable JavaScript.")).toBe("");

@@ -14,7 +14,8 @@ import { createResource, patchResource } from "./actions";
 import { allBlobs, putBlob } from "./db";
 import { HUB_FILE_LIMIT } from "./hubsync";
 import { storeImage } from "./images";
-import { filesChanged, isLeaving, mb, uploadPending } from "./pdfs";
+import { mb } from "../lib/format";
+import { filesChanged, isLeaving, uploadPending } from "./pdfs";
 import { getIndex } from "./store";
 import { otherFiles } from "./sync";
 
@@ -66,19 +67,21 @@ export async function addEpub(file: File, o: { topics?: string[]; status?: Statu
 
   const ix = getIndex();
   const into = o.into ? ix.docs.get(o.into) : bookFor(book, ix);
+  // what the page says already stays: only what it doesn't is filled in (a key given as undefined is taken out)
   const image = into?.resource?.image ? undefined : await coverOf(book);
+  const author = book.meta.authors.join(", ") || undefined;
   const fields = {
     epub: epubLink(path), epubSize: size, epubLocal: local || undefined,
-    language: book.meta.language && !into?.fm.language ? book.meta.language : undefined,
-    image,
+    ...(book.meta.language && !into?.fm.language ? { language: book.meta.language } : {}),
+    ...(image ? { image } : {}),
   };
   let page: string;
   if (into) {
     page = into.path;
-    patchResource(page, { ...fields, author: into.resource?.author ? undefined : book.meta.authors.join(", ") || undefined });
+    patchResource(page, { ...fields, ...(author && !into.resource?.author ? { author } : {}) });
     showToast(`The EPUB was added to “${into.title}”`);
   } else {
-    page = createResource({ title, type: "book", author: book.meta.authors.join(", ") || undefined, topics: o.topics ?? [], status: o.status, summary: book.meta.description });
+    page = createResource({ title, type: "book", author, topics: o.topics ?? [], status: o.status, summary: book.meta.description });
     patchResource(page, fields);
   }
   if (local) showToast(`${mb(size)} is more than the vault takes (${mb(HUB_FILE_LIMIT)}): it's only on this device`);
@@ -88,11 +91,11 @@ export async function addEpub(file: File, o: { topics?: string[]; status?: Statu
 
 /** The book page for an EPUB that came some other way (a locked file in a note, a drop): the shelf's book that already
     has this EPUB (the same title and author), else a new one as `addEpub` makes it. Throws EpubError. */
-export async function bookPageFor(file: File, o: { topics?: string[] } = {}): Promise<{ page: string; added: boolean }> {
+export async function bookPageFor(file: File): Promise<{ page: string; added: boolean }> {
   const book = openEpub(unwrapEpub(new Uint8Array(await file.arrayBuffer())));
   const had = bookFor(book, getIndex(), true);
   if (had) return { page: had.path, added: false };
-  return { page: await addEpub(file, o), added: true };
+  return { page: await addEpub(file), added: true };
 }
 
 /** The file picker for Add the EPUB… on a book's page (call from a tap). */

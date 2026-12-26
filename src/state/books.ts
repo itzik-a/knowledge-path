@@ -221,7 +221,8 @@ async function fillCovers(source: BookSource, books: SourceBook[], prefs: BookPr
       const q = new URLSearchParams({ title: b.title.replace(/\s*[:(].*$/, ""), limit: "1", fields: "cover_i" });
       if (b.author) q.set("author", b.author.split(";")[0]);
       const r = await fetch(`https://openlibrary.org/search.json?${q}`);
-      const j = r.ok ? await r.json() as { docs?: { cover_i?: number }[] } : {};
+      if (!r.ok) break; // busy or down: asked again next time, not remembered as having no cover
+      const j = await r.json() as { docs?: { cover_i?: number }[] };
       const id = j.docs?.[0]?.cover_i;
       if (id) b.cover = `https://covers.openlibrary.org/b/id/${id}-M.jpg`;
       else misses[k] = Date.now();

@@ -100,7 +100,7 @@ export async function openBackup(file: Blob, pass: Pass | null = getPassphrase()
 /** Put a backup back: missing files added, differing ones as in the backup, missing big files sent. Returns Undo. */
 export async function restoreBackup(o: Opened, progress: (s: string) => void = () => {}): Promise<() => void> {
   const before = new Map(o.change.map((p) => [p, readFile(p)!]));
-  writeFiles([...o.add, ...o.change].map((p) => ({ path: p, content: o.inside.files[p] })));
+  writeFiles([...o.add, ...o.change].map((p) => ({ path: p, content: o.inside.files[p] })), true);
   let n = 0;
   for (const p of o.bigAdd) {
     progress(`Files: ${++n} of ${o.bigAdd.length}`);

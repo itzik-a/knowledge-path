@@ -1,6 +1,7 @@
 /* What can be read from a saved link: title, author, site, image, year, and the article's readable text
    as Markdown (Mozilla Readability on a linkedom DOM, then Turndown). YouTube pages give the video
    description; PDFs and pages that won't load give what the URL says. */
+import { cutAt } from "../shared/vault.ts";
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
 import TurndownService from "turndown";
@@ -83,7 +84,7 @@ export async function readPage(url: string): Promise<Page> {
     if (m) { try { desc = JSON.parse(`"${m[1]}"`) as string; } catch { /* keep og */ } }
     const channel = /"ownerChannelName":"((?:[^"\\]|\\.)*)"/.exec(page.text)?.[1] ?? /"author":"((?:[^"\\]|\\.)*)"/.exec(page.text)?.[1];
     const date = /"publishDate":"(\d{4})/.exec(page.text)?.[1];
-    return { url: page.url, title: cleanTitle(title, "youtube"), author: channel, site: "YouTube", image, year: date, description: desc, text: tidy(desc).slice(0, MAX_TEXT_CHARS) };
+    return { url: page.url, title: cleanTitle(title, "youtube"), author: channel, site: "YouTube", image, year: date, description: desc, text: cutAt(tidy(desc), MAX_TEXT_CHARS) };
   }
 
   let article: { title?: string | null; byline?: string | null; content?: string | null; textContent?: string | null } | null = null;
@@ -101,7 +102,7 @@ export async function readPage(url: string): Promise<Page> {
     author: author && !/^https?:/.test(author) ? author : article?.byline?.replace(/^by\s+/i, "").trim() || undefined,
     site, image, year: yearOf(published), description,
     markdown,
-    text: (isArticle ? text : description || text).slice(0, MAX_TEXT_CHARS),
+    text: cutAt(isArticle ? text : description || text, MAX_TEXT_CHARS),
     recipe,
   };
 }

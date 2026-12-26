@@ -36,6 +36,8 @@ export async function collect({ feed, state }: Data, settings: FeedSettings, now
       const since = now - (prev ? WINDOW : FIRST_WINDOW);
       const news = items.filter((i) => !state.seen[i.key] && i.publishedAt >= since).slice(0, prev ? PER_SOURCE : PER_SOURCE_FIRST);
       fresh.push(...news);
+      // the rest of a new source's backlog isn't news on its second run either
+      if (!prev) for (const i of items) state.seen[i.key] = now;
       feed.health[s.id] = { lastRun: now, ok: true, items: items.length, newItems: news.length, feedUrl };
     } catch (e) {
       feed.health[s.id] = { ...prev, lastRun: now, ok: false, items: prev?.items ?? 0, newItems: 0, error: msg(e) };

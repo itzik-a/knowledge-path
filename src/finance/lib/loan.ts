@@ -45,6 +45,15 @@ export const latestPrime = (prime: PrimeRate[] | undefined) => (prime?.length ? 
 export const rateAt = (loan: Pick<Loan, "rate" | "ratePct">, prime: PrimeRate[] | undefined, month: string) =>
   loan.rate === "fixed" ? loan.ratePct : (primeAt(prime, month) ?? 0) + loan.ratePct;
 
+/** The first month whose payment goes to Cash flow (`Loan.addFrom`), as the loan's form has it. `addPast`: with the earlier
+    payments. Without them it's this month for a new loan; an edited one keeps the month it had, or each edit would take
+    away the payments added since. */
+export function loanAddFrom(first: string, addPast: boolean, today: string, was?: Pick<Loan, "first" | "addFrom">): string {
+  const start = monthOf(first);
+  if (addPast || start >= monthOf(today)) return start;
+  return was && was.addFrom > monthOf(was.first) ? was.addFrom : monthOf(today);
+}
+
 /** Payment i's date: the first payment's day of the month, or that month's last day. */
 export function paymentDate(first: string, i: number): string {
   const ym = addMonths(monthOf(first), i);

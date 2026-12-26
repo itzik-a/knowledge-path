@@ -5,10 +5,11 @@
 import { useSyncExternalStore } from "react";
 import { HOME_EQUIPMENT, type Equipment, type Exercise, type Mode } from "../data/catalog";
 import { allRecords, getIndex, getSnapshot, readFile, subscribe as subscribeVault, taken, writeFiles } from "../../state/store";
-import { setBody, setFrontmatter, safeName, todayISO } from "../../../shared/vault.ts";
+import { isSealed } from "../../../shared/private.ts";
+import { setBody, setFrontmatter, safeName, splitFrontmatter, todayISO } from "../../../shared/vault.ts";
 import type { Doc } from "../../../shared/index.ts";
 import { LIBRARY_PATH, parseLibrary, parseYear, sessionsPath, sessionsYear, writeLibrary, writeYear, yearOf, type Library } from "../lib/files";
-import { exerciseNoteBody, NOTES_FOLDER, parseExerciseNote } from "../lib/notes";
+import { exerciseNoteBody, NOTES_FOLDER, parseExerciseNote, withLinks } from "../lib/notes";
 import { getExercise } from "../lib/workout";
 import { topicLink } from "../../state/actions";
 
@@ -106,7 +107,6 @@ export interface Settings {
   /** default rest between sets, seconds */
   restDefault: number;
   beeps: boolean;
-  theme: "system" | "light" | "dark";
   equipment: Equipment[];
 }
 
@@ -150,7 +150,7 @@ export function defaults(): AppState {
     following: [],
     sessions: [],
     sessionsDeleted: [],
-    settings: { restDefault: 60, beeps: true, theme: "system", equipment: [...HOME_EQUIPMENT] },
+    settings: { restDefault: 60, beeps: true, equipment: [...HOME_EQUIPMENT] },
     updatedAt: 0,
   };
 }
@@ -313,9 +313,15 @@ function write(before: AppState, next: AppState, stamp: boolean) {
   for (const [id, n] of Object.entries(next.exerciseNotes)) {
     const old = before.exerciseNotes[id];
     if (old && JSON.stringify({ ...old, updatedAt: 0 }) === JSON.stringify({ ...n, updatedAt: 0 })) continue;
-    const body = exerciseNoteBody(n.note, n.links);
     const path = paths.get(id);
-    if (path) { const cur = readFile(path); if (cur != null) changes.push({ path, content: setBody(cur, body) }); continue; }
+    if (path) {
+      const cur = readFile(path);
+      if (cur == null || isSealed(cur)) continue; // locked, and not open here: its text isn't known, so nothing is written over it
+      // only the links changed: the rest of the note stays as it is written
+      changes.push({ path, content: setBody(cur, (old?.note ?? "") === (n.note ?? "") ? withLinks(splitFrontmatter(cur).body, n.links ?? []) : exerciseNoteBody(n.note, n.links)) });
+      continue;
+    }
+    const body = exerciseNoteBody(n.note, n.links);
     if (!body) continue;
     changes.push(newNoteFile(id, next, body));
   }
@@ -331,6 +337,6 @@ export function update(fn: (draft: AppState) => void) {
 }
 
 /** Replace the state wholesale (an import): written as given, `updatedAt` kept. */
-export function replaceState(s: unknown, _opts: { local?: boolean } = {}) {
+export function replaceState(s: unknown) {
   write(getState(), normalize(s), false);
 }

@@ -23,7 +23,7 @@ import { showToast } from "../lib/toast";
 import { setBodyOf } from "./actions";
 import { jobOf, runJob } from "./claudeJobs";
 import { summarise } from "./summary";
-import { getIndex, readFile, removeFiles, writeFile, writeFiles } from "./store";
+import { exists, getIndex, readFile, removeFiles, writeFile, writeFiles } from "./store";
 
 export const fetchJob = (path: string) => `fetchArticle:${path}`;
 
@@ -97,7 +97,7 @@ export function saveArticle(path: string, text: string, how: "claude" | "pasted"
   const before = readFile(path);
   const url = d?.resource?.url;
   if (!d || before == null || !url) return false;
-  const file = articlePathFor(path, d.fm.article);
+  const file = articlePathFor(path, d.fm.article, exists);
   const oldArticle = readFile(file);
   const content = articleFile(title || d.title, url, text);
   writeFiles([

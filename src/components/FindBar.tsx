@@ -4,7 +4,7 @@
    DocPage, so elsewhere ⌘F stays the browser's own. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { clearMarks, fallbackTerms, FIND_EVENT, findRanges, firstFromScreen, markRanges, openFind, revealRange, type FindRequest } from "../lib/find";
+import { clearMarks, fallbackTerms, FIND_EVENT, findRanges, firstFromScreen, markRanges, openFind, revealRange } from "../lib/find";
 import { readHash } from "../lib/route";
 import { IconChevronDown, IconClose, IconSearch } from "./Icons";
 
@@ -79,10 +79,9 @@ export function FindHost() {
   }, [show]);
 
   useEffect(() => {
-    const onReq = (e: Event) => {
-      const { q: want } = (e as CustomEvent<FindRequest>).detail ?? {};
+    const onReq = () => {
       // rendered at once and focused within the tap, or the iPhone won't bring up the keyboard
-      flushSync(() => { setOpen(true); if (want != null) setQ(want); });
+      flushSync(() => setOpen(true));
       input.current?.focus();
       input.current?.select();
     };

@@ -3,7 +3,7 @@
 import { resolve, topicIdOf } from "../../shared/index.ts";
 import { isPrivate, isSealed, newLockedName, withTitle } from "../../shared/private.ts";
 import {
-  addHighlight as addHl, FOLDER, kindOf, replaceHighlight, resourceOf, safeName, setBody, setFrontmatter, splitFrontmatter,
+  addHighlight as addHl, dirname, FOLDER, kindOf, replaceHighlight, resourceOf, safeName, setBody, setFrontmatter, splitFrontmatter,
   toggleStep as toggle, todayISO, uniquePath, type Highlight, type ResourceType, type Status,
 } from "../../shared/vault.ts";
 import { addToLog, endTimerIn, fmtAmount, fmtHours, goalText, habitOf, hoursSince, newHabitBody, parseLog, setLogEntry, stampOf, type Goal } from "../../shared/habits.ts";
@@ -17,7 +17,7 @@ import { confirmAsk } from "../lib/confirm";
 import { sketchesOnlyIn } from "./sketches";
 import { attachmentsOnlyIn, removeAttachments } from "./attachments";
 import { imagesOnlyIn, removeImageFiles } from "./images";
-import { exists, getIndex, readFile, removeFiles, renameFile, taken, writeFile } from "./store";
+import { exists, getIndex, readFile, removeFiles, renameFile, taken, writeFile, writeNamed } from "./store";
 import { moveCard } from "./cards";
 import { removePdf } from "./pdfs";
 import { pdfOf } from "../../shared/pdfs.ts";
@@ -96,9 +96,9 @@ export function retitle(path: string, title: string): string {
     if (!isSealed(c)) writeFile(path, withTitle(c, t)); // locked: the file name stays neutral
     return path;
   }
-  const folder = path.slice(0, path.lastIndexOf("/"));
+  const folder = dirname(path);
   const name = safeName(t);
-  const target = `${folder}/${name}.md`;
+  const target = `${folder ? folder + "/" : ""}${name}.md`;
   let next = path;
   if (target !== path) {
     next = target.toLowerCase() === path.toLowerCase() || !taken(target) ? target : uniquePath(folder, t, taken);
@@ -480,7 +480,7 @@ export interface TopicFields { name: string; icon?: string; color?: number; desc
 export function createTopic(parent: string | undefined, f: TopicFields): string {
   const folder = parent ? `${FOLDER.topics}/${parent}` : FOLDER.topics;
   const path = uniquePath(folder, f.name, taken);
-  writeFile(path, setFrontmatter("", { icon: f.icon, color: parent ? undefined : f.color, description: f.description }));
+  writeNamed(path, setFrontmatter("", { icon: f.icon, color: parent ? undefined : f.color, description: f.description }));
   return topicIdOf(path);
 }
 

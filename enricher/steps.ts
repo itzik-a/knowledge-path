@@ -3,8 +3,9 @@
    here touches Node or the DOM: `ctx` reads pages, keeps files and says what's taken. */
 import { isRsarchive } from "../shared/books.ts";
 import { buildIndex, parseDoc, type Doc } from "../shared/index.ts";
-import { basename, guessType, HUB, safeName, setBody, setFrontmatter, splitFrontmatter, uniquePath } from "../shared/vault.ts";
+import { basename, guessType, safeName, setBody, setFrontmatter, splitFrontmatter, uniquePath } from "../shared/vault.ts";
 import { fillRecipe } from "../shared/recipes.ts";
+import { articlePathFor } from "../shared/linkread.ts";
 import { NO_RECIPE_DATA } from "../shared/recipe-page.ts";
 import type { Imported } from "./recipe.ts";
 import { shortDescription, type Page } from "./extract.ts";
@@ -70,7 +71,7 @@ export async function enrich(ctx: EnrichCtx, max = MAX_PER_RUN): Promise<EnrichC
       }
       if (path !== d.path && ctx.inUse?.(d.path)) return;
       if (page.markdown && page.markdown.length > 400) {
-        articlePath = `${HUB}/articles/${basename(path)}.md`;
+        articlePath = articlePathFor(path, now.fm.article, (p) => files.has(p) || ctx.exists(p));
         await ctx.save(articlePath, `# ${title || basename(path)}\n\nSource: <${page.url}>\n\n${page.markdown}\n`);
       }
       if (path !== d.path) {
@@ -127,7 +128,7 @@ export async function enrich(ctx: EnrichCtx, max = MAX_PER_RUN): Promise<EnrichC
       const pageText = page.markdown && page.markdown.length > 400 ? page.markdown : page.text;
       let articlePath: string | undefined;
       if (!found && pageText && pageText.length > 100) {
-        articlePath = `${HUB}/articles/${basename(path)}.md`;
+        articlePath = articlePathFor(path, now.fm.article, (p) => files.has(p) || ctx.exists(p));
         await ctx.save(articlePath, `# ${title || basename(path)}\n\nSource: <${page.url}>\n\n${pageText}\n`);
       }
       const why = found ? undefined : articlePath ? NO_RECIPE_DATA : "nothing readable on the page";
