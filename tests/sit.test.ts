@@ -66,4 +66,39 @@ describe("a timed session", () => {
     expect(logged()).toEqual(["- 2026-12-25: 25 min", "- 2026-12-24: 5"]);
     expect(toasts).toEqual(["Meditate: 15 min logged · 25 min today"]);
   });
+
+  it("keeps counting past its end, and logs the extra time only when asked", async () => {
+    await open(null);
+    sit.startSit({ path: HABIT, title: "Meditate", minutes: 15, settleSec: 10, intervalMin: 5, volume: "soft" });
+    await vi.advanceTimersByTimeAsync(10_000 + 15 * 60_000 + 10_000);
+    expect(sit.extraMinutes(sit.getSit()!)).toBe(0);
+    sit.addExtra(); // nothing to add yet
+    await vi.advanceTimersByTimeAsync(7 * 60_000);
+    expect(logged()).toEqual(["- 2026-12-25: 25 min", "- 2026-12-24: 5"]); // only the 15 it was set to
+    expect(sit.extraMinutes(sit.getSit()!)).toBe(7);
+    sit.addExtra();
+    expect(logged()).toEqual(["- 2026-12-25: 32 min", "- 2026-12-24: 5"]);
+    expect(sit.getSit()).toMatchObject({ logged: 22, over: false });
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    sit.addExtra(); // once
+    expect(logged()).toEqual(["- 2026-12-25: 32 min", "- 2026-12-24: 5"]);
+  });
+
+  it("adds the extra time on the day it was logged, also after the app was opened again", async () => {
+    await open({ started: new Date(2026, 11, 24, 23, 35).getTime() }); // 20 min, to 23:55
+    expect(sit.sitExtra(sit.getSit())).toBeUndefined(); // eight hours ago: forgotten
+    vi.setSystemTime(new Date(2026, 11, 25, 0, 10));
+    sit.addExtra();
+    expect(logged()).toEqual(["- 2026-12-25: 10", "- 2026-12-24: 40 min"]);
+  });
+
+  it("ended by hand has nothing to add", async () => {
+    await open(null);
+    sit.startSit({ path: HABIT, title: "Meditate", minutes: 15, settleSec: 0, intervalMin: 0, volume: "soft" });
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    sit.endSit(true);
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    sit.addExtra();
+    expect(logged()).toEqual(["- 2026-12-25: 16 min", "- 2026-12-24: 5"]);
+  });
 });

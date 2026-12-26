@@ -1738,3 +1738,14 @@ Asked by the user, who asked what locking a note adds when the whole vault is en
 
 ### Milestone (235)
 235. **The fixes**: `keepLinks`, `writeNamed`, `withLinks`, `loanAddFrom`, `typedAmount`, `splitItems`, `nextBooking`, `src/lib/{format,media,status}.ts`; `tests/{rename,workout,finance-loan,finance-auto,finance-sync,epub-add,inbox,jobs,recipes,shopping,calc,expense,sketch,trips,linkread,editor,preview,reminders-sync,bulk,drills}.test.ts`.
+
+## 64. The session timer goes on past its end (2026-12-26)
+
+**Asked by the user**: keep the meditation timer going after the chosen time, so the whole time meditated can be logged; not by itself, with a button.
+
+- At the end bell the chosen minutes are logged, as before, so a session never depends on the button. The clock goes on: "+3:12 since the end", on the timer, its dock and the habit's row.
+- **Add 3 min · 23 in all** adds the extra to the same day, with Undo. **Keep 20 min** closes the timer. The minutes are the whole session rounded.
+- It counts for two hours; after that it was forgotten, and nothing is offered. No bells after the end one.
+
+### Milestone (236)
+236. **Built**: `sitExtra`, `extraMinutes`, `addExtra` in `src/state/sit.ts`; `tests/sit.test.ts`; audit screen `sh-sit-extra`.

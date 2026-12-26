@@ -1,14 +1,14 @@
 /* The session timer, full screen (sheet `{ kind: "sit", path }`, from a minutes habit's Timer card or its row):
    choose a length (or open-ended), settling time, bells along the way and the bell's volume; then a quiet screen
    with a ring filling up, pause, End (logs the minutes) and Stop without logging. The screen stays on while it
-   runs. Closing it doesn't stop the session: the dock shows it anywhere in the app. State: src/state/sit.ts. */
+   runs. After the end the clock goes on, with a button to add the extra minutes. Closing it doesn't stop the session: the dock shows it anywhere in the app. State: src/state/sit.ts. */
 import { useEffect, useRef, useState } from "react";
 import { fmtAmount } from "../../shared/habits.ts";
 import { todayISO } from "../../shared/vault.ts";
 import { primeBell, ringBell, unlockAudio, type BellVolume } from "../lib/bell";
 import { fmtLeft, medDate } from "../lib/dates";
 import { useWakeLock } from "../lib/wakelock";
-import { dismissSit, endSit, pauseSit, resumeSit, settleLeft, setSitPrefs, sitElapsed, sitLeft, startSit, useSit, useSitPrefs, type Sit } from "../state/sit";
+import { addExtra, dismissSit, endSit, extraMinutes, pauseSit, resumeSit, settleLeft, setSitPrefs, sitElapsed, sitExtra, sitLeft, startSit, useSit, useSitPrefs, type Sit } from "../state/sit";
 import { useIndex } from "../state/store";
 import { useNow } from "./habits";
 import { IconCheck, IconClose, IconPause, IconPlay, IconStop } from "./Icons";
@@ -22,20 +22,22 @@ export function SitMode({ path, onClose }: { path: string; onClose: () => void }
   useEffect(() => { dlg.current?.showModal(); }, []);
   const close = () => dlg.current?.close();
   const running = !!sit && sit.doneAt == null;
-  const awake = useWakeLock(running);
+  const now = useNow(sit?.over ? 1000 : 0).getTime();
+  const extra = sitExtra(sit, now);
+  const awake = useWakeLock(running || extra !== undefined);
   const ix = useIndex();
   const title = sit?.title ?? ix.docs.get(path)?.title ?? "Timer";
 
   return (
     <dialog ref={dlg} className="cook-dlg sit-dlg" aria-label={`${title}: timer`} onClose={onClose}>
       <header className="cook-bar">
-        <button type="button" className="icon-btn" onClick={close} aria-label={running ? "Hide the timer (it keeps running)" : "Close"}><IconClose /></button>
+        <button type="button" className="icon-btn" onClick={close} aria-label={running || extra !== undefined ? "Hide the timer (it keeps running)" : "Close"}><IconClose /></button>
         <h2 className="cook-title" dir="auto">{title}</h2>
-        <span className="muted small cook-awake" aria-live="polite">{running && awake ? "Screen stays on" : ""}</span>
+        <span className="muted small cook-awake" aria-live="polite">{awake ? "Screen stays on" : ""}</span>
       </header>
       <div className="sit-body">
         {!sit ? <Setup path={path} title={title} />
-          : sit.doneAt != null ? <Done sit={sit} onClose={() => { dismissSit(); close(); }} />
+          : sit.doneAt != null ? <Done sit={sit} extra={extra} more={extraMinutes(sit, now)} onClose={() => { dismissSit(); close(); }} />
           : <Running sit={sit} onDiscard={() => { endSit(false); close(); }} />}
       </div>
     </dialog>
@@ -100,7 +102,7 @@ function Setup({ path, title }: { path: string; title: string }) {
       <button type="button" className="btn primary sit-start" disabled={!ok} onClick={start}>
         <IconPlay width={18} height={18} /> Start{minutes ? ` · ${minutes} min` : ""}
       </button>
-      <p className="muted small">The screen stays on while the timer runs; a web app can't ring once it's closed or the phone is locked. The minutes go in the log when it ends.</p>
+      <p className="muted small">The screen stays on while the timer runs; a web app can't ring once it's closed or the phone is locked. The minutes go in the log when it ends; sit on past the end and you can add the rest.</p>
     </div>
   );
 }
@@ -148,7 +150,8 @@ function Running({ sit, onDiscard }: { sit: Sit; onDiscard: () => void }) {
 
 // ── after ─────────────────────────────────────────────────────
 
-function Done({ sit, onClose }: { sit: Sit; onClose: () => void }) {
+/** `extra`: the time since the end, still counting (undefined: nothing to add); `more`: the minutes it would add. */
+function Done({ sit, extra, more, onClose }: { sit: Sit; extra?: number; more: number; onClose: () => void }) {
   const d = useIndex().docs.get(sit.path);
   const day = todayISO(new Date(sit.doneAt!)); // yesterday's, when it ended with the app closed
   const inAll = d?.log?.find((e) => e.date === day)?.amount;
@@ -158,7 +161,13 @@ function Done({ sit, onClose }: { sit: Sit; onClose: () => void }) {
       <span className="cook-done-mark" aria-hidden="true"><IconCheck width={34} height={34} /></span>
       <h3>{sit.logged ? `${sit.logged} min logged` : "Under a minute: not logged"}</h3>
       {sit.logged ? inAll != null && inAll !== sit.logged && <p className="muted">{fmtAmount(inAll)} {unit} {day === todayISO() ? "today" : `on ${medDate(day)}`} in all.</p> : null}
-      <button type="button" className="btn primary" autoFocus onClick={onClose}>Close</button>
+      {extra !== undefined && (
+        <div className="sit-extra">
+          <p><b>+{fmtLeft(extra)}</b> <span className="muted small">since the end, still counting</span></p>
+          <button type="button" className="btn primary" disabled={!more} onClick={addExtra}>{more ? `Add ${more} min · ${(sit.logged ?? 0) + more} in all` : "Add the extra time"}</button>
+        </div>
+      )}
+      <button type="button" className={`btn ${extra !== undefined ? "ghost" : "primary"}`} autoFocus onClick={onClose}>{extra !== undefined ? `Keep ${sit.logged} min` : "Close"}</button>
     </div>
   );
 }
@@ -166,10 +175,11 @@ function Done({ sit, onClose }: { sit: Sit; onClose: () => void }) {
 /** A session running while the timer screen is closed (anywhere in the app): tap to open it. */
 export function SitDock({ onOpen }: { onOpen: (path: string) => void }) {
   const sit = useSit();
-  const now = useNow(sit && sit.doneAt == null && sit.paused == null ? 1000 : 0).getTime();
+  const now = useNow(sit && (sit.over || (sit.doneAt == null && sit.paused == null)) ? 1000 : 0).getTime();
   if (!sit) return null;
   const settling = settleLeft(sit, now);
-  const t = sit.doneAt != null ? "Done" : sit.paused != null ? "Paused" : settling > 0 ? fmtLeft(settling) : fmtLeft(sit.total ? sitLeft(sit, now) : sitElapsed(sit, now));
+  const extra = sitExtra(sit, now);
+  const t = extra !== undefined ? `+${fmtLeft(extra)}` : sit.doneAt != null ? "Done" : sit.paused != null ? "Paused" : settling > 0 ? fmtLeft(settling) : fmtLeft(sit.total ? sitLeft(sit, now) : sitElapsed(sit, now));
   return (
     <button type="button" className="timer-dock" onClick={() => { unlockAudio(); primeBell(); onOpen(sit.path); }} aria-label={`${sit.title}: ${t}. Open the timer`}>
       <span className="timer-time">{t}</span>

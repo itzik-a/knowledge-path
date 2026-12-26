@@ -1,7 +1,8 @@
 /* The session timer for habits counted in minutes (meditation, practice, reading): one session at a time, kept
    in localStorage on this device so it survives closing the timer or reloading the app. Optional settling time
    first, a bell at the start, bells along the way, one at the end; the minutes go in the habit's log (added to
-   the day's, so two sessions add up). Open-ended sessions count up until ended. The clock here runs whether the
+   the day's, so two sessions add up). Open-ended sessions count up until ended. After the end of a chosen length the
+   clock goes on, and the time sat past it can be added with a button; it's never logged by itself. The clock here runs whether the
    timer screen is open or not; a Home Screen app can't ring while closed, so the screen is kept on there. */
 import { useSyncExternalStore } from "react";
 import { todayISO } from "../../shared/vault.ts";
@@ -29,8 +30,10 @@ export interface Sit {
   lastBell: number;
   /** when it ended */
   doneAt?: number;
-  /** minutes logged when it ended (0: nothing logged) */
+  /** minutes logged when it ended (0: nothing logged), with the extra ones once they're added */
   logged?: number;
+  /** it reached its length (not ended by hand), so the time since then can still be added */
+  over?: boolean;
 }
 
 const KEY = "knowledgePath.sit";
@@ -61,6 +64,17 @@ export const settleLeft = (s: Sit, now = Date.now()) => Math.max(0, s.settle - r
 export const sitLeft = (s: Sit, now = Date.now()) => (s.total ? Math.max(0, s.total - sitElapsed(s, now)) : 0);
 /** Whole minutes sat (rounded), what gets logged. */
 export const sitMinutes = (s: Sit, now = Date.now()) => Math.round(sitElapsed(s, now) / 60_000);
+
+/** How long past its end a session still counts: a timer forgotten for longer offers nothing. */
+export const EXTRA_MAX = 2 * 3600_000;
+/** Time since a session reached its length, ms; undefined when there's nothing to add (ended by hand, added, forgotten). */
+export function sitExtra(s: Sit | null, now = Date.now()): number | undefined {
+  if (!s?.over || s.doneAt == null) return undefined;
+  const ms = Math.max(0, now - s.doneAt);
+  return ms <= EXTRA_MAX ? ms : undefined;
+}
+/** The minutes the extra time would add: the whole session rounded, less what's logged. */
+export const extraMinutes = (s: Sit, now = Date.now()) => Math.max(0, Math.round((s.total + (sitExtra(s, now) ?? 0)) / 60_000) - (s.logged ?? 0));
 
 export function startSit(o: { path: string; title: string; minutes: number; settleSec: number; intervalMin: number; volume: BellVolume }) {
   unlockAudio();
@@ -97,6 +111,15 @@ export function endSit(keep: boolean) {
   set({ ...sit, doneAt, logged: minutes >= 1 ? minutes : 0 });
 }
 
+/** Add the time sat past the end, on the session's day; the clock stops there. */
+export function addExtra() {
+  if (!sit || sitExtra(sit) === undefined) return;
+  const more = extraMinutes(sit);
+  if (more < 1) return;
+  log(sit, sit.doneAt!, more);
+  set({ ...sit, over: false, logged: (sit.logged ?? 0) + more });
+}
+
 /** Clear an ended (or discarded) session. */
 export function dismissSit() {
   playThroughSilentSwitch(false);
@@ -120,7 +143,7 @@ function check() {
     const minutes = Math.round(s.total / 60_000);
     const doneAt = s.started + s.pausedMs + s.settle + s.total;
     if (minutes >= 1) log(s, doneAt, minutes);
-    set({ ...s, lastBell: s.total, doneAt, logged: minutes });
+    set({ ...s, lastBell: s.total, doneAt, logged: minutes, over: true });
     return;
   }
   // the latest bell that's due: the start (0), or one along the way

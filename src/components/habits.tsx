@@ -9,7 +9,7 @@ import { todayISO } from "../../shared/vault.ts";
 import { fmtLeft, longDate, medDate, parseISO, shortDate } from "../lib/dates";
 import { docHref } from "../lib/route";
 import { openSheet } from "../lib/sheets";
-import { settleLeft, sitElapsed, sitLeft, useSit } from "../state/sit";
+import { settleLeft, sitElapsed, sitExtra, sitLeft, useSit } from "../state/sit";
 import { discardTimer, endTimer, logHabit, setTimerStart, unlogHabit } from "../state/actions";
 import { IconCheck, IconClose, IconEdit, IconPlay, IconStop, IconTrash } from "./Icons";
 
@@ -464,11 +464,12 @@ function LogDayForm({ d, onDone }: { d: Doc; onDone: () => void }) {
 function useSession(d: Doc) {
   const sit = useSit();
   const mine = sit?.path === d.path ? sit : null;
-  const now = useNow(mine && mine.doneAt == null && mine.paused == null ? 1000 : 0).getTime();
+  const now = useNow(mine && (mine.over || (mine.doneAt == null && mine.paused == null)) ? 1000 : 0).getTime();
   if (!mine) return null;
   const settling = settleLeft(mine, now);
   const el = sitElapsed(mine, now);
-  const time = mine.doneAt != null ? "Done" : mine.paused != null ? "Paused" : settling > 0 ? fmtLeft(settling) : fmtLeft(mine.total ? sitLeft(mine, now) : el);
+  const extra = sitExtra(mine, now);
+  const time = extra !== undefined ? `+${fmtLeft(extra)}` : mine.doneAt != null ? "Done" : mine.paused != null ? "Paused" : settling > 0 ? fmtLeft(settling) : fmtLeft(mine.total ? sitLeft(mine, now) : el);
   return { time, p: mine.total ? Math.min(1, el / mine.total) : 0, open: mine.total === 0 };
 }
 

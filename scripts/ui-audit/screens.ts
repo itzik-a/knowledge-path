@@ -1890,6 +1890,20 @@ export const SCREENS: Screen[] = [
     if (added.length !== 1 || !added[0].includes(day)) c.fail(`It should be logged on ${day}: ${added.join(" | ") || "nothing new in the log"}`);
     await sheet({ kind: "sit", path: "Habits/Meditation.md" })(c); await sleep(400);
   } },
+  { id: "sh-sit-extra", name: "A session past its end, the extra time added", hash: doc("Habits/Meditation.md"), steps: async (c) => {
+    const amount = () => c.p.eval<number>(`Number(/^- \\d{4}-\\d\\d-\\d\\d: (\\d+)/m.exec(__audit.read("Habits/Meditation.md") ?? "")?.[1] ?? 0)`);
+    await c.p.eval(`localStorage.setItem("knowledgePath.sit", JSON.stringify({ path: "Habits/Meditation.md", title: "Meditation", total: 20 * 60_000, settle: 0, interval: 0, volume: "medium", started: Date.now() - 23 * 60_000, pausedMs: 0, lastBell: 0 }))`);
+    await c.p.eval(`location.reload()`).catch(() => {}); await sleep(1500);
+    await c.p.waitFor("window.__audit && __audit.ready()"); await sleep(1500);
+    const was = await amount();
+    await sheet({ kind: "sit", path: "Habits/Meditation.md" })(c); await sleep(400);
+    await c.p.tapText("Add 3 min", "dialog[open]"); await sleep(300);
+    if (await amount() !== was + 3) c.fail(`3 min should be added to ${was}: ${await amount()}`);
+    await c.p.eval(`localStorage.setItem("knowledgePath.sit", JSON.stringify({ ...JSON.parse(localStorage.getItem("knowledgePath.sit")), over: true, logged: 20 }))`);
+    await c.p.eval(`location.reload()`).catch(() => {}); await sleep(1500);
+    await c.p.waitFor("window.__audit && __audit.ready()"); await sleep(1000);
+    await sheet({ kind: "sit", path: "Habits/Meditation.md" })(c); await sleep(400);
+  } },
   { id: "sh-person", name: "A person's details", hash: doc("People/Matthew Walker.md"), steps: sheet({ kind: "person", path: "People/Matthew Walker.md" }) },
   { id: "sh-period", name: "Period", hash: doc("Resources/Citizens.md"), steps: sheet({ kind: "period", path: "Resources/Citizens.md" }) },
   { id: "link-period", name: "A saved link with a period", hash: doc("Resources/Citizens.md") },

@@ -1939,6 +1939,9 @@ html.listening .main { padding-bottom: calc(var(--tabbar-h) + 96px + env(safe-ar
 .sit-end { min-height: 56px; padding: 10px 26px; font-size: 1.05rem; }
 .sit-done { align-content: center; justify-items: center; text-align: center; }
 .sit-done .btn { justify-self: center; min-width: 140px; justify-content: center; }
+.sit-extra { display: grid; justify-items: center; gap: 14px; margin-top: 10px; }
+.sit-extra b { display: block; font-family: var(--font-display); font-weight: 600; font-size: 2.4rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.sit-extra .btn { min-width: 220px; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .sit-dial .ring-fill { transition: none; } }
 
 /* Theme picker in settings (components/ThemePicker.tsx) */
