@@ -166,17 +166,34 @@ export function evaluate(src: string): { value: number; ops: number; pct?: boole
 }
 
 /** Things that look like sums but aren't: dates, a year and month ("2024-12"), a span of years ("1939–1945"), phone
-    numbers, version numbers. */
+    numbers, ISBNs, version numbers. Only shapes that really are one: "20000-11000-4800" and "1000-50-20" are sums. With
+    spaces around the signs it's always a sum. */
 const yearSpan = (s: string) => {
   const m = /^((?:1\d|20)\d{2})[-–]((?:1\d|20)\d{2})$/.exec(s);
   return !!m && Number(m[2]) > Number(m[1]);
 };
-const NOT_SUMS = [/^\d{4}[-–]\d{1,2}[-–]\d{1,2}$/, /^(?:19|20)\d{2}[-–](?:0[1-9]|1[0-2])$/, /^\d{1,2}[/.]\d{1,2}[/.]\d{2,4}$/, /^0\d+-\d+$/, /^\d+(-\d+){2,}$/, /^\d+\.\d+\.\d+/];
+/** A day and a month, either way round. */
+const dayMonth = (a: number, b: number) => a >= 1 && b >= 1 && Math.min(a, b) <= 12 && Math.max(a, b) <= 31;
+const isDate = (s: string) => {
+  const ymd = /^(?:19|20)\d{2}[-–](\d{1,2})[-–](\d{1,2})$/.exec(s);
+  if (ymd) return Number(ymd[1]) <= 12 && dayMonth(Number(ymd[1]), Number(ymd[2]));
+  // a two-digit year only with / or .: "50-20-10" and "20-5-10" are sums
+  const dmy = /^(\d{1,2})[/.](\d{1,2})[/.]\d{2,4}$/.exec(s) ?? /^(\d{1,2})[-–](\d{1,2})[-–](?:19|20)\d{2}$/.exec(s);
+  return !!dmy && dayMonth(Number(dmy[1]), Number(dmy[2]));
+};
+const NOT_SUMS = [
+  /^(?:19|20)\d{2}[-–](?:0[1-9]|1[0-2])$/, // 2024-12
+  /^0\d+(?:-\d+)+$/, // 054-1234567, 054-123-4567
+  /^(?:\d{1,3}-)?\d{2,3}-\d{3}-\d{4}$/, // 212-555-0123, 972-54-123-4567
+  /^\d{1,3}-\d{1,2}-\d{7}$/, // 972-54-1234567
+  /^97[89](?:-\d+){3}-\d$/, // an ISBN
+  /^\d+\.\d+\.\d+/, // 1.2.3
+];
 
 /** "12.5 * 3" → 37.5. Needs at least one operation, and something other than letters. */
 export function calcAnswer(q: string): Answer | null {
   const s = q.trim().replace(/=\s*$/, "").trim();
-  if (!s || !/\d|π|pi\b/i.test(s) || NOT_SUMS.some((r) => r.test(s)) || yearSpan(s)) return null;
+  if (!s || !/\d|π|pi\b/i.test(s) || NOT_SUMS.some((r) => r.test(s)) || isDate(s) || yearSpan(s)) return null;
   const r = evaluate(s);
   if (!r || r.ops === 0 || !Number.isFinite(r.value)) return null;
   const shown = s.replace(/\*\*/g, "^").replace(/\*/g, " × ").replace(/\//g, " ÷ ").replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")");

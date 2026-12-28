@@ -81,6 +81,21 @@ describe("the calculator", () => {
     expect(calc("2000-1500")).toBe("500");
     expect(calc("2024 - 12")).toBe("2012");
   });
+  it("keeps calculating when more is taken away", () => {
+    expect(calc("20000-11000-4800")).toBe("4200");
+    for (const [q, r] of [["20000-11000-4", "8996"], ["20000-11000-48", "8952"], ["20000-11000-480", "8520"]]) expect(calc(q)).toBe(r);
+    expect(calc("20000-11000-4800-1200-300")).toBe("2700");
+    expect(calc("5000-3000-2500")).toBe("-500");
+    expect(calc("1000-50-20")).toBe("930");
+    expect(calc("2000-50-20")).toBe("1930");
+    expect(calc("50-20-10")).toBe("20");
+    expect(calc("90/3/10")).toBe("3");
+    expect(calc("2000 - 10 - 20")).toBe("1970");
+  });
+  it("still knows longer dates, phone numbers and ISBNs", () => {
+    for (const q of ["28-12-2026", "12-28-2026", "2026-1-5", "28.12.26", "054-123-4567", "03-123-4567", "212-555-0123",
+      "1-800-555-0123", "972-54-1234567", "972-54-123-4567", "978-0-14-044913-6"]) expect(calcAnswer(q), q).toBeNull();
+  });
   it("counts operations", () => {
     expect(evaluate("5")?.ops).toBe(0);
     expect(evaluate("5+1")?.ops).toBe(1);
