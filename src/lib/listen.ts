@@ -9,7 +9,7 @@
    Pausing cancels the speech and starts the paragraph's piece again on resume: speechSynthesis.pause() is unreliable. */
 import { useSyncExternalStore } from "react";
 import { bodyBlocks, speechChunks, speechLang, speechText, type SpeechLang } from "../../shared/speech.ts";
-import { clearClips, forgetClips, googleOn, playCloud, prefetchCloud, setCloudRate, stopCloud } from "./cloudTts";
+import { clearClips, forgetClips, googleKey, googleOn, playCloud, prefetchCloud, setCloudRate, stopCloud, unlockCloud } from "./cloudTts";
 import { showToast } from "./toast";
 
 /** `lines`: in a note read from its text (the editor), the lines it's on (0-based, inclusive). */
@@ -160,6 +160,7 @@ function speak() {
   const my = ++gen;
   if (s.speaking || s.pending) s.cancel();
   stopCloud();
+  if (googleKey()) unlockCloud(); // the device's voice now, Google's if it's switched on while reading
   const block = state.blocks[state.i];
   if (!block) return finish();
   const pieces = piecesOf(block.text);

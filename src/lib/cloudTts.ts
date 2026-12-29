@@ -7,8 +7,8 @@
      (db "knowledgePath-tts", not synced), so a paragraph is synthesised once per voice; they're kept with their words, so
      locking a note forgets the ones made of it, and locking the device all of them. The characters sent each month are
      tallied per device (`knowledgePath.googleChars`).
-   - Clips play through one <audio> element that the first tap or key press unlocks (iOS and Safari let it play later,
-     after the clip has been fetched). Any failure (offline, a bad key, play refused) is the caller's to fall back on. */
+   - Clips play through one <audio> element that the tap asking for speech unlocks (iOS and Safari let it play later,
+     after the clip has been fetched; `unlockCloud`). Any failure (offline, a bad key, play refused) is the caller's to fall back on. */
 import { useSyncExternalStore } from "react";
 import { openDB, type IDBPDatabase } from "idb";
 import { getSecret, setSecret } from "./secrets";
@@ -207,14 +207,16 @@ export function prefetchCloud(text: string, tag: string) {
 const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
 let audio: HTMLAudioElement | undefined;
 const getAudio = () => (audio ??= new Audio());
-/** iOS and Safari let an <audio> element play later on its own once it has played inside a tap or key press. */
-if (typeof document !== "undefined" && typeof Audio !== "undefined") {
-  const unlock = () => {
-    const a = getAudio();
-    if (!a.src) { a.src = SILENT; void a.play().catch(() => {}); }
-    for (const t of ["touchend", "click", "keydown"]) document.removeEventListener(t, unlock, true);
-  };
-  for (const t of ["touchend", "click", "keydown"]) document.addEventListener(t, unlock, { capture: true });
+let unlocked = false;
+/** iOS and Safari let an <audio> element play later on its own once it has played inside a tap or key press: a moment of
+    silence, in the tap that asks for speech and never before one. Any play, even of silence, takes the iPhone's sound
+    from what's playing in another app, so opening the app mustn't (until 2026-12-29 its first tap stopped YouTube). */
+export function unlockCloud() {
+  if (unlocked || typeof Audio === "undefined" || navigator.userActivation?.isActive === false) return;
+  unlocked = true;
+  const a = getAudio();
+  a.src = SILENT;
+  void a.play().catch(() => {});
 }
 
 let playing = 0;
@@ -224,6 +226,7 @@ let playing = 0;
 export async function playCloud(text: string, tag: string, rate: number): Promise<boolean> {
   const mine = ++playing;
   getAudio().pause();
+  unlockCloud(); // before anything is waited for, so still in the tap
   const mp3 = await synth(text, tag, await voiceFor(tag));
   if (mine !== playing) return false;
   const a = getAudio();
@@ -243,7 +246,10 @@ export async function playCloud(text: string, tag: string, rate: number): Promis
     a.src = url;
     a.playbackRate = rate;
     a.preservesPitch = true;
-    a.play().catch((e: unknown) => finish(() => (mine === playing ? reject(e instanceof Error ? e : new Error("Play was refused")) : resolve(false))));
+    a.play().catch((e: unknown) => {
+      if (e instanceof Error && e.name === "NotAllowedError") unlocked = false; // the next tap tries again
+      finish(() => (mine === playing ? reject(e instanceof Error ? e : new Error("Play was refused")) : resolve(false)));
+    });
   });
 }
 

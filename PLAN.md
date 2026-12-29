@@ -1760,3 +1760,13 @@ Asked by the user, who asked what locking a note adds when the whole vault is en
 
 ### Milestone (237)
 237. **Built**: `habitsOf`, `setHabitOrder`, `moveHabitInOrder` in `src/state/settings.ts`; `HabitOrder` in `views/Habits.tsx`; `tests/habit-order.test.ts`; audit screen `habits-order`.
+
+## 66. Opening the hub no longer stops YouTube (2026-12-29)
+
+**Reported by the user**: on the iPhone, opening the hub while listening to YouTube stops the video.
+
+- The first tap anywhere played a moment of silence, to get iOS ready for Google voices (§29), whether they were on or not. iOS takes any play as this app's sound and stops the other app's.
+- Now only a tap that asks for speech does it (Listen, Say it, a voice sample). Those still stop YouTube, as they should.
+
+### Milestone (238)
+238. **The fix**: `unlockCloud` in `src/lib/cloudTts.ts`; `tests/audio-unlock.test.ts`.
