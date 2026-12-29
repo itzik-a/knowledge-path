@@ -1,6 +1,7 @@
 /* App settings for every device, synced as app data in `.hub/settings.json` (one key a line, so two devices' changes merge).
    Only values that differ from the default are written. Keys: `accent` (src/state/appearance.ts), `sinkChecked`
    (false: ticked tasks stay where they are), `home` ({ order, hidden }: Home's cards, src/views/Home.tsx) and
+   `habitOrder` (the habits' paths in my order; none = by name) and
    `claudeModels` ({ explain?, recipe?, ... }: the model each Claude feature uses, src/lib/claude.ts) and
    `sketchPaper` ({ kind, gap }: the paper a new sketch starts on; none = plain) and `sketchColors` (pinned ink
    colours in the drawing sheet, "#rrggbb", at most 6) and `reminders` ({ cardsAt: "09:00", cardsMin: 1 }: when
@@ -10,7 +11,7 @@
 import { ENGINES, engineById } from "../../shared/launch.ts";
 import { useSyncExternalStore } from "react";
 import { showToast } from "../lib/toast";
-import type { Index } from "../../shared/index.ts";
+import type { Doc, Index } from "../../shared/index.ts";
 import { toPaper, type Paper } from "../../shared/sketch.ts";
 import { readFile, subscribe, writeFile } from "./store";
 
@@ -72,6 +73,31 @@ export function unpinSketchColor(c: string) {
   changeSetting("sketchColors", list.length ? list : undefined, "Unpinned the colour");
 }
 
+// my order of the habits (#habits → Reorder), also on Home
+const habitOrderOf = (s = readSettings()) => (Array.isArray(s.habitOrder) ? s.habitOrder.filter((x): x is string => typeof x === "string") : []);
+const byName = (a: Doc, b: Doc) => a.title.localeCompare(b.title);
+
+/** Every habit, archived ones too, in my order; by name until there is one, and ones added since go last. */
+export function habitsOf(ix: Index): Doc[] {
+  const at = new Map(habitOrderOf().map((p, i) => [p, i]));
+  const place = (d: Doc) => at.get(d.path) ?? at.size;
+  return [...ix.docs.values()].filter((d) => d.kind === "habit").sort((a, b) => place(a) - place(b) || byName(a, b));
+}
+/** A new order for the habits listed (from dragging on #habits); the others, archived, keep their places. No toast:
+    dragging again undoes it. */
+export function setHabitOrder(paths: string[], ix: Index) {
+  const all = habitsOf(ix);
+  const next = [...paths];
+  const order = all.map((d) => (paths.includes(d.path) ? next.shift()! : d.path));
+  const plain = order.join("\n") === [...all].sort(byName).map((d) => d.path).join("\n");
+  writeSetting("habitOrder", plain ? undefined : order);
+}
+/** A renamed habit keeps its place. */
+export function moveHabitInOrder(from: string, to: string) {
+  const order = habitOrderOf();
+  if (from !== to && order.includes(from)) writeSetting("habitOrder", order.map((p) => (p === from ? to : p)));
+}
+
 // Home's cards
 export const HOME_CARDS: HomeCardInfo[] = [
   { id: "pinned", name: "Pinned" },
@@ -95,11 +121,10 @@ export const HOME_CARDS: HomeCardInfo[] = [
 export type HomeCardInfo = { id: string; name: string };
 export type HomeLayout = { order: string[]; hidden: string[] };
 
-/** Every card Home can show: the fixed ones, and after Habits one per habit with its own card (`card: true`),
+/** Every card Home can show: the fixed ones, and after Habits one per habit with its own card (`card: true`), in the habits' order,
    id `habit:<path>` (renaming the habit puts its card back in that default place). */
 export function homeCards(ix: Index): HomeCardInfo[] {
-  const own = [...ix.docs.values()].filter((d) => d.kind === "habit" && d.habit?.card && !d.habit.archived)
-    .sort((a, b) => a.title.localeCompare(b.title))
+  const own = habitsOf(ix).filter((d) => d.habit?.card && !d.habit.archived)
     .map((d) => ({ id: `habit:${d.path}`, name: d.title }));
   const at = HOME_CARDS.findIndex((c) => c.id === "habits") + 1;
   return [...HOME_CARDS.slice(0, at), ...own, ...HOME_CARDS.slice(at)];

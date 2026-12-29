@@ -8,7 +8,7 @@ import {
 } from "../../shared/vault.ts";
 import { addToLog, endTimerIn, fmtAmount, fmtHours, goalText, habitOf, hoursSince, newHabitBody, parseLog, setLogEntry, stampOf, type Goal } from "../../shared/habits.ts";
 import { recipeBody, setCooked } from "../../shared/recipes.ts";
-import { sinkCheckedOn } from "./settings";
+import { moveHabitInOrder, sinkCheckedOn } from "./settings";
 import { addItems, clearDone, parseShopping, SHOPPING_PATH, type NewItem } from "../../shared/shopping.ts";
 import { medDate } from "../lib/dates";
 import { showToast } from "../lib/toast";
@@ -102,7 +102,7 @@ export function retitle(path: string, title: string): string {
   let next = path;
   if (target !== path) {
     next = target.toLowerCase() === path.toLowerCase() || !taken(target) ? target : uniquePath(folder, t, taken);
-    renameFile(path, next);
+    if (renameFile(path, next) && kindOf(path) === "habit") moveHabitInOrder(path, next);
   }
   patch(next, { title: name !== t ? t : undefined, provisional: undefined });
   return next;

@@ -1436,6 +1436,10 @@ button.back { border: 0; background: none; color: var(--accent); font-size: 1rem
 .habit-main { display: flex; align-items: flex-start; gap: 12px; flex: 1; min-width: 0; padding: 11px 0; color: var(--ink); min-height: 56px; }
 .habit-main:active { opacity: .7; }
 .habit-item .amount-form { margin: 0 0 12px 56px; }
+/* #habits → Reorder: a row per habit with a handle */
+.habit-order .habit-row { min-height: 60px; background: var(--surface); }
+.habit-order .grip { background: transparent; color: var(--muted); cursor: grab; touch-action: none; }
+.habit-order .lifted { box-shadow: var(--shadow-lg); border-radius: 10px; }
 /* a habit's check (PLAN.md §39): a 30px soft grey disc with no outline in a 44px tap target, filled with the accent
    once done (it was a 44px ringed circle) */
 .habit-check {

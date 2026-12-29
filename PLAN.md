@@ -1749,3 +1749,14 @@ Asked by the user, who asked what locking a note adds when the whole vault is en
 
 ### Milestone (236)
 236. **Built**: `sitExtra`, `extraMinutes`, `addExtra` in `src/state/sit.ts`; `tests/sit.test.ts`; audit screen `sh-sit-extra`.
+
+## 65. Habits in my own order (2026-12-29)
+
+**Asked by the user**: make the habits reorderable, with the order showing on Home.
+
+- **Reorder** on the Habits page shows a handle on each habit; drag (or ↑ ↓), then Done. The same on every device.
+- Home's Habits card follows it, and so do the habits with their own card, unless Home's cards were put in order in Vault & settings → Home.
+- By name until an order is chosen; a new habit goes last; a renamed or archived one keeps its place.
+
+### Milestone (237)
+237. **Built**: `habitsOf`, `setHabitOrder`, `moveHabitInOrder` in `src/state/settings.ts`; `HabitOrder` in `views/Habits.tsx`; `tests/habit-order.test.ts`; audit screen `habits-order`.

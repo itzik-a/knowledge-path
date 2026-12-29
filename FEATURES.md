@@ -150,7 +150,7 @@ A personal knowledge hub that runs as an installable web app on the MacBook, iPh
 
 ## 11. Habits and timers
 
-- **Habits**: daily, N times a week, or whenever; with an optional amount and unit; streaks, this week, the last 30 days, a heatmap and a log. Each has a line icon (meditation, reading, a pill, a walk…), and the checks are soft grey discs that turn red once done.
+- **Habits**: daily, N times a week, or whenever; with an optional amount and unit; streaks, this week, the last 30 days, a heatmap and a log. Each has a line icon (meditation, reading, a pill, a walk…), and the checks are soft grey discs that turn red once done. **Reorder** (the handle at the top of the Habits page) drags them into your order, on every device; Home shows them in it.
 - **Timed habits** (e.g. a fast): Start asks for a length (12–48 h, other, open-ended; now or earlier), a ring shows progress, End logs the hours.
 - **Meditation-style session timer** for habits counted in minutes: full-screen, settling time, singing-bowl bells (they ring even with the iPhone's silent switch on), pause, end and log; the screen stays on and sessions add up through the day. One that ends while the app is closed is logged on its own day. After the end bell it goes on counting, and a button adds the extra minutes.
 - A habit can have **its own card on Home**.

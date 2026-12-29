@@ -3,7 +3,7 @@ import { IconBack, IconCheck, IconGrip, IconPlus } from "../components/Icons";
 import { Menu, Seg } from "../components/ui";
 import { displayDays, dayName, liveRoutines, liveWorkout, rotationNext, routineSummary, weekday } from "../lib/routine";
 import { showToast } from "../lib/toast";
-import { useDragSort } from "../lib/useDragSort";
+import { useDragSort } from "../../lib/useDragSort";
 import { liveWorkouts } from "../state/actions";
 import {
   addToRotation, createRoutine, deleteRoutine, duplicateRoutine, moveInRotation, moveRoutine, removeFromRotation, renameRoutine,

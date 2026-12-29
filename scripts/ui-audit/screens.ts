@@ -489,6 +489,23 @@ export const SCREENS: Screen[] = [
   { id: "people", name: "People", hash: "#people", bottom: true },
   { id: "people-timeline", name: "People → Timeline", hash: "#people", steps: async ({ p, fail }) => { if (!(await p.tapText("Timeline"))) fail("No Timeline switch on People"); await sleep(500); } },
   { id: "habits", name: "Habits", hash: "#habits", bottom: true },
+  { id: "habits-order", name: "Habits being reordered, and Home following", hash: "#habits", steps: async ({ p, fail }) => {
+    await p.eval(`document.querySelector('button[aria-label="Reorder habits"]')?.click()`);
+    await sleep(300);
+    const names = (sel: string) => p.eval<string[]>(`[...document.querySelectorAll('${sel} .item-title')].map((x) => x.textContent)`);
+    const before = await names(".habit-order");
+    const [a, b] = await p.eval<[number, number][]>(`[...document.querySelectorAll(".habit-order .grip")].slice(1, 3).map((x) => { const r = x.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })`);
+    if (!a || !b) return fail("No handles to reorder the habits by");
+    await p.drag([a, [a[0], a[1] + 20], [b[0], b[1] + 10]]);
+    await sleep(400);
+    const after = await names(".habit-order");
+    if (after.join() !== [before[0], before[2], before[1], ...before.slice(3)].join()) fail(`Dragging the second habit below the third gave ${after.join(", ")}`);
+    await p.eval(`location.hash = "#home"`); await sleep(500);
+    const home = await names(".habit-list");
+    if (home.length < 3 || home.join() !== after.filter((x) => home.includes(x)).join()) fail(`Home's habits aren't in the order chosen: ${home.join(", ")}`);
+    await p.eval(`location.hash = "#habits"`); await sleep(400);
+    await p.eval(`document.querySelector('button[aria-label="Reorder habits"]')?.click()`); await sleep(300);
+  } },
   { id: "recipes", name: "Recipes", hash: "#recipes", bottom: true },
   { id: "shopping", name: "Shopping list", hash: "#shopping", bottom: true },
   { id: "books", name: "Books → Reading", hash: "#books" },

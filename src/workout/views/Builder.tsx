@@ -8,7 +8,7 @@ import { Menu, Seg, Select, Stepper, restStep, type MenuItem } from "../componen
 import { useMedia } from "../../lib/media";
 import { NO_FILTERS } from "../lib/filter";
 import { showToast } from "../lib/toast";
-import { useDragSort } from "../lib/useDragSort";
+import { useDragSort } from "../../lib/useDragSort";
 import { GROUP_LABEL, allExercises, blockSummary, getExercise, itemParts, itemSummary, itemTitle, workoutSummary } from "../lib/workout";
 import {
   addExercise, deleteBlock, duplicateItem, duplicateWorkout, groupWithNext, moveBlock, moveItem,

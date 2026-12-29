@@ -4,7 +4,7 @@ import { TemplatesSheet } from "../components/TemplatesSheet";
 import { IconGrip, IconPlay, IconPlus } from "../components/Icons";
 import { startWorkout } from "./Player";
 import { showToast } from "../lib/toast";
-import { useDragSort } from "../lib/useDragSort";
+import { useDragSort } from "../../lib/useDragSort";
 import { getExercise, workoutSummary } from "../lib/workout";
 import { createWorkout, deleteWorkout, duplicateWorkout, liveWorkouts, moveWorkout, restoreWorkout } from "../state/actions";
 import { useAppState, type Workout } from "../state/store";
