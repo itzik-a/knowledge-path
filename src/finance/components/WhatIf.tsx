@@ -1,15 +1,18 @@
-/* Projection's "What if" card: other returns, contributions, an extra amount each month, inflation and the tax on
+/* Projection's "What if" card: another starting value, other returns, contributions, an extra amount each month, inflation and the tax on
    the gains, tried over the picked investments without changing them. Kept per device with the Projection's prefs
    (localStorage knowledgePath.finance.projection); the chart and tables below follow it (src/views/Projection.tsx). */
 import { toDisplay } from "../lib/finance";
 import { fmt, pct } from "../lib/money";
 import { EXTRA, TAX_FREE_KINDS, sum, type SourceRun, type Tweaks } from "../lib/projection";
 import type { AppState } from "../state/store";
-import type { Source } from "../types";
+import type { Currency, Source } from "../types";
 import { FinCard } from "./FinCards";
 import { AmountInput, Seg, Stepper } from "./ui";
 
 export interface WhatPrefs {
+  /** a starting value in place of today's, by what's picked (`startKey`), in the currency it was typed in: an amount
+      typed for one investment never starts another, or the total */
+  starts: Record<string, { value: number; currency: Currency }>;
   /** the expected returns: each investment's own, changed by `by` points, or all set to `to` */
   ret: "own" | "by" | "to";
   by: number;
@@ -26,16 +29,26 @@ export interface WhatPrefs {
   taxed: Record<string, boolean>;
 }
 
-export const WHAT_DEFAULTS: WhatPrefs = { ret: "own", by: 0, to: 6, contrib: 100, extra: 0, inflation: null, tax: 25, taxed: {} };
+export const WHAT_DEFAULTS: WhatPrefs = { starts: {}, ret: "own", by: 0, to: 6, contrib: 100, extra: 0, inflation: null, tax: 25, taxed: {} };
 
 const isTaxed = (w: WhatPrefs, x: Pick<Source, "id" | "kind">) => w.taxed[x.id] ?? !TAX_FREE_KINDS.includes(x.kind);
 
-/** The what-if numbers differ from the plan (the tax only adds the after-tax lines, so it doesn't count). */
-export const changed = (w: WhatPrefs, s: AppState) =>
-  (w.ret === "by" && w.by !== 0) || w.ret === "to" || w.contrib !== 100 || w.extra > 0 || (w.inflation != null && w.inflation !== s.settings.inflationPct);
+/** What's picked on Projection, as a key (null: those counted in the total). */
+const startKey = (ids: string[] | null) => (ids ? [...ids].sort().join("+") : "total");
 
-export function toTweaks(w: WhatPrefs, sources: Source[]): Tweaks {
+/** The starting value typed for what's picked, in the display currency (none: today's value). */
+export function startOf(w: WhatPrefs, s: AppState, ids: string[] | null): number | undefined {
+  const x = w.starts[startKey(ids)];
+  return x && toDisplay(s, x.value, x.currency);
+}
+
+/** The what-if numbers differ from the plan (the tax only adds the after-tax lines, so it doesn't count). */
+export const changed = (w: WhatPrefs, s: AppState, ids: string[] | null) =>
+  startOf(w, s, ids) != null || (w.ret === "by" && w.by !== 0) || w.ret === "to" || w.contrib !== 100 || w.extra > 0 || (w.inflation != null && w.inflation !== s.settings.inflationPct);
+
+export function toTweaks(w: WhatPrefs, s: AppState, ids: string[] | null, sources: Source[]): Tweaks {
   return {
+    startTotal: startOf(w, s, ids),
     returnBy: w.ret === "by" ? w.by : undefined,
     returnTo: w.ret === "to" ? w.to : undefined,
     contribPct: w.contrib,
@@ -48,8 +61,8 @@ export function toTweaks(w: WhatPrefs, sources: Source[]): Tweaks {
 
 const points = (v: number) => (v === 0 ? "±0%" : `${v > 0 ? "+" : "−"}${pct(Math.abs(v))}`);
 
-export function WhatIfCard({ s, w, set, sources, runs, plan, months, showWith, real, label }: {
-  s: AppState; w: WhatPrefs; set: (w: WhatPrefs) => void; sources: Source[]; runs: SourceRun[]; plan: SourceRun[] | null;
+export function WhatIfCard({ s, w, ids, set, sources, runs, plan, months, showWith, real, label }: {
+  s: AppState; w: WhatPrefs; ids: string[] | null; set: (w: WhatPrefs) => void; sources: Source[]; runs: SourceRun[]; plan: SourceRun[] | null;
   months: number; showWith: boolean; real: boolean; label: string;
 }) {
   const D = s.settings.display;
@@ -65,14 +78,31 @@ export function WhatIfCard({ s, w, set, sources, runs, plan, months, showWith, r
   const monthly = sources.filter((x) => x.kind !== "rsu").reduce((a, x) => a + toDisplay(s, x.monthly, x.currency), 0);
   const rets = sources.map((x) => x.returnPct);
   const retRange = rets.length ? (Math.min(...rets) === Math.max(...rets) ? pct(rets[0], 2) : `${pct(Math.min(...rets), 2)}–${pct(Math.max(...rets), 2)}`) : "";
-  const isChanged = changed(w, s);
-  const anyDiff = isChanged || w.tax !== WHAT_DEFAULTS.tax || Object.keys(w.taxed).length > 0;
+  const isChanged = changed(w, s, ids);
+  const start = startOf(w, s, ids);
+  const today = (plan ?? runs).reduce((a, r) => a + r.now, 0);
+  const putStart = (v: number) => {
+    const starts = { ...w.starts };
+    if (Number.isNaN(v)) delete starts[startKey(ids)]; else starts[startKey(ids)] = { value: Math.max(0, v), currency: D };
+    put({ starts });
+  };
+  const anyDiff = isChanged || w.tax !== WHAT_DEFAULTS.tax || Object.keys(w.starts).length > 0 || Object.keys(w.taxed).length > 0;
   const taxable = [...sources, ...(w.extra > 0 ? [{ id: EXTRA, name: "Extra each month", kind: "other" as const }] : [])];
 
   return (
     <FinCard page="projection" id="whatif" className="what-if" title="What if" count={isChanged ? "Changed" : "Your plan"}
       link={anyDiff ? <button type="button" className="btn ghost sm" onClick={() => set(WHAT_DEFAULTS)}>Back to my plan</button> : undefined}>
       <p className="muted small">Try other numbers: the chart and tables below follow them. Your investments don't change.</p>
+
+      <div className="what-group">
+        <label className="field-label" htmlFor="what-start">Starting value</label>
+        <AmountInput id="what-start" currency={D} value={start == null ? undefined : Math.round(start * 100) / 100} placeholder={Math.round(today).toLocaleString("en-US")} onChange={putStart} />
+        <span className="muted small">
+          {start == null ? `Empty: today's value, ${fmt(today, D)}.` : `Instead of today's ${fmt(today, D)}${today > 0 ? ` (${points(Math.round((start / today - 1) * 1000) / 10)})` : ""}.`}
+          {start != null && sources.length > 1 && (today > 0 ? " Split between the investments as they are today." : " Split evenly between the investments.")}
+          {start != null && today > 0 && sources.some((x) => x.kind === "rsu") && " Shares still to vest change by the same percent."}
+        </span>
+      </div>
 
       <div className="what-group">
         <span className="field-label">Expected return <span className="muted">· now {retRange} a year</span></span>

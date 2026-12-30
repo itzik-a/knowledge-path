@@ -1770,3 +1770,15 @@ Asked by the user, who asked what locking a note adds when the whole vault is en
 
 ### Milestone (238)
 238. **The fix**: `unlockCloud` in `src/lib/cloudTts.ts`; `tests/audio-unlock.test.ts`.
+
+## 67. A projection from another starting value (2026-12-30)
+
+**Asked by the user**: a field on Finance's Projection for an absolute value, taken as if it were the asset's price now, so the projection starts from it and not from the market price.
+
+- **Starting value**, first on the What if card. Empty is today's value. The chart, tiles and tables start from what's typed, with "Your plan" (from today's value) as the dashed line; the investments don't change.
+- It's the value of what's picked. With several picked, it's split between them as they are today.
+- It's kept for that pick only: an amount typed for one investment doesn't start another one, or the total.
+- The tax counts the gain from the starting value. For RSUs, the shares still to vest change by the same percent.
+
+### Milestone (239)
+239. **Built**: `startValues` and `Tweaks.startTotal` in `src/finance/lib/projection.ts`; `startOf` in `components/WhatIf.tsx`; `tests/finance-whatif.test.ts`; audit screen `fin-whatif-start`.

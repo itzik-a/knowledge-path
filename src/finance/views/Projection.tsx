@@ -5,7 +5,7 @@ import { ExamplesNote } from "../components/ExamplesNote";
 import { ArrangeButton, FinCard, Ordered } from "../components/FinCards";
 import { IconPlus } from "../components/Icons";
 import { TimeChart, monthTicks, type ChartSeries } from "../components/TimeChart";
-import { WHAT_DEFAULTS, WhatIfCard, changed, toTweaks, type WhatPrefs } from "../components/WhatIf";
+import { WHAT_DEFAULTS, WhatIfCard, changed, startOf, toTweaks, type WhatPrefs } from "../components/WhatIf";
 import { Seg, Stepper, Switch, useLocalState } from "../components/ui";
 import { addMonths, monthEnd, monthLabel, monthTick, thisMonth } from "../lib/dates";
 import { balanceOf, snapshotsOf, sourceColor, toDisplay } from "../lib/finance";
@@ -129,9 +129,10 @@ function ProjectionBody({ s, ids, prefs, setWhat, controls }: { s: AppState; ids
   const live = useLive(s);
   const picked = liveSources(s).filter((x) => (ids ? ids.includes(x.id) : !x.excluded));
   const w = prefs.what;
-  const isChanged = changed(w, s);
+  const isChanged = changed(w, s, ids);
+  const startLabel = startOf(w, s, ids) == null ? "Today" : "Start";
   const runs = useMemo(
-    () => runAll(s, ids, months, { real: prefs.real, range: prefs.range, rangeWith: showWith, tweaks: toTweaks(w, liveSources(s)) }, live),
+    () => runAll(s, ids, months, { real: prefs.real, range: prefs.range, rangeWith: showWith, tweaks: toTweaks(w, s, ids, liveSources(s)) }, live),
     [s, ids, months, prefs.real, prefs.range, showWith, live, w],
   );
   // the plan as it is, for comparison, while the what-if numbers differ
@@ -158,6 +159,7 @@ function ProjectionBody({ s, ids, prefs, setWhat, controls }: { s: AppState; ids
   const low = prefs.range ? sum(runs.map((r) => r.low!), months + 1) : null;
   const high = prefs.range ? sum(runs.map((r) => r.high!), months + 1) : null;
   const start = withTotal[0];
+  const today = plan ? plan.reduce((a, r) => a + r.now, 0) : start; // the actual line ends here, whatever start is tried
   const stacked = prefs.split === "sources" && runs.length > 1;
 
   let series: ChartSeries[];
@@ -168,7 +170,7 @@ function ProjectionBody({ s, ids, prefs, setWhat, controls }: { s: AppState; ids
     series = [];
     if (showWith) series.push({ id: "with", label: "With contributions", color: WITH_COLOR, values: pad(withTotal) });
     if (showWithout) series.push({ id: "without", label: "Without contributions", color: WITHOUT_COLOR, values: pad(withoutTotal), dashed: prefs.contrib === "both" });
-    if (H) series.unshift({ id: "actual", label: "Actual", color: "var(--ink)", values: [...hist.map((h) => (h.recorded ? h.total : null)), start], connect: true });
+    if (H) series.unshift({ id: "actual", label: "Actual", color: "var(--ink)", values: [...hist.map((h) => (h.recorded ? h.total : null)), today], connect: true });
   }
 
   const end = months;
@@ -182,7 +184,7 @@ function ProjectionBody({ s, ids, prefs, setWhat, controls }: { s: AppState; ids
   return (
     <Ordered page="projection" cards={[
       ["controls", controls],
-      ["whatif", <WhatIfCard s={s} w={w} set={setWhat} sources={picked} runs={runs} plan={plan} months={months} showWith={showWith} real={prefs.real} label={label} />],
+      ["whatif", <WhatIfCard s={s} w={w} ids={ids} set={setWhat} sources={picked} runs={runs} plan={plan} months={months} showWith={showWith} real={prefs.real} label={label} />],
       ["chart",
       <FinCard page="projection" id="chart" title={<>{label}<span className="muted small"> · {monthLabel(endYm)}{realNote}{isChanged ? " · what if" : ""}</span></>}
         count={fmtC(showWith ? withTotal[end] : withoutTotal[end])}>
@@ -221,7 +223,7 @@ function ProjectionBody({ s, ids, prefs, setWhat, controls }: { s: AppState; ids
       ["breakdown",
       <FinCard page="projection" id="breakdown" title="How it gets there">
         <dl className="breakdown">
-          <div><dt>Today</dt><dd>{fmtD(start)}</dd></div>
+          <div><dt>{startLabel === "Today" ? "Today" : "Starting value"}</dt><dd>{fmtD(start)}</dd></div>
           {showWith && <div><dt>You put in</dt><dd>+{fmtD(contributed[end])}</dd></div>}
           {showWith && <div><dt>Growth, with contributions</dt><dd className="pos">+{fmtD(withTotal[end] - start - contributed[end] + feesWith[end])}</dd></div>}
           {showWith && <div><dt>Fees, with contributions</dt><dd className="neg">−{fmtD(feesWith[end])}</dd></div>}
@@ -236,7 +238,7 @@ function ProjectionBody({ s, ids, prefs, setWhat, controls }: { s: AppState; ids
         )}
       </FinCard>],
 
-      ["bysource", runs.length > 1 && <BySource runs={runs} end={end} D={D} showWith={showWith} showWithout={showWithout} label={label} />],
+      ["bysource", runs.length > 1 && <BySource runs={runs} end={end} D={D} showWith={showWith} showWithout={showWithout} label={label} startLabel={startLabel} />],
       ["years", <YearTable years={prefs.years} D={D} showWith={showWith} showWithout={showWithout} withTotal={withTotal} withoutTotal={withoutTotal} contributed={contributed} />],
     ]} />
   );
@@ -271,14 +273,14 @@ function useHistory(s: AppState, runs: SourceRun[], months: number): { total: nu
   return out;
 }
 
-function BySource({ runs, end, D, showWith, showWithout, label }: { runs: SourceRun[]; end: number; D: Currency; showWith: boolean; showWithout: boolean; label: string }) {
+function BySource({ runs, end, D, showWith, showWithout, label, startLabel }: { runs: SourceRun[]; end: number; D: Currency; showWith: boolean; showWithout: boolean; label: string; startLabel: string }) {
   const tot = (f: (r: SourceRun) => number) => runs.reduce((a, r) => a + f(r), 0);
   return (
     <FinCard page="projection" id="bysource" title={<>By investment <span className="muted small">· {label.toLowerCase()}</span></>} count={`${runs.length}`}>
       <div className="table-wrap">
         <table className="table">
           <thead>
-            <tr><th scope="col">Investment</th><th scope="col">Today</th>{showWith && <th scope="col">With</th>}{showWithout && <th scope="col">Without</th>}</tr>
+            <tr><th scope="col">Investment</th><th scope="col">{startLabel}</th>{showWith && <th scope="col">With</th>}{showWithout && <th scope="col">Without</th>}</tr>
           </thead>
           <tbody>
             {runs.map((r) => (

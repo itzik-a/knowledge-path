@@ -2,6 +2,9 @@
 // contributions, an extra amount each month, inflation and the tax on the gains.
 import { describe, expect, it } from "vitest";
 import { project } from "../src/finance/lib/compound";
+import { WHAT_DEFAULTS, changed, startOf, toTweaks } from "../src/finance/components/WhatIf";
+import { convert } from "../src/finance/lib/money";
+import type { LiveMap } from "../src/finance/lib/market";
 import { EXTRA, runAll, taxOn, tweaked } from "../src/finance/lib/projection";
 import { seedState } from "../src/finance/seed";
 import type { AppState, Snapshot, Source } from "../src/finance/types";
@@ -49,6 +52,50 @@ describe("what if", () => {
     const runs = runAll(s, null, 60, { ...opts, tweaks: { taxPct: 25, taxFree: ["b"] } });
     expect(runs.find((r) => r.source.id === "a")!.taxWith![60]).toBeGreaterThan(0);
     expect(runs.find((r) => r.source.id === "b")!.taxWith![60]).toBe(0);
+  });
+
+  it("starts one investment from the value typed instead of today's", () => {
+    const [a] = runAll(s, ["a"], 120, { ...opts, tweaks: { startTotal: 40_000, taxPct: 25 } });
+    const want = project(src({}), 40_000, { months: 120, contributions: true });
+    expect(a.now).toBe(40_000);
+    close(a.with.balance[120], want.balance[120]);
+    close(a.taxWith![120], (want.balance[120] - 40_000 - want.contributed[120]) * 0.25);
+    expect(runAll(s, ["a"], 12, { ...opts, tweaks: { startTotal: 0 } })[0].with.balance[0]).toBe(0);
+    expect(runAll(s, ["a"], 12, opts)[0].now).toBe(100_000);
+  });
+
+  it("takes the place of the market's value too, and an RSU's future vests follow its price", () => {
+    const rsu = state([src({ id: "a", kind: "rsu", monthly: 0, returnPct: 0 })]);
+    const next = new Date(); next.setMonth(next.getMonth() + 2, 15);
+    const grant = { vests: [{ date: next.toISOString().slice(0, 10), shares: 10 }], sales: [] };
+    const live = new Map([["a", { value: 200_000, rsu: { grants: [{ grant, unvested: 10, unvestedValue: 5_000 }] } }]]) as unknown as LiveMap;
+    const plan = runAll(rsu, ["a"], 12, opts, live)[0];
+    const half = runAll(rsu, ["a"], 12, { ...opts, tweaks: { startTotal: 100_000 } }, live)[0];
+    expect(plan.with.balance[12]).toBeCloseTo(205_000, 4);
+    expect(half.with.balance[12]).toBeCloseTo(102_500, 4);
+  });
+
+  it("splits a starting value for several as they are today, across currencies, or evenly from nothing", () => {
+    const mixed = state([src({}), src({ id: "b", currency: "USD" })]);
+    const plan = runAll(mixed, null, 1, opts), runs = runAll(mixed, null, 1, { ...opts, tweaks: { startTotal: 60_000 } });
+    close(runs[0].now + runs[1].now, 60_000);
+    close(runs[0].now / runs[1].now, plan[0].now / plan[1].now);
+    const empty = { ...mixed, snapshots: [] };
+    const even = runAll(empty, null, 1, { ...opts, tweaks: { startTotal: 60_000 } });
+    close(even[0].now, 30_000);
+    close(even[1].now, 30_000);
+  });
+
+  it("keeps a starting value for what was picked when it was typed, in the currency it was typed in", () => {
+    const w = { ...WHAT_DEFAULTS, starts: { a: { value: 40_000, currency: "ILS" as const } } };
+    expect(startOf(w, s, ["a"])).toBe(40_000);
+    expect(startOf(w, s, null)).toBeUndefined();
+    expect(startOf(w, s, ["a", "b"])).toBeUndefined();
+    expect(changed(w, s, ["a"])).toBe(true);
+    expect(changed(w, s, null)).toBe(false);
+    expect(toTweaks(w, s, ["a"], s.sources).startTotal).toBe(40_000);
+    const usd = { ...s, settings: { ...s.settings, display: "USD" as const } };
+    close(startOf(w, usd, ["a"])!, convert(40_000, "ILS", "USD", usd.settings));
   });
 
   it("uses the what-if inflation for today's money", () => {

@@ -2124,6 +2124,27 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    id: "fin-whatif-start", name: "Finance → Projection, what if from another starting value", hash: "#finance/projection", finance: true,
+    steps: async (c) => {
+      const type = (v: string) => c.p.eval<string>(`(() => {
+        const el = document.querySelector("#what-start");
+        if (!el) return "missing";
+        el.focus();
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, ${JSON.stringify(v)});
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.blur();
+        return "ok";
+      })()`);
+      if ((await type("250000")) !== "ok") c.fail("No box for the starting value");
+      await sleep(300);
+      const row = await c.p.eval<string>(`[...document.querySelectorAll(".breakdown dt")].find((x) => x.textContent === "Starting value")?.nextElementSibling?.textContent ?? ""`);
+      if (!row.includes("250,000")) c.fail(`The projection starts from "${row}"`);
+      const ok = await c.p.eval<boolean>(`(() => { const h = document.querySelector(".what-if"); h?.scrollIntoView({ block: "start" }); scrollBy(0, -90); return !!h; })()`);
+      if (!ok) c.fail("No What if card");
+      await sleep(400);
+    },
+  },
+  {
     id: "fin-whatif-result", name: "Finance → Projection, what if: tax and the result", hash: "#finance/projection", finance: true,
     steps: async (c) => {
       await c.p.eval(`document.querySelector('button[aria-label="Raise monthly contributions"]')?.click()`);

@@ -4,6 +4,7 @@ import { liveSources } from "../state/actions";
 import type { AppState, Source } from "../types";
 import { deflate, project, type Projection } from "./compound";
 import { toDisplay, valueNow } from "./finance";
+import { convert } from "./money";
 import type { LiveMap, LiveValue } from "./market";
 import { vestMonths } from "./rsu";
 
@@ -25,6 +26,8 @@ export interface SourceRun {
 
 /** Numbers to try on Projection's "What if" card, over each source's own (none: the source's own). */
 export interface Tweaks {
+  /** what the picked sources are worth together at the start, in the display currency, in place of today's value */
+  startTotal?: number;
   /** added to every expected return, in percentage points */
   returnBy?: number;
   /** every expected return set to this, percent (wins over returnBy) */
@@ -74,14 +77,26 @@ export function vestLumps(lv: LiveValue | undefined, months: number): Map<number
   return out.size ? out : undefined;
 }
 
+/** What each picked source starts from, in its own currency, and what its price is multiplied by: today's value, or
+    `startTotal` split in today's proportions (evenly when they're worth nothing today). */
+export function startValues(s: AppState, picked: Source[], startTotal?: number, live?: LiveMap): { start: number; scale: number }[] {
+  const today = picked.map((x) => valueNow(s, x.id, live) ?? 0);
+  if (startTotal == null) return today.map((start) => ({ start, scale: 1 }));
+  const total = picked.reduce((a, x, i) => a + toDisplay(s, today[i], x.currency), 0);
+  if (total > 0) return today.map((v) => ({ start: v * startTotal / total, scale: v > 0 ? startTotal / total : 1 }));
+  return picked.map((x) => ({ start: convert(startTotal / picked.length, s.settings.display, x.currency, s.settings), scale: 1 }));
+}
+
 /** Every selected source (`ids`; null: those counted in the totals) projected with and without contributions, converted to the display currency
     (at today's rate: the rate is assumed to stay), optionally in today's money, with low / high scenarios.
-    Each starts from today's market value when `live` has one, else the latest balance; an RSU source's future
-    vests come in on their dates (with the contributions). */
+    Each starts from today's market value when `live` has one, else the latest balance (or its part of
+    `tweaks.startTotal`); an RSU source's future vests come in on their dates (with the contributions), at the price
+    the start stands for. */
 export function runAll(s: AppState, ids: string[] | null, months: number, opts: { real: boolean; range: boolean; rangeWith: boolean; tweaks?: Tweaks }, live?: LiveMap): SourceRun[] {
   const t = opts.tweaks;
   const picked = liveSources(s).filter((x) => (ids ? ids.includes(x.id) : !x.excluded));
   const sources = picked.map((x) => tweaked(x, t));
+  const starts = new Map(startValues(s, picked, t?.startTotal, live).map((x, i) => [picked[i].id, x]));
   if (t?.extraMonthly && t.extraMonthly > 0) {
     const weights = picked.map((x) => Math.max(0, toDisplay(s, valueNow(s, x.id, live) ?? 0, x.currency)));
     const w = weights.reduce((a, b) => a + b, 0);
@@ -99,8 +114,9 @@ export function runAll(s: AppState, ids: string[] | null, months: number, opts: 
   };
   const convP = (src: Source, p: Projection): Projection => ({ balance: conv(src, p.balance), contributed: conv(src, p.contributed), fees: conv(src, p.fees) });
   return sources.map((src) => {
-    const b0 = src.id === EXTRA ? 0 : valueNow(s, src.id, live) ?? 0;
-    const lumps = vestLumps(live?.get(src.id), months);
+    const { start: b0, scale } = starts.get(src.id) ?? { start: 0, scale: 1 }; // EXTRA starts from nothing
+    const vests = vestLumps(live?.get(src.id), months);
+    const lumps = vests && scale !== 1 ? new Map([...vests].map(([m, v]) => [m, v * scale])) : vests;
     const w = project(src, b0, { months, contributions: true, lumps });
     const wo = project(src, b0, { months, contributions: false });
     const run: SourceRun = { source: src, now: toDisplay(s, b0, src.currency), with: convP(src, w), without: convP(src, wo) };
