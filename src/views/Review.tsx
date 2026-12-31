@@ -125,7 +125,8 @@ function FlashCard({ card, left, done, typing, onAnswer }: { card: Card; left: n
   const cloze = !qa && isCloze(card.h.quote);
   const typeIt = typing && !!qa;
   useEffect(() => { if (typeIt && !shown) typeBox.current?.focus(); }, [typeIt, shown]);
-  const times = useMemo(() => preview(card.rec.srs), [card]);
+  // worked out as the answer shows: the card may have been left open a while
+  const times = useMemo(() => preview(card.key, card.rec.srs), [card, shown]);
   // a word note's card: its word can be said in the note's language
   const lang = wordsLangOf(useIndex().docs.get(card.path));
   const sayable = qa && lang && canSay() ? qa.q.replace(/\s*\([^)]*\)\s*$/, "") : "";

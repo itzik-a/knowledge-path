@@ -40,7 +40,7 @@ export function gradeCard(card: Card, grade: Grade): { due: number; undo: () => 
   const rec = had ?? (card.inPage ? card.rec : undefined);
   if (!rec) return { due: 0, undo: () => {} };
   const now = Date.now();
-  const srs = review(rec.srs, grade, now);
+  const srs = review(card.key, rec.srs, grade, now);
   save({ ...before, [card.key]: { ...rec, src: card.path, at: now, srs } });
   return {
     due: srs.due,

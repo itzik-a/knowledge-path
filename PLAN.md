@@ -1782,3 +1782,14 @@ Asked by the user, who asked what locking a note adds when the whole vault is en
 
 ### Milestone (239)
 239. **Built**: `startValues` and `Tweaks.startTotal` in `src/finance/lib/projection.ts`; `startOf` in `components/WhatIf.tsx`; `tests/finance-whatif.test.ts`; audit screen `fin-whatif-start`.
+
+## 68. A flashcard comes back when its button said (2026-12-31)
+
+**Reported by the user**: the times on the answer buttons, and in the message after, aren't when the cards come back.
+
+- FSRS moves each date by a few days at random, so cards learned together don't all come back together. It drew once for the button and again for the answer, so the two differed. Now the draw comes from the card and how often it was answered: the button, the message and the date kept are the same.
+- The times never depend on how many cards there are.
+- **Not explained**: the user also saw cards that had said a month come back after 10 minutes. Review sessions run through the app's own answering, saving and syncing, on two devices, never did that.
+
+### Milestone (240)
+240. **The fix**: `review` and `preview` in `src/lib/srs.ts` take the card's key; `tests/srs.test.ts`.
