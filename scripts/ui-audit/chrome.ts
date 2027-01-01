@@ -38,6 +38,8 @@ export class Page {
   errors: string[] = [];
   safeOk = false;
   private closed = false;
+  /** a finger left down by `drag`: lifted before the next page */
+  private held = false;
 
   readonly device: Device;
 
@@ -161,6 +163,7 @@ export class Page {
   }
 
   async goto(url: string) {
+    if (this.held) { await this.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] }); this.held = false; }
     await this.send("Page.navigate", { url: "about:blank" });
     await sleep(50);
     await this.send("Page.navigate", { url });
@@ -221,13 +224,14 @@ export class Page {
     return true;
   }
 
-  /** A finger or the mouse along a path. */
-  async drag(points: [number, number][]) {
+  /** A finger or the mouse along a path. `hold`: it stays down at the end (a finger only). */
+  async drag(points: [number, number][], hold = false) {
     const [x0, y0] = points[0];
     if (this.device.touch) {
       await this.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y: y0 }] });
       for (const [x, y] of points.slice(1)) { await this.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y }] }); await sleep(16); }
-      await this.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      this.held = hold;
+      if (!hold) await this.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     } else {
       await this.send("Input.dispatchMouseEvent", { type: "mousePressed", x: x0, y: y0, button: "left", clickCount: 1 });
       for (const [x, y] of points.slice(1)) { await this.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: "left", buttons: 1 }); await sleep(16); }

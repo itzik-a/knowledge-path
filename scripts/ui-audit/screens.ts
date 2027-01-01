@@ -63,6 +63,18 @@ async function openEpub(c: Ctx, hebrew = false) {
   await c.p.eval(`__audit.epub(${hebrew}).then((p) => __audit.sheet({ kind: "epub", path: p }))`);
   await sleep(1500);
 }
+async function openPdf(c: Ctx, rtl = false) {
+  await c.p.eval(`__audit.pdf(${rtl}).then((p) => __audit.sheet({ kind: "pdf", path: p }))`);
+  await sleep(2000);
+}
+/** A finger over a reader's page (.epub-view, .pdf-view), from and to parts of its width and height. */
+async function swipe(c: Ctx, view: string, from: [number, number], to: [number, number], hold = false) {
+  const r = await c.p.eval<{ x: number; y: number; w: number; h: number }>(`(() => { const r = document.querySelector(${JSON.stringify(view)}).getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
+  const at = (a: [number, number]): [number, number] => [Math.round(r.x + a[0] * r.w), Math.round(r.y + a[1] * r.h)];
+  const a = at(from), b = at(to), n = 14;
+  await c.p.drag(Array.from({ length: n + 1 }, (_, i) => [Math.round(a[0] + ((b[0] - a[0]) * i) / n), Math.round(a[1] + ((b[1] - a[1]) * i) / n)] as [number, number]), hold);
+}
+const curling = (c: Ctx) => c.p.eval<boolean>(`!!document.querySelector(".curl-stage.on")`);
 /** Finance's made-up market: holdings and a tracked pension, with prices. */
 const market = async ({ p }: Ctx) => { await p.eval(`__audit.financeMarket()`); await sleep(700); };
 /** Finance's made-up RSUs (an investment "audit-rsu"). */
@@ -1535,6 +1547,158 @@ export const SCREENS: Screen[] = [
     if ((await c.p.eval<string>(`document.querySelector(".epub-text")?.getAttribute("dir") ?? ""`)) !== "rtl") c.fail("The Hebrew book isn't right to left");
     const f = () => c.p.eval<string>(`document.querySelector(".epub-foot")?.textContent ?? ""`);
     if (/Page \d+ of \d+/.test(await f())) { await c.p.key("ArrowLeft"); await sleep(300); if (!/Page 2 of/.test(await f())) c.fail("← didn't turn forward in a right-to-left book"); }
+  } },
+  { id: "epub-curl", name: "An EPUB's page curling over under a finger", hash: "#home", core: true, on: ["phone", "tablet"], steps: async (c) => {
+    await openEpub(c);
+    await swipe(c, ".epub-view", [0.9, 0.75], [0.35, 0.6], true);
+    if (!(await curling(c))) c.fail("The page doesn't follow the finger");
+  } },
+  { id: "epub-curl-back", name: "An EPUB's page before coming back under a finger", hash: "#home", on: ["phone", "tablet"], steps: async (c) => {
+    await openEpub(c);
+    await c.p.key("ArrowRight"); await sleep(1100);
+    await swipe(c, ".epub-view", [0.15, 0.7], [0.65, 0.66], true);
+    if (!(await curling(c))) c.fail("The page before doesn't follow the finger");
+  } },
+  { id: "epub-curl-turn", name: "An EPUB: a swipe turns the page, one taken back doesn't, and the curl can be turned off", hash: "#home", steps: async (c) => {
+    await openEpub(c);
+    const foot = () => c.p.eval<string>(`document.querySelector(".epub-foot")?.textContent ?? ""`);
+    const page = async () => Number(/Page (\d+) of/.exec(await foot())?.[1]);
+    // the copy that turns shows what the page shows
+    const words = (sel: string) => `(() => { const b = document.querySelector(${JSON.stringify(sel)}); if (!b) return "none"; const box = b.getBoundingClientRect(); const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const rg = document.createRange(); rg.selectNodeContents(n); for (const q of rg.getClientRects()) if (q.left >= box.left - 1 && q.right <= box.right + 1) return n.data.slice(0, 40) + Math.round(q.top); } return ""; })()`;
+    const live = await c.p.eval<string>(words(".epub-view > .epub-text"));
+    await c.p.key("ArrowRight"); await sleep(120);
+    if (!(await curling(c))) return c.fail("→ turned the page without the curl");
+    const flat = await c.p.eval<string>(words('.curl-page[data-role="flat"] .epub-text'));
+    if (flat !== live) c.fail(`The page that turns isn't the one that was shown: “${flat}”, not “${live}”`);
+    await sleep(900);
+    if (await curling(c)) c.fail("The curl didn't end");
+    if ((await page()) !== 2) c.fail("→ didn't turn the page");
+    // pressed again before the curl is over: both turns count (a chapter is three pages on the Mac, so never past the third)
+    await c.p.key("ArrowLeft"); await sleep(1000);
+    await c.p.key("ArrowRight"); await sleep(60); await c.p.key("ArrowRight"); await sleep(1100);
+    if ((await page()) !== 3) c.fail(`Two quick presses went to ${await foot()}, not page 3`);
+    if (c.p.device.touch) {
+      await swipe(c, ".epub-view", [0.2, 0.5], [0.7, 0.5]); await sleep(900);
+      if ((await page()) !== 2) c.fail("A swipe back didn't go to the page before");
+      const r = await c.p.eval<{ x: number; y: number; w: number }>(`(() => { const r = document.querySelector(".epub-view").getBoundingClientRect(); return { x: r.left, y: r.top + 200, w: r.width }; })()`);
+      const x = (k: number): [number, number] => [Math.round(r.x + r.w * k), Math.round(r.y)];
+      await c.p.drag([x(0.85), x(0.75), x(0.65), x(0.55), x(0.5), x(0.55), x(0.65), x(0.75), x(0.84)]); await sleep(900);
+      if ((await page()) !== 2) c.fail("A swipe taken back turned the page");
+      await swipe(c, ".epub-view", [0.85, 0.5], [0.4, 0.5]); await sleep(900);
+      if ((await page()) !== 3) c.fail("A swipe didn't turn the page");
+    }
+    await c.p.tap(".epub-bar .aa-btn"); await sleep(300);
+    if (!(await c.p.tapText("None", ".read-panel"))) return c.fail("No Page turn choice in the Aa panel");
+    await sleep(200); await c.p.tap(".epub-bar .aa-btn"); await sleep(300);
+    const before = await page();
+    await c.p.key("ArrowLeft"); await sleep(80);
+    if (await curling(c)) c.fail("The page curled with Page turn at None");
+    if ((await page()) !== before - 1) c.fail("With Page turn at None ← didn't turn the page");
+  } },
+  { id: "epub-curl-chapter", name: "An EPUB: the curl over a chapter's end and back", hash: "#home", steps: async (c) => {
+    await openEpub(c);
+    const title = () => c.p.eval<string>(`document.querySelector(".epub-bar .cook-title")?.textContent ?? ""`);
+    const foot = () => c.p.eval<string>(`document.querySelector(".epub-foot")?.textContent ?? ""`);
+    for (let i = 0; i < 20 && !/Page (\d+) of \1 /.test(await foot()); i++) { await c.p.key("ArrowRight"); await sleep(120); }
+    await sleep(1100);
+    await c.p.key("ArrowRight"); await sleep(100);
+    if (!(await curling(c))) c.fail("No curl from one chapter to the next");
+    await sleep(1000);
+    if ((await title()) !== "Walls") return c.fail(`After the chapter's last page comes ${await title()}`);
+    await c.p.key("ArrowLeft"); await sleep(100);
+    if (!(await curling(c))) c.fail("No curl back to the chapter before");
+    await sleep(1000);
+    if ((await title()) !== "The Ridge" || !/Page (\d+) of \1 /.test(await foot())) c.fail(`Back went to ${await title()}, ${await foot()}`);
+  } },
+  { id: "epub-curl-rtl", name: "A Hebrew EPUB's page curling over from the left", hash: "#home", on: ["phone"], steps: async (c) => {
+    await openEpub(c, true);
+    await swipe(c, ".epub-view", [0.12, 0.7], [0.6, 0.62], true);
+    if (!(await curling(c))) c.fail("The page doesn't follow the finger");
+  } },
+  { id: "pdf-pages", name: "A PDF page by page", hash: "#home", core: true, steps: async (c) => {
+    await openPdf(c);
+    const foot = () => c.p.eval<string>(`document.querySelector(".pdf-foot > span")?.textContent ?? ""`);
+    if ((await foot()) !== "1 of 8") return c.fail(`Expected the first page: “${await foot()}”`);
+    await c.p.key("ArrowRight"); await sleep(120);
+    if (!(await curling(c))) c.fail("→ turned the page without the curl");
+    await sleep(1300);
+    const two = c.p.device.width >= 900;
+    if ((await foot()) !== (two ? "2–3 of 8" : "2 of 8")) c.fail(`→ went to “${await foot()}”`);
+    if (await c.p.eval<boolean>(`[...document.querySelectorAll(".pdf-page-wrap")].some((p) => getComputedStyle(p).visibility === "visible" && !p.querySelector("canvas"))`)) c.fail("The page shown isn't drawn");
+    if (await c.p.eval<number>(`document.querySelector(".curl-stage").childElementCount`)) c.fail("The copies are still there after the turn");
+    const r = await c.p.eval<{ x: number; y: number }>(`(() => { const r = document.querySelector(".pdf-view").getBoundingClientRect(); return { x: r.right - 20, y: r.top + r.height / 2 }; })()`);
+    await c.p.tapAt(r.x, r.y); await sleep(1300);
+    if ((await foot()) !== (two ? "4–5 of 8" : "3 of 8")) c.fail(`A tap on the right edge went to “${await foot()}”`);
+  } },
+  { id: "pdf-curl", name: "A PDF's page curling over under a finger", hash: "#home", core: true, on: ["phone", "tablet"], steps: async (c) => {
+    await openPdf(c);
+    await c.p.key("ArrowRight"); await sleep(1300);
+    await swipe(c, ".pdf-view", [0.9, 0.7], [0.35, 0.58], true);
+    if (!(await curling(c))) c.fail("The page doesn't follow the finger");
+  } },
+  { id: "pdf-curl-back", name: "A PDF's page before coming back under a finger", hash: "#home", on: ["phone", "tablet"], steps: async (c) => {
+    await openPdf(c);
+    await c.p.key("ArrowRight"); await sleep(1300); await c.p.key("ArrowRight"); await sleep(1300);
+    await swipe(c, ".pdf-view", [0.12, 0.3], [0.6, 0.4], true);
+    if (!(await curling(c))) c.fail("The page before doesn't follow the finger");
+  } },
+  { id: "pdf-highlight", name: "A PDF page by page: a passage highlighted, the mark on the page as it turns, and a word's drawer closed by a tap", hash: "#home", steps: async (c) => {
+    await openPdf(c);
+    await c.p.key("ArrowRight"); await sleep(1400);
+    const pick = (line: string, from: number, to: number) => c.p.eval(`(() => { const t = [...document.querySelectorAll('[data-page="2"] .textLayer span')].find((s) => s.textContent.startsWith(${JSON.stringify(line)})).firstChild; const r = document.createRange(); r.setStart(t, ${from}); r.setEnd(t, ${to}); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.dispatchEvent(new Event("selectionchange")); })()`);
+    await pick("their backs to it", 0, 35); await sleep(400);
+    if (!(await c.p.tapText("Highlight", ".pdf-hl-btn"))) return c.fail("No Highlight button for a selection");
+    await sleep(900);
+    if (!(await c.p.eval<boolean>(`!!document.querySelector('[data-page="2"] mark.pdf-hl')`))) return c.fail("The highlight isn't marked on the page");
+    await c.p.key("ArrowRight"); await sleep(120);
+    if (!(await c.p.eval<boolean>(`!!document.querySelector('.curl-page[data-role="flat"] mark.pdf-hl')`))) c.fail("The highlight goes from the page as it turns");
+    await sleep(1200); await c.p.key("ArrowLeft"); await sleep(1300);
+    await pick("the feet, already", 4, 8); await sleep(1200); // "feet"
+    if (!(await c.p.eval<boolean>(`!!document.querySelector(".word-drawer")`))) return c.fail("One word selected didn't open the drawer");
+    await c.p.eval(`getSelection().removeAllRanges()`); await sleep(700);
+    const foot = () => c.p.eval<string>(`document.querySelector(".pdf-foot > span")?.textContent ?? ""`);
+    const was = await foot();
+    const v = await c.p.eval<[number, number]>(`(() => { const r = document.querySelector(".pdf-view").getBoundingClientRect(); return [r.right - 20, r.top + 60]; })()`);
+    await c.p.tapAt(v[0], v[1]); await sleep(600);
+    if (await c.p.eval<boolean>(`!!document.querySelector(".word-drawer")`)) c.fail("A tap on the page didn't close the drawer");
+    if ((await foot()) !== was) c.fail("The tap that closed the drawer turned the page");
+  } },
+  { id: "pdf-rtl", name: "A PDF that reads right to left: ← turns forward", hash: "#home", steps: async (c) => {
+    await openPdf(c, true);
+    await c.p.key("ArrowLeft"); await sleep(1300);
+    const foot = await c.p.eval<string>(`document.querySelector(".pdf-foot > span")?.textContent ?? ""`);
+    if (!/^2/.test(foot)) c.fail(`← went to “${foot}”`);
+    if (c.p.device.width >= 900 && !(await c.p.eval<boolean>(`document.querySelector('[data-page="2"]').getBoundingClientRect().left > document.querySelector('[data-page="3"]').getBoundingClientRect().left`))) c.fail("Page 2 isn't on the right");
+  } },
+  { id: "pdf-zoom", name: "A PDF page by page, zoomed in: a finger moves about the page", hash: "#home", steps: async (c) => {
+    await openPdf(c);
+    for (let i = 0; i < 4; i++) { await c.p.tap('.pdf-bar [aria-label="Bigger"]'); await sleep(200); }
+    await sleep(900);
+    if (c.p.device.touch) { await swipe(c, ".pdf-view", [0.8, 0.5], [0.3, 0.5]); await sleep(700); }
+    if (!/^1 /.test(await c.p.eval<string>(`document.querySelector(".pdf-foot > span")?.textContent ?? ""`))) c.fail("A finger on the zoomed page turned it");
+    await c.p.key("ArrowRight"); await sleep(1500);
+    if (!/^2/.test(await c.p.eval<string>(`document.querySelector(".pdf-foot > span")?.textContent ?? ""`))) c.fail("→ didn't turn the zoomed page");
+  } },
+  { id: "pdf-slider", name: "A PDF: the slider goes to its last page, wider than the others", hash: "#home", steps: async (c) => {
+    await openPdf(c);
+    const r = await c.p.eval<{ x: number; y: number; w: number }>(`(() => { const r = document.querySelector(".pdf-foot input").getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, w: r.width }; })()`);
+    await c.p.tapAt(r.x + r.w - 4, r.y); await sleep(1300);
+    if (!/^8 of 8$/.test(await c.p.eval<string>(`document.querySelector(".pdf-foot > span")?.textContent ?? ""`))) c.fail("The slider didn't go to the last page");
+  } },
+  { id: "pdf-view-menu", name: "A PDF's View menu", hash: "#home", steps: async (c) => {
+    await openPdf(c);
+    if (!(await c.p.tap('.pdf-bar [aria-label="View"]'))) return c.fail("No View menu");
+    await sleep(300);
+    if (!(await c.p.eval<boolean>(`(() => { const l = document.querySelector(".pdf-bar .menu-list"); if (!l) return false; const r = l.getBoundingClientRect(); return l.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 12)); })()`))) c.fail("The menu is under the page");
+  } },
+  { id: "pdf-scroll", name: "A PDF as one scroll, from the page it was on", hash: "#home", steps: async (c) => {
+    await openPdf(c);
+    await c.p.key("ArrowRight"); await sleep(1200); await c.p.key("ArrowRight"); await sleep(1200);
+    await c.p.tap('.pdf-bar [aria-label="View"]'); await sleep(300);
+    if (!(await c.p.tapText("Scroll", ".pdf-bar"))) return c.fail("No Scroll in the View menu");
+    await sleep(1500);
+    const n = await c.p.eval<string>(`document.querySelector(".pdf-pageno")?.textContent ?? ""`);
+    if (n !== (c.p.device.width >= 900 ? "4 / 8" : "3 / 8")) c.fail(`The scroll opened at “${n}”`);
   } },
   { id: "epub-aa", name: "An EPUB with the Aa panel open (inside the reader)", hash: "#home", steps: async (c) => {
     await openEpub(c);

@@ -5,7 +5,9 @@
    scrollLeft by one page (the box's width plus the gap); a right-to-left book's columns run the other way.
    Turning: a swipe, a tap on the left or right edge, the arrow keys, Space / Shift-Space, Page Up / Down, a
    trackpad's sideways swipe or the wheel. Past a chapter's last page comes the next chapter in the spine (books'
-   "non-linear" items, such as notes, only through their links).
+   "non-linear" items, such as notes, only through their links). The page curls over like paper, under the finger when
+   it's swiped (PLAN.md §69, src/lib/pageTurn.ts): on copies of the chapter laid out just as the page is, kept ready in
+   the stage over it.
    Where I am is the chapter and the number of characters before the page's first one, so a different window or
    text size opens at the same words; kept per book in `.hub/books/places.json` (src/state/bookPlaces.ts).
    Highlights: selecting a passage offers Highlight and Claude (as in the PDF reader); a highlight goes into the
@@ -32,6 +34,8 @@ import { loadPdf } from "../state/pdfs";
 import { closeBook, placeOf, setPlace } from "../state/bookPlaces";
 import { useIndex } from "../state/store";
 import { useReading } from "../lib/reading";
+import { curls, usePageTurn, type Dir } from "../lib/pageTurn";
+import type { CurlSetup } from "../lib/curl";
 import { ReadingButton } from "./ReadingPanel";
 import { IconBack, IconClose, IconList, IconNext, IconQuote, IconSearch, IconSpark } from "./Icons";
 
@@ -40,7 +44,27 @@ const GAP = 48;
 /** From this wide (px of page box), two pages side by side. */
 const TWO_FROM = 900;
 
+/** A file bigger than this (a whole book in one chapter) turns without the curl: laying out its copies would hold each turn up. */
+const CURL_MAX = 1_000_000;
+
 type Pos = { ch: number; char: number };
+/** A page of a chapter; "last" before the chapter is laid out. */
+type Spot = { ch: number; p: number | "last" };
+
+const textNodesIn = (root: Element | null) => {
+  const out: Text[] = [];
+  if (!root) return out;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) out.push(n as Text);
+  return out;
+};
+
+/** The CSS Custom Highlight API, where there is one. */
+const marker = () => {
+  const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
+  const HL = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
+  return reg && HL ? { set: (name: string, r: Range[]) => { if (r.length) reg.set(name, new HL(...r)); else reg.delete(name); }, clear: (name: string) => { reg.delete(name); } } : null;
+};
 
 export function EpubReader({ path, chapter, find, onClose }: { path: string; chapter?: number; find?: string; onClose: () => void }) {
   const ix = useIndex();
@@ -117,14 +141,7 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
     return Math.max(0, Math.floor((x + 1) / step));
   }, [rtl, step]);
 
-  const textNodes = useCallback(() => {
-    const out: Text[] = [];
-    const b = box.current;
-    if (!b) return out;
-    const w = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
-    for (let n = w.nextNode(); n; n = w.nextNode()) out.push(n as Text);
-    return out;
-  }, []);
+  const textNodes = useCallback(() => textNodesIn(box.current), []);
 
   const rectAt = (t: Text, i: number) => {
     const r = document.createRange();
@@ -255,22 +272,34 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
   }, [path, epub]);
 
   // ── highlights ──
-  const quotes = useMemo(() => parseHighlights(d?.body ?? "").filter((h) => chapterOf(h.comment) === ch + 1).map((h) => h.quote), [d?.body, ch]);
-  useEffect(() => {
-    const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
-    const HL = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
-    if (!reg || !HL || !chapterData) return;
-    const nodes = textNodes();
-    const ranges: Range[] = [];
-    for (const q of quotes) for (const { i, from, to } of rangesFor(nodes.map((t) => t.data), q)) {
-      const r = document.createRange();
-      r.setStart(nodes[i], from);
-      r.setEnd(nodes[i], to);
-      ranges.push(r);
+  const quotes = useMemo(() => parseHighlights(d?.body ?? "").map((h) => ({ ch: (chapterOf(h.comment) ?? 0) - 1, quote: h.quote })), [d?.body]);
+  const [found, setFound] = useState<{ ch: number; start: number; end: number } | null>(null);
+  // the copies that turn (below), and the chapter each holds
+  const copies = useRef<{ page: HTMLDivElement | null; text: HTMLDivElement | null; ch: number }[]>([0, 1, 2].map(() => ({ page: null, text: null, ch: -1 })));
+  /** Marks the highlights and the search's match, on the page and on its copies. */
+  const mark = useCallback(() => {
+    const m = marker();
+    if (!m) return;
+    const kept: Range[] = [], match: Range[] = [];
+    for (const { text, ch: c } of [{ text: box.current, ch }, ...copies.current]) {
+      const qs = quotes.filter((q) => q.ch === c);
+      if (c < 0 || (!qs.length && found?.ch !== c)) continue;
+      const nodes = textNodesIn(text);
+      const range = (a: Text, from: number, b: Text, to: number) => { const r = document.createRange(); r.setStart(a, from); r.setEnd(b, to); return r; };
+      for (const q of qs) for (const { i, from, to } of rangesFor(nodes.map((t) => t.data), q.quote)) kept.push(range(nodes[i], from, nodes[i], to));
+      if (found?.ch !== c) continue;
+      let acc = 0, start: { t: Text; at: number } | null = null;
+      for (const t of nodes) {
+        if (!start && acc + t.length > found.start) start = { t, at: found.start - acc };
+        if (start && acc + t.length >= found.end) { match.push(range(start.t, start.at, t, found.end - acc)); break; }
+        acc += t.length;
+      }
     }
-    if (ranges.length) reg.set("kp-epub", new HL(...ranges)); else reg.delete("kp-epub");
-    return () => { reg.delete("kp-epub"); };
-  }, [quotes, chapterData, textNodes]);
+    m.set("kp-epub", kept);
+    m.set("kp-epub-find", match);
+  }, [quotes, found, ch]);
+  useEffect(() => { if (chapterData) mark(); }, [mark, chapterData]);
+  useEffect(() => () => { const m = marker(); m?.clear("kp-epub"); m?.clear("kp-epub-find"); }, []);
 
   const chRef = useRef(ch);
   chRef.current = ch;
@@ -299,17 +328,85 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
     for (let i = from + dir; i >= 0 && i < book.spine.length; i += dir) if (book.spine[i].linear) return i;
     return -1;
   };
-  const turn = useCallback((dir: 1 | -1) => {
-    if (!book) return;
-    setNote(null);
+  /** The page a turn goes to. */
+  const spotAt = (dir: Dir): Spot | null => {
     const p = pgRef.current + dir;
-    if (p >= 0 && p < pages) { moved.current = Date.now(); land.current = { char: charOfPage(p) }; goPage(p); return; }
+    if (!book || ch < 0) return null;
+    if (p >= 0 && p < pages) return { ch, p };
     const to = nextLinear(ch, dir);
-    if (to < 0) return;
+    return to < 0 ? null : { ch: to, p: dir > 0 ? 0 : "last" };
+  };
+  const commit = (dir: Dir) => {
+    const to = spotAt(dir);
+    if (!to) return;
+    setNote(null);
     moved.current = Date.now();
+    if (to.ch === ch) { const p = to.p as number; land.current = { char: charOfPage(p) }; goPage(p); return; }
     land.current = dir > 0 ? {} : { last: true };
-    setCh(to);
-  }, [book, pages, ch, goPage, charOfPage]); // eslint-disable-line react-hooks/exhaustive-deps
+    setCh(to.ch);
+  };
+
+  // ── the copies a turn plays on (PLAN.md §69) ──
+  const stage = useRef<HTMLDivElement>(null);
+  useEffect(() => { for (const c of copies.current) { c.ch = -1; c.text?.replaceChildren(); } }, [book]);
+  /** A copy for each chapter asked for, those that hold it already first; the others get its text. */
+  const copiesOf = (want: number[]) => {
+    const free = [...copies.current];
+    const take = (ok: (c: (typeof free)[number]) => boolean) => { const i = free.findIndex(ok); return i < 0 ? undefined : free.splice(i, 1)[0]; };
+    const out = want.map((c) => take((x) => x.ch === c));
+    let filled = false;
+    want.forEach((c, i) => {
+      if (out[i]) return;
+      const x = take(() => true)!;
+      out[i] = x;
+      if (!x.text || !book) return;
+      x.text.innerHTML = c === ch && chapterData ? chapterData.html : readChapter(book, book.spine[c].href).html;
+      for (const img of x.text.querySelectorAll<HTMLImageElement>("img[data-src]")) { const u = srcOf(img.dataset.src!); if (u) img.src = u; }
+      x.ch = c;
+      filled = true;
+    });
+    if (filled) mark();
+    return out as typeof free;
+  };
+  const one = cols === 1;
+  const big = (c: number) => (book?.spine[c]?.size ?? 0) > CURL_MAX;
+  /** Gets a turn ready: what's on each side of the leaf, and the leaf. Going back with one page, the page before comes
+      back over this one; with two, the left leaf turns to the right. */
+  const prepare = (dir: Dir): CurlSetup | null => {
+    const to = spotAt(dir);
+    if (!to || !boxW || big(ch) || big(to.ch)) return null;
+    const now: Spot = { ch, p: pgRef.current };
+    const folded = one && dir < 0;
+    const spots = [folded ? now : to, folded ? to : now, one && !folded ? now : to]; // under, flat, back
+    const [under, flat, back] = copiesOf(spots.map((s) => s.ch)).map((c, i) => {
+      const t = c.text, p = spots[i].p;
+      // a picture still on its way would put the words elsewhere than on the page
+      if (!t || !c.page || [...t.querySelectorAll("img")].some((m) => m.src && !m.complete)) return null;
+      const n = p === "last" ? Math.max(1, Math.round((t.scrollWidth + GAP) / step)) - 1 : p;
+      t.scrollLeft = (rtl ? -1 : 1) * n * step;
+      return c.page;
+    });
+    if (!under || !flat || !back) return null;
+    const right = one ? !rtl : (dir > 0) !== rtl;
+    return { under, flat, back, one, folded, leaf: { spine: one ? (rtl ? size.w : 0) : size.w / 2, w: one ? size.w : size.w / 2, top: 0, h: size.h, dir: right ? 1 : -1 } };
+  };
+  const warm = useRef(() => {});
+  warm.current = () => {
+    if (!book || ch < 0 || !boxW || big(ch) || !curls() || turner.busy()) return;
+    const next = pg >= pages - 1 ? nextLinear(ch, 1) : -1, prev = pg === 0 ? nextLinear(ch, -1) : -1;
+    const other = next >= 0 ? next : prev;
+    if (other >= 0 && big(other)) return;
+    for (const c of copiesOf(other < 0 ? [ch, ch, ch] : [ch, other, next >= 0 && prev >= 0 ? prev : one && next >= 0 ? ch : other])) void c.text?.scrollWidth; // laid out now, not in the turn
+  };
+  const selecting = () => { const s = document.getSelection(); return !!s && !s.isCollapsed; };
+  const turner = usePageTurn({ stage, rtl, has: (dir) => !!spotAt(dir), prepare, commit, free: () => !selecting(), done: () => { setTimeout(() => warm.current(), 60); } });
+  const turn = turner.turn;
+  // the copies are made ready once the page has settled, so a turn starts at once
+  useEffect(() => {
+    const t = setTimeout(() => warm.current(), 300);
+    return () => clearTimeout(t);
+  }, [book, ch, pg, pages, boxW, size.h, reading]);
+  useEffect(() => turner.stop, [turner, boxW, size.h, reading]); // a new layout ends a turn half way
 
   const goTo = useCallback((href: string, remember = true) => {
     if (!book) return;
@@ -337,7 +434,6 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
   const [query, setQuery] = useState("");
   const search = useBookSearch(book, query);
   const [hitAt, setHitAt] = useState(-1);
-  const [found, setFound] = useState<{ ch: number; start: number; end: number } | null>(null);
   const searchBack = useRef(false); // Back returns to where the search started, once per search
   useEffect(() => { setHitAt(-1); searchBack.current = false; if (search.query.length < 2) setFound(null); }, [search.query]);
   const goToHit = useCallback((i: number) => {
@@ -358,22 +454,6 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
     if (n) goToHit(hitAt < 0 ? 0 : (hitAt + dir + n) % n);
   }, [search.hits.length, hitAt, goToHit]);
   const endSearch = () => { setFound(null); setHitAt(-1); setQuery(""); };
-  // the match marked on its page
-  useEffect(() => {
-    const reg = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights;
-    const HL = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
-    if (!reg || !HL) return;
-    if (!found || found.ch !== ch || !chapterData) { reg.delete("kp-epub-find"); return; }
-    let acc = 0;
-    const r = document.createRange();
-    let started = false;
-    for (const t of textNodes()) {
-      if (!started && acc + t.length > found.start) { r.setStart(t, found.start - acc); started = true; }
-      if (started && acc + t.length >= found.end) { r.setEnd(t, found.end - acc); reg.set("kp-epub-find", new HL(r)); break; }
-      acc += t.length;
-    }
-    return () => { reg.delete("kp-epub-find"); };
-  }, [found, ch, chapterData, textNodes]);
 
   // ── a footnote in a pop-up (PLAN.md §46) ──
   const [note, setNote] = useState<{ html: string; href: string; r: DOMRect } | null>(null);
@@ -417,17 +497,15 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if ((e.target as HTMLElement).closest?.("input, textarea, select, .read-panel")) return;
       const fwd = rtl ? "ArrowLeft" : "ArrowRight", bwd = rtl ? "ArrowRight" : "ArrowLeft";
-      if (e.key === fwd || e.key === "PageDown" || (e.key === " " && !e.shiftKey)) { e.preventDefault(); turn(1); }
-      else if (e.key === bwd || e.key === "PageUp" || (e.key === " " && e.shiftKey)) { e.preventDefault(); turn(-1); }
+      if (e.key === fwd || e.key === "PageDown" || (e.key === " " && !e.shiftKey)) { e.preventDefault(); turn(1, e.repeat); } // a key held down flips through without the curl
+      else if (e.key === bwd || e.key === "PageUp" || (e.key === " " && e.shiftKey)) { e.preventDefault(); turn(-1, e.repeat); }
     };
     el.addEventListener("keydown", key);
     return () => el.removeEventListener("keydown", key);
   }, [turn, rtl, stepHit]);
 
-  // taps on the edges, swipes, the trackpad
-  const touch = useRef<{ x: number; y: number; t: number } | null>(null);
+  // taps on the edges and the trackpad (a finger's swipe is the turner's)
   const wheel = useRef({ acc: 0, until: 0 });
-  const selecting = () => { const s = document.getSelection(); return !!s && !s.isCollapsed; };
   // the drawer showing when the press began: a double-click, a drag or a long press opens the drawer before its own
   // click arrives, and that click must not close it again
   const pressedOn = useRef<typeof drawer>(null);
@@ -439,7 +517,7 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
       return; // an outside link opens by itself
     }
     if (drawer) { if (pressedOn.current === drawer) setDrawer(null); return; } // a tap on the page closes the drawer first
-    if (selecting() || e.detail > 1 || Date.now() - (touch.current?.t ?? 0) < 400) return;
+    if (selecting() || e.detail > 1 || turner.swiped()) return;
     const r = view.current!.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width;
     const dir: 0 | 1 | -1 = x < 0.25 ? (rtl ? 1 : -1) : x > 0.75 ? (rtl ? -1 : 1) : 0;
@@ -448,19 +526,6 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
     const mouse = (e.nativeEvent as PointerEvent).pointerType !== "touch" && (e.nativeEvent as PointerEvent).pointerType !== "pen";
     if (!mouse) { turn(dir); return; }
     window.setTimeout(() => { if (!selecting()) turn(dir); }, 260);
-  };
-  const onTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length !== 1) { touch.current = null; return; }
-    touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: 0 };
-  };
-  const onTouchEnd = (e: React.TouchEvent) => {
-    const s = touch.current;
-    if (!s || selecting()) return;
-    const dx = e.changedTouches[0].clientX - s.x, dy = e.changedTouches[0].clientY - s.y;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      s.t = Date.now(); // the click that follows isn't a tap on an edge
-      turn((dx < 0) !== rtl ? 1 : -1);
-    }
   };
   const onWheel = (e: React.WheelEvent) => {
     const w = wheel.current;
@@ -476,6 +541,9 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
 
   const flat = useMemo(() => (book ? flatToc(book.toc) : []), [book]);
   const pct = Math.round(progress * 100);
+  // the page and its copies are laid out the same
+  const textProps = { className: "epub-text prose", dir: rtl ? "rtl" : undefined, lang: book?.meta.language };
+  const textStyle = { width: boxW, height: Math.max(0, size.h - 56), columnCount: cols, columnGap: GAP, "--page-h": `${Math.max(0, size.h - 56)}px` } as React.CSSProperties;
   return (
     <dialog ref={dlg} className="cook-dlg pdf-dlg epub-dlg" aria-label={`Reading ${d?.title ?? "a book"}`} onClose={onClose}>
       <header className="cook-bar pdf-bar epub-bar">
@@ -486,12 +554,14 @@ export function EpubReader({ path, chapter, find, onClose }: { path: string; cha
         {book && flat.length > 0 && <button type="button" className="icon-btn subtle" aria-label="Contents" title="Contents" aria-expanded={toc} onClick={() => { setSearchOpen(false); setToc((t) => !t); }}><IconList /></button>}
         <ReadingButton inside={dlgEl} book />
       </header>
-      <div ref={view} className="epub-view" onPointerDownCapture={() => { pressedOn.current = drawer; }} onClick={onClick} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onWheel={onWheel}>
+      <div ref={view} className="epub-view" onPointerDownCapture={() => { pressedOn.current = drawer; }} onClick={onClick} {...turner.touch} onWheel={onWheel}>
         {!epub && <p className="pdf-msg muted">This page has no EPUB.</p>}
         {epub && !book && !err && <p className="pdf-msg muted">Opening… (the first time on this device it's downloaded from the vault)</p>}
         {err && <p className="pdf-msg">Couldn't open it: {err}</p>}
-        <div ref={box} className="epub-text prose" dir={rtl ? "rtl" : undefined} lang={book?.meta.language}
-          style={{ width: boxW, height: Math.max(0, size.h - 56), columnCount: cols, columnGap: GAP, visibility: book ? undefined : "hidden", "--page-h": `${Math.max(0, size.h - 56)}px` } as React.CSSProperties} />
+        <div ref={box} {...textProps} style={{ ...textStyle, visibility: book ? undefined : "hidden" }} />
+        <div ref={stage} className="curl-stage" aria-hidden="true">
+          {copies.current.map((c, i) => <div key={i} ref={(el) => { c.page = el; }} className="curl-page"><div ref={(el) => { c.text = el; }} {...textProps} style={textStyle} /></div>)}
+        </div>
       </div>
       {book && (
         <footer className="epub-foot muted small" aria-live="polite">

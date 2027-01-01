@@ -1,6 +1,6 @@
 /* How text reads on this device, like a Kindle's Aa menu: the font, its size, the line spacing and alignment of reading text
-   (Markdown in .prose and the note editor; the rest of the app keeps its own), how wide the page gets from 768 px up, and
-   whether the note editor shows live preview or the Markdown as written.
+   (Markdown in .prose and the note editor; the rest of the app keeps its own), how wide the page gets from 768 px up,
+   whether the note editor shows live preview or the Markdown as written, and whether a book's pages curl as they turn.
    Per device, since screens differ (localStorage knowledgePath.reading, only what isn't the default), applied as
    <html data-font data-size data-spacing data-align data-width>, which styles.css turns into --read-* and --page-w.
    index.html sets them before the first paint; components/ReadingPanel.tsx is the Aa panel. */
@@ -11,7 +11,8 @@ export type Spacing = "tight" | "normal" | "relaxed";
 export type Align = "start" | "justify";
 export type PageWidth = "narrow" | "standard" | "wide" | "full";
 export type EditorMode = "live" | "source";
-export type Reading = { font: ReadFont; size: number; spacing: Spacing; align: Align; width: PageWidth; editor: EditorMode };
+export type Turning = "curl" | "none";
+export type Reading = { font: ReadFont; size: number; spacing: Spacing; align: Align; width: PageWidth; editor: EditorMode; turn: Turning };
 
 export const FONTS: { id: ReadFont; label: string }[] = [
   { id: "system", label: "System" }, { id: "newyork", label: "New York" }, { id: "iowan", label: "Iowan" }, { id: "rounded", label: "Rounded" },
@@ -25,7 +26,9 @@ export const WIDTHS: { id: PageWidth; label: string }[] = [
 ];
 /** The note editor: Live preview (Markdown's marks hidden off the cursor's line, components/editor/livePreview.ts) or the Markdown as written. */
 export const EDITOR_MODES: { id: EditorMode; label: string }[] = [{ id: "live", label: "Live preview" }, { id: "source", label: "Markdown" }];
-export const DEFAULT_READING: Reading = { font: "system", size: 2, spacing: "normal", align: "start", width: "standard", editor: "live" };
+/** A page turned in the EPUB and PDF readers (src/lib/pageTurn.ts): curled over like paper, or changed at once. */
+export const TURNINGS: { id: Turning; label: string }[] = [{ id: "curl", label: "Curl" }, { id: "none", label: "None" }];
+export const DEFAULT_READING: Reading = { font: "system", size: 2, spacing: "normal", align: "start", width: "standard", editor: "live", turn: "curl" };
 
 const KEY = "knowledgePath.reading";
 const subs = new Set<() => void>();
@@ -42,6 +45,7 @@ function read(): Reading {
     align: oneOf(ALIGNS, raw.align, DEFAULT_READING.align),
     width: oneOf(WIDTHS, raw.width, DEFAULT_READING.width),
     editor: oneOf(EDITOR_MODES, raw.editor, DEFAULT_READING.editor),
+    turn: oneOf(TURNINGS, raw.turn, DEFAULT_READING.turn),
   };
 }
 

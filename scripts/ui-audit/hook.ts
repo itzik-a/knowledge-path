@@ -22,6 +22,8 @@ import { attachFiles } from "../../src/state/attachments";
 import { addImages } from "../../src/state/images";
 import { addEpub } from "../../src/state/epubs";
 import { auditEpub, auditEpubFolderZip } from "./epub";
+import { addPdf } from "../../src/state/pdfs";
+import { auditPdf } from "./pdf";
 import { createNote } from "../../src/state/actions";
 import { enterPassphrase, lockDevice, lockNotes, setPrivate, turnOffNoteLock, turnOnNoteLock, unlockByPassphrase } from "../../src/state/privacy";
 import { noteLock } from "../../src/lib/notelock";
@@ -46,6 +48,8 @@ type Audit = {
   finance: () => Promise<void>;
   /** A made-up EPUB added as a book (PLAN.md §45; scripts/ui-audit/epub.ts): its page's path */
   epub: (hebrew?: boolean) => Promise<string>;
+  /** A made-up PDF of eight pages added as a saved link (PLAN.md §69; scripts/ui-audit/pdf.ts): its page's path */
+  pdf: (rtl?: boolean) => Promise<string>;
   /** A note with the EPUB as a zipped folder (Apple Books', as a drop on the Mac makes it, PLAN.md §46), attached as a
       locked file or dropped (which puts it in the Library and links it): the note's path */
   epubNote: (how: "attach" | "drop") => Promise<string>;
@@ -203,6 +207,9 @@ const audit: Audit = {
   close: () => closeSheetReq(),
   async epub(hebrew) {
     return addEpub(await auditEpub(hebrew), { topics: [] });
+  },
+  async pdf(rtl) {
+    return addPdf(auditPdf(rtl));
   },
   async epubNote(how) {
     const note = createNote({ title: how === "drop" ? "Books to read" : "A book from a friend", body: "Sent over the holidays.\n" });

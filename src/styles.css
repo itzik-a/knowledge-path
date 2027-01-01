@@ -50,6 +50,12 @@
   /* sketches: the highlighter ink, and the page behind an SVG drawn elsewhere (it may expect white) */
   --hl-ink: #FFD60A;
   --paper: #FFFFFF;
+  /* a page turning in the readers (src/lib/curl.ts): its shadows, and the light on the paper's bend */
+  --paper-back: #F1EEEA;
+  --paper-shade: rgba(21, 18, 15, .34);
+  --paper-shine: rgba(255, 255, 255, .5);
+  --curl-shade: var(--paper-shade);
+  --curl-shine: var(--paper-shine);
   /* ==highlights== in notes, Bear's lime green, the text on it a shade darker */
   --mark: #CBFF9F;
   --mark-ink: #182C08;
@@ -85,6 +91,8 @@
   --toast-ink: #15120F;
   --toast-action: #9C2F5A;
   --shadow-lg: 0 2px 6px rgba(0, 0, 0, .35), 0 16px 40px rgba(0, 0, 0, .55);
+  --curl-shade: rgba(0, 0, 0, .62);
+  --curl-shine: rgba(255, 255, 255, .09);
   --glass: rgba(23, 21, 19, .74);
   --glass-line: rgba(255, 255, 255, .07);
   --shadow: 0 1px 2px rgba(0, 0, 0, .3);
@@ -2187,18 +2195,47 @@ kbd {
 .hl-page { flex: none; min-height: 36px; padding: 4px 10px; margin-top: 4px; }
 .pdf-dlg { background: var(--surface-2); }
 .pdf-dlg::backdrop { background: var(--surface-2); }
-.pdf-bar { background: var(--glass); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--glass-line); }
+.pdf-bar { position: relative; z-index: 6; background: var(--glass); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--glass-line); }
 .pdf-pageno { flex: none; font-variant-numeric: tabular-nums; }
 .pdf-scroll {
   flex: 1; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
   display: grid; justify-content: center; align-content: start; gap: 14px;
   padding: 14px 12px calc(90px + env(safe-area-inset-bottom));
 }
+/* page by page (components/PdfPages.tsx) */
+.pdf-view { position: relative; flex: 1; min-height: 0; display: flex; }
+.pdf-scroll.paged { display: block; padding: 0; touch-action: pan-y pinch-zoom; }
+.pdf-scroll.paged.pans { touch-action: auto; }
+.pdf-spread { position: relative; overflow: hidden; }
+.pdf-foot { flex: none; display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 44px; padding: 0 calc(20px + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(20px + env(safe-area-inset-left)); font-variant-numeric: tabular-nums; }
+.pdf-foot input[type="range"] { flex: 1; min-width: 0; max-width: 640px; height: 44px; margin: 0; accent-color: var(--accent); }
+.pdf-foot span { flex: none; }
+.pdf-dlg:has(.pdf-foot) .pdf-hl-btn { bottom: calc(60px + env(safe-area-inset-bottom)); }
 .pdf-msg { padding: 40px 16px; text-align: center; max-width: 40ch; }
+/* a page turned like paper (src/lib/curl.ts): copies of the pages in a stage over the reader, out of sight until a turn */
+.curl-stage { position: absolute; inset: 0; z-index: 2; overflow: hidden; visibility: hidden; pointer-events: none; -webkit-user-select: none; user-select: none; contain: layout paint; --curl-page: var(--bg); --curl-back: color-mix(in srgb, var(--bg) 93%, var(--ink)); }
+.pdf-view > .curl-stage { --curl-page: var(--surface-2); --curl-back: var(--paper-back); --curl-shade: var(--paper-shade); --curl-shine: var(--paper-shine); } /* a PDF's paper is white in every theme */
+.curl-stage.on { visibility: visible; }
+.curl-stage.on > .curl-page:not([data-role]) { visibility: hidden; }
+.curl-page { position: absolute; inset: 0; background: var(--curl-page); transform-origin: 0 0; }
+.curl-stage.on > .curl-page { will-change: transform, clip-path; }
+.curl-page[data-role="under"] { z-index: 1; }
+.curl-cast { position: absolute; z-index: 2; overflow: hidden; }
+.curl-page[data-role="flat"] { z-index: 3; }
+.curl-edge { position: absolute; inset: 0; z-index: 4; transform-origin: 0 0; will-change: transform, clip-path; }
+.curl-page[data-role="back"] { z-index: 5; }
+/* the back of the paper: a shade off the page, its print faintly through it */
+.curl-page.through { background: var(--curl-back); }
+.curl-page.through > :not(.curl-shade) { opacity: .1; }
+.curl-strip, .curl-shade { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.curl-cast > .curl-strip { background: linear-gradient(to right, var(--curl-shade), color-mix(in srgb, var(--curl-shade) 35%, transparent) 30%, transparent); }
+.curl-leaf { position: absolute; box-shadow: 0 0 5px color-mix(in srgb, var(--curl-shade) 45%, transparent), 0 0 26px color-mix(in srgb, var(--curl-shade) 75%, transparent); }
+.curl-shade { background: linear-gradient(to right, color-mix(in srgb, var(--curl-shade) 70%, transparent), color-mix(in srgb, var(--curl-shade) 20%, transparent) 14%, var(--curl-shine) 38%, transparent); }
 /* the EPUB reader (components/EpubReader.tsx): pages of CSS columns in the app's reading type */
 .epub-dlg, .epub-dlg::backdrop { background: var(--bg); }
 .epub-bar { background: var(--bg); border-bottom: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .epub-view { position: relative; flex: 1; min-height: 0; display: flex; justify-content: center; padding-top: 28px; overflow: hidden; touch-action: pan-y pinch-zoom; }
+.epub-view .curl-page { display: flex; justify-content: center; align-items: flex-start; padding-top: 28px; }
 .epub-view > .pdf-msg { position: absolute; inset: 0; margin: auto; height: max-content; }
 .epub-text.prose { display: block; overflow: hidden; column-fill: auto; font-size: calc(18px * var(--read-scale)); line-height: calc(1.55 + var(--read-lh)); color: var(--ink); overflow-wrap: break-word; }
 :root[data-align="justify"] .epub-text { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }

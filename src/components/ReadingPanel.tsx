@@ -4,7 +4,7 @@
    popover by the button; below, a panel along the bottom of the screen. Esc or a tap outside closes it. */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { ALIGNS, EDITOR_MODES, FONTS, SIZES, SPACINGS, WIDTHS, isDefaultReading, resetReading, setReading, useReading } from "../lib/reading";
+import { ALIGNS, EDITOR_MODES, FONTS, SIZES, SPACINGS, TURNINGS, WIDTHS, isDefaultReading, resetReading, setReading, useReading } from "../lib/reading";
 import { setTheme, useTheme } from "../lib/theme";
 import { THEMES } from "./ThemePicker";
 import { Select, Seg, Switch, useMedia } from "./ui";
@@ -17,7 +17,7 @@ import { swallowClick } from "../lib/backdrop";
 const PANEL_W = 340;
 
 /** `inside`: the element the panel opens in (a full-screen <dialog> such as the EPUB reader, where anything outside
-    it can't be tapped); `book`: only what a book's pages use (no editor or page width). */
+    it can't be tapped); `book`: only what a book's pages use (how they turn; no editor or page width). */
 export function ReadingButton({ className = "icon-btn subtle", inside, book }: { className?: string; inside?: HTMLElement | null; book?: boolean }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
@@ -101,6 +101,13 @@ function ReadingPanel({ anchor, onClose, inside, book }: { anchor: React.RefObje
         <div className="read-row">
           <span className="eyebrow">Page width</span>
           <Seg value={r.width} options={WIDTHS} onChange={(width) => setReading({ width })} label="Page width" />
+        </div>
+      )}
+
+      {book && (
+        <div className="read-row">
+          <span className="eyebrow">Page turn</span>
+          <Seg value={r.turn} options={TURNINGS} onChange={(turn) => setReading({ turn })} label="Page turn" />
         </div>
       )}
 

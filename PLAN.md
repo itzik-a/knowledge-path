@@ -1793,3 +1793,15 @@ Asked by the user, who asked what locking a note adds when the whole vault is en
 
 ### Milestone (240)
 240. **The fix**: `review` and `preview` in `src/lib/srs.ts` take the card's key; `tests/srs.test.ts`.
+
+## 69. Pages that turn like paper (2027-01-01)
+
+**Asked by the user**: a paper flip animation in the PDF and EPUB reader, like Kindle's and Apple Books'.
+
+- **The curl**: the page folds over along a slanted line, with its shadows, and its print shows faintly through the back. With two pages side by side, the next page is on the back. A swipe holds the page under the finger: let go early, or move back, and it lies down again. Taps, keys and the trackpad turn it by themselves in about half a second. A key held down flips through without it.
+- **PDFs page by page**: the reader was one long scroll, so it had no page to turn. Now it shows one page, or two on a wide screen (the first alone, then 2–3, 4–5), with a slider to go anywhere. The reader's **View** menu goes back to **Scroll**; the choice is kept on the device. Zoomed in, a finger moves about the page, and taps on the edges and the keys turn it.
+- A PDF that reads right to left (its own setting, or mostly Hebrew or Arabic text in its first pages) turns that way.
+- **Off**: Page turn → None in the Aa panel, or Curl pages as they turn in a PDF's View menu (one setting for both). Also off when the device asks for less motion, and in a chapter of more than 1 MB (a whole book in one file), where it would hold each turn up.
+
+### Milestone (241)
+241. **Built**: `src/lib/curl.ts`, `pageTurn.ts`, `pdfSpread.ts`; `components/PdfPages.tsx`, `PdfPage.tsx`; `turn` in `src/lib/reading.ts`; `tests/curl.test.ts`; audit screens `epub-curl…` and `pdf-…`. Measured in Chrome on the Mac, 60 frames a second; not tried in Safari or on the iPhone and iPad yet.
