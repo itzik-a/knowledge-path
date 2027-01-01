@@ -4,7 +4,7 @@ import { byRecentlyUpdated, subtree, type Doc } from "../../shared/index.ts";
 import { RESOURCE_TYPES, STATUSES, type ResourceType, type Status } from "../../shared/vault.ts";
 import { STATUS_LABEL } from "../lib/status";
 import { ResourceRow, TYPE_LABEL } from "../components/bits";
-import { IconBook, IconClose, IconInbox, IconPlus, IconSearch } from "../components/Icons";
+import { IconClose, IconInbox, IconPlus, IconSearch } from "../components/Icons";
 import { useQuickActs } from "../components/quickacts";
 import { SelectBar, SelectButton, useSelection } from "../components/Select";
 import { Menu, useSessionState } from "../components/ui";
@@ -85,7 +85,6 @@ export function Library() {
       <div className="page-head row-head">
         <div><h1 className="display">Library</h1><p className="muted">{all.length} resources · {counts["in-progress"]} in progress · {counts.done} done</p></div>
         <div className="head-actions">
-          {!sel.on && <a className="icon-btn subtle" href="#books" title="Books" aria-label="Books: reading, to read, read"><IconBook /></a>}
           <SelectButton sel={sel} />
           {!sel.on && <button type="button" className="icon-btn subtle" title="Add a link" aria-label="Add a link" onClick={() => openSheet({ kind: "capture", init: { mode: "link" } })}><IconPlus /></button>}
         </div>

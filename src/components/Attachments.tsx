@@ -13,7 +13,7 @@ import { bookPageFor } from "../state/epubs";
 import { IconBook, IconClose, IconDownload, IconFile, IconLock, IconMore, IconPdf } from "./Icons";
 import { Menu } from "./ui";
 
-/** An EPUB in a note opens in the EPUB reader from its book page: the shelf's book that has it, else one made now
+/** An EPUB in a note opens in the EPUB reader from its book page: the Library's book that has it, else one made now
     (so its place and highlights are kept like any book's). */
 async function openEpubFile(f: Opened) {
   try {

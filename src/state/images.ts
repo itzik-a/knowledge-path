@@ -158,7 +158,7 @@ const isPicture = (f: File) => (f.type ? /^image\//i.test(f.type) && !/svg/i.tes
     editor's cursor when it's open (a drop has put it where the files landed), else at the end. */
 export async function addImages(note: string, files: File[], o: { end?: boolean } = {}): Promise<string[]> {
   const locked = isLocked(note);
-  // an EPUB goes on the shelf (the + sheet's way: a book page, or the book already there) and the note links to it,
+  // an EPUB goes to the Library (the + sheet's way: a book page, or the book already there) and the note links to it,
   // so it opens in the EPUB reader; in a locked note it stays a locked file like the rest
   const books = locked ? [] : files.filter((f) => isEpubName(f.name, f.type));
   if (books.length) {
@@ -211,7 +211,7 @@ export async function addImages(note: string, files: File[], o: { end?: boolean 
   return ready.map((r) => r.path!);
 }
 
-/** EPUBs dropped in a note: each on the shelf, and a [[link]] to its book page in the note. */
+/** EPUBs dropped in a note: each in the Library, and a [[link]] to its book page in the note. */
 async function addBooks(note: string, files: File[], o: { end?: boolean }) {
   const links: string[] = [];
   let added = 0;

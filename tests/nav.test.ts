@@ -27,7 +27,7 @@ describe("destOf", () => {
   });
   it("names only places in the list", () => {
     const ids = new Set<string>(DESTS.map((d) => d.id));
-    for (const v of ["home", "ask", "reminders", "topics", "library", "notes", "inbox", "paths", "people", "habits", "recipes", "trips", "shopping", "books", "review", "writing", "train", "finance", "tag", "capture"] as View[])
+    for (const v of ["home", "ask", "reminders", "topics", "library", "notes", "inbox", "paths", "people", "habits", "recipes", "trips", "shopping", "review", "writing", "train", "finance", "tag", "capture"] as View[])
       expect(ids.has(destOf(r(v)))).toBe(true);
   });
 });
@@ -36,6 +36,7 @@ describe("cleanTabs", () => {
   it("keeps a good choice", () => expect(cleanTabs(["home", "train", "habits"])).toEqual(["home", "train", "habits"]));
   it("drops unknown ids and repeats, and keeps at most MAX_TABS", () => {
     expect(cleanTabs(["home", "nope", "home", "notes"])).toEqual(["home", "notes"]);
+    expect(cleanTabs(["home", "books", "library"])).toEqual(["home", "library"]); // a tab chosen before the Books page went
     expect(cleanTabs(["home", "topics", "library", "notes", "paths"])).toHaveLength(MAX_TABS);
   });
   it("falls back to the usual four", () => {

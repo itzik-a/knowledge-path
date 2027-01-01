@@ -4,7 +4,7 @@ import { DOMParser } from "linkedom";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { EpubError, chapterText, chapterTitle, flatToc, footnoteOf, isNoteMark, openEpub, readChapter, spineIndexOf, unwrapEpub } from "../src/lib/epub.ts";
 import {
-  authorName, chapterLink, chapterOf, epubBaseName, epubOf, excerptOf, findInText, firstWordOn, foldForSearch, isEpubName, epubPathFor, mergePlaces, progressOf, readPlaces, resolveHref, rtlLang, writePlaces,
+  authorKeys, authorName, chapterLink, chapterOf, epubBaseName, epubOf, excerptOf, findInText, firstWordOn, foldForSearch, isEpubName, epubPathFor, mergePlaces, progressOf, readPlaces, resolveHref, rtlLang, titleKey, writePlaces,
 } from "../shared/epubs.ts";
 
 Object.assign(globalThis, { DOMParser });
@@ -275,5 +275,20 @@ describe("footnotes in a pop-up", () => {
   it("knows a footnote's mark", () => {
     for (const m of ["1", "[12]", "(3)", "*", "††", "iv", "a"]) expect(isNoteMark(m)).toBe(true);
     for (const m of ["Chapter 1", "12345", "see"]) expect(isNoteMark(m)).toBe(false);
+  });
+});
+
+describe("which book page an EPUB is", () => {
+  it("keys titles without subtitles, editions and articles", () => {
+    expect(titleKey("The Meditations: A New Translation (Modern Library)")).toBe("meditations");
+    expect(titleKey("Meditations")).toBe("meditations");
+    expect(titleKey("Sapiens - A Brief History of Humankind")).toBe("sapiens");
+    expect(titleKey("Ha-Lev [Hebrew Edition]")).toBe("ha lev");
+  });
+
+  it("keys authors by name and surname", () => {
+    const k = authorKeys("Aurelius, Marcus");
+    expect(k.has("marcus aurelius")).toBe(true);
+    expect(k.has("aurelius")).toBe(true);
   });
 });

@@ -1,13 +1,12 @@
 /* EPUBs (PLAN.md §45; shared/epubs.ts, src/lib/epub.ts). Added here, an EPUB is read once on the device for its
    title, author, language and cover, kept in IndexedDB ("blobs") and put in the vault's file storage by the same
    upload as PDFs (src/state/pdfs.ts: `uploadPending`, `loadPdf`, `removePdf` take both kinds). Its page is a saved
-   link of `type: book` with `epub: "[[EPUBs/x.epub]]"`; a book already on the shelf (Apple Books, Kindle, typed in)
+   link of `type: book` with `epub: "[[EPUBs/x.epub]]"`; a book already in the Library
    with the same title and author gets the EPUB instead of a second page. The cover goes to `Images/` and the page's
    `image:` is its embed, `![[Images/…]]` (which is what keeps it counted as used, and takes it along on delete). */
 import type { Status } from "../../shared/vault.ts";
 import type { Doc } from "../../shared/index.ts";
-import { authorKeys, titleKey } from "../../shared/bookimport.ts";
-import { epubBaseName, epubLink, epubOf, epubPathFor, isEpubName, isEpubPath } from "../../shared/epubs.ts";
+import { authorKeys, epubBaseName, epubLink, epubOf, epubPathFor, isEpubName, isEpubPath, titleKey } from "../../shared/epubs.ts";
 import { EpubError, openEpub, unwrapEpub, type EpubBook } from "../lib/epub";
 import { showToast } from "../lib/toast";
 import { createResource, patchResource } from "./actions";
@@ -23,7 +22,7 @@ export { EpubError };
 
 export const isEpubFile = (f: File) => isEpubName(f.name, f.type);
 
-/** A book page on the shelf this EPUB is, if one is there without an EPUB yet: the same title, and an author in
+/** The book page in the Library this EPUB is, if one is there without an EPUB yet: the same title, and an author in
     common when both say. */
 export function bookFor(book: EpubBook, ix = getIndex(), withEpub = false): Doc | undefined {
   const t = titleKey(book.meta.title);
@@ -47,11 +46,11 @@ async function coverOf(book: EpubBook): Promise<string | undefined> {
     const path = await storeImage(new File([bytes as Uint8Array<ArrayBuffer>], book.cover.split("/").pop() || "cover.jpg", { type }));
     return `![[${path}]]`;
   } catch {
-    return undefined; // a cover that isn't a picture the browser reads: the shelf shows the first letter
+    return undefined; // a cover that isn't a picture the browser reads: the page does without
   }
 }
 
-/** Add an EPUB: read it, keep it here, make its page (or add it to the book already on the shelf, or to `into`),
+/** Add an EPUB: read it, keep it here, make its page (or add it to the book already in the Library, or to `into`),
     and send it to the vault if it fits. Throws EpubError with a message to show (not an EPUB, DRM). */
 export async function addEpub(file: File, o: { topics?: string[]; status?: Status; into?: string } = {}): Promise<string> {
   const data = unwrapEpub(new Uint8Array(await file.arrayBuffer())); // a zipped EPUB folder (Apple Books) made whole
@@ -89,7 +88,7 @@ export async function addEpub(file: File, o: { topics?: string[]; status?: Statu
   return page;
 }
 
-/** The book page for an EPUB that came some other way (a locked file in a note, a drop): the shelf's book that already
+/** The book page for an EPUB that came some other way (a locked file in a note, a drop): the Library's book that already
     has this EPUB (the same title and author), else a new one as `addEpub` makes it. Throws EpubError. */
 export async function bookPageFor(file: File): Promise<{ page: string; added: boolean }> {
   const book = openEpub(unwrapEpub(new Uint8Array(await file.arrayBuffer())));

@@ -31,7 +31,6 @@ import { loadAll } from "../../src/state/db";
 import { picturesDone } from "../../src/state/lockparts";
 import { restoreVersion } from "../../src/state/history";
 import { getPassphrase } from "../../src/lib/passphrase";
-import { kindleMessage } from "../../src/state/books";
 import { SECRET_NAMES, setSecret, type SecretName } from "../../src/lib/secrets";
 import { setHubConfig, type HubCfg } from "../../src/state/hubsync";
 
@@ -96,8 +95,6 @@ type Audit = {
   fresh: (pass: string) => Promise<boolean>;
   /** the sync service's config on this device (src/state/hubsync.ts; its answers come from mocks.ts) */
   hub: (c: HubCfg | null) => Promise<void>;
-  /** Books: a Kindle sync read and waiting to be brought in (Settings → Books shows its preview) */
-  booksPreview: () => void;
   /** Training's first workout and routine, for their pages' routes */
   trainIds: () => { workout?: string; routine?: string };
 };
@@ -115,17 +112,6 @@ const audit: Audit = {
     await flush();
   },
   sheet: (r) => openSheet(r),
-  booksPreview() {
-    kindleMessage("done", JSON.stringify({
-      items: [
-        { asin: "B0AUDIT001", title: "Why We Sleep: Unlocking the Power of Sleep and Dreams", authors: ["Walker, Matthew:"], percentageRead: 23, resourceType: "EBOOK" },
-        { asin: "B0AUDIT002", title: "The Overstory", authors: ["Powers, Richard:"], percentageRead: 61, resourceType: "EBOOK" },
-        { asin: "B0AUDIT003", title: "Never Opened", authors: ["Some One:"], percentageRead: 0, resourceType: "EBOOK" },
-        { asin: "B0AUDIT004", title: "A Sample", authors: ["Some One:"], percentageRead: 3, resourceType: "EBOOK_SAMPLE" },
-      ],
-      notes: [{ asin: "B0AUDIT002", items: [{ quote: "The best time to plant a tree was twenty years ago.", where: "Yellow highlight | Location: 312" }] }],
-    }));
-  },
   theme: (t) => setTheme(t),
   hideToast: () => hideToast(),
   training() {

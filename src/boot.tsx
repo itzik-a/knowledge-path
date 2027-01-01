@@ -22,7 +22,6 @@ import { startReminders } from "./state/reminders";
 import { watchViewport } from "./lib/kbbar";
 import { isCaptureWindow, isScratchWindow } from "./lib/native";
 import { startNative } from "./state/mac";
-import { startBooks } from "./state/books";
 import { Launcher } from "./components/Launcher";
 import { Scratchpad } from "./components/Scratchpad";
 import { getSecret } from "./lib/secrets";
@@ -61,7 +60,6 @@ function startApp() {
     onSynced(mendNames);
     startAppearance(); startSync(); startPdfs(); startAttachments(); startImages(); void startFeed(); startReminders(); startJobs(); startEpubs();
     void startNative().catch((e) => console.error(e)); // the Mac app's menus, menu bar and capture window; nothing elsewhere
-    startBooks(); // the Mac app: Apple Books and Kindle sync again once the vault has synced (PLAN.md §38)
     // the Garmin watch's files, on a device with Workout Path's gist token (src/workout/state/watchSync.ts)
     if (getSecret("knowledgePath.watchGist")) void import("./workout/state/watchSync").then((m) => m.startWatchSync()).catch(() => { /* offline: next launch */ });
   });

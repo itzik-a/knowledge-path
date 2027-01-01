@@ -34,9 +34,7 @@ import { RoadmapNextRow, roadmapsUnderWay } from "../components/Roadmap";
 import { dayDate, parseTrip, placeKind, tripPhase } from "../../shared/trips.ts";
 import { NextBooking, TripRow } from "../components/trips";
 import { tripsOf } from "../state/trips";
-import { IconTrip, IconBook } from "../components/Icons";
-import { isBook, isSyncedBook, ReadingRow } from "./Books";
-import { useBookPrefs } from "../state/books";
+import { IconTrip } from "../components/Icons";
 import { BackupNudge } from "../components/BackupNudge";
 import { EpubOffers } from "../components/Epub";
 import { WritingHomeCard, writingHomeTitle } from "./Writing";
@@ -170,19 +168,12 @@ export function Home() {
   const [introDone, setIntroDone] = useLocalState("knowledgePath.introDone", false);
   const [closed, setClosed] = useLocalState<string[]>("knowledgePath.homeFolded", []);
   const layout = useHomeLayout(useMemo(() => homeCards(ix), [ix]));
-  const bookPrefs = useBookPrefs();
   const writing = useWritingPrefs();
   const writingWeek = useCoursePosition().week;
   const fold: Fold = { closed, toggle: (id) => setClosed((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id])) };
 
   const resources = useMemo(() => [...ix.docs.values()].filter((d) => d.kind === "resource"), [ix]);
-  const inProgress = resources.filter((d) => d.resource!.status === "in-progress").sort((a, b) => b.mtime - a.mtime);
-  // books I'm reading have their own card (PLAN.md §38); In progress keeps them only while that card is hidden
-  // with the shelf set to Kindle & Apple Books only, the card is too; other books stay in In progress
-  const onShelf = (d: Doc) => isBook(d) && (!bookPrefs.only || isSyncedBook(d));
-  const reading = inProgress.filter(onShelf).sort(byRecentlyUpdated);
-  const readingCard = reading.length > 0 && !layout.hidden.includes("reading");
-  const now = readingCard ? inProgress.filter((d) => !onShelf(d)) : inProgress;
+  const now = resources.filter((d) => d.resource!.status === "in-progress").sort((a, b) => b.mtime - a.mtime);
   // roadmaps under way, with their next step
   const underWay = useMemo(() => roadmapsUnderWay(ix), [ix]);
   const next = resources.filter((d) => d.resource!.status === "next").sort((a, b) => b.mtime - a.mtime);
@@ -280,13 +271,6 @@ export function Home() {
         </span>
         <span className="chev">›</span>
       </a>
-    ),
-    reading: readingCard && (
-      <HomeCard id="reading" fold={fold} count={reading.length} title={<span className="habit-card-title"><IconBook width={18} height={18} /> Reading</span>}
-        link={<a className="link" href="#books">Books</a>}>
-        <ul className="shelf-home">{reading.slice(0, 4).map((d) => <ReadingRow key={d.path} d={d} compact />)}</ul>
-        {reading.length > 4 && <a className="link small" href="#books">and {reading.length - 4} more</a>}
-      </HomeCard>
     ),
     now: (now.length > 0 || underWay.length > 0) && (
       <HomeCard id="now" fold={fold} title="In progress" count={now.length + underWay.length} link={<a className="link" href="#library">Library</a>}>

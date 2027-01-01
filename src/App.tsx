@@ -79,7 +79,6 @@ import { ShoppingSheet } from "./components/ShoppingSheet";
 import { SHOPPING_PATH } from "../shared/shopping.ts";
 import { Notes, TagPage } from "./views/Notes";
 import { NotesView, setNotesPrefs, SideNotes, useNotesLayout, useNotesPrefs } from "./views/NotesView";
-import { Books } from "./views/Books";
 import { Review, useDueCount } from "./views/Review";
 import { Writing } from "./views/Writing";
 import { Topics } from "./views/Topics";
@@ -313,7 +312,6 @@ function Shell() {
           : route.view === "paths" ? <Paths />
           : route.view === "people" ? <People />
           : route.view === "shopping" ? <Shopping />
-          : route.view === "books" ? <Books sub={route.sub} />
           : route.view === "writing" ? <Writing sub={route.sub} />
           : route.view === "review" ? <Review of={route.params.get("of") ?? undefined} />
           : route.view === "reminders" ? <RemindersPage />

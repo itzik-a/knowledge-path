@@ -50,7 +50,6 @@ const PAGES: { id: string; title: string; icon: string; href?: string; keys?: st
   { id: "recipes", title: "Recipes", icon: "recipe", href: "#recipes", keys: "cook cooking" },
   { id: "trips", title: "Trips", icon: "trip", href: "#trips", keys: "travel holiday vacation plan" },
   { id: "shopping", title: "Shopping list", icon: "cart", href: "#shopping", keys: "groceries buy" },
-  { id: "books", title: "Books", icon: "chapter", href: "#books", keys: "reading kindle apple books shelf" },
   { id: "review", title: "Flashcards", icon: "cards", href: "#review", keys: "cards review study" },
   { id: "reminders", title: "Reminders", icon: "bell", href: "#reminders" },
   { id: "ask", title: "Ask the vault", icon: "spark", href: "#ask", keys: "claude question" },

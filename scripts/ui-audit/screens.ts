@@ -520,43 +520,6 @@ export const SCREENS: Screen[] = [
   } },
   { id: "recipes", name: "Recipes", hash: "#recipes", bottom: true },
   { id: "shopping", name: "Shopping list", hash: "#shopping", bottom: true },
-  { id: "books", name: "Books → Reading", hash: "#books" },
-  { id: "books-want", name: "Books → Want to read", hash: "#books/want" },
-  { id: "books-read", name: "Books → Read", hash: "#books/read", bottom: true },
-  { id: "books-kindle-in", name: "Books, the Kindle preview brought in", hash: "#books/kindle", steps: async ({ p, fail }) => {
-    await p.eval(`__audit.booksPreview()`); await sleep(600);
-    if (!(await p.tapText("Bring them in"))) fail("No Bring them in button");
-    await sleep(600);
-    const made = await p.eval(`__audit.read("Resources/The Overstory.md") ?? ""`) as string;
-    if (!/kindle: B0AUDIT002/.test(made) || !/progress: 61/.test(made) || !/> The best time to plant a tree/.test(made)) fail("The Overstory wasn't written as expected: " + made.slice(0, 300));
-    const sleepBook = await p.eval(`__audit.read("Resources/Why We Sleep.md") ?? ""`) as string;
-    if (!/kindle: B0AUDIT001/.test(sleepBook) || !/status: in-progress/.test(sleepBook)) fail("Why We Sleep wasn't linked: " + sleepBook.slice(0, 300));
-    if (await p.eval(`!!__audit.read("Resources/Never Opened.md")`)) fail("A book never opened came in");
-    const seen = await p.eval(`__audit.read(".hub/books/highlights.json") ?? ""`) as string;
-    if (!/"kindle:B0AUDIT002": \["/.test(seen)) fail("The highlights brought in weren't remembered: " + seen.slice(0, 200));
-  } },
-  { id: "books-only", name: "Books → Want to read, Kindle & Apple Books only", hash: "#books/want", steps: async ({ p, fail }) => {
-    if (!(await p.tapText("Kindle & Apple Books"))) return fail("No Kindle & Apple Books chip");
-    await sleep(400);
-    const names = await p.eval(`[...document.querySelectorAll(".shelf-title")].map((e) => e.textContent).join("|")`) as string;
-    if (/Rome in Seven Sieges/.test(names)) fail("The filter still shows books saved by hand: " + names);
-    if (!(await p.eval(`!!document.querySelector(".card.empty")`))) fail("No empty state with the filter on");
-  } },
-  { id: "books-highlights", name: "Books → Highlights", hash: "#books/highlights" },
-  { id: "books-highlights-search", name: "Books → Highlights, searched", hash: "#books/highlights", steps: async ({ p, fail }) => {
-    if (!(await p.tap(".books-hl-tools input[type=search]"))) return fail("No search field");
-    await p.type("river");
-    await sleep(300);
-    const n = await p.eval(`document.querySelectorAll(".books-hl-book .hl").length`) as number;
-    if (n !== 2) fail(`Searching “river” shows ${n} highlights, not 2`);
-  } },
-  { id: "books-highlights-jump", name: "Books → Highlights, one opened on its book's page", hash: "#books/highlights", steps: async ({ p, fail }) => {
-    if (!(await p.tapText("The river is everywhere at once"))) return fail("No river highlight to tap");
-    await sleep(900);
-    if (!(await p.eval(`location.hash.startsWith("#doc/")`))) return fail("The book's page didn't open");
-    if (!(await p.eval(`!!document.querySelector("li.hl-flash")`))) fail("The highlight isn't marked on the page");
-  } },
-  { id: "books-kindle", name: "Books, from the Kindle bookmarklet (a preview)", hash: "#books/kindle", steps: async ({ p }) => { await p.eval(`__audit.booksPreview()`); await sleep(600); } },
   { id: "review", name: "Flashcards", hash: "#review", core: true },
   // ── writing (PLAN.md §41) ──
   { id: "writing", name: "Writing: this week (week 4)", hash: "#writing" },
@@ -1194,13 +1157,7 @@ export const SCREENS: Screen[] = [
   { id: "scratchpad", name: "The Scratchpad note", hash: "#doc/Scratchpad.md" },
   { id: "sh-search-web", name: "Search, a site's keyword", hash: "#home", steps: async (c) => { await sheet({ kind: "search" })(c); await c.p.type("yt stoicism lecture"); await sleep(800); } },
   { id: "sh-settings", name: "Vault & settings", hash: "#home", steps: sheet({ kind: "data" }), core: true },
-  { id: "sh-settings-books-pdfs", name: "Settings → Books, the PDF books collection", hash: "#home", steps: async (c) => {
-    await sheet({ kind: "data", section: "books" })(c);
-    if (!(await c.p.eval(`(() => { const e = document.querySelector(".books-pdfs"); e?.scrollIntoView({ block: "center" }); return !!e; })()`))) c.fail("No PDF books field");
-    await sleep(300);
-  } },
-  { id: "sh-settings-books-preview", name: "Settings → Books, a Kindle sync to bring in", hash: "#home", steps: async (c) => { await c.p.eval(`__audit.booksPreview()`); await sheet({ kind: "data", section: "books" })(c); } },
-  ...["vault", "claude", "voices", "reminders", "books", "appearance", "home", "search", "more"].map((s): Screen => ({ id: `sh-settings-${s}`, name: `Settings → ${s}`, hash: "#home", steps: sheet({ kind: "data", section: s }) })),
+  ...["vault", "claude", "voices", "reminders", "appearance", "home", "search", "more"].map((s): Screen => ({ id: `sh-settings-${s}`, name: `Settings → ${s}`, hash: "#home", steps: sheet({ kind: "data", section: s }) })),
   { id: "sh-settings-hub-signin", name: "Settings → Vault & sync, the sync service to sign in to (PLAN.md §43)", hash: "#home", steps: async (c) => {
     await sheet({ kind: "data", section: "vault" })(c);
     await sleep(600);

@@ -373,7 +373,7 @@ fn put_away(app: &AppHandle, w: &WebviewWindow) {
   *app.state::<Shell>().main_out.lock().unwrap() = false;
   // with no window left, the focus goes to the next app
   #[cfg(target_os = "macos")]
-  if !["capture", "scratch", "kindle"].iter().any(|l| is_out(app, l)) { let _ = app.hide(); }
+  if !["capture", "scratch"].iter().any(|l| is_out(app, l)) { let _ = app.hide(); }
   settle_dock(app);
 }
 
@@ -389,7 +389,7 @@ fn settle_dock(app: &AppHandle) {
     let sent = h.run_on_main_thread(move || {
       let st = h2.state::<Shell>();
       let (always, main_out) = (st.prefs.lock().unwrap().always, *st.main_out.lock().unwrap());
-      let wanted = always && !main_out && !is_out(&h2, "kindle");
+      let wanted = always && !main_out;
       if wanted && stay::is_active() { let _ = tx.send(false); return; }
       if wanted { stay::dock(&h2, false); }
       *st.settling.lock().unwrap() = false;
@@ -402,7 +402,6 @@ fn settle_dock(app: &AppHandle) {
 /// ⌘Q, and Quit in the Dock: the app's windows go, the launcher stays. False when it isn't meant to stay.
 fn leave(app: &AppHandle) -> bool {
   if !app.state::<Shell>().prefs.lock().unwrap().always { return false; }
-  if let Some(w) = app.get_webview_window("kindle") { let _ = w.destroy(); }
   if is_out(app, "capture") { close_capture(app); }
   let main_out = *app.state::<Shell>().main_out.lock().unwrap();
   if main_out { hide_main(app); }
@@ -696,194 +695,10 @@ async fn follow_map_link(url: String) -> Option<String> {
   }).await.ok().flatten()
 }
 
-// ── books (PLAN.md §38) ──────────────────────────────────────
-
-/// Apple Books' databases: `~/Library/Containers/com.apple.iBooksX/Data/Documents/<name>/<name>*.sqlite` (the
-/// largest when there are several). macOS asks once whether Knowledge Hub may read another app's data.
-fn apple_db(name: &str) -> Result<Option<PathBuf>, String> {
-  let home = std::env::var("HOME").map_err(|_| "missing".to_string())?;
-  let dir = PathBuf::from(home).join("Library/Containers/com.apple.iBooksX/Data/Documents").join(name);
-  let rd = match fs::read_dir(&dir) {
-    Ok(rd) => rd,
-    Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => return Err("permission".into()),
-    Err(_) => return Ok(None),
-  };
-  let mut best: Option<(u64, PathBuf)> = None;
-  for e in rd.flatten() {
-    let n = e.file_name().to_string_lossy().to_string();
-    if !n.starts_with(name) || !n.ends_with(".sqlite") { continue; }
-    let size = e.metadata().map(|m| m.len()).unwrap_or(0);
-    if best.as_ref().map_or(true, |(s, _)| size > *s) { best = Some((size, e.path())); }
-  }
-  Ok(best.map(|(_, p)| p))
-}
-
-/// A copy of a database with its -wal and -shm beside it, so Books' own files are never opened.
-fn copy_db(src: &PathBuf, into: &PathBuf) -> Result<PathBuf, String> {
-  let name = src.file_name().ok_or("missing")?;
-  let to = into.join(name);
-  fs::copy(src, &to).map_err(|e| if e.kind() == std::io::ErrorKind::PermissionDenied { "permission".to_string() } else { e.to_string() })?;
-  for ext in ["-wal", "-shm"] {
-    let mut s = src.clone().into_os_string(); s.push(ext);
-    let mut t = to.clone().into_os_string(); t.push(ext);
-    let _ = fs::copy(PathBuf::from(s), PathBuf::from(t));
-  }
-  Ok(to)
-}
-
-fn sqlite_json(db: &PathBuf, sql: &str) -> Result<serde_json::Value, String> {
-  let out = Command::new("/usr/bin/sqlite3").arg("-json").arg(db).arg(sql).output().map_err(|e| e.to_string())?;
-  if !out.status.success() { return Err(String::from_utf8_lossy(&out.stderr).trim().to_string()); }
-  let s = String::from_utf8_lossy(&out.stdout);
-  if s.trim().is_empty() { return Ok(serde_json::Value::Array(vec![])); }
-  serde_json::from_str(&s).map_err(|e| e.to_string())
-}
-
-/// A table's column names (none when this version of Books has no such table).
-fn columns(db: &PathBuf, table: &str) -> Vec<String> {
-  sqlite_json(db, &format!("PRAGMA table_info({table})")).ok()
-    .and_then(|v| v.as_array().map(|a| a.iter().filter_map(|c| c.get("name")?.as_str().map(String::from)).collect()))
-    .unwrap_or_default()
-}
-
-/// SELECT the wanted columns under plain names; a column this version of Books doesn't have reads as NULL.
-fn select(db: &PathBuf, table: &str, cols: &[(&str, &str)], rest: impl Fn(&dyn Fn(&str) -> bool) -> String) -> Result<serde_json::Value, String> {
-  let have = columns(db, table);
-  if have.is_empty() { return Err(format!("no table {table}")); }
-  let has = |c: &str| have.iter().any(|h| h == c);
-  let list: Vec<String> = cols.iter().map(|(alias, col)| if has(col) { format!("{col} AS {alias}") } else { format!("NULL AS {alias}") }).collect();
-  sqlite_json(db, &format!("SELECT {} FROM {table} {}", list.join(", "), rest(&has)))
-}
-
-/// Which collection each book is in: rows `{ book (asset id), collection (its name), collectionId }`; the built-in
-/// collections (Books, PDFs, Finished…) have ids starting `com.apple.`, mine a UUID. Nothing when the tables differ.
-fn collections(db: &PathBuf) -> serde_json::Value {
-  let m = columns(db, "ZBKCOLLECTIONMEMBER");
-  let c = columns(db, "ZBKCOLLECTION");
-  let mh = |x: &str| m.iter().any(|h| h == x);
-  let ch = |x: &str| c.iter().any(|h| h == x);
-  let none = serde_json::Value::Array(vec![]);
-  if !mh("ZCOLLECTION") || !ch("ZTITLE") || !ch("Z_PK") { return none; }
-  let book = if mh("ZASSETID") { "m.ZASSETID".to_string() }
-    else if mh("ZASSET") { "(SELECT a.ZASSETID FROM ZBKLIBRARYASSET a WHERE a.Z_PK = m.ZASSET)".to_string() }
-    else { return none; };
-  let id = if ch("ZCOLLECTIONID") { "c.ZCOLLECTIONID" } else { "NULL" };
-  let mut wh = vec!["c.ZTITLE IS NOT NULL".to_string()];
-  if ch("ZDELETEDFLAG") { wh.push("IFNULL(c.ZDELETEDFLAG, 0) = 0".into()); }
-  if mh("ZDELETEDFLAG") { wh.push("IFNULL(m.ZDELETEDFLAG, 0) = 0".into()); }
-  sqlite_json(db, &format!(
-    "SELECT {book} AS book, c.ZTITLE AS collection, {id} AS collectionId FROM ZBKCOLLECTIONMEMBER m JOIN ZBKCOLLECTION c ON c.Z_PK = m.ZCOLLECTION WHERE {}",
-    wh.join(" AND "),
-  )).unwrap_or(none)
-}
-
-/// The Apple Books library and highlights on this Mac, as rows for `readAppleRows` / `readAppleAnnotations`
-/// (shared/bookimport.ts). Errors: "permission" (macOS said no), "missing" (no Apple Books library here).
-#[tauri::command]
-async fn apple_books() -> Result<serde_json::Value, String> {
-  tauri::async_runtime::spawn_blocking(|| {
-    let lib = apple_db("BKLibrary")?.ok_or("missing")?;
-    let tmp = std::env::temp_dir().join(format!("kh-books-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&tmp);
-    fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
-    let run = || -> Result<serde_json::Value, String> {
-      let db = copy_db(&lib, &tmp)?;
-      let books = select(&db, "ZBKLIBRARYASSET", &[
-        ("id", "ZASSETID"), ("title", "ZTITLE"), ("author", "ZAUTHOR"), ("progress", "ZREADINGPROGRESS"), ("finished", "ZISFINISHED"),
-        ("finishedAt", "ZDATEFINISHED"), ("lastOpened", "ZLASTOPENDATE"), ("created", "ZCREATIONDATE"), ("purchased", "ZPURCHASEDATE"),
-        ("sample", "ZISSAMPLE"), ("kind", "ZCONTENTTYPE"), ("storeId", "ZSTOREID"),
-      ], |_| "WHERE ZTITLE IS NOT NULL AND ZASSETID IS NOT NULL".into())?;
-      let shelves = collections(&db);
-      let notes = match apple_db("AEAnnotation") {
-        Ok(Some(src)) => {
-          let db = copy_db(&src, &tmp)?;
-          select(&db, "ZAEANNOTATION", &[
-            ("book", "ZANNOTATIONASSETID"), ("quote", "ZANNOTATIONSELECTEDTEXT"), ("note", "ZANNOTATIONNOTE"),
-            ("chapter", "ZFUTUREPROOFING5"), ("created", "ZANNOTATIONCREATIONDATE"),
-          ], |has| format!(
-            "WHERE ZANNOTATIONSELECTEDTEXT IS NOT NULL AND length(ZANNOTATIONSELECTEDTEXT) > 0{} ORDER BY ZANNOTATIONASSETID, {}",
-            if has("ZANNOTATIONDELETED") { " AND ZANNOTATIONDELETED = 0" } else { "" },
-            if has("ZPLLOCATIONRANGESTART") { "ZPLLOCATIONRANGESTART" } else { "ZANNOTATIONCREATIONDATE" },
-          )).unwrap_or_else(|_| serde_json::Value::Array(vec![]))
-        }
-        _ => serde_json::Value::Array(vec![]),
-      };
-      Ok(serde_json::json!({ "books": books, "notes": notes, "collections": shelves }))
-    };
-    let r = run();
-    let _ = fs::remove_dir_all(&tmp);
-    r
-  }).await.map_err(|e| e.to_string())?
-}
-
-// Kindle's web reader, where its library and notebook can be read with my Amazon login (kept in this window's
-// cookies). The main window runs the reading script in it (`kindle_run`); the script sends what it found back
-// with `kindle_data`, the only command that page may call (capabilities/kindle.json).
-
-/// Kindle's web reader hosts: the same list as capabilities/kindle.json (a prefix check let read.amazon.<anything> in).
-const KINDLE_HOSTS: &[&str] = &[
-  "read.amazon.com", "read.amazon.co.uk", "read.amazon.de", "read.amazon.ca", "read.amazon.com.au",
-  "read.amazon.in", "read.amazon.co.jp", "read.amazon.fr", "read.amazon.es", "read.amazon.it",
-];
-
-fn kindle_url(url: Option<String>) -> Option<Url> {
-  let u = Url::parse(url.as_deref().unwrap_or("https://read.amazon.com/kindle-library")).ok()?;
-  let host = u.host_str()?.to_string();
-  (u.scheme() == "https" && KINDLE_HOSTS.contains(&host.as_str())).then_some(u)
-}
-
 /// A page of this app: the same origin and under the app's own path. Other apps on the same github.io origin
 /// (/piano-path/, /language-path/) are other sites.
 fn is_app_page(url: &Url, base: &Url) -> bool {
   url.origin() == base.origin() && url.path().starts_with(base.path())
-}
-
-#[tauri::command]
-fn kindle_open(app: AppHandle, url: Option<String>, show: Option<bool>) -> Result<(), String> {
-  let u = kindle_url(url).ok_or("not a Kindle page")?;
-  let w = match app.get_webview_window("kindle") {
-    Some(w) => { let _ = w.navigate(u); w }
-    None => {
-      let h = app.clone();
-      WebviewWindowBuilder::new(&app, "kindle", WebviewUrl::External(u))
-        .title("Kindle · sign in to Amazon")
-        .inner_size(1000.0, 760.0)
-        .visible(show.unwrap_or(true))
-        .on_page_load(move |_w, p| {
-          if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) {
-            if let Some(m) = h.get_webview_window("main") { let _ = m.emit("kp:kindle-page", p.url().to_string()); }
-          }
-        })
-        .build().map_err(|e| e.to_string())?
-    }
-  };
-  if show.unwrap_or(true) { stay::dock(&app, true); let _ = w.show(); let _ = w.set_focus(); }
-  Ok(())
-}
-
-#[tauri::command]
-fn kindle_run(app: AppHandle, script: String, show: Option<bool>) -> Result<(), String> {
-  let w = app.get_webview_window("kindle").ok_or("closed")?;
-  if let Some(s) = show {
-    if s { stay::dock(&app, true); }
-    let _ = if s { w.show() } else { w.hide() };
-  }
-  w.eval(&script).map_err(|e| e.to_string())
-}
-
-/// `destroy`, not `close`: close() asks first (CloseRequested), and the window event handler would take that ask for
-/// another window's.
-#[tauri::command]
-fn kindle_close(app: AppHandle) {
-  if let Some(w) = app.get_webview_window("kindle") { let _ = w.destroy(); }
-}
-
-/// From the Kindle window's page: what the script read, handed to the main window.
-#[tauri::command]
-fn kindle_data(app: AppHandle, kind: String, payload: String) -> Result<(), String> {
-  if payload.len() > 40_000_000 { return Err("too big".into()); }
-  let m = app.get_webview_window("main").ok_or("no main window")?;
-  m.emit("kp:kindle-data", serde_json::json!({ "kind": kind, "payload": payload })).map_err(|e| e.to_string())
 }
 
 /// The menu bar menu's live lines: flashcards due, a running fast.
@@ -1045,7 +860,7 @@ pub fn run() {
     .plugin(tauri_plugin_clipboard_manager::init())
     .invoke_handler(tauri::generate_handler![
       mac_info, set_shortcut, set_browser_link, set_always, try_browser_link, tray_status, capture_take, capture_done, capture_open_app, quit_now, mac_log,
-      scratch_show, scratch_hide, open_take, follow_map_link, apple_books, kindle_open, kindle_run, kindle_close, kindle_data,
+      scratch_show, scratch_hide, open_take, follow_map_link,
       keychain_get, keychain_set, apps::apps_list, apps::app_icon, apps::app_do
     ])
     .setup(move |app| {
@@ -1123,12 +938,9 @@ pub fn run() {
           "main" => { api.prevent_close(); hide_main(w.app_handle()) }
           "scratch" => { api.prevent_close(); hide_scratch(w.app_handle()) }
           "capture" => { api.prevent_close(); close_capture(w.app_handle()) }
-          // the Kindle window really closes (its sign-in stays in the cookies); the page hears it's gone
-          "kindle" => if let Some(m) = w.app_handle().get_webview_window("main") { let _ = m.emit("kp:kindle-closed", ()); },
           _ => {}
         }
       }
-      if matches!(ev, WindowEvent::Destroyed) && w.label() == "kindle" { settle_dock(w.app_handle()); }
       if let WindowEvent::Focused(false) = ev {
         // the capture window is a panel: clicking elsewhere puts it away
         if w.label() == "capture" && w.is_visible().unwrap_or(false) { let _ = w.hide(); untuck(w.app_handle(), true); }
@@ -1151,14 +963,6 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
   use super::*;
-
-  #[test]
-  fn kindle_hosts_are_exact() {
-    assert!(kindle_url(None).is_some());
-    assert!(kindle_url(Some("https://read.amazon.co.uk/notebook".into())).is_some());
-    assert!(kindle_url(Some("https://read.amazon.evil.com/".into())).is_none());
-    assert!(kindle_url(Some("http://read.amazon.com/".into())).is_none());
-  }
 
   #[test]
   fn other_apps_on_the_same_origin_are_other_sites() {

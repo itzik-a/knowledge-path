@@ -1,6 +1,6 @@
 /* "Vault & settings": the pages in three groups (with what each is set to now), each its own page with a way back.
    Connections: the vault (sync, locked notes, filling in saved links), Claude (this device's key, the models), Google (voices, translation),
-   Reminders, Books (Apple Books and Kindle), the Mac app. The app: Appearance & notes (theme, accent, checklists), Home, Search & launcher. Other:
+   Reminders, the Mac app. The app: Appearance & notes (theme, accent, checklists), Home, Search & launcher. Other:
    Import, backup & more (saving from other apps, backup, shortcuts, clearing this device).
    `openSheet({ kind: "data", section })` opens a page straight away; older section names are mapped in SECTION_PAGE. */
 import { ImagesSection } from "./Images";
@@ -25,10 +25,8 @@ import { clearAll } from "../state/db";
 import { deleteFoodLog, foodFiles } from "../state/foodlog";
 import { allRecords, readFile, useIndex, useVault } from "../state/store";
 import { useSyncStatus, type SyncStatus } from "../state/sync";
-import { IconBook, IconCloud, IconCloudOff, IconListen, IconBack, IconBell, IconDownload, IconGrip, IconHome, IconLaptop, IconNext, IconRefresh, IconSearch, IconSliders, IconSpark } from "./Icons";
+import { IconCloud, IconCloudOff, IconListen, IconBack, IconBell, IconDownload, IconGrip, IconHome, IconLaptop, IconNext, IconRefresh, IconSearch, IconSliders, IconSpark } from "./Icons";
 import { MacSection } from "./MacSettings";
-import { BooksSection } from "./BooksSync";
-import { useBooksLocal } from "../state/books";
 import { inMacApp } from "../lib/native";
 import { AccentPicker, THEMES, ThemePicker } from "./ThemePicker";
 import { homeCards, resetHome, setHomeOrder, setHomeCardShown, setSinkChecked, useHomeLayout, useSinkChecked, useWebSearch } from "../state/settings";
@@ -55,7 +53,7 @@ export function DataPill({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-type Page = "vault" | "claude" | "voices" | "reminders" | "books" | "mac" | "appearance" | "home" | "search" | "more";
+type Page = "vault" | "claude" | "voices" | "reminders" | "mac" | "appearance" | "home" | "search" | "more";
 type PageInfo = { id: Page; label: string; icon: (p: { width?: number; height?: number }) => ReactNode };
 const GROUPS: { title: string; pages: PageInfo[] }[] = [
   { title: "Connections", pages: [
@@ -63,7 +61,6 @@ const GROUPS: { title: string; pages: PageInfo[] }[] = [
     { id: "claude", label: "Claude", icon: IconSpark },
     { id: "voices", label: "Google", icon: IconListen },
     { id: "reminders", label: "Reminders", icon: IconBell },
-    { id: "books", label: "Books", icon: IconBook },
     // only inside the Mac app (src-tauri/)
     ...(inMacApp() ? [{ id: "mac" as const, label: "Mac app", icon: IconLaptop }] : []),
   ] },
@@ -115,7 +112,6 @@ export function DataSheet({ onClose, section }: { onClose: () => void; section?:
             {page === "claude" && <ClaudeSection />}
             {page === "voices" && <><GoogleVoicesSection /><GoogleTranslateSection /></>}
             {page === "reminders" && <RemindersSection />}
-            {page === "books" && <BooksSection />}
             {page === "appearance" && <>
               <section className="dlg-section" aria-labelledby="theme-title">
                 <h3 id="theme-title">Appearance</h3>
@@ -157,8 +153,6 @@ function SettingsMenu({ onPick }: { onPick: (p: Page) => void }) {
   const gChars = useGoogleChars();
   const gPrefs = useGooglePrefs();
   const shown = order.filter((id) => !hidden.includes(id)).length;
-  const booksLast = useBooksLocal().last ?? {};
-  const books = [booksLast["apple-books"] && "Apple Books", booksLast.kindle && "Kindle"].filter((x): x is string => !!x);
   const hubCfg = useHubConfig();
   const sub: Record<Page, string> = {
     vault: hubCfg?.active ? `${sync.text} · sync service` : "Not signed in: notes stay on this device",
@@ -168,7 +162,6 @@ function SettingsMenu({ onPick }: { onPick: (p: Page) => void }) {
     appearance: `${THEMES.find((t) => t.id === theme)?.label ?? "System"} · ${ACCENTS.find((a) => a.id === accent)?.name ?? "Plum"} · ticked items ${sink ? "sink" : "stay"}`,
     home: `${shown} of ${order.length} cards shown`,
     search: `Web search with ${web.name} · word languages`,
-    books: books.length ? `Synced: ${books.join(", ")}` : "Apple Books and Kindle",
     mac: "The launcher's shortcut, always available",
     more: "Save from other apps, backup, shortcuts",
   };

@@ -68,7 +68,7 @@ export function fixtureFiles(): Record<string, string> {
 > — p. 208
 
 > Being able to feel safe with other people is probably the single most important aspect of mental health.`);
-  // books from Apple Books (PLAN.md §38): one being read, one finished last year, one this year
+  // books brought in by the Apple Books and Kindle sync (removed, PLAN.md §70), whose pages stay: one being read, two finished
   put("Resources/Siddhartha.md", { type: "book", author: "Hermann Hesse", status: "in-progress", progress: 72, applebooks: "AUDIT-APPLE-1", added: dayISO(-40), updated: stamp(-2, "22:40") }, `## Highlights
 ${[
     ["Knowledge can be conveyed, but not wisdom.", "The Son of the Brahman"],

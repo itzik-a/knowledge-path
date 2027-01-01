@@ -3,6 +3,7 @@
    made in the reader has its chapter as the comment, an Obsidian link: `[[EPUBs/x.epub#chapter=7|Chapter title]]`
    (7 is the chapter's place in the book's spine, from 1). Where I am in a book is `.hub/books/places.json`, one book
    a line, merged by the latest. Reading the EPUB itself (the zip, its package, a chapter) is src/lib/epub.ts. */
+import { nameKey, splitAuthors } from "./people.ts";
 import { safeName } from "./vault.ts";
 
 export const EPUB_FOLDER = "EPUBs";
@@ -25,6 +26,23 @@ export function epubPathFor(title: string, taken: (p: string) => boolean): strin
   let p = `${EPUB_FOLDER}/${name}.epub`;
   for (let i = 2; taken(p); i++) p = `${EPUB_FOLDER}/${name} ${i}.epub`;
   return p;
+}
+
+// ── which book page an EPUB is ─────────────────────────────────
+
+/** A title's key: no case, accents or punctuation, no subtitle (after ":" or " - "), no edition in brackets, no
+    leading article. "The Meditations: A New Translation (Modern Library)" → "meditations". */
+export function titleKey(title: string): string {
+  const main = title.replace(/\s*[([][^)\]]*[)\]]\s*/g, " ").split(/\s*:\s+|\s+[-–—]\s+/)[0];
+  return nameKey(main).replace(/^(the|a|an) /, "");
+}
+
+/** Keys an author may match by (each name's forms, and its surname). */
+export function authorKeys(author: string | undefined): Set<string> {
+  const keys = new Set<string>();
+  for (const a of splitAuthors(author)) for (const k of a.keys) { keys.add(k); keys.add(k.split(" ").pop()!); }
+  keys.delete("");
+  return keys;
 }
 
 /** A highlight's comment linking to a chapter (`n` from 1). The label can't hold `|`, `]]` or a new line. */

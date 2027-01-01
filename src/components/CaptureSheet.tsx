@@ -111,7 +111,7 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
   }, [url, typeTouched, titleTouched]);
 
   /** A PDF or an EPUB from Files or the Mac: kept here, sent to the vault, and given a page (a saved link, or the
-      book already on the shelf for an EPUB) to read it from. */
+      book already in the Library for an EPUB) to read it from. */
   async function pickPdf(f: File) {
     let path: string;
     const pages = new Set(getIndex().docs.keys());
@@ -122,7 +122,7 @@ export function CaptureSheet({ init, onClose }: { init: CaptureInit; onClose: ()
       if (f.type && f.type !== "application/pdf" && !/\.pdf$/i.test(f.name)) { setErr("That isn't a PDF or an EPUB."); return; }
       path = await addPdf(f, { topics, status });
     }
-    // what was typed before the file was chosen goes with it (a book already on the shelf keeps its title and author)
+    // what was typed before the file was chosen goes with it (a book already in the Library keeps its title and author)
     if (!pages.has(path)) {
       if (author.trim()) patchResource(path, { author: author.trim() });
       if (title.trim()) path = retitle(path, title);

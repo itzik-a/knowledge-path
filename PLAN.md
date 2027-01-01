@@ -1184,7 +1184,7 @@ All three built. Training: its lists are rows with hairlines, a superset or circ
 ### Status 2026-12-14
 Built (one milestone): tests in `tests/finance-split.test.ts`, the audit screen `fin-cashflow-recurring` (no findings on the iPhone, iPad and Mac in light and dark). Tried on the devices 2026-12-16.
 
-## 38. Books from Apple Books and Kindle (planned and built 2026-12-16)
+## 38. Books from Apple Books and Kindle (planned and built 2026-12-16; removed 2027-01-01, §70)
 
 **Asked by the user**: my book collection and how far I am in each, from what Kindle and Apple Books know. I read Kindle in the app on the iPad (no Kindle device); Books' iCloud sync is on.
 
@@ -1805,3 +1805,14 @@ Asked by the user, who asked what locking a note adds when the whole vault is en
 
 ### Milestone (241)
 241. **Built**: `src/lib/curl.ts`, `pageTurn.ts`, `pdfSpread.ts`; `components/PdfPages.tsx`, `PdfPage.tsx`; `turn` in `src/lib/reading.ts`; `tests/curl.test.ts`; audit screens `epub-curl…` and `pdf-…`. Measured in Chrome on the Mac, 60 frames a second; not tried in Safari or on the iPhone and iPad yet.
+
+## 70. No more Books page (2027-01-01)
+
+**Asked by the user**: drop the Books screen and the code only it needs; it isn't used.
+
+- **Removed**: the Books page (`#books`, an old link opens Home) with its tabs and highlights list, its places in the sidebar, More, the Library and the launcher, Home's Reading card, Vault & settings → Books, and the sync with Apple Books and Kindle (§38): the readers, the bookmarklet, and in the Mac app the command that read Books' library and the Kindle window.
+- **Kept**: every book in the vault, with its progress, notes and highlights. Books stay in the Library, and the ones being read are in Home's In progress card. The PDF and EPUB readers, EPUBs from rsarchive.org and imported chapters don't change.
+- Books no longer come in from Apple Books and Kindle by themselves, and progress there no longer reaches the hub.
+
+### Milestone (242)
+242. **The removal**; `titleKey` and `authorKeys` moved to `shared/epubs.ts` (an added EPUB finds its book by them). The Mac app already installed works as before; the next build drops its part.
